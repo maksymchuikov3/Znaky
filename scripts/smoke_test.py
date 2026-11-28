@@ -81,22 +81,24 @@ check("launch")
 DEFAULT_STEPS = [
     # First launch: onboarding (welcome, category, exam date, reminder).
     "Почати", "Далі", "Далі", "Не зараз",
-    "Поїхали", "BACK",
+    # Home: the vehicle card opens the theory; the button then says «Продовжити навчання».
+    "Почати вчитись", "BACK",
+    "Продовжити навчання", "BACK",
+    "Мото", "Авто",
     "Пробний іспит", "BACK",
     "Збережене", "BACK",
-    "TAB:Вчити", "Будова й експлуатація авто", "Електро", "Мото", "Човен", "BACK",
-    "Регулювальник", "BACK",
-    "Словник", "BACK",
-    "TAB:Тренування", "20 випадкових", "BACK",
     "Повторення", "BACK",
-    "Закладки", "BACK",
-    "За темами", "BACK",
-    "TAB:Прогрес",
-    "TAB:Тренування", "Пробний іспит", "Почати іспит",
+    "20 випадкових", "BACK",
+    "TAB:Мій профіль",
+    "TAB:Головна",
 ]
 for step in sys.argv[3:] or DEFAULT_STEPS:
     if step == "BACK":
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        time.sleep(2)
+    elif step == "SCROLL":
+        w, h = screen_size()
+        adb("shell", "input", "swipe", str(w // 2), str(h * 3 // 4), str(w // 2), str(h // 3), "400")
         time.sleep(2)
     elif step.startswith("TAB:"):
         tap_text(step[4:], last=True)

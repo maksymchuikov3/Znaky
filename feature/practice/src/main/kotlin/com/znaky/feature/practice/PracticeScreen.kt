@@ -94,7 +94,7 @@ internal fun PracticeScreen(onBack: () -> Unit, viewModel: PracticeViewModel = h
 private fun emptyText(mode: String) = when (mode) {
     PracticeMode.REVIEW -> "На сьогодні все повторено. Нові питання з’являться завтра."
     PracticeMode.MISTAKES -> "Помилок немає. Так тримати!"
-    PracticeMode.BOOKMARKS -> "Закладок поки немає. Збережіть питання значком закладки вгорі."
+    PracticeMode.BOOKMARKS -> "Збережених питань поки немає. Збережіть питання значком угорі."
     else -> "Тут поки немає питань. Поверніться пізніше!"
 }
 
@@ -120,7 +120,7 @@ private fun Header(
             IconButton(onClick = onBookmark) {
                 Icon(
                     if (bookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                    contentDescription = if (bookmarked) "Прибрати із закладок" else "Додати в закладки",
+                    contentDescription = if (bookmarked) "Прибрати зі збереженого" else "Зберегти питання",
                     tint = if (bookmarked) c.accent else c.textTertiary,
                 )
             }
