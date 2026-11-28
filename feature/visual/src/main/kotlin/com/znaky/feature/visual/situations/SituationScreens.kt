@@ -217,7 +217,7 @@ internal fun SituationScreen(
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             // Header: back, title, sound and save.
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                RoundButton(R.drawable.ph_caret_left, "Назад", c.surface, c.textPrimary, onBack)
+                RoundButton(R.drawable.ph_caret_left, "Назад", c.surface, c.textPrimary, onClick = onBack)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(
                         if (answered) "Розбір" else "Ситуації в 3D",
