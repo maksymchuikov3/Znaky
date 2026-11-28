@@ -22,9 +22,16 @@ import kotlin.math.sqrt
 object Traffic3D {
     enum class Layout { CROSS, ROUNDABOUT, ROAD }
     enum class View { CITY, SCHEME, TICKET }
-    enum class Kind { CAR, BUS, TRUCK, TRAM, AMBULANCE, PEDESTRIAN, BROKEN }
+    enum class Kind {
+        CAR, BUS, TRUCK, TRAM, AMBULANCE, PEDESTRIAN, BROKEN, TRAIN,
+        /** The traffic officer: arms to the sides, right arm forward, or a hand raised. */
+        OFFICER_SIDES, OFFICER_FORWARD, OFFICER_UP;
+
+        val officer: Boolean get() = this == OFFICER_SIDES || this == OFFICER_FORWARD || this == OFFICER_UP
+        val small: Boolean get() = this == PEDESTRIAN || officer
+    }
     enum class Blink { NONE, LEFT, RIGHT, HAZARD }
-    enum class Light { RED, YELLOW, GREEN }
+    enum class Light { RED, YELLOW, GREEN, FLASH_YELLOW }
 
     /** Half of the carriageway width: two 4 m lanes. */
     const val HALF = 4f
@@ -42,6 +49,8 @@ object Traffic3D {
         const val PED = 0xFF7E9FC9
         const val BROKEN = 0xFFB8B3A8
         const val GOLD = 0xFFE7A12E
+        const val TRAIN = 0xFF7FB7B2
+        const val OFFICER = 0xFFC9DB5A
     }
 
     // ---------------------------------------------------------------- routes and timing
@@ -186,7 +195,26 @@ object Traffic3D {
     class Play(val actors: List<Actor>, val duration: Float, val crash: Crash? = null)
 
     class SignPost(val code: String, val x: Float, val z: Float, /** Direction the sign face looks to, degrees: 0 = south (towards +z), 90 = west. */ val facing: Float, val second: String? = null)
-    class TrafficLight(val x: Float, val z: Float, val facing: Float, val light: Light)
+    /**
+     * A traffic light post. It shows [light], and from [at] seconds [then]. [arrowRight]: an extra
+     * section with a green arrow to the right, lit while [arrowOn].
+     */
+    class TrafficLight(
+        val x: Float, val z: Float, val facing: Float, val light: Light,
+        val then: Light? = null, val at: Float = 0f,
+        val arrowRight: Boolean = false, val arrowOn: Boolean = true,
+    ) {
+        fun lightAt(t: Float): Light = if (then != null && t >= at) then else light
+    }
+
+    /**
+     * A railway crossing across a ROAD at [z]: two flashing red lights on each side, lit between
+     * [signalFrom] and [signalUntil] seconds (never when [signalFrom] < 0), and raised barriers
+     * when [barrier].
+     */
+    class Rail(val z: Float, val signalFrom: Float = -1f, val signalUntil: Float = 999f, val barrier: Boolean = false, /** False: an unguarded crossing, crossbucks only. */ val lights: Boolean = true) {
+        fun flashing(t: Float) = signalFrom >= 0f && t >= signalFrom && t < signalUntil
+    }
 
     /**
      * The fixed part of a scene. [focusX]/[focusZ]: the centre of interest. [crossings]: zebra
@@ -210,6 +238,16 @@ object Traffic3D {
         val wide: Boolean = false,
         /** Solid centre line on a ROAD. */
         val solidCentre: Boolean = false,
+        /** CROSS without the north arm: a T-junction. */
+        val tee: Boolean = false,
+        /** Tram tracks along any route (drawn as two rails). */
+        val tramRoute: Route? = null,
+        /** A railway across a ROAD. */
+        val rail: Rail? = null,
+        /** A ROAD narrowed to one lane in the middle between these two z (from, to). */
+        val narrow: FloatArray? = null,
+        /** A bus bay on the east side of a ROAD centred at this z. */
+        val busBayZ: Float? = null,
         /** The «Білет» camera stands behind this ground point and looks [ticketYaw] degrees (0 = north, 90 = west). */
         val ticketX: Float = LANE,
         val ticketZ: Float = 26f,
@@ -464,9 +502,49 @@ object Traffic3D {
                 m.box(0f, 1.2f, 0f, 0.36f, 0.62f, 0.5f, color)
                 m.crown(0f, 1.66f, 0f, 0.17f, 0xFFE8C3A3)
             }
+            Kind.TRAIN -> {
+                for ((cx, front) in listOf(8.6f to true, -8.6f to false)) {
+                    m.box(cx, 0.55f, 0f, 16.4f, 0.5f, 2.6f, 0xFF4A525C)
+                    m.box(cx, 2.05f, 0f, 16.8f, 2.5f, 3.0f, color)
+                    m.box(cx, 2.35f, 0f, 16.84f, 0.7f, 3.04f, GLASS)
+                    m.box(cx, 3.45f, 0f, 16.8f, 0.3f, 2.8f, Ink.shade(color, 1.1f))
+                    m.box(cx, 1.15f, 0f, 16.84f, 0.2f, 3.04f, 0xFFE4474F)
+                    if (front) {
+                        m.box(cx + 8.42f, 2.5f, 0f, 0.06f, 0.9f, 2.6f, GLASS)
+                        m.box(cx + 8.42f, 1.2f, -0.9f, 0.06f, 0.2f, 0.4f, HEAD); m.box(cx + 8.42f, 1.2f, 0.9f, 0.06f, 0.2f, 0.4f, HEAD)
+                    }
+                }
+            }
+            Kind.OFFICER_SIDES, Kind.OFFICER_FORWARD, Kind.OFFICER_UP -> {
+                // A bit larger than life so the arms read from the top view.
+                val k = 1.3f
+                val uniform = 0xFF34435A
+                m.box(0f, 0.45f * k, 0f, 0.28f * k, 0.9f * k, 0.42f * k, uniform)
+                m.box(0f, 1.2f * k, 0f, 0.34f * k, 0.64f * k, 0.54f * k, color)
+                m.crown(0f, 1.68f * k, 0f, 0.16f * k, 0xFFE8C3A3)
+                m.box(0f, 1.88f * k, 0f, 0.36f * k, 0.1f * k, 0.36f * k, 0xFFFFFFFF)
+                val sh = 1.4f * k
+                fun armDown(z: Float) = m.box(0f, 1.12f * k, z * k, 0.14f * k, 0.6f * k, 0.14f * k, uniform)
+                when (kind) {
+                    Kind.OFFICER_SIDES -> for (z in floatArrayOf(-1f, 1f)) {
+                        m.box(0f, sh, z * 0.66f * k, 0.15f * k, 0.15f * k, 0.8f * k, uniform)
+                        m.box(0f, sh, z * 1.1f * k, 0.17f * k, 0.17f * k, 0.12f * k, 0xFFFFFFFF)
+                    }
+                    Kind.OFFICER_FORWARD -> {
+                        m.box(0.42f * k, sh, 0.3f * k, 0.8f * k, 0.15f * k, 0.15f * k, uniform)
+                        m.box(1.05f * k, sh, 0.3f * k, 0.5f * k, 0.1f * k, 0.1f * k, 0xFFFFFFFF)
+                        armDown(-0.34f)
+                    }
+                    else -> {
+                        m.box(0f, sh + 0.42f * k, 0.3f * k, 0.15f * k, 0.8f * k, 0.15f * k, uniform)
+                        m.box(0f, sh + 1.05f * k, 0.3f * k, 0.1f * k, 0.5f * k, 0.1f * k, 0xFFFFFFFF)
+                        armDown(-0.34f)
+                    }
+                }
+            }
         }
-        val len = when (kind) { Kind.BUS -> 11f; Kind.TRUCK -> 9f; Kind.TRAM -> 15f; Kind.AMBULANCE -> 5.2f; Kind.PEDESTRIAN -> 0.4f; else -> 4.4f }
-        val h = when (kind) { Kind.BUS -> 3f; Kind.TRUCK -> 3.5f; Kind.TRAM -> 3.9f; Kind.AMBULANCE -> 2.5f; Kind.PEDESTRIAN -> 1.85f; else -> 1.6f }
+        val len = when (kind) { Kind.BUS -> 11f; Kind.TRUCK -> 9f; Kind.TRAM -> 15f; Kind.TRAIN -> 34.4f; Kind.AMBULANCE -> 5.2f; Kind.PEDESTRIAN -> 0.4f; else -> if (kind.officer) 0.5f else 4.4f }
+        val h = when (kind) { Kind.BUS -> 3f; Kind.TRUCK -> 3.5f; Kind.TRAM -> 3.9f; Kind.TRAIN -> 3.6f; Kind.AMBULANCE -> 2.5f; Kind.PEDESTRIAN -> 1.85f; else -> if (kind.officer) 2.5f else 1.6f }
         Model(m.faces.map { f -> if (f.color == HEAD || f.color == TAIL) Face(f.xs, f.ys, f.zs, f.nx, f.ny, f.nz, f.color, true, 0, 1) else f }, len, h)
     }
 
@@ -557,36 +635,39 @@ object Traffic3D {
         when (stage.layout) {
             Layout.CROSS -> {
                 val rw = HALF
+                val north = if (stage.tee) -rw else -far
                 flats += Flat(rect(-far, -rw - walkW, far, rw + walkW), p.walk)
-                flats += Flat(rect(-rw - walkW, -far, rw + walkW, far), p.walk)
+                flats += Flat(rect(-rw - walkW, if (stage.tee) -rw - walkW else -far, rw + walkW, far), p.walk)
                 for ((sx, sz) in listOf(-1f to -1f, 1f to -1f, -1f to 1f, 1f to 1f)) {
                     flats += Flat(rect(min(sx * (rw + walkW + 0.6f), sx * 40f), min(sz * (rw + walkW + 0.6f), sz * 40f), max(sx * (rw + walkW + 0.6f), sx * 40f), max(sz * (rw + walkW + 0.6f), sz * 40f)), p.grass)
                 }
+                if (stage.tee) flats += Flat(rect(-40f, -40f, 40f, -rw - walkW), p.grass)
                 flats += Flat(rect(-far, -rw - 0.25f, far, rw + 0.25f), p.curb)
-                flats += Flat(rect(-rw - 0.25f, -far, rw + 0.25f, far), p.curb)
+                flats += Flat(rect(-rw - 0.25f, if (stage.tee) -rw - 0.25f else -far, rw + 0.25f, far), p.curb)
                 flats += Flat(rect(-far, -rw, far, rw), p.road)
-                flats += Flat(rect(-rw, -far, rw, far), p.road)
+                flats += Flat(rect(-rw, north, rw, far), p.road)
                 for (s in floatArrayOf(-1f, 1f)) {
                     for (i in 0 until 16) {
                         val d = rw + 4.5f + i * 4.2f
-                        flats += Flat(rect(-0.1f, s * d - 1.1f, 0.1f, s * d + 1.1f), p.paint, 0.02f)
+                        if (!(stage.tee && s < 0f)) flats += Flat(rect(-0.1f, s * d - 1.1f, 0.1f, s * d + 1.1f), p.paint, 0.02f)
                         flats += Flat(rect(s * d - 1.1f, -0.1f, s * d + 1.1f, 0.1f), p.paint, 0.02f)
                     }
                 }
                 val zd = rw + 1.7f
-                if ("n" in stage.crossArms) zebra(0f, -zd, true)
+                if ("n" in stage.crossArms && !stage.tee) zebra(0f, -zd, true)
                 if ("s" in stage.crossArms) zebra(0f, zd, true)
                 if ("e" in stage.crossArms) zebra(zd, 0f, false)
                 if ("w" in stage.crossArms) zebra(-zd, 0f, false)
                 // Stop lines on the right half of every approach.
                 val sl = rw + 3.4f
                 flats += Flat(rect(0f, sl - 0.18f, rw, sl + 0.18f), p.paint, 0.02f)
-                flats += Flat(rect(-rw, -sl - 0.18f, 0f, -sl + 0.18f), p.paint, 0.02f)
+                if (!stage.tee) flats += Flat(rect(-rw, -sl - 0.18f, 0f, -sl + 0.18f), p.paint, 0.02f)
                 flats += Flat(rect(-sl - 0.18f, 0f, -sl + 0.18f, rw), p.paint, 0.02f)
                 flats += Flat(rect(sl - 0.18f, -rw, sl + 0.18f, 0f), p.paint, 0.02f)
                 if (stage.tramEastWest) {
                     for (z in floatArrayOf(-0.72f, 0.72f)) flats += Flat(rect(-far, z - 0.09f, far, z + 0.09f), p.rail, 0.03f)
                 }
+                if (stage.tee) house(0f, -20f, 13f, 9f, 3, 1)
                 house(-19f, -18f, 12f, 9f, 4, 0); house(-19f, -32f, 10f, 8f, 3, 1)
                 house(19f, -18f, 10f, 10f, 5, 2); house(33f, -19f, 9f, 8f, 3, 3)
                 house(-19f, 19f, 11f, 9f, 3, 4); house(-33f, 19f, 9f, 8f, 4, 5)
@@ -656,12 +737,58 @@ object Traffic3D {
                     while (z < far) { flats += Flat(rect(-0.1f, z, 0.1f, z + 3f), p.paint, 0.02f); z += 7f }
                 }
                 stage.roadCrossingZ?.let { cz ->
-                    for (k in -3..3) {
-                        val o = k * 1.15f * (rw / HALF).coerceAtMost(1f)
-                        flats += Flat(rect(o - 0.35f, cz - 1.5f, o + 0.35f, cz + 1.5f), p.paint, 0.03f)
+                    val n = ((rw - 0.6f) / 1.15f).toInt()
+                    for (k in -n..n) flats += Flat(rect(k * 1.15f - 0.35f, cz - 1.5f, k * 1.15f + 0.35f, cz + 1.5f), p.paint, 0.03f)
+                }
+                stage.rail?.let { r ->
+                    val ballast = Ink.shade(p.walk, if (dark) 0.85f else 0.9f)
+                    flats += Flat(rect(-far, r.z - 1.9f, -rw, r.z + 1.9f), ballast, 0.01f)
+                    flats += Flat(rect(rw, r.z - 1.9f, far, r.z + 1.9f), ballast, 0.01f)
+                    flats += Flat(rect(-rw, r.z - 1.5f, rw, r.z + 1.5f), Ink.shade(p.road, 0.88f), 0.015f)
+                    var x = -far
+                    while (x < far) {
+                        if (abs(x) > rw + 0.4f) flats += Flat(rect(x, r.z - 1.25f, x + 0.3f, r.z + 1.25f), p.trunk, 0.02f)
+                        x += 1.1f
                     }
-                    // Wipe the centre dashes under the zebra by painting the zebra twice as wide.
-                    for (k in -3..3) flats += Flat(rect(k * 1.15f - 0.35f, cz - 1.5f, k * 1.15f + 0.35f, cz + 1.5f), p.paint, 0.03f)
+                    for (dz in floatArrayOf(-0.72f, 0.72f)) flats += Flat(rect(-far, r.z + dz - 0.09f, far, r.z + dz + 0.09f), p.rail, 0.03f)
+                    flats += Flat(rect(0f, r.z + 6.2f - 0.18f, rw, r.z + 6.2f + 0.18f), p.paint, 0.03f)
+                    flats += Flat(rect(-rw, r.z - 6.2f - 0.18f, 0f, r.z - 6.2f + 0.18f), p.paint, 0.03f)
+                    for ((sx, sz) in listOf(1f to 1f, -1f to -1f)) {
+                        val px = sx * (rw + 1.3f); val pz = r.z + sz * 3.4f
+                        mesh.begin(px, 1.5f, pz)
+                        mesh.pole(px, pz, 0f, 2.9f, 0.09f, p.metal)
+                        if (r.barrier) {
+                            val bx = sx * (rw + 1.3f); val bz = r.z + sz * 4.6f
+                            mesh.begin(bx, 3f, bz)
+                            mesh.box(bx, 0.5f, bz, 0.6f, 1f, 0.6f, p.metal)
+                            for (k in 0 until 6) mesh.box(bx, 1.3f + k * 0.8f, bz, 0.16f, 0.8f, 0.16f, if (k % 2 == 0) 0xFFE4474F else 0xFFF7F7F2)
+                        }
+                    }
+                }
+                stage.narrow?.let { nz ->
+                    val za = min(nz[0], nz[1]); val zb = max(nz[0], nz[1])
+                    flats += Flat(rect(-rw, za, -1.9f, zb), p.walk, 0.02f)
+                    flats += Flat(rect(1.9f, za, rw, zb), p.walk, 0.02f)
+                    flats += Flat(rect(-1.9f, za, 1.9f, zb), p.road, 0.025f)
+                    var z = za
+                    var k = 0
+                    while (z <= zb) {
+                        for (sx in floatArrayOf(-1f, 1f)) {
+                            mesh.begin(sx * 2.2f, 0.4f, z)
+                            mesh.box(sx * 2.2f, 0.4f, z, 0.5f, 0.8f, 1.8f, if (k % 2 == 0) 0xFFE4474F else 0xFFF7F7F2)
+                        }
+                        z += 2f; k++
+                    }
+                }
+                stage.busBayZ?.let { bz ->
+                    flats += Flat(rect(rw + 2.8f, bz - 9f, rw + walkW + 3.2f, bz + 9f), p.walk, 0.01f)
+                    flats += Flat(listOf(floatArrayOf(rw, bz - 11f), floatArrayOf(rw + 3f, bz - 6.5f), floatArrayOf(rw + 3f, bz + 6.5f), floatArrayOf(rw, bz + 11f)), p.road, 0.015f)
+                    val sx = rw + walkW + 1.6f
+                    mesh.begin(sx, 1.3f, bz)
+                    mesh.box(sx + 0.6f, 1.3f, bz, 0.12f, 2.6f, 5f, p.metal)
+                    mesh.box(sx, 2.66f, bz, 1.6f, 0.12f, 5.4f, p.roofs[2])
+                    mesh.box(sx, 1.3f, bz - 2.4f, 1.2f, 2.4f, 0.08f, GLASS)
+                    mesh.box(sx, 1.3f, bz + 2.4f, 1.2f, 2.4f, 0.08f, GLASS)
                 }
                 stage.yardZ?.let { yz ->
                     flats += Flat(rect(rw, yz - 3.5f, rw + walkW + 0.6f, yz + 3.5f), p.walk, 0.01f)
@@ -679,16 +806,37 @@ object Traffic3D {
                 var i = 0
                 var z = -80f
                 while (z < 80f) {
-                    val skipYard = stage.yardZ?.let { abs(z - it) < 14f } ?: false
+                    val railNear = { zz: Float -> stage.rail?.let { abs(zz - it.z) < 11f } ?: false }
+                    val skipYard = (stage.yardZ?.let { abs(z - it) < 14f } ?: false) || railNear(z) || (stage.busBayZ?.let { abs(z - it) < 14f } ?: false)
                     // Nothing tall on the east side between the camera and the road.
                     val front = z > stage.focusZ - 4f
                     if (!skipYard && !front) house(rw + walkW + 12f, z, 9f, 11f, 3 + i % 3, i, 90f)
-                    val skipWest = stage.westYardZ?.let { abs(z + 9f - it) < 14f } ?: false
+                    val skipWest = (stage.westYardZ?.let { abs(z + 9f - it) < 14f } ?: false) || railNear(z + 9f)
                     if (!skipWest) house(-rw - walkW - 12f, z + 9f, 9f, 11f, 3 + (i + 1) % 3, i + 3, 90f)
-                    if (z + 7f < stage.focusZ + 2f) tree(rw + walkW + 3.5f, z + 7f, 0.9f)
-                    tree(-rw - walkW - 3.5f, z + 2f, 1f)
-                    lamp(rw + 0.9f + 1f, z + 3f)
+                    if (z + 7f < stage.focusZ + 2f && !railNear(z + 7f)) tree(rw + walkW + 3.5f, z + 7f, 0.9f)
+                    if (!railNear(z + 2f)) tree(-rw - walkW - 3.5f, z + 2f, 1f)
+                    if (!railNear(z + 3f) && stage.busBayZ?.let { abs(z + 3f - it) < 12f } != true) lamp(rw + 0.9f + 1f, z + 3f)
                     i++; z += 22f
+                }
+            }
+        }
+        stage.tramRoute?.let { r ->
+            val pts = r.samples(0f, r.length, 0.8f)
+            val tmp = FloatArray(4)
+            for (off in floatArrayOf(-0.72f, 0.72f)) {
+                var prev: FloatArray? = null
+                var s0 = 0f
+                for (pt in pts) {
+                    r.at(s0, tmp)
+                    val cur = floatArrayOf(pt[0] - tmp[3] * off, pt[1] + tmp[2] * off)
+                    prev?.let { a ->
+                        val dx = cur[0] - a[0]; val dz = cur[1] - a[1]
+                        val l = hypot(dx, dz).coerceAtLeast(1e-3f)
+                        val nx = -dz / l * 0.09f; val nzz = dx / l * 0.09f
+                        flats += Flat(listOf(floatArrayOf(a[0] + nx, a[1] + nzz), floatArrayOf(cur[0] + nx, cur[1] + nzz), floatArrayOf(cur[0] - nx, cur[1] - nzz), floatArrayOf(a[0] - nx, a[1] - nzz)), p.rail, 0.03f)
+                    }
+                    prev = cur
+                    s0 += 0.8f
                 }
             }
         }
@@ -744,7 +892,7 @@ object Traffic3D {
             if (t < a.appearAt) return@forEachIndexed
             val st = states[i]
             val mdl = model(a.kind, a.color)
-            val hl = mdl.length / 2 + 0.2f; val hw = if (a.kind == Kind.PEDESTRIAN) 0.35f else if (a.kind == Kind.CAR || a.kind == Kind.BROKEN) 1.05f else 1.35f
+            val hl = mdl.length / 2 + 0.2f; val hw = if (a.kind.small) 0.35f else if (a.kind == Kind.CAR || a.kind == Kind.BROKEN) 1.05f else if (a.kind == Kind.TRAIN) 1.6f else 1.35f
             val fx = st[2]; val fz = st[3]; val sx = -fz; val sz = fx
             val corners = listOf(
                 floatArrayOf(st[0] + fx * hl + sx * hw + 0.4f, 0.04f, st[1] + fz * hl + sz * hw + 0.3f),
@@ -870,14 +1018,65 @@ object Traffic3D {
                     val s = pr.size(0.62f, d)
                     val w = s * max(0.35f, abs(facing))
                     c.rect(xs[0] - w, ys[0] - s * 2.6f, xs[0] + w, ys[0] + s * 0.6f, fill(0xFF2F3640), radius = s * 0.4f)
+                    if (tl.arrowRight) {
+                        // The extra section sits to the right of the green lamp, as seen by the driver.
+                        val side = if (facing >= 0f) 1f else -1f
+                        val ax = xs[0] + side * w * 1.9f
+                        c.rect(ax - w * 0.85f, ys[0] - s * 0.45f, ax + w * 0.85f, ys[0] + s * 0.55f, fill(0xFF2F3640), radius = s * 0.3f)
+                        if (facing > 0.05f && tl.arrowOn) {
+                            val ay = ys[0] + s * 0.05f
+                            c.circle(ax, ay, s * 0.9f, fill(0xFF34C46A, 0.22f))
+                            c.polygon(
+                                floatArrayOf(ax - w * 0.5f, ax + w * 0.1f, ax + w * 0.1f, ax + w * 0.6f, ax + w * 0.1f, ax + w * 0.1f, ax - w * 0.5f),
+                                floatArrayOf(ay - s * 0.09f, ay - s * 0.09f, ay - s * 0.3f, ay, ay + s * 0.3f, ay + s * 0.09f, ay + s * 0.09f),
+                                7, fill(0xFF34C46A),
+                            )
+                        }
+                    }
                     if (facing > 0.05f) {
                         val colors = longArrayOf(0xFFEF4444, 0xFFF5B83D, 0xFF34C46A)
+                        val now = tl.lightAt(t)
+                        val lamp = when (now) {
+                            Light.FLASH_YELLOW -> if ((blinkPhase * 2f).toInt() % 2 == 0) 1 else -1
+                            else -> now.ordinal
+                        }
                         for (k in 0..2) {
-                            val lit = tl.light.ordinal == k
+                            val lit = lamp == k
                             val cy = ys[0] - s * 2.0f + k * s * 1.0f
                             if (lit) c.circle(xs[0], cy, s * 1.1f, fill(colors[k], 0.25f))
                             c.oval(xs[0] - w * 0.62f, cy - s * 0.4f, xs[0] + w * 0.62f, cy + s * 0.4f, fill(if (lit) colors[k] else 0xFF4B535E))
                         }
+                    }
+                }
+            }
+        }
+        // Railway crossing lights: two red lamps that flash in turn.
+        stage.rail?.let { r ->
+            val rw = if (stage.wide) 12f else HALF
+            for ((sx, sz, fc) in listOf(Triple(1f, 1f, 0f), Triple(-1f, -1f, 180f))) {
+                val px = sx * (rw + 1.3f); val pz = r.z + sz * 3.4f; val y = 2.75f
+                val d = pr.depth(px, y, pz)
+                if (d < NEAR) continue
+                val faceX = -sin(fc * PI / 180).toFloat(); val faceZ = cos(fc * PI / 180).toFloat()
+                val toCamX = pr.ex - px; val toCamZ = pr.ez - pz
+                val facing = (faceX * toCamX + faceZ * toCamZ) / hypot(toCamX, toCamZ).coerceAtLeast(0.01f)
+                items += Item(d - 0.3f, 2, d) {
+                    if (pr.project(px, y, pz, xs, ys, 0)) {
+                        val s = pr.size(0.5f, d)
+                        val w = s * 1.9f * max(0.3f, abs(facing))
+                        if (r.lights) c.rect(xs[0] - w, ys[0] - s * 0.8f, xs[0] + w, ys[0] + s * 0.8f, fill(0xFF2F3640), radius = s * 0.8f)
+                        if (facing > 0.05f && r.lights) {
+                            val on = r.flashing(t)
+                            val phase = (blinkPhase * 2f).toInt() % 2
+                            for (k in 0..1) {
+                                val lit = on && phase == k
+                                val lx = xs[0] + (k * 2 - 1) * w * 0.5f
+                                if (lit) c.circle(lx, ys[0], s * 1.4f, fill(0xFFEF4444, 0.28f))
+                                c.oval(lx - w * 0.32f, ys[0] - s * 0.55f, lx + w * 0.32f, ys[0] + s * 0.55f, fill(if (lit) 0xFFEF4444 else 0xFF4B535E))
+                            }
+                        }
+                        // The crossbuck above the lights.
+                        if (pr.project(px, y + 1.1f, pz, xs, ys, 1)) drawSign(c, "1.29", xs[1], ys[1], s * 3.2f, facing, p)
                     }
                 }
             }
@@ -941,6 +1140,10 @@ object Traffic3D {
             return
         }
         val sx = max(0.25f, facing)
+        if (code.startsWith("main:")) {
+            mainPlate(c, code.removePrefix("main:"), cx, cy, size * 0.8f, sx)
+            return
+        }
         c.layer {
             translate(cx, cy)
             scale(sx, 1f)
@@ -951,6 +1154,30 @@ object Traffic3D {
             scale(k)
             RoadSigns.draw(c, code)
         }
+    }
+
+    /**
+     * Plate 7.8 «Напрямок головної дороги» for this approach: thin lines for all the arms, bold
+     * for the main road. [arms] uses B (where you come from), L, T, R; [main] arms are the first two.
+     * Format: "BL" (main) or "BL/BLT" (main / all arms).
+     */
+    private fun mainPlate(c: ArtCanvas, spec: String, cx: Float, cy: Float, size: Float, sx: Float) {
+        val main = spec.substringBefore('/')
+        val all = if ('/' in spec) spec.substringAfter('/') else "BLTR"
+        val w = size * 0.8f * sx; val h = size * 0.8f
+        c.rect(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, fill(0xFFFFFFFF), radius = size * 0.05f)
+        c.rect(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, stroke(0xFF1F2933, size * 0.03f), radius = size * 0.05f)
+        fun end(a: Char): FloatArray = when (a) {
+            'B' -> floatArrayOf(cx, cy + h * 0.38f)
+            'T' -> floatArrayOf(cx, cy - h * 0.38f)
+            'L' -> floatArrayOf(cx - w * 0.38f, cy)
+            else -> floatArrayOf(cx + w * 0.38f, cy)
+        }
+        for (a in all) { val e = end(a); c.line(cx, cy, e[0], e[1], stroke(0xFF1F2933, size * 0.035f)) }
+        val path = ArtPath()
+        val a = end(main[0]); val b = end(main[1])
+        path.moveTo(a[0], a[1]); path.lineTo(cx, cy); path.lineTo(b[0], b[1])
+        c.path(path, stroke(0xFF1F2933, size * 0.11f, Cap.BUTT))
     }
 
     private fun drawRoute(c: ArtCanvas, pr: Proj, a: Actor, t: Float, dark: Boolean) {
