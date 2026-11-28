@@ -201,7 +201,7 @@ internal fun HomeScreen(
                 item(key = "hero") {
                     Hero(vehicle, state.started) {
                         onStarted()
-                        onOpenSection(HomeSection.LEARN)
+                        onOpenSection(if (state.category.isWater) HomeSection.LEARN else HomeSection.RULES)
                     }
                 }
                 if (!state.bannerClosed) item(key = "plan") {
@@ -270,7 +270,7 @@ private fun homeTiles(state: HomeUiState.Ready, current: BookChapter?): List<Lis
         if (water) "Правила плавання, судно, безпека на воді" else "Розділи 1–34, знаки, розмітка, регулювальник",
         R.drawable.ph_book_open_text,
         Hue(Color(0xFF2FA66F)),
-        HomeSection.LEARN,
+        if (water) HomeSection.LEARN else HomeSection.RULES,
         wide = true,
     )
     val exam = HomeTile("Пробний іспит", "20 питань, 20 хвилин", R.drawable.ph_timer, Hue(Color(0xFF5B6FD6)), HomeSection.EXAM_INTRO)
