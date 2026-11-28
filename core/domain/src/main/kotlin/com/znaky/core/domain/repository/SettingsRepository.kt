@@ -11,6 +11,13 @@ enum class ExamHorizon(val label: String, val days: Int?) {
     UNKNOWN("Ще не знаю", null),
 }
 
+/** App colours: light by default, or dark, or following the phone. */
+enum class ThemeMode(val label: String) {
+    LIGHT("Світла"),
+    DARK("Темна"),
+    SYSTEM("Як у телефоні"),
+}
+
 interface SettingsRepository {
     val licenseCategory: Flow<LicenseCategory>
 
@@ -29,4 +36,42 @@ interface SettingsRepository {
     val reminderHour: Flow<Int?>
 
     suspend fun setReminderHour(hour: Int?)
+
+    val themeMode: Flow<ThemeMode>
+
+    suspend fun setThemeMode(mode: ThemeMode)
+
+    /** Exam day at the ТСЦ as a local epoch day, or null when not chosen yet. */
+    val examDate: Flow<Long?>
+
+    suspend fun setExamDate(epochDay: Long?)
+
+    /** Study plan: how many days a week and minutes a day the learner wants to study. */
+    val studyPlan: Flow<StudyPlan>
+
+    suspend fun setStudyPlan(plan: StudyPlan)
+
+    /** Days of the week the daily reminder fires, bit 0 = Monday … bit 6 = Sunday. */
+    val reminderDays: Flow<Int>
+
+    suspend fun setReminderDays(mask: Int)
+
+    /** The reminder three days before the exam says so. */
+    val examAlert: Flow<Boolean>
+
+    suspend fun setExamAlert(on: Boolean)
+
+    /** A second, evening reminder to go over mistakes. */
+    val eveningReview: Flow<Boolean>
+
+    suspend fun setEveningReview(on: Boolean)
 }
+
+/** Monday to Friday. */
+const val WEEKDAYS_MASK = 0b0011111
+
+/** Every day of the week. */
+const val ALL_DAYS_MASK = 0b1111111
+
+/** [daysPerWeek] 1..7, [minutesPerDay] 5..120. */
+data class StudyPlan(val daysPerWeek: Int = 6, val minutesPerDay: Int = 25)

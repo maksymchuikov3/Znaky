@@ -99,7 +99,7 @@ class PracticeViewModel @Inject constructor(
                 PracticeMode.REVIEW -> "Повторення"
                 PracticeMode.RANDOM -> "$RANDOM_COUNT випадкових"
                 PracticeMode.MISTAKES -> "Мої помилки"
-                PracticeMode.BOOKMARKS -> "Закладки"
+                PracticeMode.BOOKMARKS -> "Збережене"
                 else -> topics.firstOrNull { it.id == route.topicId }?.title ?: "Тема"
             }
             _state.value = PracticeUiState(

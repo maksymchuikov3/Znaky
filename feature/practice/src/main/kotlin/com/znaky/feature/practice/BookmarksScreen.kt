@@ -95,7 +95,7 @@ internal fun BookmarksScreen(onBack: () -> Unit, onStart: (String?) -> Unit, vie
         ) {
             item(key = "back") { TopBar(onBack = onBack, backLabel = "Тренування") }
             item(key = "title") {
-                LargeTitle("Закладки", subtitle = "${all.size} ${questionsWord(all.size)}, до яких ти хотів повернутись")
+                LargeTitle("Збережене", subtitle = "${all.size} ${questionsWord(all.size)}, до яких ти хотів повернутись")
             }
             item(key = "segments") {
                 SegmentedControl(
@@ -108,7 +108,7 @@ internal fun BookmarksScreen(onBack: () -> Unit, onStart: (String?) -> Unit, vie
             if (shown.isEmpty()) {
                 item(key = "empty") {
                     Text(
-                        "Тут поки порожньо. Під час тренування натисніть значок закладки вгорі, щоб зберегти питання.",
+                        "Тут поки порожньо. Під час тренування натисніть значок «Зберегти» вгорі.",
                         style = ZnakyType.callout,
                         color = c.textTertiary,
                         textAlign = TextAlign.Center,
@@ -126,7 +126,7 @@ internal fun BookmarksScreen(onBack: () -> Unit, onStart: (String?) -> Unit, vie
                 }
                 item(key = "hint") {
                     Text(
-                        "Натисніть закладку, щоб прибрати питання",
+                        "Натисніть значок ще раз, щоб прибрати питання",
                         style = ZnakyType.footnote,
                         color = c.textTertiary,
                         textAlign = TextAlign.Center,

@@ -2,13 +2,13 @@ package com.znaky.app.navigation
 
 import android.Manifest
 import android.os.Build
+import androidx.annotation.DrawableRes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,10 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,12 +31,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,12 +45,14 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navOptions
 import com.znaky.app.AppViewModel
+import com.znaky.core.designsystem.R
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.feature.car.AnatomyRoute
-import com.znaky.feature.car.CarHubRoute
+import com.znaky.feature.car.CourseLessonRoute
 import com.znaky.feature.car.CourseRoute
 import com.znaky.feature.car.GlossaryRoute
+import com.znaky.feature.car.OverviewRoute
 import com.znaky.feature.car.carScreens
 import com.znaky.feature.exam.ExamIntroRoute
 import com.znaky.feature.exam.ExamRoute
@@ -85,17 +80,16 @@ import com.znaky.feature.practice.navigateToReview
 import com.znaky.feature.practice.navigateToTopic
 import com.znaky.feature.practice.practiceScreens
 import com.znaky.feature.stats.StatsRoute
+import com.znaky.feature.stats.PlanSettingsRoute
 import com.znaky.feature.stats.statsScreen
 import com.znaky.feature.visual.ExplainRoute
 import com.znaky.feature.visual.OfficerRoute
 import com.znaky.feature.visual.visualScreens
 
-/** [icon] null means the custom steering-wheel glyph. */
-private enum class Tab(val label: String, val icon: ImageVector?, val route: Any, val matches: (NavDestination) -> Boolean) {
-    HOME("Головна", Icons.Rounded.Home, HomeRoute, { it.hasRoute<HomeRoute>() }),
-    LEARN("Вчити", Icons.AutoMirrored.Rounded.MenuBook, LearnHubRoute, { it.hasRoute<LearnHubRoute>() }),
-    TRAINING("Тренування", null, TrainingRoute, { it.hasRoute<TrainingRoute>() }),
-    PROGRESS("Прогрес", Icons.Rounded.BarChart, StatsRoute, { it.hasRoute<StatsRoute>() }),
+/** Two tabs: home with every section, and the profile with statistics and the exam plan. */
+private enum class Tab(val label: String, @DrawableRes val icon: Int, val route: Any, val matches: (NavDestination) -> Boolean) {
+    HOME("Головна", R.drawable.ph_house, HomeRoute, { it.hasRoute<HomeRoute>() }),
+    PROFILE("Мій профіль", R.drawable.ph_user_circle, StatsRoute, { it.hasRoute<StatsRoute>() }),
 }
 
 private fun NavDestination?.tab(): Tab? = this?.let { d -> Tab.entries.firstOrNull { it.matches(d) } }
@@ -133,14 +127,14 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                     HomeSection.EXAM -> navController.navigateToExam()
                     HomeSection.EXAM_INTRO -> navController.navigate(ExamIntroRoute)
                     HomeSection.TOPICS -> navController.navigate(TopicsRoute) { launchSingleTop = true }
-                    HomeSection.PROGRESS -> navController.openTab(Tab.PROGRESS)
-                    HomeSection.LEARN -> navController.openTab(Tab.LEARN)
-                    HomeSection.TRAINING -> navController.openTab(Tab.TRAINING)
+                    HomeSection.PROGRESS -> navController.openTab(Tab.PROFILE)
+                    HomeSection.LEARN -> navController.navigate(LearnHubRoute) { launchSingleTop = true }
+                    HomeSection.TRAINING -> navController.navigate(TrainingRoute) { launchSingleTop = true }
                     HomeSection.SIGNS -> navController.navigate(SignsRoute)
-                    HomeSection.RULES -> navController.navigate(RulesRoute)
+                    HomeSection.RULES -> navController.navigate(RulesRoute())
                     HomeSection.MARKINGS -> navController.navigate(MarkingsRoute)
                     HomeSection.EXPLAIN -> navController.navigate(ExplainRoute)
-                    HomeSection.CAR -> navController.navigate(CarHubRoute)
+                    HomeSection.CAR -> navController.navigate(OverviewRoute("car"))
                     HomeSection.SIGN_GAME -> navController.navigate(SignSprintRoute)
                     HomeSection.REPETITION -> navController.navigate(RepetitionRoute) { launchSingleTop = true }
                     HomeSection.MISTAKES -> navController.navigateToPractice(PracticeMode.MISTAKES)
@@ -151,11 +145,17 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                     HomeSection.OFFICER -> navController.navigate(OfficerRoute)
                     HomeSection.MOTO_COURSE -> navController.navigate(CourseRoute("moto"))
                     HomeSection.BOAT_COURSE -> navController.navigate(CourseRoute("boat"))
-                    HomeSection.ANATOMY_MOTO -> navController.navigate(AnatomyRoute("moto"))
-                    HomeSection.ANATOMY_BOAT -> navController.navigate(AnatomyRoute("boat"))
+                    HomeSection.ANATOMY_MOTO -> navController.navigate(OverviewRoute("moto"))
+                    HomeSection.ANATOMY_BOAT -> navController.navigate(OverviewRoute("boat"))
                 }
             }
-            val openTopic: (String) -> Unit = { navController.navigateToTopic(it) }
+            val openTopic: (String) -> Unit = { id ->
+                when {
+                    // «course:moto:gear» opens a chapter of the moto or boat course from the home book.
+                    id.startsWith("course:") -> id.split(':').let { (_, course, chapter) -> navController.navigate(CourseLessonRoute(course, chapter)) }
+                    else -> navController.navigateToTopic(id)
+                }
+            }
             val openReview: () -> Unit = { navController.navigateToReview() }
             onboardingScreen(
                 onDone = {
@@ -178,10 +178,20 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 // Replace the finished exam with a fresh one instead of stacking attempts.
                 onRetry = { navController.navigateToExam(navOptions { popUpTo(ExamRoute) { inclusive = true } }) },
             )
-            statsScreen(onTrainTopic = { navController.navigateToTopic(it) })
-            learnScreens(navController, onTrainTopic = { navController.navigateToTopic(it) })
+            statsScreen(
+                onTrainTopic = { navController.navigateToTopic(it) },
+                onOpenPlan = { navController.navigate(PlanSettingsRoute) },
+                onBack = { navController.popBackStack() },
+                onOpenSaved = { navController.navigate(BookmarksRoute) { launchSingleTop = true } },
+                onOpenRepetition = { navController.navigate(RepetitionRoute) { launchSingleTop = true } },
+            )
+            learnScreens(navController, onTrainTopic = { navController.navigateToTopic(it) }, onOpenOfficer = { navController.navigate(OfficerRoute) })
             visualScreens(navController)
-            carScreens(navController, onTrainTopic = { navController.navigateToTopic(it) })
+            carScreens(
+                navController,
+                onTrainTopic = { navController.navigateToTopic(it) },
+                onOpenRules = { course -> navController.navigate(if (course == "boat") RulesRoute(book = "boat") else RulesRoute(moto = true)) },
+            )
         }
         AnimatedVisibility(currentTab != null, enter = fadeIn(), exit = fadeOut()) {
             TabBar(currentTab) { navController.openTab(it) }
@@ -217,28 +227,10 @@ private fun TabBar(current: Tab?, onSelect: (Tab) -> Unit) {
                         .padding(vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    val icon = tab.icon
-                    if (icon != null) Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
-                    else SteeringWheel(color, Modifier.size(24.dp))
+                    Icon(painterResource(tab.icon), contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
                     Text(tab.label, style = ZnakyType.caption.copy(letterSpacing = ZnakyType.footnote.letterSpacing), color = color, maxLines = 1)
                 }
             }
         }
     }
 }
-
-/** Steering wheel glyph: rim, hub and three spokes. */
-@Composable
-private fun SteeringWheel(color: Color, modifier: Modifier) {
-    Canvas(modifier.padding(2.dp)) {
-        val stroke = 2.dp.toPx()
-        val r = size.minDimension / 2 - stroke / 2
-        val center = Offset(size.width / 2, size.height / 2)
-        drawCircle(color, r, center, style = Stroke(stroke))
-        drawCircle(color, r * 0.28f, center, style = Stroke(stroke))
-        drawLine(color, Offset(center.x - r, center.y), Offset(center.x - r * 0.28f, center.y), stroke, StrokeCap.Round)
-        drawLine(color, Offset(center.x + r * 0.28f, center.y), Offset(center.x + r, center.y), stroke, StrokeCap.Round)
-        drawLine(color, Offset(center.x, center.y + r * 0.28f), Offset(center.x, center.y + r), stroke, StrokeCap.Round)
-    }
-}
-

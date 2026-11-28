@@ -152,7 +152,7 @@ private fun ExamBlock.style() = when (this) {
 }
 
 /** Sign art for rule sections that have one; others show the section number only. */
-private val SectionSigns = mapOf("12" to "3.29", "14" to "3.25", "15" to "3.34", "16" to "2.3", "18" to "1.22", "33" to "2.1", "8" to "4.1", "2" to "5.1")
+private val SectionSigns = mapOf("12" to "3.29", "14" to "3.25", "15" to "3.34", "16" to "2.3", "18" to "1.32", "33" to "2.1", "8" to "4.1", "2" to "5.1")
 
 @Composable
 private fun LearnHubScreen(state: LearnState?, onOpenSection: (HomeSection) -> Unit, onOpenTopic: (String) -> Unit) {
@@ -399,7 +399,7 @@ private fun TrainingScreen(state: TrainingState?, onOpenSection: (HomeSection) -
                 )
                 HorizontalDivider(Modifier.padding(start = 64.dp), thickness = 1.dp, color = c.separator)
                 OwnRow(
-                    Icons.Rounded.Bookmark, c.accentTint, c.accent, "Закладки", "збережені, щоб повернутись",
+                    Icons.Rounded.Bookmark, c.accentTint, c.accent, "Збережене", "питання, до яких хочеш повернутись",
                     s.bookmarks.takeIf { it > 0 }?.let { Triple(it, c.accentTint, c.onAccentTint) }, { onOpenSection(HomeSection.BOOKMARKS) },
                 )
             }
