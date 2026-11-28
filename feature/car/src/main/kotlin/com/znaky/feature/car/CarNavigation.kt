@@ -17,6 +17,10 @@ import kotlinx.serialization.Serializable
 @Serializable data class CourseRoute(val id: String)
 @Serializable data class CourseLessonRoute(val courseId: String, val chapterId: String)
 
+/** «Огляд ТЗ»: [vehicle] is car, ev, moto or boat. */
+@Serializable data class OverviewRoute(val vehicle: String = "car")
+@Serializable data class OverviewSystemRoute(val id: String)
+
 fun NavGraphBuilder.carScreens(
     navController: NavController,
     onTrainTopic: (topicId: String) -> Unit,
@@ -36,6 +40,12 @@ fun NavGraphBuilder.carScreens(
         CarTopicScreen(route.id, route.step, onBack = back, onTrain = onTrainTopic)
     }
     composable<GlossaryRoute> { GlossaryScreen(onBack = back) }
+    composable<OverviewRoute> { entry ->
+        OverviewScreen(entry.toRoute<OverviewRoute>().vehicle, onBack = back, onOpenSystem = { navController.navigate(OverviewSystemRoute(it)) })
+    }
+    composable<OverviewSystemRoute> { entry ->
+        OverviewLessonScreen(entry.toRoute<OverviewSystemRoute>().id, onBack = back, onOpenAnatomy = { navController.navigate(AnatomyRoute(it)) })
+    }
     composable<CourseRoute> { entry ->
         val id = entry.toRoute<CourseRoute>().id
         CourseScreen(

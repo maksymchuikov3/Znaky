@@ -1,0 +1,180 @@
+package com.znaky.feature.car
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.znaky.core.designsystem.R as DsR
+import com.znaky.core.designsystem.component.TopBar
+import com.znaky.core.designsystem.theme.ZnakyTheme
+import com.znaky.core.designsystem.theme.ZnakyType
+
+/** «Огляд ТЗ» catalogue: vehicle tabs, progress, «Продовжити», systems by group as pastel tiles. */
+@Composable
+internal fun OverviewScreen(
+    initialVehicle: String,
+    onBack: () -> Unit,
+    onOpenSystem: (String) -> Unit,
+    viewModel: OverviewViewModel = hiltViewModel(),
+) {
+    val c = ZnakyTheme.colors
+    val done by viewModel.done.collectAsStateWithLifecycle()
+    val last by viewModel.last.collectAsStateWithLifecycle()
+    var vehicleId by rememberSaveable { mutableStateOf(initialVehicle) }
+    val vehicle = viewModel.book.vehicles.firstOrNull { it.id == vehicleId } ?: viewModel.book.vehicles.first()
+    val systems = vehicle.groups.flatMap { it.systems }
+    val learned = systems.count { it.id in done }
+    val animations = systems.count { it.lesson != null }
+    val next = last?.let { id -> systems.firstOrNull { it.id == id && id !in done } } ?: systems.firstOrNull { it.id !in done }
+    LazyColumn(
+        Modifier.fillMaxSize().background(c.background).statusBarsPadding(),
+        contentPadding = PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(key = "top") { TopBar(onBack = onBack) }
+        item(key = "title") {
+            Column(Modifier.padding(horizontal = 20.dp)) {
+                Text("Будова, робота й догляд", style = ZnakyType.footnote, color = c.textTertiary)
+                Text("Огляд ТЗ", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.semantics { heading() })
+            }
+        }
+        item(key = "tabs") {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(18.dp)).background(c.surface).padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                viewModel.book.vehicles.forEach { v ->
+                    val on = v.id == vehicle.id
+                    val bg by animateColorAsState(if (on) c.slate else Color.Transparent, label = "tab")
+                    Row(
+                        Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(14.dp)).background(bg)
+                            .selectable(on, role = Role.Tab) { vehicleId = v.id },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        val fg = if (on) c.surface else c.textSecondary
+                        Icon(painterResource(vehicleIcon(v.id)), contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
+                        Text(" ${v.name}", style = ZnakyType.footnote, color = fg, maxLines = 1)
+                    }
+                }
+            }
+        }
+        item(key = "progress:${vehicle.id}") {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(22.dp))
+                    .background(Brush.linearGradient(listOf(c.purpleTint, c.primaryTint))).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Вивчено", style = ZnakyType.footnote, color = c.textSecondary)
+                    Text("$learned з ${systems.size} систем", style = ZnakyType.title2, color = c.textPrimary)
+                    Box(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(c.surface)) {
+                        Box(Modifier.fillMaxWidth(if (systems.isEmpty()) 0f else learned / systems.size.toFloat()).height(7.dp).clip(CircleShape).background(c.success))
+                    }
+                }
+                Column(
+                    Modifier.padding(start = 14.dp).clip(RoundedCornerShape(16.dp)).background(c.surface).padding(horizontal = 14.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(painterResource(DsR.drawable.ph_play), contentDescription = null, tint = c.success, modifier = Modifier.size(18.dp))
+                    Text("$animations", style = ZnakyType.title2, color = c.textPrimary)
+                    Text("анімацій", style = ZnakyType.caption, color = c.textTertiary)
+                }
+            }
+        }
+        if (next != null) item(key = "next:${vehicle.id}") {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.surface)
+                    .clickable(role = Role.Button) { onOpenSystem(next.id) }.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(c.success), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(DsR.drawable.ph_play), contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(if (learned == 0 && last == null) "Почати" else "Продовжити", style = ZnakyType.footnote, color = c.textTertiary)
+                    Text(next.title, style = ZnakyType.bodyStrong, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Icon(painterResource(DsR.drawable.ph_caret_right), contentDescription = null, tint = c.textTertiary, modifier = Modifier.size(18.dp))
+            }
+        }
+        vehicle.groups.forEachIndexed { gi, g ->
+            val (tint, ink) = hueColors(g.hue, c.isDark)
+            item(key = "g:${vehicle.id}:$gi") {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 20.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(tint), contentAlignment = Alignment.Center) {
+                        Icon(painterResource(groupIcon(g.icon)), contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
+                    }
+                    Text("  ${g.name}", style = ZnakyType.headline, color = c.textPrimary, modifier = Modifier.weight(1f).semantics { heading() })
+                    Text("${g.systems.size}", style = ZnakyType.footnote, color = c.textTertiary)
+                }
+            }
+            g.systems.chunked(2).forEachIndexed { ri, row ->
+                item(key = "r:${vehicle.id}:$gi:$ri") {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { s -> SystemTile(s, s.id in done, tint, Modifier.weight(1f)) { onOpenSystem(s.id) } }
+                        if (row.size == 1) Box(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SystemTile(s: OverviewSystem, done: Boolean, tint: Color, modifier: Modifier, onClick: () -> Unit) {
+    val c = ZnakyTheme.colors
+    Column(
+        modifier.heightIn(min = 78.dp).clip(RoundedCornerShape(18.dp)).background(tint).clickable(role = Role.Button, onClick = onClick).padding(12.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(s.title, style = ZnakyType.footnote.copy(fontSize = 14.sp), color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            val (icon, label, color) = when {
+                done -> Triple(DsR.drawable.ph_check_circle, "вивчено", c.success)
+                s.lesson != null -> Triple(DsR.drawable.ph_play, "анімація + тест", c.success)
+                else -> Triple(DsR.drawable.ph_book_open_text, "картка + тест", c.success)
+            }
+            Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(13.dp))
+            Text(" $label", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = c.textSecondary)
+        }
+    }
+}

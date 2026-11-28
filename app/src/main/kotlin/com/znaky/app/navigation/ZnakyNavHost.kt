@@ -49,10 +49,10 @@ import com.znaky.core.designsystem.R
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.feature.car.AnatomyRoute
-import com.znaky.feature.car.CarHubRoute
 import com.znaky.feature.car.CourseLessonRoute
 import com.znaky.feature.car.CourseRoute
 import com.znaky.feature.car.GlossaryRoute
+import com.znaky.feature.car.OverviewRoute
 import com.znaky.feature.car.carScreens
 import com.znaky.feature.exam.ExamIntroRoute
 import com.znaky.feature.exam.ExamRoute
@@ -134,7 +134,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                     HomeSection.RULES -> navController.navigate(RulesRoute())
                     HomeSection.MARKINGS -> navController.navigate(MarkingsRoute)
                     HomeSection.EXPLAIN -> navController.navigate(ExplainRoute)
-                    HomeSection.CAR -> navController.navigate(CarHubRoute)
+                    HomeSection.CAR -> navController.navigate(OverviewRoute("car"))
                     HomeSection.SIGN_GAME -> navController.navigate(SignSprintRoute)
                     HomeSection.REPETITION -> navController.navigate(RepetitionRoute) { launchSingleTop = true }
                     HomeSection.MISTAKES -> navController.navigateToPractice(PracticeMode.MISTAKES)
@@ -145,8 +145,8 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                     HomeSection.OFFICER -> navController.navigate(OfficerRoute)
                     HomeSection.MOTO_COURSE -> navController.navigate(CourseRoute("moto"))
                     HomeSection.BOAT_COURSE -> navController.navigate(CourseRoute("boat"))
-                    HomeSection.ANATOMY_MOTO -> navController.navigate(AnatomyRoute("moto"))
-                    HomeSection.ANATOMY_BOAT -> navController.navigate(AnatomyRoute("boat"))
+                    HomeSection.ANATOMY_MOTO -> navController.navigate(OverviewRoute("moto"))
+                    HomeSection.ANATOMY_BOAT -> navController.navigate(OverviewRoute("boat"))
                 }
             }
             val openTopic: (String) -> Unit = { id ->
