@@ -80,6 +80,7 @@ import com.znaky.feature.practice.navigateToReview
 import com.znaky.feature.practice.navigateToTopic
 import com.znaky.feature.practice.practiceScreens
 import com.znaky.feature.stats.StatsRoute
+import com.znaky.feature.stats.PlanSettingsRoute
 import com.znaky.feature.stats.statsScreen
 import com.znaky.feature.visual.ExplainRoute
 import com.znaky.feature.visual.OfficerRoute
@@ -177,7 +178,13 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 // Replace the finished exam with a fresh one instead of stacking attempts.
                 onRetry = { navController.navigateToExam(navOptions { popUpTo(ExamRoute) { inclusive = true } }) },
             )
-            statsScreen(onTrainTopic = { navController.navigateToTopic(it) })
+            statsScreen(
+                onTrainTopic = { navController.navigateToTopic(it) },
+                onOpenPlan = { navController.navigate(PlanSettingsRoute) },
+                onBack = { navController.popBackStack() },
+                onOpenSaved = { navController.navigate(BookmarksRoute) { launchSingleTop = true } },
+                onOpenRepetition = { navController.navigate(RepetitionRoute) { launchSingleTop = true } },
+            )
             learnScreens(navController, onTrainTopic = { navController.navigateToTopic(it) }, onOpenOfficer = { navController.navigate(OfficerRoute) })
             visualScreens(navController)
             carScreens(

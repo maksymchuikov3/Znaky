@@ -3,7 +3,11 @@ package com.znaky.feature.stats
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.znaky.core.domain.plan.ExamPlanner
+import com.znaky.core.domain.plan.PlanDayKind
 import com.znaky.core.domain.progress.streakLength
+import com.znaky.core.domain.repository.StudyPlan
+import com.znaky.core.model.ExamBlock
 import com.znaky.core.domain.readiness.ReadinessCalculator
 import com.znaky.core.domain.repository.ProgressRepository
 import com.znaky.core.domain.repository.QuestionRepository
@@ -45,7 +49,39 @@ data class StatsUiState(
     val passedInARow: Int = 0,
 )
 
+/** One day of the plan calendar. */
+@Immutable
+data class PlanDay(val epochDay: Long, val dayOfMonth: Int, val kind: PlanDayKind, val isToday: Boolean)
+
+@Immutable
+data class ProfileState(
+    val examDate: LocalDate?,
+    val daysLeft: Int?,
+    val plan: StudyPlan,
+    /** Monday-first weeks from this week to the exam week (at most 6). */
+    val weeks: List<List<PlanDay>>,
+    val todayKind: PlanDayKind,
+    val newToday: Int,
+    val newTarget: Int,
+    val dueToday: Int,
+    val accuracy: Int,
+    val answered: Int,
+    val correct: Int,
+    val totalQuestions: Int,
+    val streak: Int,
+    val examsPassed: Int,
+    val examsTaken: Int,
+    val strong: List<TopicRow>,
+    val learning: List<TopicRow>,
+    val weak: List<TopicRow>,
+    val notStarted: List<TopicRow>,
+    val bookmarks: Int,
+    val mistakes: Int,
+)
+
 private val dayLabels = listOf("П", "В", "С", "Ч", "П", "С", "Н")
+
+private data class PlanInputs(val examDate: Long?, val plan: StudyPlan, val answeredToday: Int, val due: Int)
 
 @HiltViewModel
 class StatsViewModel @Inject constructor(
@@ -63,6 +99,66 @@ class StatsViewModel @Inject constructor(
 
     private val today = LocalDate.now()
     private val monday = today.with(DayOfWeek.MONDAY)
+
+    fun saveExamDate(epochDay: Long?) {
+        viewModelScope.launch { settings.setExamDate(epochDay) }
+    }
+
+    fun savePlan(plan: StudyPlan) {
+        viewModelScope.launch { settings.setStudyPlan(plan) }
+    }
+
+    private val planInputs = combine(settings.examDate, settings.studyPlan, progress.observeAnswerCountSince(today.toEpochDay()), progress.observeDueForReview()) { exam, plan, todayCount, due ->
+        PlanInputs(exam, plan, todayCount, due.size)
+    }
+
+    private val saved = combine(progress.observeBookmarks(), progress.observeMistakes()) { b, m -> b.size to m.size }
+
+    val profile: StateFlow<ProfileState?> = combine(
+        planInputs,
+        saved,
+        progress.observeTopicProgress(),
+        questions.observeTopics(),
+        combine(progress.observeActiveDays(today.minusDays(60).toEpochDay()), progress.observeExamResults()) { a, e -> a to e },
+    ) { inputs, (bookmarks, mistakes), topicProgress, topics, (activeDays, exams) ->
+        val todayDay = today.toEpochDay()
+        val exam = inputs.examDate?.takeIf { it >= todayDay }
+        val firstMonday = ExamPlanner.weekStart(todayDay)
+        val lastDay = exam?.let { ExamPlanner.weekStart(it) + 6 } ?: (firstMonday + 27)
+        val weeks = (firstMonday..lastDay).chunked(7).take(6).map { week ->
+            week.map { d -> PlanDay(d, LocalDate.ofEpochDay(d).dayOfMonth, ExamPlanner.kind(d, todayDay, exam, inputs.plan, activeDays), d == todayDay) }
+        }
+        val byId = topicProgress.associateBy { it.topicId }
+        val rows = topics.filter { it.block == ExamBlock.TRAFFIC_RULES && it.number.toIntOrNull() != null }
+            .map { t -> TopicRow(t.id, t.number, t.title, byId[t.id]?.completion ?: 0f) to (byId[t.id]?.answeredQuestions ?: 0) }
+        val total = topics.sumOf { it.questionCount }
+        val answered = topicProgress.sumOf { it.answeredQuestions }
+        val correct = topicProgress.sumOf { it.correctlyAnsweredQuestions }
+        val remaining = (total - answered).coerceAtLeast(0)
+        ProfileState(
+            examDate = exam?.let(LocalDate::ofEpochDay),
+            daysLeft = exam?.let { ExamPlanner.daysLeft(todayDay, it) },
+            plan = inputs.plan,
+            weeks = weeks,
+            todayKind = ExamPlanner.kind(todayDay, todayDay, exam, inputs.plan, activeDays),
+            newToday = inputs.answeredToday,
+            newTarget = ExamPlanner.newPerDay(remaining + inputs.answeredToday, todayDay, exam, inputs.plan).coerceAtLeast(1),
+            dueToday = inputs.due,
+            accuracy = if (answered == 0) 0 else correct * 100 / answered,
+            answered = answered,
+            correct = correct,
+            totalQuestions = total,
+            streak = streakLength(activeDays, todayDay),
+            examsPassed = exams.count { it.passed },
+            examsTaken = exams.size,
+            strong = rows.filter { it.first.completion >= 0.85f }.map { it.first },
+            learning = rows.filter { it.first.completion >= 0.7f && it.first.completion < 0.85f }.map { it.first },
+            weak = rows.filter { it.first.completion < 0.7f && it.second > 0 }.map { it.first },
+            notStarted = rows.filter { it.second == 0 }.map { it.first },
+            bookmarks = bookmarks,
+            mistakes = mistakes,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val state: StateFlow<StatsUiState?> = combine(
         progress.observeExamResults(),

@@ -67,8 +67,19 @@ data object StatsRoute
 
 fun NavController.navigateToStats(navOptions: NavOptions? = null) = navigate(StatsRoute, navOptions)
 
-fun NavGraphBuilder.statsScreen(onTrainTopic: (String) -> Unit) {
-    composable<StatsRoute> { StatsScreen(onTrainTopic) }
+/** «Мій план»: exam date and study plan settings. */
+@Serializable
+data object PlanSettingsRoute
+
+fun NavGraphBuilder.statsScreen(
+    onTrainTopic: (String) -> Unit,
+    onOpenPlan: () -> Unit = {},
+    onBack: () -> Unit = {},
+    onOpenSaved: () -> Unit = {},
+    onOpenRepetition: () -> Unit = {},
+) {
+    composable<StatsRoute> { ProfileScreen(onTrainTopic, onOpenPlan, onOpenSaved, onOpenRepetition) }
+    composable<PlanSettingsRoute> { PlanSettingsScreen(onBack) }
 }
 
 @Composable
@@ -127,7 +138,7 @@ internal fun StatsScreen(onTrainTopic: (String) -> Unit, viewModel: StatsViewMod
 
 /** Three equal pills: light, dark, or as the phone. */
 @Composable
-private fun ThemePicker(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
+internal fun ThemePicker(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
     val c = ZnakyTheme.colors
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(16.dp)).background(c.surfaceMuted).padding(4.dp),
@@ -162,7 +173,7 @@ private fun levelOf(completion: Float): Pair<String, Color> {
 }
 
 @Composable
-private fun TopicLevelRow(t: TopicRow, onClick: () -> Unit) {
+internal fun TopicLevelRow(t: TopicRow, onClick: () -> Unit) {
     val c = ZnakyTheme.colors
     val (label, color) = levelOf(t.completion)
     val bar = when (label) {
