@@ -132,6 +132,21 @@ class HomeViewModel @Inject constructor(
         flags.value = true to flags.value.second
     }
 
+    private val _tileOrder = MutableStateFlow(prefs.getString(KEY_TILE_ORDER, null)?.split(',')?.filter { it.isNotBlank() }.orEmpty())
+
+    /** Tile ids in the order the user arranged them; empty means the default order. */
+    val tileOrder: StateFlow<List<String>> = _tileOrder
+
+    fun setTileOrder(order: List<String>) {
+        prefs.edit().putString(KEY_TILE_ORDER, order.joinToString(",")).apply()
+        _tileOrder.value = order
+    }
+
+    fun resetTileOrder() {
+        prefs.edit().remove(KEY_TILE_ORDER).apply()
+        _tileOrder.value = emptyList()
+    }
+
     fun closeBanner() {
         prefs.edit().putBoolean(KEY_BANNER_CLOSED, true).apply()
         flags.value = flags.value.first to true
@@ -208,3 +223,4 @@ class HomeViewModel @Inject constructor(
 
 private const val KEY_STARTED = "started"
 private const val KEY_BANNER_CLOSED = "plan_banner_closed"
+private const val KEY_TILE_ORDER = "tile_order"
