@@ -17,6 +17,7 @@ import kotlinx.serialization.Serializable
 fun NavGraphBuilder.learnScreens(
     navController: NavController,
     onTrainTopic: (topicId: String) -> Unit,
+    onOpenOfficer: () -> Unit = {},
 ) {
     val back: () -> Unit = { navController.popBackStack() }
     composable<SignsRoute> {
@@ -33,7 +34,15 @@ fun NavGraphBuilder.learnScreens(
     composable<SignSprintRoute> { SignSprintScreen(onBack = back) }
     composable<RulesRoute> { entry ->
         val r = entry.toRoute<RulesRoute>()
-        RulesScreen(r.book, r.moto, onBack = back, onOpen = { navController.navigate(RuleSectionRoute(it, r.book, r.moto)) })
+        RulesScreen(
+            r.book,
+            r.moto,
+            onBack = back,
+            onOpen = { navController.navigate(RuleSectionRoute(it, r.book, r.moto)) },
+            onOpenSigns = { navController.navigate(SignsRoute) },
+            onOpenMarkings = { navController.navigate(MarkingsRoute) },
+            onOpenOfficer = onOpenOfficer,
+        )
     }
     composable<RuleSectionRoute> { entry ->
         val r = entry.toRoute<RuleSectionRoute>()

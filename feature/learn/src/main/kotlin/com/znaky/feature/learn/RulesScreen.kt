@@ -25,7 +25,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +56,7 @@ import com.znaky.core.domain.repository.QuestionRepository
 import com.znaky.core.model.ExamBlock
 import com.znaky.core.model.Topic
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -65,6 +70,17 @@ internal class RulesViewModel @Inject constructor(
 ) : ViewModel() {
     private val appContext = context
     private val books = mutableMapOf<String, StateFlow<PdrBook?>>()
+    private val prefs = context.getSharedPreferences("theory_read", Context.MODE_PRIVATE)
+
+    /** ПДР sections already read, as «pdr-12» (the home book reads the same set). */
+    val read = MutableStateFlow(prefs.getStringSet("read", emptySet()).orEmpty().toSet())
+
+    fun markRead(bookKey: String, section: Int) {
+        val id = "$bookKey-$section"
+        if (id in read.value) return
+        read.value = read.value + id
+        prefs.edit().putStringSet("read", read.value).apply()
+    }
 
     fun book(key: String): StateFlow<PdrBook?> = books.getOrPut(key) {
         flow { emit(PdrText.load(appContext, key)) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -82,10 +98,17 @@ internal fun RulesScreen(
     moto: Boolean,
     onBack: () -> Unit,
     onOpen: (Int) -> Unit,
+    onOpenSigns: () -> Unit = {},
+    onOpenMarkings: () -> Unit = {},
+    onOpenOfficer: () -> Unit = {},
     viewModel: RulesViewModel = hiltViewModel(),
 ) {
     val book by viewModel.book(bookKey).collectAsStateWithLifecycle()
     val pdr = book ?: return LoadingBox()
+    if (bookKey == PdrText.PDR && !moto) {
+        val read by viewModel.read.collectAsStateWithLifecycle()
+        return TheoryScreen(pdr, read, onBack, onOpen, onOpenSigns, onOpenMarkings, onOpenOfficer)
+    }
     val motoPoints = if (moto) pdr.sections.flatMap { s -> s.points.filter { it.moto }.map { s to it } } else emptyList()
     val c = ZnakyTheme.colors
     LazyColumn(
@@ -158,8 +181,12 @@ internal fun RuleSectionScreen(
     // ПДР sections map to question topics by number; other books have no question bank of their own here.
     val topic = if (bookKey == PdrText.PDR) topics[s.n.toString()] else null
     val c = ZnakyTheme.colors
+    val listState = rememberLazyListState()
+    val atEnd by remember { derivedStateOf { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index == listState.layoutInfo.totalItemsCount - 1 } }
+    LaunchedEffect(atEnd) { if (atEnd) viewModel.markRead(bookKey, s.n) }
     LazyColumn(
         Modifier.fillMaxSize().background(c.background).statusBarsPadding(),
+        state = listState,
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {

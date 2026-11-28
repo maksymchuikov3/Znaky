@@ -186,7 +186,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 onRetry = { navController.navigateToExam(navOptions { popUpTo(ExamRoute) { inclusive = true } }) },
             )
             statsScreen(onTrainTopic = { navController.navigateToTopic(it) })
-            learnScreens(navController, onTrainTopic = { navController.navigateToTopic(it) })
+            learnScreens(navController, onTrainTopic = { navController.navigateToTopic(it) }, onOpenOfficer = { navController.navigate(OfficerRoute) })
             visualScreens(navController)
             carScreens(
                 navController,
