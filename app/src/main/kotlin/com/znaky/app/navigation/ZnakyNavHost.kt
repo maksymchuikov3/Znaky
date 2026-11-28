@@ -54,6 +54,7 @@ import com.znaky.feature.car.CourseRoute
 import com.znaky.feature.car.GlossaryRoute
 import com.znaky.feature.car.OverviewRoute
 import com.znaky.feature.car.carScreens
+import com.znaky.feature.home.HomeBackdrop
 import com.znaky.feature.exam.ExamIntroRoute
 import com.znaky.feature.exam.ExamRoute
 import com.znaky.feature.exam.examScreens
@@ -208,7 +209,9 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
 @Composable
 private fun TabBar(current: Tab?, onSelect: (Tab) -> Unit) {
     val c = ZnakyTheme.colors
-    Box(Modifier.fillMaxWidth().background(c.background).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 8.dp, top = 4.dp)) {
+    // On home the bar sits on the soft background, so its container takes that background's bottom colour.
+    val container = if (current == Tab.HOME) HomeBackdrop.bottom(c.isDark) else c.background
+    Box(Modifier.fillMaxWidth().background(container).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 8.dp, top = 4.dp)) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -221,8 +224,9 @@ private fun TabBar(current: Tab?, onSelect: (Tab) -> Unit) {
         ) {
             Tab.entries.forEach { tab ->
                 val selected = tab == current
-                val color = if (selected) c.link else c.textTertiary
-                val bg by animateColorAsState(if (selected) c.primaryTint else Color.Transparent, label = "tab")
+                // The selected chip keeps its light colours in both themes.
+                val color = if (selected) Color(0xFF3A68C6) else c.textTertiary
+                val bg by animateColorAsState(if (selected) Color(0xFFE8EFFC) else Color.Transparent, label = "tab")
                 Column(
                     Modifier
                         .weight(1f)

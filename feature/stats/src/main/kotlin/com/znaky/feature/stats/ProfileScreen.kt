@@ -324,7 +324,7 @@ private class StatCard(val value: String, val label: String, val note: String, v
     fun Draw() {
         val c = ZnakyTheme.colors
         Row(
-            Modifier.width(260.dp).clip(RoundedCornerShape(22.dp)).background(bg).padding(14.dp),
+            Modifier.width(260.dp).height(104.dp).clip(RoundedCornerShape(22.dp)).background(bg).padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -335,9 +335,9 @@ private class StatCard(val value: String, val label: String, val note: String, v
                 drawArc(fg.copy(alpha = 0.18f), 0f, 360f, false, topLeft = tl, size = sz, style = Stroke(stroke))
                 drawArc(fg, -90f, 360f * fraction.coerceIn(0f, 1f), false, topLeft = tl, size = sz, style = Stroke(stroke, cap = StrokeCap.Round))
             }
-            Column {
-                Text(value, fontSize = 28.sp, fontWeight = FontWeight.Black, color = fg)
-                Text(label, style = ZnakyType.bodyStrong, color = c.textPrimary)
+            Column(Modifier.weight(1f)) {
+                Text(value, fontSize = 28.sp, fontWeight = FontWeight.Black, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(label, style = ZnakyType.bodyStrong, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(note, style = ZnakyType.caption.copy(fontWeight = FontWeight.SemiBold), color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -406,14 +406,14 @@ private fun SectionsCard(p: ProfileState, onTrainTopic: (String) -> Unit) {
 @Composable
 private fun SavedTile(count: Int, label: String, icon: Int, fg: Color, bg: Color, modifier: Modifier, onClick: () -> Unit) {
     Row(
-        modifier.clip(RoundedCornerShape(20.dp)).background(bg).clickable(role = Role.Button, onClick = onClick).padding(14.dp),
+        modifier.height(76.dp).clip(RoundedCornerShape(20.dp)).background(bg).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = fg, modifier = Modifier.size(28.dp))
-        Column {
-            Text("$count", fontSize = 24.sp, fontWeight = FontWeight.Black, color = fg)
-            Text(label, style = ZnakyType.footnote, color = ZnakyTheme.colors.textSecondary)
+        Column(Modifier.weight(1f)) {
+            Text("$count", fontSize = 24.sp, fontWeight = FontWeight.Black, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, style = ZnakyType.footnote, color = ZnakyTheme.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
