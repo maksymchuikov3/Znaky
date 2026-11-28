@@ -1,0 +1,238 @@
+package com.znaky.feature.home
+
+import android.provider.Settings
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.znaky.core.designsystem.R
+import com.znaky.core.model.LicenseCategory
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.sin
+
+/*
+ * The home hero picture in layers, so it can move gently: the far landscape sways a little
+ * (parallax), clouds drift, the road's posts and dashes run past, the wheels turn and the body rocks;
+ * on water the waves roll and the boat bobs.
+ *
+ * All coordinates are in the 1200×520 pixel space of the original scene (the SVG at 2×). The
+ * background images are the original scenes with the vehicle, clouds and moving road marks taken out
+ * (see tools/hero/), so with everything at rest the picture is the same as before.
+ */
+
+private const val SCENE_W = 1200f
+private const val SCENE_H = 520f
+
+/** One loop of the animation. Every motion repeats a whole number of times in it. */
+private const val LOOP_MS = 16_000
+
+private enum class HeroKind { CAR, MOTO, BOAT }
+
+private class HeroSpec(
+    val kind: HeroKind,
+    @DrawableRes val day: Int,
+    @DrawableRes val night: Int,
+    @DrawableRes val vehicle: Int,
+    /** Where the cropped vehicle picture sits in the scene. */
+    val vehicleAt: Offset,
+    /** First row of the near layer: everything above it is the far landscape. */
+    val horizon: Float,
+)
+
+private val CarSpec = HeroSpec(HeroKind.CAR, R.drawable.hero_bg_car_day, R.drawable.hero_bg_car_night, R.drawable.hero_veh_car, Offset(438f, 270f), 348f)
+private val MotoSpec = HeroSpec(HeroKind.MOTO, R.drawable.hero_bg_moto_day, R.drawable.hero_bg_moto_night, R.drawable.hero_veh_moto, Offset(446f, 252f), 348f)
+private val BoatSpec = HeroSpec(HeroKind.BOAT, R.drawable.hero_bg_boat_day, R.drawable.hero_bg_boat_night, R.drawable.hero_veh_boat, Offset(293f, 219f), 352f)
+
+private fun heroSpec(category: LicenseCategory) = when {
+    category.isWater -> BoatSpec
+    category.isMoto -> MotoSpec
+    else -> CarSpec
+}
+
+/** Colours of the parts drawn in code; the night ones are the SVG's, the day ones match the sunny repaint. */
+private class HeroInk(dark: Boolean) {
+    val cloud = if (dark) Color(0xFFFFE6D8).copy(alpha = 0.55f) else Color(0xFFA3D4F6)
+    val post = if (dark) Color(0xFFE9C9C0) else Color(0xFF99A0AC)
+    val dash = if (dark) Color(0xFFF6D7C4) else Color(0xFF9DA4AF)
+    val wave = if (dark) Color(0xFFFFE7D6).copy(alpha = 0.55f) else Color(0xFF80CDE8)
+}
+
+private val Tyre = Color(0xFF2B2F3A)
+private val CarRim = Color(0xFFD8DCE3)
+private val MotoRim = Color(0xFFC9CED6)
+
+/** Wave crests of the original boat scene, in SVG units (half the scene pixels). */
+private val Waves = listOf(
+    0 to 186, 97 to 209, 194 to 232, 291 to 255, 388 to 208, 485 to 231, 582 to 254,
+    79 to 207, 176 to 230, 273 to 253, 370 to 206, 467 to 229, 564 to 252, 61 to 205,
+)
+
+/**
+ * The animated vehicle scene of the home hero. Fills [modifier] like ContentScale.Crop would.
+ * With animations turned off in the phone's settings it stays still.
+ */
+@Composable
+internal fun HeroScene(category: LicenseCategory, dark: Boolean, description: String, modifier: Modifier = Modifier) {
+    val spec = heroSpec(category)
+    val background = ImageBitmap.imageResource(if (dark) spec.night else spec.day)
+    val vehicle = ImageBitmap.imageResource(spec.vehicle)
+    val ink = remember(dark) { HeroInk(dark) }
+    val context = LocalContext.current
+    val still = remember {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
+    val clock: State<Float> = if (still) {
+        remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    } else {
+        rememberInfiniteTransition(label = "hero").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(LOOP_MS, easing = LinearEasing)),
+            label = "heroClock",
+        )
+    }
+    Canvas(modifier.semantics { contentDescription = description }) {
+        // Read in the draw phase only: the scene moves without recomposing the home screen.
+        val t = clock.value
+        val s = max(size.width / SCENE_W, size.height / SCENE_H)
+        withTransform({
+            translate((size.width - SCENE_W * s) / 2f, (size.height - SCENE_H * s) / 2f)
+            scale(s, s, pivot = Offset.Zero)
+        }) {
+            drawScene(spec, background, vehicle, ink, t)
+        }
+    }
+}
+
+private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle: ImageBitmap, ink: HeroInk, t: Float) {
+    val wave = 2f * PI.toFloat() * t
+    // Far landscape: a touch larger than the frame, swaying once per loop. Scaling around the
+    // horizon keeps its bottom row where the near layer starts, so the seam never shows.
+    clipRect(0f, 0f, SCENE_W, spec.horizon) {
+        withTransform({
+            translate(sin(wave) * 7f, 0f)
+            scale(1.025f, 1.025f, pivot = Offset(SCENE_W / 2f, spec.horizon))
+        }) {
+            drawImage(background)
+            drawClouds(ink.cloud, t)
+        }
+    }
+    clipRect(0f, spec.horizon, SCENE_W, SCENE_H) { drawImage(background) }
+
+    when (spec.kind) {
+        HeroKind.CAR, HeroKind.MOTO -> {
+            // The road runs past: 572 units = 13 dashes = 22 posts, so the loop is seamless.
+            val run = t * 572f
+            for (k in 0..24) {
+                val x = (k * 26f - run % 26f) * 2f
+                drawRect(ink.post, Offset(x, 354f), Size(6f, 18f))
+            }
+            for (k in 0..14) {
+                val x = (k * 44f + 10f - run % 44f) * 2f
+                drawRoundRect(ink.dash, Offset(x, 404f), Size(44f, 6f), CornerRadius(3f))
+            }
+            val bump = sin(wave * 16f) * 1.2f + sin(wave * 23f) * 0.5f
+            if (spec.kind == HeroKind.CAR) {
+                translate(0f, bump) { drawImage(vehicle, spec.vehicleAt) }
+                val turn = t * 360f * 6f
+                drawCarWheel(Offset(509.3f, 402.4f), turn)
+                drawCarWheel(Offset(690.7f, 402.4f), turn)
+            } else {
+                val turn = t * 360f * 4.6f
+                drawMotoWheel(Offset(496.2f, 383.9f), turn)
+                drawMotoWheel(Offset(708.6f, 383.9f), turn)
+                rotate(sin(wave * 8f) * 0.6f, pivot = Offset(600f, 384f)) {
+                    translate(0f, bump * 0.8f) { drawImage(vehicle, spec.vehicleAt) }
+                }
+            }
+        }
+        HeroKind.BOAT -> {
+            // Crests roll slowly to the left; one loop moves them a whole scene width.
+            val drift = t * 600f
+            Waves.forEachIndexed { i, (x0, y0) ->
+                val x = ((x0 - drift) % 620f + 620f) % 620f - 20f
+                val lift = sin(wave * 4f + i) * 1.2f
+                drawWave(ink.wave, Offset(x * 2f, y0 * 2f + lift))
+            }
+            val bob = sin(wave * 8f) * 3f
+            val tilt = sin(wave * 8f + 0.9f) * 1.3f
+            rotate(tilt, pivot = Offset(580f, 400f)) {
+                translate(0f, bob) { drawImage(vehicle, spec.vehicleAt) }
+            }
+        }
+    }
+}
+
+/** The two soft clouds of the scene, drifting right and coming back from the left edge. */
+private fun DrawScope.drawClouds(color: Color, t: Float) {
+    fun cloud(cx: Float, cy: Float, k: Float) {
+        drawOval(color, Offset((cx - 22f * k) * 2f, (cy - 9f * k) * 2f), Size(44f * k * 2f, 18f * k * 2f))
+        drawCircle(color, 9f * k * 2f, Offset((cx - 7f * k) * 2f, (cy - 6f * k) * 2f))
+        drawCircle(color, 11f * k * 2f, Offset((cx + 7f * k) * 2f, (cy - 9f * k) * 2f))
+    }
+    val span = 680f
+    fun wrap(x: Float) = ((x + 40f) % span + span) % span - 40f
+    cloud(wrap(130f + t * span), 60f, 1f)
+    cloud(wrap(480f + t * span), 45f, 0.8f)
+}
+
+/** Car wheel: tyre, light rim and five bolts, so the turning is visible. */
+private fun DrawScope.drawCarWheel(c: Offset, degrees: Float) {
+    drawCircle(Tyre, 30.2f, c)
+    drawCircle(CarRim, 14f, c)
+    rotate(degrees, pivot = c) {
+        for (i in 0 until 5) {
+            val a = i * 2f * PI.toFloat() / 5f
+            drawCircle(Tyre.copy(alpha = 0.55f), 2.2f, Offset(c.x + cos(a) * 9f, c.y + sin(a) * 9f))
+        }
+    }
+    drawCircle(Tyre, 5.4f, c)
+}
+
+/** Motorcycle wheel: tyre, rim ring and spokes. */
+private fun DrawScope.drawMotoWheel(c: Offset, degrees: Float) {
+    drawCircle(Tyre, 40.1f, c)
+    drawCircle(MotoRim, 24.8f, c, style = Stroke(5.9f))
+    rotate(degrees, pivot = c) {
+        for (i in 0 until 5) {
+            val a = i * 2f * PI.toFloat() / 5f
+            drawLine(MotoRim, Offset(c.x + cos(a) * 6f, c.y + sin(a) * 6f), Offset(c.x + cos(a) * 23f, c.y + sin(a) * 23f), 2.6f, StrokeCap.Round)
+        }
+    }
+    drawCircle(MotoRim, 8.3f, c)
+}
+
+private fun DrawScope.drawWave(color: Color, at: Offset) {
+    val p = Path().apply {
+        moveTo(at.x, at.y)
+        quadraticTo(at.x + 16f, at.y - 8f, at.x + 32f, at.y)
+    }
+    drawPath(p, color, style = Stroke(4f, cap = StrokeCap.Round))
+}

@@ -80,7 +80,7 @@ time.sleep(6)
 check("launch")
 DEFAULT_STEPS = [
     # First launch: onboarding (welcome, category, exam date, reminder).
-    "Почати", "Далі", "Далі", "Не зараз",
+    "Далі", "Далі", "Далі", "Не зараз",
     # Home: the vehicle card opens the theory; the button then says «Продовжити навчання».
     "Почати вчитись", "Дорожні знаки", "BACK", "BACK",
     "Продовжити навчання", "BACK",
@@ -92,8 +92,8 @@ DEFAULT_STEPS = [
     "Збережене", "BACK",
     "Повторення", "BACK",
     "20 випадкових", "BACK",
-    # «Словник водія» book: contents, then chapter 1; Back closes the chapter, then the book.
-    "Словник водія", "Терміни Правил", "BACK", "BACK",
+    # «Словник водія»: the «Вгадай термін» game and the flashcards, then back home.
+    "Словник водія", "Вгадай термін", "BACK", "Картки", "BACK", "BACK",
     "Огляд ТЗ", "Двигун", "BACK", "Акумулятор", "BACK", "BACK",
     "TAB:Мій профіль", "Налаштувати", "BACK",
     "TAB:Головна",
