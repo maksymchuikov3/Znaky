@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.znaky.core.domain.plan.ExamPlanner
 import com.znaky.core.domain.progress.streakLength
+import com.znaky.core.domain.readiness.ReadinessCalculator
 import com.znaky.core.domain.repository.ProgressRepository
 import com.znaky.core.domain.repository.QuestionRepository
 import com.znaky.core.domain.repository.SettingsRepository
@@ -68,6 +70,26 @@ internal fun blockCompletion(route: List<PlanTopic>): Map<ExamBlock, Float> =
         if (total == 0) 0f else topics.sumOf { (it.completion * it.questions).toDouble() }.toFloat() / total
     }
 
+/** The small exam-plan banner on home. */
+@Immutable
+data class HomePlan(
+    /** Exam day as a local epoch day, or null when not chosen. */
+    val examDate: Long? = null,
+    val daysLeft: Int? = null,
+    /** 0..100 */
+    val readiness: Int = 0,
+    val answeredToday: Int = 0,
+    val todayTarget: Int = 0,
+)
+
+/** Numbers shown on the home tiles. */
+@Immutable
+data class HomeCounts(
+    val questions: Int = 0,
+    val due: Int = 0,
+    val saved: Int = 0,
+)
+
 sealed interface HomeUiState {
     data object Loading : HomeUiState
     data object ContentError : HomeUiState
@@ -81,6 +103,12 @@ sealed interface HomeUiState {
         val saved: Int,
         val streak: Int,
         val category: LicenseCategory = LicenseCategory.B,
+        val plan: HomePlan = HomePlan(),
+        val counts: HomeCounts = HomeCounts(),
+        /** «Почати вчитись» was pressed before: the button now says «Продовжити навчання». */
+        val started: Boolean = false,
+        /** The plan banner was closed with ×; the full plan stays in the profile. */
+        val bannerClosed: Boolean = false,
     ) : HomeUiState {
         val doneCount: Int get() = chapters.count { it.done }
     }
@@ -93,7 +121,22 @@ class HomeViewModel @Inject constructor(
     questions: QuestionRepository,
     progress: ProgressRepository,
     private val settings: SettingsRepository,
+    calculator: ReadinessCalculator,
 ) : ViewModel() {
+    private val prefs = context.getSharedPreferences("home", Context.MODE_PRIVATE)
+    private val flags = MutableStateFlow(prefs.getBoolean(KEY_STARTED, false) to prefs.getBoolean(KEY_BANNER_CLOSED, false))
+
+    fun markStarted() {
+        if (flags.value.first) return
+        prefs.edit().putBoolean(KEY_STARTED, true).apply()
+        flags.value = true to flags.value.second
+    }
+
+    fun closeBanner() {
+        prefs.edit().putBoolean(KEY_BANNER_CLOSED, true).apply()
+        flags.value = flags.value.first to true
+    }
+
     private val contentState = MutableStateFlow<Boolean?>(null)
     private val readState = MutableStateFlow(readChapters(context))
     private val today = LocalDate.now().toEpochDay()
@@ -124,15 +167,44 @@ class HomeViewModel @Inject constructor(
     // 60 days back is enough to count a realistic streak.
     private val streak = combine(progress.observeActiveDays(today - 60), saved) { days, s -> streakLength(days, today) to s }
 
-    val uiState: StateFlow<HomeUiState> = combine(contentState, book, route, readState, streak) { loaded, b, r, read, st ->
+    private val plan = combine(
+        settings.examDate,
+        settings.studyPlan,
+        progress.observeExamResults(),
+        progress.observeTopicProgress(),
+        progress.observeAnswerCountSince(today),
+    ) { exam, study, exams, topicProgress, answered ->
+        val total = topicProgress.sumOf { it.totalQuestions }
+        val remaining = (total - topicProgress.sumOf { it.correctlyAnsweredQuestions }).coerceAtLeast(0)
+        HomePlan(
+            examDate = exam,
+            daysLeft = exam?.let { ExamPlanner.daysLeft(today, it) },
+            readiness = calculator.calculate(exams, topicProgress).score,
+            answeredToday = answered,
+            todayTarget = ExamPlanner.newPerDay(remaining, today, exam, study).coerceIn(if (remaining > 0) 10 else 0, 80),
+        )
+    }
+
+    private val counts = combine(progress.observeDueForReview(), progress.observeBookmarks(), progress.observeMistakes(), route) { due, b, m, r ->
+        HomeCounts(questions = r.sumOf { it.questions }, due = due.size, saved = (b.toSet() + m.keys).size)
+    }
+
+    private val extras = combine(plan, counts, flags) { p, c, f -> Triple(p, c, f) }
+
+    val uiState: StateFlow<HomeUiState> = combine(contentState, book, route, readState, combine(streak, extras) { a, b -> a to b }) { loaded, b, r, read, rest ->
         when (loaded) {
             null -> HomeUiState.Loading
             false -> HomeUiState.ContentError
             true -> {
                 val (category, specs) = b
+                val (st, ex) = rest
+                val (p, c, f) = ex
                 val chapters = buildBook(specs, r, read, category)
-                HomeUiState.Ready(chapters, chapters.indexOfFirst { !it.done }, st.second, st.first, category)
+                HomeUiState.Ready(chapters, chapters.indexOfFirst { !it.done }, st.second, st.first, category, p, c, f.first, f.second)
             }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState.Loading)
 }
+
+private const val KEY_STARTED = "started"
+private const val KEY_BANNER_CLOSED = "plan_banner_closed"

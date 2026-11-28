@@ -1,5 +1,10 @@
 package com.znaky.feature.home
 
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,38 +19,27 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.DirectionsBoat
-import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.ElectricMoped
-import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Quiz
-import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.rounded.TwoWheeler
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -54,19 +48,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
-import com.znaky.core.designsystem.component.LinearBar
+import com.znaky.core.designsystem.R
 import com.znaky.core.designsystem.component.LoadingBox
-import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.model.ExamBlock
 import com.znaky.core.model.LicenseCategory
 import kotlinx.serialization.Serializable
+import java.time.LocalDate
+import java.util.Locale
 
 @Serializable
 data object HomeRoute
@@ -109,7 +105,7 @@ fun NavGraphBuilder.homeScreen(
             viewModel.refresh()
             onPauseOrDispose { }
         }
-        HomeScreen(state, onOpenSection, onOpenTopic, viewModel::setCategory)
+        HomeScreen(state, onOpenSection, onOpenTopic, viewModel::setCategory, viewModel::markStarted, viewModel::closeBanner)
     }
 }
 
@@ -133,9 +129,49 @@ internal fun plural(n: Int, one: String, few: String, many: String): String {
 
 internal fun chaptersWord(n: Int): String = plural(n, "розділу", "розділів", "розділів")
 
+/** Tile and vehicle colours of the home mockup; the same hue is used in both themes. */
+private class Hue(val color: Color)
+
+@Composable
+private fun Hue.tileBg(): Color {
+    val c = ZnakyTheme.colors
+    return if (c.isDark) lerp(c.surface, color, 0.18f) else lerp(Color.White, color, 0.12f)
+}
+
+@Composable
+private fun Hue.ink(): Color = if (ZnakyTheme.colors.isDark) lerp(color, Color.White, 0.35f) else color
+
+/** What the learner is studying for. The moped is part of «Мото». */
+private class Vehicle(
+    val category: LicenseCategory,
+    val label: String,
+    @DrawableRes val icon: Int,
+    @DrawableRes val scene: Int,
+    val title: String,
+    val meta: String,
+    val hue: Hue,
+)
+
+private val Vehicles = listOf(
+    Vehicle(LicenseCategory.B, "Авто", R.drawable.ph_car_profile, R.drawable.scene_car, "Автомобіль", "Категорія B · 34 розділи ПДР", Hue(Color(0xFFEE6B5B))),
+    Vehicle(LicenseCategory.A, "Мото", R.drawable.ph_motorcycle, R.drawable.scene_moto, "Мотоцикл і мопед", "Категорії A і A1 · 34 розділи ПДР", Hue(Color(0xFF4F7FD6))),
+    Vehicle(LicenseCategory.BOAT, "Човен", R.drawable.ph_boat, R.drawable.scene_boat, "Маломірне судно", "Правила плавання для малих суден", Hue(Color(0xFFE5793D))),
+)
+
+private fun vehicleFor(category: LicenseCategory): Vehicle = when {
+    category.isWater -> Vehicles[2]
+    category.isMoto -> Vehicles[1]
+    else -> Vehicles[0]
+}
+
+/** Soft green of «Почати вчитись»: the colour of a start. */
+private val StartGreen = Color(0xFF4DB384)
+
+private val ExamDay = java.time.format.DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("uk"))
+
 /**
- * The home screen is the book: progress, the chapter to do now (read, then answer), a short
- * stretch of the contents around it, saved questions and the mock exam. Nothing else.
+ * Home: vehicle tabs, the chosen vehicle with «Почати вчитись», a small exam-plan banner
+ * that can be closed, and every section as a pastel tile.
  */
 @Composable
 internal fun HomeScreen(
@@ -143,6 +179,8 @@ internal fun HomeScreen(
     onOpenSection: (HomeSection) -> Unit,
     onOpenTopic: (String) -> Unit,
     onCategory: (LicenseCategory) -> Unit,
+    onStarted: () -> Unit,
+    onCloseBanner: () -> Unit,
 ) {
     val c = ZnakyTheme.colors
     when (state) {
@@ -151,286 +189,305 @@ internal fun HomeScreen(
             Text("Не вдалося завантажити питання. Перезапустіть застосунок.", style = ZnakyType.body, color = c.textSecondary, textAlign = TextAlign.Center)
         }
         is HomeUiState.Ready -> {
-            var showAll by rememberSaveable { mutableStateOf(false) }
+            val vehicle = vehicleFor(state.category)
             val current = state.chapters.getOrNull(state.current)
             LazyColumn(
                 Modifier.fillMaxSize().background(c.background).statusBarsPadding(),
-                contentPadding = PaddingValues(bottom = 24.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item(key = "header") { Header(state, onCategory) }
-                item(key = "current") {
-                    if (current != null) CurrentChapter(current, state.current + 1, state.chapters.size, onOpenTopic)
-                    else BookDone(onExam = { onOpenSection(HomeSection.EXAM_INTRO) })
-                }
-                item(key = "tocTitle") {
-                    Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 20.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "ЗМІСТ" + (current?.part?.let { " · ${it.uppercase()}" } ?: ""),
-                            style = ZnakyType.caption,
-                            color = c.textTertiary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f).semantics { heading() },
-                        )
-                        Text(
-                            if (showAll) "Згорнути" else "Увесь зміст ›",
-                            style = ZnakyType.footnote,
-                            color = c.link,
-                            modifier = Modifier.clickable(role = Role.Button) { showAll = !showAll }.padding(vertical = 6.dp),
-                        )
+                item(key = "header") { Header(onSettings = { onOpenSection(HomeSection.PROGRESS) }) }
+                item(key = "tabs") { VehicleTabs(vehicle, onCategory) }
+                item(key = "hero") {
+                    Hero(vehicle, state.started) {
+                        onStarted()
+                        onOpenSection(HomeSection.LEARN)
                     }
                 }
-                item(key = "toc") { Contents(state, showAll, onOpenTopic) }
-                item(key = "saved") {
-                    LinkRow(
-                        icon = Icons.Rounded.Bookmark,
-                        tint = c.red,
-                        tintBg = c.redTint,
-                        title = "Збережене",
-                        subtitle = if (state.saved > 0) "${state.saved} ${questionsWord(state.saved)}: ти їх зберіг або помилився"
-                        else "Тут будуть питання, які ти збережеш або в яких помилишся",
-                        onClick = { onOpenSection(HomeSection.REPETITION) },
+                if (!state.bannerClosed) item(key = "plan") {
+                    PlanBanner(state.plan, onOpen = { onOpenSection(HomeSection.PROGRESS) }, onClose = onCloseBanner)
+                }
+                item(key = "sectionsTitle") {
+                    Text(
+                        "РОЗДІЛИ",
+                        style = ZnakyType.caption,
+                        color = c.textTertiary,
+                        modifier = Modifier.padding(start = 6.dp, top = 4.dp).semantics { heading() },
                     )
                 }
-                item(key = "exam") {
-                    LinkRow(
-                        icon = Icons.Rounded.Timer,
-                        tint = c.onAccentTint,
-                        tintBg = c.accentTint,
-                        title = "Пробний іспит",
-                        subtitle = if (state.category.isWater) "20 питань для судноводія" else "20 питань · 20 хв, як у ТСЦ",
-                        onClick = { onOpenSection(HomeSection.EXAM_INTRO) },
-                    )
+                val tiles = homeTiles(state, current)
+                tiles.forEach { row ->
+                    item(key = "tiles:" + row.first().title) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            row.forEach { t ->
+                                Tile(t, Modifier.weight(1f)) {
+                                    when {
+                                        t.topic != null -> onOpenTopic(t.topic)
+                                        t.section != null -> onOpenSection(t.section)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 }
 
-@Composable
-private fun Header(state: HomeUiState.Ready, onCategory: (LicenseCategory) -> Unit) {
-    val c = ZnakyTheme.colors
-    val total = state.chapters.size
-    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        // Streak, readiness and exam results live on «Прогрес»; home only says where you are in the book.
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Мій підручник", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.weight(1f).semantics { heading() })
-            VehicleSwitch(state.category, onCategory)
-        }
-        Text("Пройдено ${state.doneCount} з $total ${chaptersWord(total)}", style = ZnakyType.callout, color = c.textSecondary)
-        LinearBar(if (total == 0) 0f else state.doneCount / total.toFloat(), Modifier.padding(end = 4.dp, top = 2.dp), color = c.success)
-    }
-}
-
-/** What the learner is studying for; switching rebuilds the book for that vehicle. */
-private class Vehicle(val category: LicenseCategory, val label: String, val icon: ImageVector)
-
-private val Vehicles = listOf(
-    Vehicle(LicenseCategory.B, "Авто", Icons.Rounded.DirectionsCar),
-    Vehicle(LicenseCategory.A, "Мотоцикл", Icons.Rounded.TwoWheeler),
-    Vehicle(LicenseCategory.A1, "Мопед", Icons.Rounded.ElectricMoped),
-    Vehicle(LicenseCategory.BOAT, "Човен", Icons.Rounded.DirectionsBoat),
+private class HomeTile(
+    val title: String,
+    val subtitle: String,
+    @DrawableRes val icon: Int,
+    val hue: Hue,
+    val section: HomeSection? = null,
+    val topic: String? = null,
+    val wide: Boolean = false,
 )
 
-@Composable
-private fun VehicleSwitch(category: LicenseCategory, onCategory: (LicenseCategory) -> Unit) {
-    val c = ZnakyTheme.colors
-    var open by remember { mutableStateOf(false) }
-    val current = Vehicles.firstOrNull { it.category == category } ?: Vehicle(category, category.name, Icons.Rounded.DirectionsCar)
-    Box {
-        Row(
-            Modifier
-                .clip(CircleShape)
-                .background(c.primaryTint)
-                .clickable(role = Role.Button) { open = true }
-                .padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)
-                .semantics { contentDescription = "Транспорт: ${current.label}. Змінити" },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(current.icon, contentDescription = null, tint = c.link, modifier = Modifier.size(18.dp))
-            Text(" ${current.label}", style = ZnakyType.footnote, color = c.onPrimaryTint)
-            Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = c.link, modifier = Modifier.size(18.dp))
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = c.surface) {
-            Vehicles.forEach { v ->
-                DropdownMenuItem(
-                    text = { Text(v.label, style = ZnakyType.bodyStrong, color = c.textPrimary) },
-                    leadingIcon = { Icon(v.icon, contentDescription = null, tint = c.link) },
-                    trailingIcon = { if (v.category == category) Icon(Icons.Rounded.Check, contentDescription = "Вибрано", tint = c.success) },
-                    onClick = {
-                        open = false
-                        if (v.category != category) onCategory(v.category)
-                    },
-                )
-            }
-        }
-    }
-}
-
-private fun BookChapter.kicker(index: Int, total: Int) = "РОЗДІЛ $num · ${part.uppercase()}".takeIf { num.isNotBlank() } ?: "КРОК $index З $total"
-
-@Composable
-private fun CurrentChapter(ch: BookChapter, index: Int, total: Int, onOpen: (String) -> Unit) {
-    val c = ZnakyTheme.colors
-    val readStep = ch.readTarget != null
-    val reading = readStep && !ch.read
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(26.dp))
-            .background(c.surface)
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(ch.kicker(index, total), style = ZnakyType.caption, color = c.link, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(ch.title, style = ZnakyType.title, color = c.textPrimary)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            var n = 1
-            if (readStep) Step(n++, "Прочитати", "текст і схеми", done = ch.read, now = reading, Modifier.weight(1f))
-            if (ch.hasQuestions) Step(n, "Питання", "${ch.questions} ${questionsWord(ch.questions)}", done = ch.questionsDone, now = !reading, Modifier.weight(1f))
-        }
+/** Tiles in rows of two; a wide tile takes a row of its own. */
+private fun homeTiles(state: HomeUiState.Ready, current: BookChapter?): List<List<HomeTile>> {
+    val n = state.counts
+    val water = state.category.isWater
+    val stepTarget = current?.let { ch ->
         when {
-            reading -> ZButton("Читати розділ", onClick = { onOpen(ch.readTarget!!) }, icon = Icons.AutoMirrored.Rounded.MenuBook, modifier = Modifier.fillMaxWidth())
-            ch.hasQuestions -> ZButton("Відповісти на питання", onClick = { onOpen(ch.topicId!!) }, icon = Icons.Rounded.Quiz, modifier = Modifier.fillMaxWidth())
+            ch.readTarget != null && !ch.read -> ch.readTarget
+            ch.hasQuestions -> ch.topicId
+            else -> ch.readTarget
+        }
+    }
+    val step = HomeTile(
+        "Крок за кроком",
+        current?.let { if (it.num.isNotBlank()) "Розділ ${it.num}: ${it.title}" else it.title } ?: "Усе пройдено",
+        R.drawable.ph_traffic_signal,
+        Hue(Color(0xFFE0566A)),
+        section = if (stepTarget == null) HomeSection.EXAM_INTRO else null,
+        topic = stepTarget,
+    )
+    val all = HomeTile("Усі питання", if (n.questions > 0) "${n.questions} ${questionsWord(n.questions)}" else "За темами", R.drawable.ph_list_checks, Hue(Color(0xFF3D8BD9)), HomeSection.TOPICS)
+    val theory = HomeTile(
+        if (water) "Теорія судноводія" else "Теорія ПДР",
+        if (water) "Правила плавання, судно, безпека на воді" else "Розділи 1–34, знаки, розмітка, регулювальник",
+        R.drawable.ph_book_open_text,
+        Hue(Color(0xFF2FA66F)),
+        HomeSection.LEARN,
+        wide = true,
+    )
+    val exam = HomeTile("Пробний іспит", "20 питань, 20 хвилин", R.drawable.ph_timer, Hue(Color(0xFF5B6FD6)), HomeSection.EXAM_INTRO)
+    val overview = HomeTile(
+        "Огляд ТЗ",
+        when {
+            water -> "Будова судна"
+            state.category.isMoto -> "Будова мотоцикла"
+            else -> "Будова авто й електромобіля"
+        },
+        R.drawable.ph_engine,
+        Hue(Color(0xFF22A3A3)),
+        when {
+            water -> HomeSection.ANATOMY_BOAT
+            state.category.isMoto -> HomeSection.ANATOMY_MOTO
+            else -> HomeSection.CAR
+        },
+    )
+    val repeat = HomeTile("Повторення", if (n.due > 0) "${n.due} на повтор" else "Усе повторено", R.drawable.ph_arrows_clockwise, Hue(Color(0xFFD99A12)), HomeSection.REPETITION)
+    val saved = HomeTile("Збережене", if (n.saved > 0) "${n.saved} ${savedWord(n.saved)}" else "Поки порожньо", R.drawable.ph_bookmark_simple, Hue(Color(0xFFD94F86)), HomeSection.BOOKMARKS)
+    val random = HomeTile("20 випадкових", "Швидка розминка", R.drawable.ph_dice_five, Hue(Color(0xFF5FA03E)), HomeSection.RANDOM)
+    val glossary = HomeTile(if (water) "Словник" else "Словник водія", "Терміни простими словами", R.drawable.ph_books, Hue(Color(0xFF5C74A8)), HomeSection.GLOSSARY)
+    return listOf(listOf(step, all), listOf(theory), listOf(exam, overview), listOf(repeat, saved), listOf(random, glossary))
+}
+
+internal fun savedWord(n: Int): String = plural(n, "збережене", "збережені", "збережених")
+
+@Composable
+private fun Header(onSettings: () -> Unit) {
+    val c = ZnakyTheme.colors
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Rushai", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.weight(1f).semantics { heading() })
+        Box(
+            Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(c.surface)
+                .clickable(role = Role.Button, onClick = onSettings)
+                .semantics { contentDescription = "Налаштування" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(R.drawable.ph_gear_six), contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(22.dp))
         }
     }
 }
 
 @Composable
-private fun Step(n: Int, title: String, subtitle: String, done: Boolean, now: Boolean, modifier: Modifier) {
-    val c = ZnakyTheme.colors
-    val (bg, fg) = when {
-        done -> c.successTint to c.success
-        now -> c.primaryTint to c.link
-        else -> c.surfaceMuted to c.textPrimary
-    }
-    Column(
-        modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(bg)
-            .padding(horizontal = 12.dp, vertical = 10.dp)
-            .clearAndSetSemantics { contentDescription = "Крок $n: $title, $subtitle" + if (done) ", зроблено" else "" },
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (done) Icon(Icons.Rounded.Check, contentDescription = null, tint = fg, modifier = Modifier.size(16.dp).padding(end = 2.dp))
-            Text(if (done) title else "$n · $title", style = ZnakyType.headline, color = fg, maxLines = 1)
-        }
-        Text(subtitle, style = ZnakyType.subhead, color = c.textSecondary, maxLines = 1)
-    }
-}
-
-@Composable
-private fun BookDone(onExam: () -> Unit) {
-    val c = ZnakyTheme.colors
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(26.dp)).background(c.surface).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = c.accent, modifier = Modifier.size(36.dp))
-        Text("Підручник пройдено!", style = ZnakyType.title, color = c.textPrimary)
-        Text("Ти прочитав усі розділи і відповів на питання. Перевір себе на пробному іспиті.", style = ZnakyType.callout, color = c.textSecondary)
-        ZButton("Пробний іспит", onClick = onExam, icon = Icons.Rounded.Timer, modifier = Modifier.fillMaxWidth())
-    }
-}
-
-/** A short stretch of the contents around the current chapter, or all of it grouped by part. */
-@Composable
-private fun Contents(state: HomeUiState.Ready, showAll: Boolean, onOpen: (String) -> Unit) {
-    val c = ZnakyTheme.colors
-    val chapters = state.chapters
-    val cur = if (state.current < 0) chapters.lastIndex else state.current
-    val shown = if (showAll) chapters.indices.toList() else (cur - 1..cur + 1).filter { it in chapters.indices }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(22.dp)).background(c.surface).padding(vertical = 6.dp)) {
-        var part: String? = null
-        shown.forEachIndexed { k, i ->
-            val ch = chapters[i]
-            if (showAll && ch.part != part) {
-                part = ch.part
-                Text(ch.part.uppercase(), style = ZnakyType.caption, color = c.textTertiary, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp))
-            }
-            val target = when {
-                ch.readTarget != null && !ch.read -> ch.readTarget
-                ch.hasQuestions -> ch.topicId
-                else -> ch.readTarget
-            }
-            ContentsRow(ch, isCurrent = i == state.current, line = k > 0, onClick = target?.let { t -> { onOpen(t) } })
-        }
-    }
-}
-
-@Composable
-private fun ContentsRow(ch: BookChapter, isCurrent: Boolean, line: Boolean, onClick: (() -> Unit)?) {
+private fun VehicleTabs(selected: Vehicle, onCategory: (LicenseCategory) -> Unit) {
     val c = ZnakyTheme.colors
     Row(
         Modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .heightIn(min = 52.dp)
-            .padding(horizontal = 14.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .clip(RoundedCornerShape(16.dp))
+            .background(c.surface)
+            .padding(4.dp)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(34.dp)) {
-            if (line) Box(Modifier.align(Alignment.TopCenter).width(2.dp).height(6.dp).background(c.separator))
-            val (bg, fg) = when {
-                ch.done -> c.successTint to c.success
-                isCurrent -> c.primary to c.onPrimary
-                else -> c.surfaceMuted to c.textTertiary
-            }
-            Box(Modifier.size(30.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
-                if (ch.done) Icon(Icons.Rounded.Check, contentDescription = "Пройдено", tint = fg, modifier = Modifier.size(16.dp))
-                else Text(ch.num, style = ZnakyType.footnote, color = fg, maxLines = 1)
+        Vehicles.forEach { v ->
+            val on = v === selected
+            val bg by animateColorAsState(if (on) v.hue.tileBg() else Color.Transparent, label = "vehicleTab")
+            Row(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(bg)
+                    .selectable(selected = on, role = Role.Tab) { if (!on) onCategory(v.category) }
+                    .padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(v.icon), contentDescription = null, tint = if (on) v.hue.ink() else c.textTertiary, modifier = Modifier.size(18.dp))
+                Text(v.label, style = ZnakyType.footnote, color = if (on) c.textPrimary else c.textTertiary, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
             }
         }
-        Text(
-            ch.title,
-            style = if (isCurrent) ZnakyType.bodyStrong else ZnakyType.callout,
-            color = when {
-                isCurrent -> c.textPrimary
-                ch.done -> c.textSecondary
-                else -> c.textTertiary
-            },
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+    }
+}
+
+@Composable
+private fun Hero(vehicle: Vehicle, started: Boolean, onStart: () -> Unit) {
+    val c = ZnakyTheme.colors
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.surface).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Image(
+            painterResource(vehicle.scene),
+            contentDescription = vehicle.title,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(18.dp)),
         )
-        if (isCurrent) {
+        Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(vehicle.title, style = ZnakyType.headline, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(vehicle.meta, style = ZnakyType.footnote, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(StartGreen)
+                .clickable(role = Role.Button, onClick = onStart)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(R.drawable.ph_play), contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
             Text(
-                "ти тут",
-                style = ZnakyType.caption,
-                color = c.onPrimaryTint,
-                modifier = Modifier.clip(CircleShape).background(c.primaryTint).padding(horizontal = 8.dp, vertical = 3.dp),
+                if (started) "Продовжити навчання" else "Почати вчитись",
+                style = ZnakyType.headline,
+                color = Color.White,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 8.dp),
             )
         }
     }
 }
 
+private val BannerBrush = Brush.linearGradient(listOf(Color(0xFFF2877A), Color(0xFFE393B0), Color(0xFFB898DE)))
+
 @Composable
-private fun LinkRow(icon: ImageVector, tint: Color, tintBg: Color, title: String, subtitle: String, onClick: () -> Unit) {
-    val c = ZnakyTheme.colors
-    Row(
+private fun PlanBanner(plan: HomePlan, onOpen: () -> Unit, onClose: () -> Unit) {
+    val daysLeft = plan.daysLeft
+    val headline = when {
+        daysLeft == null -> "Вибери дату іспиту"
+        daysLeft > 0 -> "$daysLeft ${daysWord(daysLeft)} до іспиту"
+        daysLeft == 0 -> "Іспит сьогодні"
+        else -> "Іспит минув"
+    }
+    val kicker = plan.examDate?.let { "Іспит у ТСЦ · " + LocalDate.ofEpochDay(it).format(ExamDay) } ?: "План до іспиту"
+    Box(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(c.surface)
+            .clip(RoundedCornerShape(20.dp))
+            .background(BannerBrush)
+            .clickable(role = Role.Button, onClick = onOpen),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(kicker, style = ZnakyType.caption, color = Color.White.copy(alpha = 0.9f), maxLines = 1)
+                Text(headline, style = ZnakyType.title2, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (plan.todayTarget > 0) {
+                    val done = plan.answeredToday.coerceAtMost(plan.todayTarget)
+                    Text("Сьогодні: $done з ${plan.todayTarget} питань", style = ZnakyType.footnote, color = Color.White, maxLines = 1)
+                    TodayBar(done / plan.todayTarget.toFloat(), Modifier.padding(top = 4.dp, end = 12.dp).fillMaxWidth().height(5.dp))
+                }
+            }
+            ReadinessRing(plan.readiness, Modifier.padding(end = 18.dp))
+        }
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .padding(4.dp)
+                .size(32.dp)
+                .clip(CircleShape)
+                .clickable(role = Role.Button, onClick = onClose)
+                .semantics { contentDescription = "Закрити план" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(R.drawable.ph_x), contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun TodayBar(progress: Float, modifier: Modifier) {
+    val p by animateFloatAsState(progress.coerceIn(0f, 1f), label = "today")
+    Canvas(modifier) {
+        val r = size.height / 2
+        drawRoundRect(Color.White.copy(alpha = 0.3f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r))
+        if (p > 0f) drawRoundRect(Color.White, size = Size(size.width * p, size.height), cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r))
+    }
+}
+
+@Composable
+private fun ReadinessRing(percent: Int, modifier: Modifier) {
+    val p by animateFloatAsState(percent.coerceIn(0, 100) / 100f, label = "ready")
+    Box(modifier.size(54.dp).clearAndSetSemantics { contentDescription = "Готовність $percent%" }, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(54.dp)) {
+            val w = 5.dp.toPx()
+            val d = size.minDimension - w
+            val tl = Offset(w / 2, w / 2)
+            drawArc(Color.White.copy(alpha = 0.3f), 0f, 360f, false, tl, Size(d, d), style = Stroke(w))
+            drawArc(Color.White, -90f, 360f * p, false, tl, Size(d, d), style = Stroke(w, cap = StrokeCap.Round))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("$percent%", style = ZnakyType.footnote, color = Color.White, maxLines = 1)
+            Text("готовність", style = ZnakyType.caption.copy(fontSize = 7.sp, lineHeight = 8.sp), color = Color.White, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun Tile(tile: HomeTile, modifier: Modifier, onClick: () -> Unit) {
+    val c = ZnakyTheme.colors
+    Row(
+        modifier
+            .heightIn(min = if (tile.wide) 76.dp else 92.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(tile.hue.tileBg())
             .clickable(role = Role.Button, onClick = onClick)
             .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = if (tile.wide) Alignment.CenterVertically else Alignment.Top,
     ) {
-        Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(tintBg), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f).padding(end = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(tile.title, style = ZnakyType.bodyStrong, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(tile.subtitle, style = ZnakyType.caption, color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        Column(Modifier.weight(1f)) {
-            Text(title, style = ZnakyType.headline, color = c.textPrimary)
-            Text(subtitle, style = ZnakyType.subhead, color = c.textSecondary)
+        Box(
+            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(c.surface.copy(alpha = if (c.isDark) 0.35f else 0.75f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(tile.icon), contentDescription = null, tint = tile.hue.ink(), modifier = Modifier.size(24.dp))
         }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = c.textTertiary)
     }
 }
 
