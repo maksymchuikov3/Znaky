@@ -82,14 +82,15 @@ DEFAULT_STEPS = [
     # First launch: onboarding (welcome, category, exam date, reminder).
     "Почати", "Далі", "Далі", "Не зараз",
     # Home: the vehicle card opens the theory; the button then says «Продовжити навчання».
-    "Почати вчитись", "BACK",
+    "Почати вчитись", "Дорожні знаки", "BACK", "BACK",
     "Продовжити навчання", "BACK",
     "Мото", "Авто",
     "Пробний іспит", "BACK",
     "Збережене", "BACK",
     "Повторення", "BACK",
     "20 випадкових", "BACK",
-    "TAB:Мій профіль",
+    "Огляд ТЗ", "Двигун", "BACK", "Акумулятор", "BACK", "BACK",
+    "TAB:Мій профіль", "Налаштувати", "BACK",
     "TAB:Головна",
 ]
 for step in sys.argv[3:] or DEFAULT_STEPS:
