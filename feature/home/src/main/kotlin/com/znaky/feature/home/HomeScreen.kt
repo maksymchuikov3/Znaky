@@ -190,16 +190,19 @@ private class Vehicle(
     val category: LicenseCategory,
     val label: String,
     @DrawableRes val icon: Int,
+    /** Sunset picture for the dark theme. */
     @DrawableRes val scene: Int,
+    /** Sunny daytime picture for the light theme. */
+    @DrawableRes val sceneDay: Int,
     val title: String,
     val meta: String,
     val hue: Hue,
 )
 
 private val Vehicles = listOf(
-    Vehicle(LicenseCategory.B, "Авто", R.drawable.ph_car_profile, R.drawable.scene_car, "Автомобіль", "Категорія B · 34 розділи ПДР", Hue(Color(0xFFEE6B5B))),
-    Vehicle(LicenseCategory.A, "Мото", R.drawable.ph_motorcycle, R.drawable.scene_moto, "Мотоцикл і мопед", "Категорії A і A1 · 34 розділи ПДР", Hue(Color(0xFF4F7FD6))),
-    Vehicle(LicenseCategory.BOAT, "Човен", R.drawable.ph_boat, R.drawable.scene_boat, "Маломірне судно", "Правила плавання для малих суден", Hue(Color(0xFFE5793D))),
+    Vehicle(LicenseCategory.B, "Авто", R.drawable.ph_car_profile, R.drawable.scene_car, R.drawable.scene_car_day, "Автомобіль", "Категорія B · 34 розділи ПДР", Hue(Color(0xFFEE6B5B))),
+    Vehicle(LicenseCategory.A, "Мото", R.drawable.ph_motorcycle, R.drawable.scene_moto, R.drawable.scene_moto_day, "Мотоцикл і мопед", "Категорії A і A1 · 34 розділи ПДР", Hue(Color(0xFF4F7FD6))),
+    Vehicle(LicenseCategory.BOAT, "Човен", R.drawable.ph_boat, R.drawable.scene_boat, R.drawable.scene_boat_day, "Маломірне судно", "Правила плавання для малих суден", Hue(Color(0xFFE5793D))),
 )
 
 private fun vehicleFor(category: LicenseCategory): Vehicle = when {
@@ -719,7 +722,7 @@ private fun Hero(vehicle: Vehicle, started: Boolean, surface: Color, onStart: ()
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Image(
-            painterResource(vehicle.scene),
+            painterResource(if (c.isDark) vehicle.scene else vehicle.sceneDay),
             contentDescription = vehicle.title,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(18.dp)),
