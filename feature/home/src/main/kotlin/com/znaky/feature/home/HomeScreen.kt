@@ -91,6 +91,8 @@ enum class HomeSection {
     BOAT_COURSE,
     ANATOMY_MOTO,
     ANATOMY_BOAT,
+    /** «Ситуації в 3D»: hard topics as 3D scenes with a voiced breakdown. */
+    SITUATIONS,
 }
 
 fun NavGraphBuilder.homeScreen(
@@ -293,7 +295,9 @@ private fun homeTiles(state: HomeUiState.Ready, current: BookChapter?): List<Lis
     val saved = HomeTile("Збережене", if (n.saved > 0) "${n.saved} ${savedWord(n.saved)}" else "Поки порожньо", R.drawable.ph_bookmark_simple, Hue(Color(0xFFD94F86)), HomeSection.BOOKMARKS)
     val random = HomeTile("20 випадкових", "Швидка розминка", R.drawable.ph_dice_five, Hue(Color(0xFF5FA03E)), HomeSection.RANDOM)
     val glossary = HomeTile(if (water) "Словник" else "Словник водія", "Терміни простими словами", R.drawable.ph_books, Hue(Color(0xFF5C74A8)), HomeSection.GLOSSARY)
-    return listOf(listOf(step, all), listOf(theory), listOf(exam, overview), listOf(repeat, saved), listOf(random, glossary))
+    if (water) return listOf(listOf(step, all), listOf(theory), listOf(exam, overview), listOf(repeat, saved), listOf(random, glossary))
+    val situations = HomeTile("Ситуації в 3D", "Перехрестя, кільце, обгін: розбір з анімацією й голосом", R.drawable.ph_path, Hue(Color(0xFFEE6B5B)), HomeSection.SITUATIONS, wide = true)
+    return listOf(listOf(step, all), listOf(theory), listOf(situations), listOf(exam, overview), listOf(repeat, saved), listOf(random, glossary))
 }
 
 internal fun savedWord(n: Int): String = plural(n, "збережене", "збережені", "збережених")

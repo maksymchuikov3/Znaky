@@ -67,6 +67,7 @@ import com.znaky.feature.home.homeScreen
 import com.znaky.feature.home.hubScreens
 import com.znaky.feature.home.onboardingScreen
 import com.znaky.feature.learn.MarkingsRoute
+import com.znaky.feature.learn.RuleSectionRoute
 import com.znaky.feature.learn.RulesRoute
 import com.znaky.feature.learn.SignSprintRoute
 import com.znaky.feature.learn.SignsRoute
@@ -84,6 +85,8 @@ import com.znaky.feature.stats.PlanSettingsRoute
 import com.znaky.feature.stats.statsScreen
 import com.znaky.feature.visual.ExplainRoute
 import com.znaky.feature.visual.OfficerRoute
+import com.znaky.feature.visual.SituationRoute
+import com.znaky.feature.visual.SituationsRoute
 import com.znaky.feature.visual.visualScreens
 
 /** Two tabs: home with every section, and the profile with statistics and the exam plan. */
@@ -147,6 +150,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                     HomeSection.BOAT_COURSE -> navController.navigate(CourseRoute("boat"))
                     HomeSection.ANATOMY_MOTO -> navController.navigate(OverviewRoute("moto"))
                     HomeSection.ANATOMY_BOAT -> navController.navigate(OverviewRoute("boat"))
+                    HomeSection.SITUATIONS -> navController.navigate(SituationsRoute)
                 }
             }
             val openTopic: (String) -> Unit = { id ->
@@ -169,6 +173,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
             hubScreens(onOpenSection = openSection, onOpenTopic = openTopic, onOpenReview = openReview)
             practiceScreens(
                 navController,
+                onOpenSituation = { id -> navController.navigate(SituationRoute(id)) },
                 onBack = { navController.popBackStack() },
                 onOpenTopics = { navController.navigate(TopicsRoute) { launchSingleTop = true } },
             )
@@ -186,7 +191,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 onOpenRepetition = { navController.navigate(RepetitionRoute) { launchSingleTop = true } },
             )
             learnScreens(navController, onTrainTopic = { navController.navigateToTopic(it) }, onOpenOfficer = { navController.navigate(OfficerRoute) })
-            visualScreens(navController)
+            visualScreens(navController, onOpenRule = { section -> navController.navigate(RuleSectionRoute(section)) })
             carScreens(
                 navController,
                 onTrainTopic = { navController.navigateToTopic(it) },

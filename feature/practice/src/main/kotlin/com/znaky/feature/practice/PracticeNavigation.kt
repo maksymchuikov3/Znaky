@@ -45,7 +45,13 @@ fun NavController.navigateToTopic(topicId: String) = navigate(PracticeRoute(mode
 
 fun NavController.navigateToPractice(mode: String) = navigate(PracticeRoute(mode = mode))
 
-fun NavGraphBuilder.practiceScreens(navController: NavController, onBack: () -> Unit, onOpenTopics: () -> Unit) {
+fun NavGraphBuilder.practiceScreens(
+    navController: NavController,
+    onBack: () -> Unit,
+    onOpenTopics: () -> Unit,
+    /** Opens a saved «Ситуації в 3D» item by its situation id. */
+    onOpenSituation: (String) -> Unit = {},
+) {
     composable<TopicsRoute> {
         TopicsScreen(onTopicClick = { navController.navigateToTopic(it) }, onBack = onBack)
     }
@@ -64,6 +70,7 @@ fun NavGraphBuilder.practiceScreens(navController: NavController, onBack: () -> 
     composable<BookmarksRoute> {
         BookmarksScreen(
             onBack = onBack,
+            onOpenSituation = onOpenSituation,
             onStart = { filter -> navController.navigate(PracticeRoute(mode = PracticeMode.BOOKMARKS, filter = filter)) },
         )
     }

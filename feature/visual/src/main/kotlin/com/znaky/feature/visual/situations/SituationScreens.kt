@@ -1,0 +1,511 @@
+package com.znaky.feature.visual.situations
+
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.znaky.core.art.Situations3D
+import com.znaky.core.designsystem.R
+import com.znaky.core.designsystem.component.AnswerOption
+import com.znaky.core.designsystem.component.AnswerState
+import com.znaky.core.designsystem.component.ButtonKind
+import com.znaky.core.designsystem.component.GroupedList
+import com.znaky.core.designsystem.component.LargeTitle
+import com.znaky.core.designsystem.component.LinearBar
+import com.znaky.core.designsystem.component.ListRow
+import com.znaky.core.designsystem.component.NumberBadge
+import com.znaky.core.designsystem.component.TopBar
+import com.znaky.core.designsystem.component.ZButton
+import com.znaky.core.designsystem.component.ZCard
+import com.znaky.core.designsystem.theme.ZnakyTheme
+import com.znaky.core.designsystem.theme.ZnakyType
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private val all get() = Situations3D.all
+
+// ---------------------------------------------------------------- hub
+
+/** «Ситуації в 3D»: the list of hard topics with progress. */
+@Composable
+internal fun SituationsHubScreen(onBack: () -> Unit, onOpen: (String) -> Unit, viewModel: SituationsViewModel = hiltViewModel()) {
+    val c = ZnakyTheme.colors
+    val results by viewModel.results.collectAsStateWithLifecycle()
+    val saved by viewModel.saved.collectAsStateWithLifecycle()
+    val done = results.size
+    val next = all.firstOrNull { it.id !in results } ?: all.first()
+    Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding()) {
+        TopBar(onBack = onBack, backLabel = "Головна")
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            LargeTitle(
+                "Ситуації в 3D",
+                subtitle = "Найскладніші теми іспиту як 3D-сцени. Дивіться з трьох боків, відповідайте, а потім розбір з анімацією й голосом.",
+            )
+            ZCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Розібрано $done з ${all.size}", style = ZnakyType.headline, color = c.textPrimary)
+                        val right = results.count { it.value }
+                        Text(
+                            if (done == 0) "Почніть з перехресть: там найбільше помилок" else "Правильно з першого разу: $right",
+                            style = ZnakyType.footnote, color = c.textTertiary,
+                        )
+                    }
+                    Icon(painterResource(R.drawable.ph_path), contentDescription = null, tint = Coral, modifier = Modifier.size(30.dp))
+                }
+                LinearBar(done / all.size.toFloat(), Modifier.padding(vertical = 12.dp), color = Coral)
+                ZButton(if (done == 0) "Почати" else if (done < all.size) "Продовжити" else "Пройти ще раз", onClick = { onOpen(next.id) }, modifier = Modifier.fillMaxWidth())
+            }
+            Situations3D.topics().forEach { (topic, list) ->
+                GroupedList(Modifier.padding(horizontal = 16.dp), header = topic.title) {
+                    list.forEachIndexed { i, s ->
+                        val number = all.indexOf(s) + 1
+                        ListRow(
+                            s.title,
+                            subtitle = "п. ${s.point} ПДР" + if (s.id in saved) " · у «Збереженому»" else "",
+                            showDivider = i > 0,
+                            onClick = { onOpen(s.id) },
+                            leading = {
+                                when (results[s.id]) {
+                                    true -> StatusDot(c.success, Icons.Rounded.Check)
+                                    false -> StatusDot(c.error, Icons.Rounded.Close)
+                                    null -> NumberBadge("$number", c.surfaceMuted, c.textSecondary, Modifier.size(32.dp))
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusDot(color: Color, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Box(Modifier.size(32.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+    }
+}
+
+// ---------------------------------------------------------------- question and breakdown
+
+private val Speeds = floatArrayOf(1f, 1.5f, 0.75f)
+
+/** One situation: the scene, the question and, after the answer, the animated breakdown with voice. */
+@Composable
+internal fun SituationScreen(
+    startId: String,
+    onBack: () -> Unit,
+    onOpenRule: (Int) -> Unit,
+    viewModel: SituationsViewModel = hiltViewModel(),
+) {
+    val c = ZnakyTheme.colors
+    val results by viewModel.results.collectAsStateWithLifecycle()
+    val saved by viewModel.saved.collectAsStateWithLifecycle()
+    val sound by viewModel.sound.collectAsStateWithLifecycle()
+    var index by rememberSaveable { mutableIntStateOf(all.indexOfFirst { it.id == startId }.coerceAtLeast(0)) }
+    val s = all[index]
+    var selected by rememberSaveable(index) { mutableStateOf<Int?>(null) }
+    var view by rememberSaveable(index) { mutableIntStateOf(0) }
+    /** 1 = «Правильний проїзд», 0 = «Приклад ДТП». */
+    var tab by rememberSaveable(index) { mutableIntStateOf(1) }
+    var speedIndex by rememberSaveable { mutableIntStateOf(0) }
+    val speed = Speeds[speedIndex]
+    val answered = selected != null
+    val version = if (tab == 1) s.right else s.crash
+    val duration = version.play.duration
+    val time = remember(index, tab) { mutableFloatStateOf(0f) }
+    var playing by remember(index, tab) { mutableStateOf(false) }
+    var cue by remember(index, tab) { mutableIntStateOf(0) }
+    var menu by remember { mutableStateOf(false) }
+    var toast by remember { mutableStateOf(false) }
+    val narrator = rememberNarrator()
+    val scope = rememberCoroutineScope()
+    val scroll = rememberScrollState()
+
+    val soundOn by rememberUpdatedState(sound)
+
+    fun syncCue() { cue = version.cues.indexOfFirst { it.t > time.floatValue + 0.01f }.let { if (it < 0) version.cues.size else it } }
+
+    LaunchedEffect(index, tab, playing, speed) {
+        if (!playing) return@LaunchedEffect
+        if (time.floatValue >= duration) { time.floatValue = 0f; cue = 0 }
+        var last = withFrameNanos { it }
+        while (playing) {
+            val now = withFrameNanos { it }
+            val t = (time.floatValue + (now - last) / 1_000_000_000f * speed).coerceAtMost(duration)
+            last = now
+            time.floatValue = t
+            while (cue < version.cues.size && version.cues[cue].t <= t) {
+                if (soundOn) narrator.say(version.cues[cue].text, speed, flush = cue == 0)
+                cue++
+            }
+            if (t >= duration) playing = false
+        }
+    }
+    // Leaving the situation stops the voice.
+    LaunchedEffect(index) { narrator.stop() }
+    LaunchedEffect(toast) { if (toast) { delay(1800); toast = false } }
+
+    val caption = version.cues.lastOrNull { it.t <= time.floatValue }?.text ?: version.cues.firstOrNull()?.text.orEmpty()
+    val isSaved = s.id in saved
+
+    Box(Modifier.fillMaxSize().background(c.background)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            // Header: back, title, sound and save.
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                RoundButton(R.drawable.ph_caret_left, "Назад", c.surface, c.textPrimary, onClick = onBack)
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text(
+                        if (answered) "Розбір" else "Ситуації в 3D",
+                        style = ZnakyType.title2, color = c.textPrimary, maxLines = 1,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        if (answered) "Питання ${index + 1} з ${all.size}" else if (sound) "Звук увімкнено" else "Звук вимкнено",
+                        style = ZnakyType.footnote, color = c.textTertiary,
+                    )
+                }
+                RoundButton(
+                    if (sound) R.drawable.ph_speaker_high else R.drawable.ph_speaker_slash,
+                    if (sound) "Вимкнути звук" else "Увімкнути звук",
+                    c.primaryTint, c.link,
+                ) {
+                    viewModel.setSound(!sound)
+                    if (sound) narrator.stop()
+                }
+                Spacer(Modifier.width(8.dp))
+                RoundButton(
+                    R.drawable.ph_bookmark_simple, if (isSaved) "Прибрати зі збереженого" else "Зберегти",
+                    if (isSaved) c.accentTint else c.surface, c.accent, filled = isSaved,
+                ) {
+                    viewModel.setSaved(s.id, !isSaved)
+                    toast = !isSaved
+                }
+            }
+            Column(
+                Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // Counter and progress.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box {
+                        Row(
+                            Modifier
+                                .shadow(1.dp, RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(c.surface)
+                                .clickable(role = Role.Button) { menu = true }
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                                .semantics { contentDescription = "Ситуація ${index + 1} з ${all.size}. Вибрати іншу" },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("%02d".format(index + 1), style = ZnakyType.headline, color = c.textPrimary)
+                            Text(" / ${all.size}", style = ZnakyType.headline, color = c.textTertiary)
+                            Icon(painterResource(R.drawable.ph_caret_down), contentDescription = null, tint = c.textSecondary, modifier = Modifier.padding(start = 4.dp).size(16.dp))
+                        }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            all.forEachIndexed { i, item ->
+                                DropdownMenuItem(
+                                    text = { Text("${i + 1}. ${item.title}", style = ZnakyType.callout, color = c.textPrimary) },
+                                    onClick = { menu = false; narrator.stop(); index = i; scope.launch { scroll.scrollTo(0) } },
+                                    trailingIcon = results[item.id]?.let { ok ->
+                                        { Icon(if (ok) Icons.Rounded.Check else Icons.Rounded.Close, contentDescription = null, tint = if (ok) c.success else c.error) }
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    Column(Modifier.weight(1f).padding(start = 14.dp), horizontalAlignment = Alignment.End) {
+                        Text("Відповіли ${results.size} з ${all.size}", style = ZnakyType.footnote, color = c.textSecondary)
+                        LinearBar(results.size / all.size.toFloat(), Modifier.padding(top = 6.dp), height = 5.dp, color = c.success)
+                    }
+                }
+
+                SituationScene(
+                    situation = s,
+                    version = version,
+                    time = time,
+                    view = view,
+                    onView = { view = it },
+                    badge = if (answered) "РОЗБІР" else "3D",
+                    showPaths = answered,
+                )
+
+                if (!answered) {
+                    Text(
+                        if (view == 1) "Пунктир показує, хто куди їде" else "Оберіть відповідь, а потім подивимось розбір",
+                        style = ZnakyType.footnote, color = c.textTertiary,
+                        modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                } else {
+                    VersionTabs(tab) { t ->
+                        if (t != tab) { narrator.stop(); tab = t; playing = true }
+                    }
+                    Text(if (tab == 1) "Правильний проїзд" else "Приклад ДТП", style = ZnakyType.headline, color = c.textPrimary)
+                    Player(
+                        playing = playing,
+                        time = time.floatValue,
+                        duration = duration,
+                        speed = speed,
+                        onToggle = {
+                            if (playing) { playing = false; narrator.stop() } else { syncCue(); playing = true }
+                        },
+                        onSeek = { v -> playing = false; narrator.stop(); time.floatValue = v * duration; syncCue() },
+                        onSpeed = { speedIndex = (speedIndex + 1) % Speeds.size },
+                        onReplay = { narrator.stop(); time.floatValue = 0f; cue = 0; playing = true },
+                    )
+                    VoiceLine(caption, showMissingVoice = sound && !narrator.available)
+                }
+
+                Text("${s.topic.title.uppercase()} · ${s.title.uppercase()}", style = ZnakyType.caption, color = c.textTertiary, modifier = Modifier.padding(top = 4.dp))
+                Text(s.question, style = ZnakyType.title2, color = c.textPrimary)
+                s.answers.forEachIndexed { i, a ->
+                    val state = when {
+                        !answered -> AnswerState.NEUTRAL
+                        i == s.correct -> AnswerState.CORRECT
+                        i == selected -> AnswerState.WRONG
+                        else -> AnswerState.NEUTRAL
+                    }
+                    AnswerOption(i, a, state, enabled = !answered, onClick = {
+                        selected = i
+                        viewModel.record(s.id, i == s.correct)
+                        // The breakdown starts right away with the right way through.
+                        tab = 1
+                        time.floatValue = 0f
+                        cue = 0
+                        playing = true
+                    })
+                }
+                if (answered) {
+                    ZCard(Modifier.fillMaxWidth()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Розбір", style = ZnakyType.headline, color = c.textPrimary, modifier = Modifier.weight(1f))
+                            Text(
+                                "п. ${s.point} ПДР ›",
+                                style = ZnakyType.footnote, color = c.link,
+                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { onOpenRule(s.section) }.padding(6.dp),
+                            )
+                        }
+                        Text(bold(s.explanation), style = ZnakyType.callout, color = c.textPrimary, modifier = Modifier.padding(top = 8.dp))
+                    }
+                }
+            }
+            if (answered) {
+                val last = index == all.size - 1
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ZButton("До списку", onClick = { narrator.stop(); onBack() }, kind = ButtonKind.Tinted, modifier = Modifier.weight(1f))
+                    ZButton(
+                        if (last) "Готово" else "Далі",
+                        onClick = {
+                            narrator.stop()
+                            if (last) onBack() else { index++; scope.launch { scroll.scrollTo(0) } }
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+        AnimatedVisibility(toast, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 90.dp)) {
+            Row(
+                Modifier.shadow(8.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(Color(0xFF26303C)).padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(Icons.Rounded.Bookmark, contentDescription = null, tint = Color(0xFFF7A1C4), modifier = Modifier.size(18.dp))
+                Text("Додано в ", style = ZnakyType.bodyStrong, color = Color.White)
+                Text("«Збережене»", style = ZnakyType.bodyStrong, color = Color(0xFFF7A1C4), modifier = Modifier.padding(start = 0.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoundButton(@DrawableRes icon: Int, label: String, background: Color, tint: Color, filled: Boolean = false, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(48.dp)
+            .shadow(1.dp, RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .background(background)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (filled) Icon(Icons.Rounded.Bookmark, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+        else Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+    }
+}
+
+@Composable
+private fun VersionTabs(selected: Int, onSelect: (Int) -> Unit) {
+    val c = ZnakyTheme.colors
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surfaceMuted).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        listOf("Приклад ДТП", "Правильний проїзд").forEachIndexed { i, label ->
+            val on = i == selected
+            Box(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .then(if (on) Modifier.shadow(1.dp, RoundedCornerShape(12.dp)) else Modifier)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (on) c.surface else Color.Transparent)
+                    .clickable(role = Role.Tab) { onSelect(i) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, style = ZnakyType.bodyStrong, color = if (on) c.textPrimary else c.textTertiary, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Player(
+    playing: Boolean,
+    time: Float,
+    duration: Float,
+    speed: Float,
+    onToggle: () -> Unit,
+    onSeek: (Float) -> Unit,
+    onSpeed: () -> Unit,
+    onReplay: () -> Unit,
+) {
+    val c = ZnakyTheme.colors
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(
+            Modifier
+                .size(56.dp)
+                .shadow(4.dp, CircleShape)
+                .clip(CircleShape)
+                .background(Coral)
+                .clickable(role = Role.Button, onClick = onToggle)
+                .semantics { contentDescription = if (playing) "Пауза" else "Відтворити" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(if (playing) R.drawable.ph_pause else R.drawable.ph_play), contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+        }
+        Slider(
+            value = if (duration > 0f) (time / duration).coerceIn(0f, 1f) else 0f,
+            onValueChange = onSeek,
+            modifier = Modifier.weight(1f),
+            colors = SliderDefaults.colors(thumbColor = Coral, activeTrackColor = Coral, inactiveTrackColor = c.surfaceMuted),
+        )
+        Text("${clock(time)} / ${clock(duration)}", style = ZnakyType.footnote, color = c.textSecondary)
+        Text(
+            if (speed == 1f) "1×" else if (speed == 1.5f) "1,5×" else "0,75×",
+            style = ZnakyType.footnote, color = c.textPrimary,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onSpeed).padding(6.dp)
+                .semantics { contentDescription = "Швидкість" },
+        )
+        Box(
+            Modifier
+                .size(44.dp)
+                .shadow(1.dp, RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(14.dp))
+                .background(c.surface)
+                .clickable(role = Role.Button, onClick = onReplay)
+                .semantics { contentDescription = "Спочатку" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(R.drawable.ph_arrow_counter_clockwise), contentDescription = null, tint = c.textPrimary, modifier = Modifier.size(22.dp))
+        }
+    }
+}
+
+@Composable
+private fun VoiceLine(text: String, showMissingVoice: Boolean) {
+    val c = ZnakyTheme.colors
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.primaryTint).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(painterResource(R.drawable.ph_speaker_high), contentDescription = null, tint = c.link, modifier = Modifier.size(20.dp).padding(top = 1.dp))
+            Text("«$text»", style = ZnakyType.callout.copy(fontWeight = FontWeight.SemiBold), color = c.textPrimary)
+        }
+        if (showMissingVoice) {
+            Text(
+                "На телефоні немає українського голосу, тому показуємо текст. Голос можна додати в налаштуваннях «Синтез мовлення».",
+                style = ZnakyType.caption.copy(fontWeight = FontWeight.Normal), color = c.textTertiary,
+            )
+        }
+    }
+}
+
+private fun clock(t: Float): String {
+    val s = t.toInt().coerceAtLeast(0)
+    return "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
+}
+
+/** Text with **bold** parts. */
+internal fun bold(text: String): AnnotatedString = buildAnnotatedString {
+    text.split("**").forEachIndexed { i, part ->
+        if (i % 2 == 1) withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(part) } else append(part)
+    }
+}
