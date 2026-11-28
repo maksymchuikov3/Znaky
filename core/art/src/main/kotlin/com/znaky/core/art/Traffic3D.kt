@@ -517,7 +517,7 @@ object Traffic3D {
             }
             Kind.OFFICER_SIDES, Kind.OFFICER_FORWARD, Kind.OFFICER_UP -> {
                 // A bit larger than life so the arms read from the top view.
-                val k = 1.3f
+                val k = 1.7f
                 val uniform = 0xFF34435A
                 m.box(0f, 0.45f * k, 0f, 0.28f * k, 0.9f * k, 0.42f * k, uniform)
                 m.box(0f, 1.2f * k, 0f, 0.34f * k, 0.64f * k, 0.54f * k, color)
