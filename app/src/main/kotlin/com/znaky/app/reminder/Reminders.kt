@@ -27,6 +27,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.util.Calendar
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -36,12 +37,16 @@ import javax.inject.Singleton
 class AlarmReminderScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : ReminderScheduler {
-    override fun schedule(hour: Int?) {
+    override fun schedule(hour: Int?) = set(REQUEST_CODE, hour, evening = false)
+
+    override fun scheduleEvening(on: Boolean) = set(EVENING_CODE, if (on) 20 else null, evening = true)
+
+    private fun set(code: Int, hour: Int?, evening: Boolean) {
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return
         val intent = PendingIntent.getBroadcast(
             context,
-            REQUEST_CODE,
-            Intent(context, ReminderReceiver::class.java),
+            code,
+            Intent(context, ReminderReceiver::class.java).putExtra(ReminderReceiver.EXTRA_EVENING, evening),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         alarms.cancel(intent)
@@ -58,10 +63,14 @@ class AlarmReminderScheduler @Inject constructor(
 
     private companion object {
         const val REQUEST_CODE = 19
+        const val EVENING_CODE = 20
     }
 }
 
-/** Shows the reminder notification; tapping it opens the app. */
+/**
+ * Shows the reminder notification on the chosen days of the week; tapping it opens the app.
+ * Three days before the exam the text says so, when the learner asked for it.
+ */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -69,6 +78,30 @@ class ReminderReceiver : BroadcastReceiver() {
         ) {
             return
         }
+        val evening = intent.getBooleanExtra(EXTRA_EVENING, false)
+        val entry = EntryPointAccessors.fromApplication(context.applicationContext, ReminderEntryPoint::class.java)
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val settings = entry.settings()
+                val today = LocalDate.now()
+                val dayBit = 1 shl (today.dayOfWeek.value - 1)
+                if ((settings.reminderDays.first() and dayBit) == 0) return@launch
+                val examDate = settings.examDate.first()
+                val examSoon = !evening && settings.examAlert.first() && examDate != null && examDate - today.toEpochDay() == 3L
+                val (title, text) = when {
+                    examSoon -> "Іспит у ТСЦ через 3 дні 🏁" to "Час для пробних іспитів. Ти майже готовий!"
+                    evening -> "Вечірній повтор помилок 🌙" to "П'ять хвилин на питання, де були помилки."
+                    else -> "Зелене світло для 10 хвилин 🚦" to "Кілька питань чекають на повтор. Поїхали?"
+                }
+                notify(context, title, text, if (evening) NOTIFICATION_ID + 1 else NOTIFICATION_ID)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
+    private fun notify(context: Context, title: String, text: String, id: Int) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (Build.VERSION.SDK_INT >= 26) {
             manager.createNotificationChannel(NotificationChannel(CHANNEL, "Нагадування", NotificationManager.IMPORTANCE_DEFAULT))
@@ -81,17 +114,18 @@ class ReminderReceiver : BroadcastReceiver() {
         )
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentTitle("Зелене світло для 10 хвилин 🚦")
-            .setContentText("Кілька питань чекають на повтор. Поїхали?")
+            .setContentTitle(title)
+            .setContentText(text)
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        manager.notify(NOTIFICATION_ID, notification)
+        manager.notify(id, notification)
     }
 
-    private companion object {
-        const val CHANNEL = "reminders"
-        const val NOTIFICATION_ID = 19
+    companion object {
+        const val EXTRA_EVENING = "evening"
+        private const val CHANNEL = "reminders"
+        private const val NOTIFICATION_ID = 19
     }
 }
 
@@ -111,6 +145,7 @@ class BootReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 entry.scheduler().schedule(entry.settings().reminderHour.first())
+                entry.scheduler().scheduleEvening(entry.settings().eveningReview.first())
             } finally {
                 pending.finish()
             }

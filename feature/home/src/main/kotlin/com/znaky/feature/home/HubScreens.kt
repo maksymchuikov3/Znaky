@@ -399,7 +399,7 @@ private fun TrainingScreen(state: TrainingState?, onOpenSection: (HomeSection) -
                 )
                 HorizontalDivider(Modifier.padding(start = 64.dp), thickness = 1.dp, color = c.separator)
                 OwnRow(
-                    Icons.Rounded.Bookmark, c.accentTint, c.accent, "Закладки", "збережені, щоб повернутись",
+                    Icons.Rounded.Bookmark, c.accentTint, c.accent, "Збережене", "питання, до яких хочеш повернутись",
                     s.bookmarks.takeIf { it > 0 }?.let { Triple(it, c.accentTint, c.onAccentTint) }, { onOpenSection(HomeSection.BOOKMARKS) },
                 )
             }

@@ -17,7 +17,16 @@ import kotlinx.serialization.Serializable
 @Serializable data class CourseRoute(val id: String)
 @Serializable data class CourseLessonRoute(val courseId: String, val chapterId: String)
 
-fun NavGraphBuilder.carScreens(navController: NavController, onTrainTopic: (topicId: String) -> Unit) {
+/** «Огляд ТЗ»: [vehicle] is car, ev, moto or boat. */
+@Serializable data class OverviewRoute(val vehicle: String = "car")
+@Serializable data class OverviewSystemRoute(val id: String)
+
+fun NavGraphBuilder.carScreens(
+    navController: NavController,
+    onTrainTopic: (topicId: String) -> Unit,
+    /** Opens the full rules for a course: ПДР for «moto», the small-vessel rules for «boat». */
+    onOpenRules: (courseId: String) -> Unit,
+) {
     val back: () -> Unit = { navController.popBackStack() }
     composable<CarHubRoute> {
         CarHubScreen(
@@ -31,6 +40,12 @@ fun NavGraphBuilder.carScreens(navController: NavController, onTrainTopic: (topi
         CarTopicScreen(route.id, route.step, onBack = back, onTrain = onTrainTopic)
     }
     composable<GlossaryRoute> { GlossaryScreen(onBack = back) }
+    composable<OverviewRoute> { entry ->
+        OverviewScreen(entry.toRoute<OverviewRoute>().vehicle, onBack = back, onOpenSystem = { navController.navigate(OverviewSystemRoute(it)) })
+    }
+    composable<OverviewSystemRoute> { entry ->
+        OverviewLessonScreen(entry.toRoute<OverviewSystemRoute>().id, onBack = back, onOpenAnatomy = { navController.navigate(AnatomyRoute(it)) })
+    }
     composable<CourseRoute> { entry ->
         val id = entry.toRoute<CourseRoute>().id
         CourseScreen(
@@ -39,6 +54,7 @@ fun NavGraphBuilder.carScreens(navController: NavController, onTrainTopic: (topi
             onOpenChapter = { navController.navigate(CourseLessonRoute(id, it)) },
             onOpenAnatomy = { navController.navigate(AnatomyRoute(it)) },
             onTrain = onTrainTopic,
+            onOpenRules = { onOpenRules(id) },
         )
     }
     composable<CourseLessonRoute> { entry ->

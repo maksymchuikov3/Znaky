@@ -5,9 +5,13 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.znaky.core.domain.repository.ALL_DAYS_MASK
 import com.znaky.core.domain.repository.ExamHorizon
 import com.znaky.core.domain.repository.SettingsRepository
+import com.znaky.core.domain.repository.StudyPlan
+import com.znaky.core.domain.repository.ThemeMode
 import com.znaky.core.model.LicenseCategory
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -22,6 +26,13 @@ class DataStoreSettingsRepository @Inject constructor(
     private val onboardingKey = booleanPreferencesKey("onboarding_done")
     private val horizonKey = stringPreferencesKey("exam_horizon")
     private val reminderKey = intPreferencesKey("reminder_hour")
+    private val themeKey = stringPreferencesKey("theme_mode")
+    private val examDateKey = longPreferencesKey("exam_date")
+    private val planDaysKey = intPreferencesKey("plan_days")
+    private val planMinutesKey = intPreferencesKey("plan_minutes")
+    private val reminderDaysKey = intPreferencesKey("reminder_days")
+    private val examAlertKey = booleanPreferencesKey("exam_alert")
+    private val eveningKey = booleanPreferencesKey("evening_review")
 
     override val licenseCategory: Flow<LicenseCategory> = dataStore.data.map { prefs ->
         prefs[categoryKey]?.let { runCatching { LicenseCategory.valueOf(it) }.getOrNull() } ?: LicenseCategory.B
@@ -50,5 +61,52 @@ class DataStoreSettingsRepository @Inject constructor(
 
     override suspend fun setReminderHour(hour: Int?) {
         dataStore.edit { it[reminderKey] = hour ?: -1 }
+    }
+
+    override val themeMode: Flow<ThemeMode> = dataStore.data.map { prefs ->
+        prefs[themeKey]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.LIGHT
+    }
+
+    override suspend fun setThemeMode(mode: ThemeMode) {
+        dataStore.edit { it[themeKey] = mode.name }
+    }
+
+    /** Without a chosen date, the date follows the onboarding horizon from the first launch: unknown means none. */
+    override val examDate: Flow<Long?> = dataStore.data.map { prefs -> prefs[examDateKey]?.takeIf { it > 0 } }
+
+    override suspend fun setExamDate(epochDay: Long?) {
+        dataStore.edit { it[examDateKey] = epochDay ?: -1L }
+    }
+
+    override val studyPlan: Flow<StudyPlan> = dataStore.data.map { prefs ->
+        StudyPlan(
+            daysPerWeek = (prefs[planDaysKey] ?: 6).coerceIn(1, 7),
+            minutesPerDay = (prefs[planMinutesKey] ?: 25).coerceIn(5, 120),
+        )
+    }
+
+    override suspend fun setStudyPlan(plan: StudyPlan) {
+        dataStore.edit {
+            it[planDaysKey] = plan.daysPerWeek.coerceIn(1, 7)
+            it[planMinutesKey] = plan.minutesPerDay.coerceIn(5, 120)
+        }
+    }
+
+    override val reminderDays: Flow<Int> = dataStore.data.map { (it[reminderDaysKey] ?: ALL_DAYS_MASK) and ALL_DAYS_MASK }
+
+    override suspend fun setReminderDays(mask: Int) {
+        dataStore.edit { it[reminderDaysKey] = mask and ALL_DAYS_MASK }
+    }
+
+    override val examAlert: Flow<Boolean> = dataStore.data.map { it[examAlertKey] ?: true }
+
+    override suspend fun setExamAlert(on: Boolean) {
+        dataStore.edit { it[examAlertKey] = on }
+    }
+
+    override val eveningReview: Flow<Boolean> = dataStore.data.map { it[eveningKey] ?: false }
+
+    override suspend fun setEveningReview(on: Boolean) {
+        dataStore.edit { it[eveningKey] = on }
     }
 }
