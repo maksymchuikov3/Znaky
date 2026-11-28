@@ -50,7 +50,28 @@ interface SettingsRepository {
     val studyPlan: Flow<StudyPlan>
 
     suspend fun setStudyPlan(plan: StudyPlan)
+
+    /** Days of the week the daily reminder fires, bit 0 = Monday … bit 6 = Sunday. */
+    val reminderDays: Flow<Int>
+
+    suspend fun setReminderDays(mask: Int)
+
+    /** The reminder three days before the exam says so. */
+    val examAlert: Flow<Boolean>
+
+    suspend fun setExamAlert(on: Boolean)
+
+    /** A second, evening reminder to go over mistakes. */
+    val eveningReview: Flow<Boolean>
+
+    suspend fun setEveningReview(on: Boolean)
 }
+
+/** Monday to Friday. */
+const val WEEKDAYS_MASK = 0b0011111
+
+/** Every day of the week. */
+const val ALL_DAYS_MASK = 0b1111111
 
 /** [daysPerWeek] 1..7, [minutesPerDay] 5..120. */
 data class StudyPlan(val daysPerWeek: Int = 6, val minutesPerDay: Int = 25)

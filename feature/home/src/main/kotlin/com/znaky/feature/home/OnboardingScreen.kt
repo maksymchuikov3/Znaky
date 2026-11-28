@@ -2,6 +2,8 @@ package com.znaky.feature.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -17,35 +19,28 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DirectionsBoat
-import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.ElectricMoped
-import androidx.compose.material.icons.rounded.LocalShipping
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.TwoWheeler
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -66,13 +62,14 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -82,12 +79,10 @@ import androidx.navigation.compose.composable
 import com.znaky.core.art.ArtCanvas
 import com.znaky.core.art.RoadSigns
 import com.znaky.core.art.layer
+import com.znaky.core.designsystem.R as DsR
 import com.znaky.core.designsystem.art.drawArt
 import com.znaky.core.designsystem.art.rememberArtCanvas
-import com.znaky.core.designsystem.component.LinearBar
-import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.theme.ZnakyTheme
-import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.domain.repository.ExamHorizon
 import com.znaky.core.model.LicenseCategory
 import java.time.LocalDate
@@ -107,24 +102,84 @@ fun NavGraphBuilder.onboardingScreen(onDone: () -> Unit, onRequestNotifications:
     }
 }
 
+/**
+ * Colours of onboarding variant B «Біла картка»: a full-bleed animated picture on top and a white
+ * rounded sheet flush with the bottom edge, with a coral → lilac gradient button.
+ */
+private class OnbPalette(dark: Boolean) {
+    val page = if (dark) Color(0xFF1C1B24) else Color(0xFFFBF3EE)
+    val sheet = if (dark) Color(0xFF24222E) else Color.White
+    val ink = if (dark) Color(0xFFF1EEF6) else Color(0xFF3A2F4A)
+    val ink2 = if (dark) Color(0xFFA79FB8) else Color(0xFF7F7390)
+    val chip = if (dark) Color(0xFF2F2C3B) else Color(0xFFF6F1F7)
+    val chipOn = if (dark) Color(0xFF3B3550) else Color(0xFFFDECE8)
+    val coral = Color(0xFFEE6B5B)
+    val dot = Color(0xFFE0707E)
+    val off = if (dark) Color(0xFF4A4658) else Color(0xFFDCD4E2)
+    val glass = if (dark) Color(0xD9282634) else Color(0xD9FFFFFF)
+    val button = Brush.horizontalGradient(listOf(Color(0xFFF2877A), Color(0xFFC690D8)))
+}
+
+@Composable
+private fun onbPalette() = OnbPalette(ZnakyTheme.colors.isDark)
+
 @Composable
 internal fun OnboardingScreen(onDone: () -> Unit, onRequestNotifications: () -> Unit, viewModel: OnboardingViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.finished) { if (state.finished) onDone() }
     BackHandler(enabled = state.step > 0) { viewModel.back() }
-    val c = ZnakyTheme.colors
-    Box(Modifier.fillMaxSize().background(c.background)) {
-        AnimatedContent(state.step, transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(200)) }, label = "onboarding") { step ->
+    val p = onbPalette()
+    Box(Modifier.fillMaxSize().background(p.page)) {
+        AnimatedContent(state.step, transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(200)) }, label = "onboarding") { step ->
             when (step) {
-                0 -> Welcome(onStart = viewModel::next)
-                1 -> StepPage(1, onBack = viewModel::back, onSkip = { viewModel.finish(remind = false) }, button = "Далі", onButton = viewModel::next) {
+                0 -> SheetPage(
+                    step = 0,
+                    scene = { WelcomeScene(it) },
+                    button = "Почати",
+                    onButton = viewModel::next,
+                    footer = "Продовжуючи, ви погоджуєтесь з Політикою конфіденційності та Умовами користування",
+                ) {
+                    Text("ПРАВА З ПЕРШОЇ СПРОБИ", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp, color = p.ink2)
+                    Text(
+                        "Rushai",
+                        fontSize = 40.sp,
+                        fontWeight = FontWeight.Black,
+                        color = p.ink,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        "Уся офіційна програма теорії, питання ГСЦ МВС, пояснення простими словами і 3D-тренажери.",
+                        fontSize = 15.sp,
+                        lineHeight = 21.sp,
+                        color = p.ink2,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                1 -> SheetPage(
+                    step = 1,
+                    scene = { VehiclesScene(state.category, it) },
+                    onBack = viewModel::back,
+                    onSkip = { viewModel.finish(remind = false) },
+                    button = "Далі",
+                    onButton = viewModel::next,
+                ) {
+                    SheetTitle("Що будеш водити?", "Покажемо теорію і питання саме для тебе")
                     CategoryStep(state.category, viewModel::selectCategory)
                 }
-                2 -> StepPage(2, onBack = viewModel::back, onSkip = { viewModel.finish(remind = false) }, button = "Далі", onButton = viewModel::next) {
+                2 -> SheetPage(
+                    step = 2,
+                    scene = { DateScene(state.horizon, it) },
+                    onBack = viewModel::back,
+                    onSkip = { viewModel.finish(remind = false) },
+                    button = "Далі",
+                    onButton = viewModel::next,
+                ) {
+                    SheetTitle("Коли іспит?", "Складемо план так, щоб ти встиг усе")
                     DateStep(state.horizon, viewModel::selectHorizon)
                 }
-                else -> StepPage(
-                    3,
+                else -> SheetPage(
+                    step = 3,
+                    scene = { ReminderScene(state.reminderHour, it) },
                     onBack = viewModel::back,
                     onSkip = { viewModel.finish(remind = false) },
                     button = "Нагадувати о ${"%02d".format(state.reminderHour)}:00",
@@ -135,120 +190,412 @@ internal fun OnboardingScreen(onDone: () -> Unit, onRequestNotifications: () -> 
                     secondary = "Не зараз",
                     onSecondary = { viewModel.finish(remind = false) },
                 ) {
-                    ReminderStep(state.reminderHour, viewModel::selectHour)
+                    SheetTitle("Нагадувати щодня?", "Коротке нагадування в зручний час. Без спаму.")
+                    ReminderStep(state, viewModel::selectHour, viewModel::toggleDay, viewModel::setExamAlert, viewModel::setEveningReview)
                 }
             }
         }
     }
 }
 
+/**
+ * One onboarding page: the picture fills everything above the sheet; the sheet hugs its content and
+ * sits flush with the bottom edge, so there is never a gap under it.
+ */
 @Composable
-private fun Welcome(onStart: () -> Unit) {
-    val c = ZnakyTheme.colors
-    Column(Modifier.fillMaxSize().navigationBarsPadding()) {
-        WelcomeScene(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp)))
+private fun SheetPage(
+    step: Int,
+    scene: @Composable (Modifier) -> Unit,
+    button: String,
+    onButton: () -> Unit,
+    onBack: (() -> Unit)? = null,
+    onSkip: (() -> Unit)? = null,
+    secondary: String? = null,
+    onSecondary: () -> Unit = {},
+    footer: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val p = onbPalette()
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            // The picture runs a little under the sheet's rounded corners.
+            scene(Modifier.fillMaxWidth().fillMaxHeight().padding(bottom = 0.dp))
+            if (onBack != null || onSkip != null) {
+                Row(
+                    Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (onBack != null) {
+                        Box(
+                            Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(p.glass).clickable(role = Role.Button, onClickLabel = "Назад", onClick = onBack),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(painterResource(DsR.drawable.ph_caret_left), contentDescription = "Назад", tint = p.ink, modifier = Modifier.size(20.dp))
+                        }
+                    }
+                    Box(Modifier.weight(1f))
+                    if (onSkip != null) {
+                        Text(
+                            "Пропустити",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = p.ink2,
+                            modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(p.glass).clickable(role = Role.Button, onClick = onSkip).padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
+                    }
+                }
+            }
+        }
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp),
+            Modifier
+                .fillMaxWidth()
+                .offset(y = 0.dp)
+                .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                .background(p.sheet)
+                .navigationBarsPadding()
+                .heightIn(max = 520.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                "Права —\nз першої спроби",
-                style = ZnakyType.largeTitle,
-                color = c.textPrimary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                "Уся офіційна програма теорії, питання ГСЦ МВС, пояснення простими словами і 3D-тренажери",
-                style = ZnakyType.callout,
-                color = c.textSecondary,
-                textAlign = TextAlign.Center,
-            )
-            PageDots(0)
-            ZButton("Почати", onClick = onStart, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+            content()
+            PageDots(step)
+            GradientButton(button, onButton)
+            if (secondary != null) {
+                Text(
+                    secondary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = p.ink2,
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onSecondary).padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+            if (footer != null) {
+                Text(footer, fontSize = 11.sp, lineHeight = 15.sp, color = p.ink2, textAlign = TextAlign.Center)
+            }
         }
+    }
+}
+
+@Composable
+private fun SheetTitle(title: String, subtitle: String) {
+    val p = onbPalette()
+    Text(title, fontSize = 26.sp, lineHeight = 31.sp, fontWeight = FontWeight.Black, color = p.ink, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+    Text(subtitle, fontSize = 14.sp, lineHeight = 20.sp, color = p.ink2, textAlign = TextAlign.Center)
+}
+
+@Composable
+private fun GradientButton(text: String, onClick: () -> Unit) {
+    val p = onbPalette()
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp)
+            .heightIn(min = 54.dp)
+            .clip(CircleShape)
+            .background(p.button)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
     }
 }
 
 @Composable
 private fun PageDots(active: Int) {
-    val c = ZnakyTheme.colors
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 8.dp)) {
+    val p = onbPalette()
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
         repeat(4) { i ->
-            Box(Modifier.size(width = if (i == active) 22.dp else 7.dp, height = 7.dp).clip(CircleShape).background(if (i == active) c.primary else c.surfaceMuted))
+            Box(Modifier.size(width = if (i == active) 22.dp else 7.dp, height = 7.dp).clip(CircleShape).background(if (i == active) p.dot else p.dot.copy(alpha = 0.3f)))
         }
     }
 }
 
+/** A soft chip that can be selected: coral outline and warm tint when on. */
+@Composable
+private fun Chip(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, shape: RoundedCornerShape = CircleShape, role: Role = Role.RadioButton, content: @Composable () -> Unit) {
+    val p = onbPalette()
+    val bg by animateColorAsState(if (selected) p.chipOn else p.chip, label = "chip")
+    Box(
+        modifier
+            .clip(shape)
+            .background(bg)
+            .border(2.dp, if (selected) p.coral else Color.Transparent, shape)
+            .selectable(selected = selected, role = role, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+private class CategoryOption(val category: LicenseCategory, val code: String, val label: String, val icon: Int, val tint: Color)
+
+private val CategoryOptions = listOf(
+    CategoryOption(LicenseCategory.B, "B", "Легковий автомобіль", DsR.drawable.ph_car_profile, Color(0xFFEE6B5B)),
+    CategoryOption(LicenseCategory.A, "A", "Мотоцикл", DsR.drawable.ph_motorcycle, Color(0xFF4F7FD6)),
+    CategoryOption(LicenseCategory.A1, "A1", "Мопед, скутер", DsR.drawable.ph_scooter, Color(0xFF3FB08A)),
+    CategoryOption(LicenseCategory.BOAT, "Човен", "Катер, гідроцикл", DsR.drawable.ph_boat, Color(0xFFE5793D)),
+)
+
+@Composable
+private fun CategoryStep(selected: LicenseCategory, onSelect: (LicenseCategory) -> Unit) {
+    val p = onbPalette()
+    Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        CategoryOptions.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { o ->
+                    Chip(o.category == selected, { onSelect(o.category) }, Modifier.weight(1f).heightIn(min = 56.dp), RoundedCornerShape(16.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Icon(painterResource(o.icon), contentDescription = null, tint = o.tint, modifier = Modifier.size(26.dp))
+                            Column {
+                                Text(o.code, fontSize = 16.sp, fontWeight = FontWeight.Black, color = p.ink, maxLines = 1)
+                                Text(o.label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Text(
+        if (selected.isWater) "Іспит на судноводія: кваліфікаційна комісія, з 18 років" else "Іспит у ТСЦ: 20 питань, 20 хвилин, до 2 помилок",
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Bold,
+        color = p.ink2,
+        textAlign = TextAlign.Center,
+    )
+}
+
+@Composable
+private fun DateStep(horizon: ExamHorizon, onSelect: (ExamHorizon) -> Unit) {
+    val p = onbPalette()
+    Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        ExamHorizon.entries.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { h ->
+                    Chip(h == horizon, { onSelect(h) }, Modifier.weight(1f).heightIn(min = 44.dp)) {
+                        Text(h.label, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = p.ink)
+                    }
+                }
+            }
+        }
+    }
+    val (minutes, days) = horizon.plan()
+    Text("Твій план: $minutes хв на день · $days днів на тиждень", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = p.ink2, textAlign = TextAlign.Center)
+}
+
+private val ReminderHours = listOf(7, 9, 12, 18, 19, 21)
+private val WeekDays = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд")
+
+@Composable
+private fun ReminderStep(
+    state: OnboardingState,
+    onHour: (Int) -> Unit,
+    onDay: (Int) -> Unit,
+    onExamAlert: (Boolean) -> Unit,
+    onEvening: (Boolean) -> Unit,
+) {
+    val p = onbPalette()
+    Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ReminderHours.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { h ->
+                    Chip(h == state.reminderHour, { onHour(h) }, Modifier.weight(1f).heightIn(min = 40.dp)) {
+                        Text("%02d:00".format(h), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = p.ink)
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            WeekDays.forEachIndexed { i, d ->
+                Chip(i in state.reminderDays, { onDay(i) }, Modifier.weight(1f).height(36.dp), role = Role.Checkbox) {
+                    Text(d, fontSize = 12.sp, fontWeight = FontWeight.Black, color = p.ink)
+                }
+            }
+        }
+        ToggleRow("Нагадати про іспит за 3 дні", state.examAlert, onExamAlert)
+        ToggleRow("Повтор помилок увечері", state.eveningReview, onEvening)
+    }
+}
+
+@Composable
+private fun ToggleRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    val p = onbPalette()
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.chip).toggleable(on, role = Role.Switch, onValueChange = onChange).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = p.ink, modifier = Modifier.weight(1f))
+        val track by animateColorAsState(if (on) p.coral else p.off, label = "track")
+        Box(Modifier.size(width = 40.dp, height = 24.dp).clip(CircleShape).background(track).padding(3.dp), contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
+            Box(Modifier.size(18.dp).clip(CircleShape).background(Color.White))
+        }
+    }
+}
+
+/** Lilac → peach sunset sky used behind every onboarding picture. */
+private fun DrawScope.sunsetSky(dark: Boolean) {
+    drawRect(
+        Brush.verticalGradient(
+            if (dark) listOf(Color(0xFF2A2440), Color(0xFF4A3550), Color(0xFF5C3F4E))
+            else listOf(Color(0xFFEEDCF2), Color(0xFFF7DDE0), Color(0xFFFCE6D6)),
+        ),
+    )
+}
+
 /**
- * Sky, sun, city and hills; a car drives to the right past road signs. The camera follows the car:
- * the car stays put with a light bounce while lane dashes, signs and speed streaks slide left,
- * and the wheels turn forward, so the motion always reads nose-first. Loops seamlessly.
+ * Welcome: sunset over hills, a «give way» sign and a red car driving to the right. The camera
+ * follows the car: lane dashes and the sign slide left, the wheels turn forward. Loops seamlessly.
  */
 @Composable
 private fun WelcomeScene(modifier: Modifier) {
-    val c = ZnakyTheme.colors
-    val dark = c.isDark
+    val dark = ZnakyTheme.colors.isDark
     val transition = rememberInfiniteTransition(label = "welcome")
     val drive by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(6000, easing = LinearEasing)), label = "drive")
-    val glow by transition.animateFloat(0.85f, 1.1f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "sun")
+    val glow by transition.animateFloat(0.9f, 1.08f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "sun")
     val art = rememberArtCanvas()
-    Box(modifier.semantics { contentDescription = "Синє авто їде дорогою вперед повз дорожні знаки" }) {
+    Box(modifier.semantics { contentDescription = "Червоне авто їде дорогою на заході сонця повз знак «Дати дорогу»" }) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            drawRect(Brush.verticalGradient(if (dark) listOf(Color(0xFF14233D), Color(0xFF263A5C)) else listOf(Color(0xFFCFE0FB), Color(0xFFEAF1FC))))
-            // Sun (moon at night) with a breathing glow.
-            val sun = Offset(w * 0.78f, h * 0.2f)
-            drawCircle((if (dark) Color(0xFFE8E2C8) else Color(0xFFFFC53D)).copy(alpha = 0.25f), 46.dp.toPx() * glow, sun)
-            drawCircle(if (dark) Color(0xFFE8E2C8) else Color(0xFFFFC53D), 30.dp.toPx(), sun)
-            // City skyline.
-            val city = if (dark) Color(0xFF34496E) else Color(0xFFB4C8EC)
-            val base = h * 0.6f
-            listOf(0.05f to 0.10f, 0.13f to 0.16f, 0.22f to 0.09f, 0.3f to 0.13f, 0.46f to 0.11f, 0.56f to 0.18f, 0.66f to 0.08f, 0.74f to 0.14f, 0.86f to 0.12f, 0.93f to 0.17f)
-                .forEach { (x, hh) -> drawRect(city, Offset(w * x, base - h * hh), Size(w * 0.07f, h * hh)) }
-            // Hills.
-            val hills = Path().apply {
+            sunsetSky(dark)
+            val sun = Offset(w * 0.74f, h * 0.42f)
+            drawCircle((if (dark) Color(0xFFF6C99A) else Color(0xFFFFC98A)).copy(alpha = 0.3f), 70.dp.toPx() * glow, sun)
+            drawCircle(if (dark) Color(0xFFF6C99A) else Color(0xFFFFC07A), 52.dp.toPx(), sun)
+            val base = h * 0.66f
+            val far = Path().apply {
                 moveTo(0f, base)
-                cubicTo(w * 0.2f, base - h * 0.1f, w * 0.4f, base - h * 0.02f, w * 0.55f, base - h * 0.06f)
-                cubicTo(w * 0.75f, base - h * 0.12f, w * 0.9f, base - h * 0.03f, w, base - h * 0.05f)
-                lineTo(w, h * 0.72f); lineTo(0f, h * 0.72f); close()
+                cubicTo(w * 0.25f, base - h * 0.08f, w * 0.45f, base - h * 0.01f, w * 0.6f, base - h * 0.05f)
+                cubicTo(w * 0.78f, base - h * 0.1f, w * 0.9f, base - h * 0.03f, w, base - h * 0.04f)
+                lineTo(w, h); lineTo(0f, h); close()
             }
-            drawPath(hills, if (dark) Color(0xFF2C4A35) else Color(0xFFBFE0A8))
-            listOf(0.04f, 0.27f, 0.68f, 0.96f).forEach { x ->
-                drawLine(Color(0xFF6B5A44), Offset(w * x, base - 4.dp.toPx()), Offset(w * x, base + 8.dp.toPx()), 2.dp.toPx())
-                drawCircle(if (dark) Color(0xFF3F7346) else Color(0xFF6DB061), 9.dp.toPx(), Offset(w * x, base - 8.dp.toPx()))
+            drawPath(far, if (dark) Color(0xFF5A4060) else Color(0xFFE7C3D3))
+            val near = Path().apply {
+                moveTo(0f, base + h * 0.03f)
+                cubicTo(w * 0.3f, base - h * 0.02f, w * 0.6f, base + h * 0.04f, w, base)
+                lineTo(w, h); lineTo(0f, h); close()
             }
-            // Road.
-            val roadTop = h * 0.72f
-            drawRect(if (dark) Color(0xFF2E353F) else Color(0xFF9AA3AF), Offset(0f, roadTop), Size(w, h - roadTop))
-            drawRect(if (dark) Color(0xFF3C4450) else Color(0xFFDDE1E6), Offset(0f, roadTop - 6.dp.toPx()), Size(w, 6.dp.toPx()))
-            val laneY = roadTop + (h - roadTop) * 0.45f
-
-            // One loop moves the world left by `travel`; the dash period and the wheel turn are fitted
-            // to it so the loop restarts without a jump.
+            drawPath(near, if (dark) Color(0xFF6B4A66) else Color(0xFFD9AFC6))
+            val roadTop = h * 0.76f
+            drawRect(if (dark) Color(0xFF3B3346) else Color(0xFFA796AE), Offset(0f, roadTop), Size(w, h - roadTop))
+            drawRect(if (dark) Color(0xFF4C4258) else Color(0xFFCDBFD3), Offset(0f, roadTop - 5.dp.toPx()), Size(w, 5.dp.toPx()))
+            val laneY = roadTop + (h - roadTop) * 0.5f
             val travel = w + 120.dp.toPx()
-            val dashes = maxOf(1, (travel / 30.dp.toPx()).roundToInt())
+            val dashes = maxOf(1, (travel / 34.dp.toPx()).roundToInt())
             val period = travel / dashes
             val shift = travel * drive
             drawLine(
-                Color.White.copy(alpha = 0.85f),
+                Color.White.copy(alpha = 0.9f),
                 Offset(0f, laneY),
                 Offset(w, laneY),
-                3.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(period * 0.6f, period * 0.4f), shift % period),
+                4.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(period * 0.55f, period * 0.45f), shift % period),
             )
-            // Two signs, half a loop apart, come in from the right and pass behind the car.
-            val signSize = 40.dp.toPx()
-            listOf("2.1" to 0f, "3.29" to 0.5f).forEach { (id, offset) ->
-                val sx = w + 60.dp.toPx() - travel * ((drive + offset) % 1f)
-                drawLine(Color(0xFF8B95A3), Offset(sx, roadTop - 4.dp.toPx()), Offset(sx, roadTop - 64.dp.toPx()), 3.dp.toPx())
+            // «Дати дорогу» on a pole passes behind the car.
+            val signSize = 58.dp.toPx()
+            val sx = w + 60.dp.toPx() - travel * drive
+            drawLine(Color(0xFFB9AFC2), Offset(sx, roadTop - 4.dp.toPx()), Offset(sx, roadTop - 100.dp.toPx()), 4.dp.toPx())
+            drawArt(art) {
+                val canvas = this
+                canvas.layer {
+                    translate(sx - signSize / 2, roadTop - 100.dp.toPx() - signSize * 0.8f)
+                    scale(signSize / 100f)
+                    RoadSigns.draw(object : ArtCanvas by canvas {
+                        override val width = 100f
+                        override val height = 100f
+                    }, "2.1")
+                }
+            }
+            val carW = minOf(230.dp.toPx(), w * 0.6f)
+            val v = carW / 240f
+            val carX = w * 0.4f - carW / 2
+            val bounce = sin(drive * 2 * PI.toFloat() * 12) * 1.dp.toPx()
+            val carY = laneY + 14.dp.toPx() - 91 * v + bounce
+            val turns = (travel / (2 * PI.toFloat() * 17 * v) * 5).roundToInt() / 5f
+            translate(carX, carY) { sideCar(carW, wheelAngle = drive * turns * 360f, groundOffset = -bounce, beam = dark) }
+        }
+    }
+}
+
+private class VehicleSpot(val category: LicenseCategory, val icon: Int, val tint: Color, val x: Float, val y: Float, val phase: Float)
+
+/** Four vehicles on soft round pads; they bob gently, the chosen one sits on a coral ring. */
+@Composable
+private fun VehiclesScene(selected: LicenseCategory, modifier: Modifier) {
+    val p = onbPalette()
+    val dark = ZnakyTheme.colors.isDark
+    val transition = rememberInfiniteTransition(label = "vehicles")
+    val t by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "bob")
+    val spots = listOf(
+        VehicleSpot(LicenseCategory.B, DsR.drawable.ph_car_profile, Color(0xFFEE6B5B), 0.27f, 0.36f, 0f),
+        VehicleSpot(LicenseCategory.A, DsR.drawable.ph_motorcycle, Color(0xFF4F7FD6), 0.73f, 0.32f, 0.25f),
+        VehicleSpot(LicenseCategory.A1, DsR.drawable.ph_scooter, Color(0xFF3FB08A), 0.27f, 0.72f, 0.5f),
+        VehicleSpot(LicenseCategory.BOAT, DsR.drawable.ph_boat, Color(0xFFE5793D), 0.73f, 0.7f, 0.75f),
+    )
+    BoxWithConstraints(modifier.background(if (dark) Color(0xFF26222F) else Color(0xFFFBEFEA))) {
+        val w = maxWidth
+        val h = maxHeight
+        Canvas(Modifier.fillMaxSize()) {
+            drawCircle(if (dark) Color(0xFF3A3346) else Color(0xFFF8D9D2), size.minDimension * 0.24f, Offset(size.width * 0.2f, size.height * 0.22f))
+            drawCircle(if (dark) Color(0xFF332D44) else Color(0xFFEADCF4), size.minDimension * 0.3f, Offset(size.width * 0.95f, size.height * 0.8f))
+            spots.forEach { s ->
+                val on = s.category == selected
+                val centre = Offset(size.width * s.x, size.height * s.y + 28.dp.toPx())
+                drawOval(
+                    if (on) p.coral.copy(alpha = 0.22f) else Color.Black.copy(alpha = if (dark) 0.25f else 0.06f),
+                    Offset(centre.x - 52.dp.toPx(), centre.y - 10.dp.toPx()),
+                    Size(104.dp.toPx(), 20.dp.toPx()),
+                )
+                if (on) {
+                    drawOval(p.coral, Offset(centre.x - 52.dp.toPx(), centre.y - 10.dp.toPx()), Size(104.dp.toPx(), 20.dp.toPx()), style = Stroke(2.dp.toPx()))
+                }
+            }
+        }
+        spots.forEach { s ->
+            val on = s.category == selected
+            val bob = sin((t + s.phase) * 2 * PI.toFloat()) * 4f
+            val size = if (on) 76.dp else 64.dp
+            Icon(
+                painterResource(s.icon),
+                contentDescription = null,
+                tint = s.tint,
+                modifier = Modifier
+                    .offset(x = w * s.x - size / 2, y = h * s.y - size / 2 + bob.dp)
+                    .size(size)
+                    .rotate(if (s.category == LicenseCategory.BOAT) bob else 0f),
+            )
+        }
+    }
+}
+
+private val MonthNames = listOf("СІЧЕНЬ", "ЛЮТИЙ", "БЕРЕЗЕНЬ", "КВІТЕНЬ", "ТРАВЕНЬ", "ЧЕРВЕНЬ", "ЛИПЕНЬ", "СЕРПЕНЬ", "ВЕРЕСЕНЬ", "ЖОВТЕНЬ", "ЛИСТОПАД", "ГРУДЕНЬ")
+
+/** Road signs and a calendar on an easel; the day counts up to the exam date and a flag waves. */
+@Composable
+private fun DateScene(horizon: ExamHorizon, modifier: Modifier) {
+    val dark = ZnakyTheme.colors.isDark
+    val day = LocalDate.now().plusDays((horizon.days ?: 45).toLong())
+    val transition = rememberInfiniteTransition(label = "date")
+    val t by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing), RepeatMode.Restart), label = "count")
+    val wave by transition.animateFloat(-1f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "flag")
+    val art = rememberArtCanvas()
+    val shown = if (horizon.days == null) null else (1 + ((day.dayOfMonth - 1) * minOf(1f, t * 1.6f)).roundToInt())
+    BoxWithConstraints(modifier.background(if (dark) Color(0xFF26222F) else Color(0xFFFBEFEA))) {
+        val w = maxWidth
+        val h = maxHeight
+        Canvas(Modifier.fillMaxSize()) {
+            drawCircle(if (dark) Color(0xFF3A3346) else Color(0xFFF8D9D2), size.minDimension * 0.34f, Offset(size.width * 0.82f, size.height * 0.4f))
+            drawOval(if (dark) Color(0xFF332D44) else Color(0xFFEADCF4), Offset(size.width * 0.35f, size.height * 0.78f), Size(size.width * 0.6f, size.height * 0.14f))
+            // Three signs on poles at the left.
+            listOf(Triple("3.29", 0.13f, 0.5f), Triple("4.1", 0.3f, 0.43f), Triple("5.38", 0.46f, 0.55f)).forEach { (id, x, top) ->
+                val px = size.width * x
+                val py = size.height * top
+                val s = 40.dp.toPx()
+                drawLine(Color(0xFFB9AFC2), Offset(px, py), Offset(px, size.height * 0.84f), 3.dp.toPx())
                 drawArt(art) {
                     val canvas = this
                     canvas.layer {
-                        translate(sx - signSize / 2, roadTop - 64.dp.toPx() - signSize * 0.8f)
-                        scale(signSize / 100f)
+                        translate(px - s / 2, py - s)
+                        scale(s / 100f)
                         RoadSigns.draw(object : ArtCanvas by canvas {
                             override val width = 100f
                             override val height = 100f
@@ -256,34 +603,101 @@ private fun WelcomeScene(modifier: Modifier) {
                     }
                 }
             }
-
-            // The car keeps its place a little left of centre, nose to the right.
-            val carW = minOf(190.dp.toPx(), w * 0.5f)
-            val v = carW / 240f
-            val carX = w * 0.42f - carW / 2
-            val bounce = sin(drive * 2 * PI.toFloat() * 12) * 1.dp.toPx()
-            // Wheel bottoms (y = 91 in the car's box) sit just below the lane line.
-            val carY = laneY + 12.dp.toPx() - 91 * v + bounce
-            // Speed streaks trail behind the rear bumper and fade as they slide away.
-            val streak = Color.White.copy(alpha = if (dark) 0.35f else 0.8f)
-            listOf(Triple(38f, 0f, 1f), Triple(52f, 0.33f, 0.7f), Triple(64f, 0.66f, 0.85f)).forEach { (dy, lag, len) ->
-                val p = (drive * 8 + lag) % 1f
-                val alpha = if (p < 0.3f) p / 0.3f else (1f - p) / 0.7f
-                val x0 = carX + 8 * v - p * 36.dp.toPx()
-                drawLine(
-                    streak.copy(alpha = streak.alpha * alpha),
-                    Offset(x0, carY + dy * v),
-                    Offset(x0 - 26.dp.toPx() * len, carY + dy * v),
-                    3.dp.toPx(),
-                    cap = StrokeCap.Round,
-                )
+            // Easel legs and a waving green flag.
+            val ex = size.width * 0.72f
+            drawLine(Color(0xFF6E6478), Offset(ex - 30.dp.toPx(), size.height * 0.55f), Offset(ex - 44.dp.toPx(), size.height * 0.86f), 3.dp.toPx())
+            drawLine(Color(0xFF6E6478), Offset(ex + 30.dp.toPx(), size.height * 0.55f), Offset(ex + 44.dp.toPx(), size.height * 0.86f), 3.dp.toPx())
+            drawLine(Color(0xFF6E6478), Offset(ex, size.height * 0.55f), Offset(ex, size.height * 0.88f), 3.dp.toPx())
+            val fx = ex + 66.dp.toPx()
+            val fy = size.height * 0.52f
+            drawLine(Color(0xFF6E6478), Offset(fx, fy), Offset(fx, fy + 70.dp.toPx()), 2.dp.toPx())
+            drawPath(
+                Path().apply {
+                    moveTo(fx, fy); quadraticTo(fx + 14.dp.toPx(), fy + 2.dp.toPx() + wave * 4.dp.toPx(), fx + 26.dp.toPx(), fy + 6.dp.toPx())
+                    lineTo(fx + 26.dp.toPx(), fy + 6.dp.toPx()); quadraticTo(fx + 14.dp.toPx(), fy + 14.dp.toPx() - wave * 3.dp.toPx(), fx, fy + 20.dp.toPx()); close()
+                },
+                Color(0xFF3FB08A),
+            )
+        }
+        Column(
+            Modifier.offset(x = w * 0.72f - 52.dp, y = h * 0.55f - 112.dp).width(104.dp).clip(RoundedCornerShape(14.dp)).background(if (dark) Color(0xFF34303F) else Color.White),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.fillMaxWidth().background(Color(0xFFEE6B5B)).padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
+                Text(MonthNames[day.monthValue - 1], fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp, color = Color.White, maxLines = 1)
             }
-            // A whole number of fifth-turns per loop, so the five spokes line up when it restarts.
-            val turns = (travel / (2 * PI.toFloat() * 17 * v) * 5).roundToInt() / 5f
-            translate(carX, carY) { sideCar(carW, wheelAngle = drive * turns * 360f, groundOffset = -bounce, beam = dark) }
+            Text(shown?.toString() ?: "?", fontSize = 38.sp, fontWeight = FontWeight.Black, color = if (dark) Color(0xFFF1EEF6) else Color(0xFF3A2F4A))
+            Text("іспит у ТСЦ", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF8E819E), modifier = Modifier.padding(bottom = 8.dp))
         }
     }
 }
+
+/** A phone at the chosen hour; the notification slides in, the bell rings, the clock ticks. */
+@Composable
+private fun ReminderScene(hour: Int, modifier: Modifier) {
+    val dark = ZnakyTheme.colors.isDark
+    val transition = rememberInfiniteTransition(label = "reminder")
+    val t by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(3000, easing = LinearEasing)), label = "t")
+    val ring = if (t in 0.3f..0.6f) sin(t * 60f) * 14f else 0f
+    val slide = ((t - 0.15f) / 0.2f).coerceIn(0f, 1f)
+    BoxWithConstraints(modifier.background(Brush.verticalGradient(if (dark) listOf(Color(0xFF2A2440), Color(0xFF3B2E44)) else listOf(Color(0xFFF7E3EC), Color(0xFFFCEBDE))))) {
+        val w = maxWidth
+        val h = maxHeight
+        Canvas(Modifier.fillMaxSize()) {
+            drawCircle(if (dark) Color(0xFF3A3346) else Color(0xFFEADCF4), size.minDimension * 0.28f, Offset(size.width * 0.95f, size.height * 0.15f))
+            // Alarm clock at the left with a ticking hand.
+            val c = Offset(size.width * 0.16f, size.height * 0.55f)
+            val r = 30.dp.toPx()
+            drawCircle(Color(0xFFEE6B5B), r + 4.dp.toPx(), c)
+            drawCircle(if (dark) Color(0xFF34303F) else Color.White, r, c)
+            val a = t * 2 * PI.toFloat() - PI.toFloat() / 2
+            drawLine(Color(0xFF3A2F4A), c, Offset(c.x + cos(a) * r * 0.7f, c.y + sin(a) * r * 0.7f), 3.dp.toPx(), StrokeCap.Round)
+            drawLine(Color(0xFF3A2F4A), c, Offset(c.x + r * 0.45f, c.y), 3.dp.toPx(), StrokeCap.Round)
+            drawCircle(Color(0xFFEE6B5B), 8.dp.toPx(), Offset(c.x - r * 0.8f, c.y - r * 0.85f))
+            drawCircle(Color(0xFFEE6B5B), 8.dp.toPx(), Offset(c.x + r * 0.8f, c.y - r * 0.85f))
+        }
+        // Bell at the right.
+        Icon(
+            painterResource(DsR.drawable.ph_bell),
+            contentDescription = null,
+            tint = Color(0xFFF5B83D),
+            modifier = Modifier.offset(x = w * 0.84f - 30.dp, y = h * 0.5f - 30.dp).size(60.dp).rotate(ring),
+        )
+        // Phone in the middle.
+        Column(
+            Modifier
+                .offset(x = w / 2 - 70.dp, y = h - minOf(h * 0.9f, 260.dp))
+                .width(140.dp)
+                .height(minOf(h * 0.9f, 260.dp) + 30.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .background(Color(0xFF2E2840))
+                .padding(6.dp)
+                .clip(RoundedCornerShape(21.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFFB9A2E6), Color(0xFFD5B6E6)))),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("%02d:00".format(hour), fontSize = 34.sp, fontWeight = FontWeight.Light, color = Color.White, modifier = Modifier.padding(top = 12.dp))
+            Column(
+                Modifier
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .offset(y = ((1f - slide) * -24f).dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White.copy(alpha = 0.94f * slide))
+                    .padding(8.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFEE6B5B)))
+                    Text(" Rushai · зараз", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFF8E819E).copy(alpha = slide))
+                }
+                Text("Зелене світло для 10 хв", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF3A2F4A).copy(alpha = slide))
+                Text("Помилки чекають на повтор", fontSize = 9.sp, color = Color(0xFF8E819E).copy(alpha = slide))
+            }
+        }
+    }
+}
+
+private val CoralBody = listOf(Color(0xFFFF8F7E), Color(0xFFEE5E4E), Color(0xFFC2423A))
 
 /**
  * A friendly side view of a sedan, [width] wide and about 0.4 × [width] tall, nose to the right:
@@ -292,7 +706,7 @@ private fun WelcomeScene(modifier: Modifier) {
  * shadow on the road while the body bounces; [beam] lights the road ahead at night.
  * Drawn in a 240 × 100 box, the same car as in the design mockup.
  */
-private fun DrawScope.sideCar(width: Float, wheelAngle: Float = 0f, groundOffset: Float = 0f, beam: Boolean = false) {
+private fun DrawScope.sideCar(width: Float, wheelAngle: Float = 0f, groundOffset: Float = 0f, beam: Boolean = false, body: List<Color> = CoralBody) {
     val v = width / 240f
     fun o(x: Float, y: Float) = Offset(x * v, y * v)
     if (beam) {
@@ -323,8 +737,8 @@ private fun DrawScope.sideCar(width: Float, wheelAngle: Float = 0f, groundOffset
         lineTo(20 * v, 74 * v)
         close()
     }
-    drawPath(shell, Brush.verticalGradient(0f to Color(0xFF6F9BFF), 0.55f to Color(0xFF3A68E0), 1f to Color(0xFF2448B0), startY = 19 * v, endY = 74 * v))
-    val trim = Color(0xFF2448B0)
+    drawPath(shell, Brush.verticalGradient(0f to body[0], 0.55f to body[1], 1f to body[2], startY = 19 * v, endY = 74 * v))
+    val trim = body[2]
     drawLine(trim.copy(alpha = 0.5f), o(20f, 62f), o(226f, 62f), 1.5f * v)
     drawLine(Color.White.copy(alpha = 0.35f), o(26f, 50f), o(58f, 47f), 2 * v, cap = StrokeCap.Round)
     drawLine(Color.White.copy(alpha = 0.35f), o(174f, 46f), o(208f, 50f), 2 * v, cap = StrokeCap.Round)
@@ -336,13 +750,13 @@ private fun DrawScope.sideCar(width: Float, wheelAngle: Float = 0f, groundOffset
     // Door seams, handles and the side mirror.
     drawLine(trim, o(112f, 46f), o(112f, 70f), 1.6f * v)
     drawLine(trim, o(164f, 46f), o(164f, 70f), 1.6f * v)
-    drawRoundRect(Color(0xFFDCE6FF), o(148f, 52f), Size(9 * v, 2.5f * v), CornerRadius(1.2f * v))
-    drawRoundRect(Color(0xFFDCE6FF), o(96f, 52f), Size(9 * v, 2.5f * v), CornerRadius(1.2f * v))
+    drawRoundRect(Color(0xFFFFE3DE), o(148f, 52f), Size(9 * v, 2.5f * v), CornerRadius(1.2f * v))
+    drawRoundRect(Color(0xFFFFE3DE), o(96f, 52f), Size(9 * v, 2.5f * v), CornerRadius(1.2f * v))
     drawPath(Path().apply { moveTo(160 * v, 40 * v); lineTo(168 * v, 39 * v); lineTo(169 * v, 44 * v); lineTo(161 * v, 45 * v); close() }, trim)
     // Headlight at the front (right), tail light at the back (left).
     drawPath(Path().apply { moveTo(212 * v, 53 * v); quadraticTo(222 * v, 53 * v, 224 * v, 58 * v); lineTo(214 * v, 59 * v); close() }, Color(0xFFFFF6D0))
     drawRoundRect(Color(0xFFFF5A5F), o(14f, 54f), Size(7 * v, 7 * v), CornerRadius(2 * v))
-    drawRoundRect(Color(0xFF1C2A55).copy(alpha = 0.5f), o(20f, 70f), Size(206 * v, 4 * v), CornerRadius(2 * v))
+    drawRoundRect(body[2].copy(alpha = 0.6f), o(20f, 70f), Size(206 * v, 4 * v), CornerRadius(2 * v))
     // Wheels with spokes that turn as the car rolls.
     for (x in floatArrayOf(62f, 184f)) {
         val centre = o(x, 74f)
@@ -357,293 +771,3 @@ private fun DrawScope.sideCar(width: Float, wheelAngle: Float = 0f, groundOffset
         drawCircle(Color(0xFF7B8494), 3 * v, centre)
     }
 }
-
-@Composable
-private fun StepPage(
-    step: Int,
-    onBack: () -> Unit,
-    onSkip: () -> Unit,
-    button: String,
-    onButton: () -> Unit,
-    secondary: String? = null,
-    onSecondary: () -> Unit = {},
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val c = ZnakyTheme.colors
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBackIos, contentDescription = "Назад", tint = c.textSecondary)
-            }
-            LinearBar(step / 3f, Modifier.weight(1f).padding(horizontal = 8.dp), height = 5.dp)
-            Text(
-                "Пропустити",
-                style = ZnakyType.callout.copy(fontWeight = FontWeight.SemiBold),
-                color = c.textSecondary,
-                modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onSkip).padding(horizontal = 10.dp, vertical = 8.dp),
-            )
-        }
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            content = content,
-        )
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            ZButton(button, onClick = onButton, modifier = Modifier.fillMaxWidth())
-            if (secondary != null) {
-                Text(
-                    secondary,
-                    style = ZnakyType.bodyStrong,
-                    color = c.textSecondary,
-                    modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onSecondary).padding(horizontal = 16.dp, vertical = 10.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun StepTitle(title: String, subtitle: String) {
-    val c = ZnakyTheme.colors
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title, style = ZnakyType.title.copy(fontSize = 28.sp, lineHeight = 34.sp), color = c.textPrimary, modifier = Modifier.semantics { heading() })
-        Text(subtitle, style = ZnakyType.callout, color = c.textSecondary)
-    }
-}
-
-private class CategoryOption(val category: LicenseCategory?, val code: String, val label: String, val icon: ImageVector, val tint: Color)
-
-@Composable
-private fun CategoryStep(selected: LicenseCategory, onSelect: (LicenseCategory) -> Unit) {
-    val c = ZnakyTheme.colors
-    StepTitle("Що будеш водити?", "Покажемо теорію і питання саме для тебе")
-    val options = listOf(
-        CategoryOption(LicenseCategory.B, "B", "Легковий автомобіль", Icons.Rounded.DirectionsCar, Color(0xFF2F62C9)),
-        CategoryOption(LicenseCategory.A, "A", "Мотоцикл", Icons.Rounded.TwoWheeler, Color(0xFFE07A2E)),
-        CategoryOption(LicenseCategory.A1, "A1", "Мопед, скутер", Icons.Rounded.ElectricMoped, Color(0xFF2FA66A)),
-        CategoryOption(LicenseCategory.BOAT, "Човен", "Катер, гідроцикл", Icons.Rounded.DirectionsBoat, Color(0xFF1C8DB8)),
-    )
-    options.chunked(2).forEach { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            row.forEach { option ->
-                val isSelected = option.category == selected
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .height(150.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(if (isSelected) c.primaryTint else c.surface)
-                        .border(if (isSelected) 2.dp else 0.dp, if (isSelected) c.primary else Color.Transparent, RoundedCornerShape(22.dp))
-                        .selectable(selected = isSelected, role = Role.RadioButton, onClick = { option.category?.let(onSelect) })
-                        .padding(14.dp),
-                ) {
-                    Icon(option.icon, contentDescription = null, tint = option.tint, modifier = Modifier.size(64.dp).align(Alignment.TopCenter))
-                    if (isSelected) {
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = c.primary, modifier = Modifier.size(24.dp).align(Alignment.TopEnd))
-                    }
-                    Column(Modifier.align(Alignment.BottomStart)) {
-                        Text(option.code, style = ZnakyType.title, color = c.textPrimary, maxLines = 1)
-                        Text(option.label, style = ZnakyType.footnote.copy(fontWeight = FontWeight.Normal), color = c.textTertiary, maxLines = 1)
-                    }
-                }
-            }
-        }
-    }
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface).padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(Icons.Rounded.LocalShipping, contentDescription = null, tint = c.textTertiary, modifier = Modifier.size(22.dp))
-        Text("C · D · BE…", style = ZnakyType.bodyStrong, color = c.textTertiary, modifier = Modifier.weight(1f))
-        Text("згодом", style = ZnakyType.footnote, color = c.textTertiary)
-    }
-    InfoNote(
-        when {
-            selected.isWater -> "Іспит на судноводія складають у кваліфікаційній комісії Адміністрації судноплавства, з 18 років"
-            else -> "Іспит у ТСЦ для кожної категорії: 20 питань, 20 хвилин, не більше 2 помилок"
-        },
-    )
-}
-
-@Composable
-private fun InfoNote(text: String) {
-    val c = ZnakyTheme.colors
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.successTint).padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(Icons.Rounded.Shield, contentDescription = null, tint = c.success, modifier = Modifier.size(18.dp))
-        Text(text, style = ZnakyType.footnote, color = c.textPrimary)
-    }
-}
-
-private val MonthNames = listOf("СІЧЕНЬ", "ЛЮТИЙ", "БЕРЕЗЕНЬ", "КВІТЕНЬ", "ТРАВЕНЬ", "ЧЕРВЕНЬ", "ЛИПЕНЬ", "СЕРПЕНЬ", "ВЕРЕСЕНЬ", "ЖОВТЕНЬ", "ЛИСТОПАД", "ГРУДЕНЬ")
-
-@Composable
-private fun DateStep(horizon: ExamHorizon, onSelect: (ExamHorizon) -> Unit) {
-    val c = ZnakyTheme.colors
-    DateScene(horizon)
-    StepTitle("Коли іспит?", "Складемо план так, щоб ти встиг усе")
-    ExamHorizon.entries.chunked(2).forEach { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            row.forEach { h ->
-                val selected = h == horizon
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = 46.dp)
-                        .clip(CircleShape)
-                        .background(if (selected) c.primary else c.surface)
-                        .selectable(selected = selected, role = Role.RadioButton, onClick = { onSelect(h) }),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(h.label, style = ZnakyType.bodyStrong, color = if (selected) c.onPrimary else c.textPrimary)
-                }
-            }
-        }
-    }
-    val (minutes, days) = horizon.plan()
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c.surface).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text("ТВІЙ ПЛАН", style = ZnakyType.caption, color = c.textTertiary)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("$minutes хв", style = ZnakyType.title, color = c.textPrimary)
-            Text(
-                "на день, $days днів на тиждень. Останній тиждень — пробні іспити.",
-                style = ZnakyType.subhead,
-                color = c.textSecondary,
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд").forEachIndexed { i, d ->
-                val on = i < days
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(
-                        Modifier.fillMaxWidth().height(30.dp).clip(RoundedCornerShape(9.dp)).background(if (on) c.primaryTint else c.surfaceMuted),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (on) Box(Modifier.size(8.dp).clip(CircleShape).background(c.primary))
-                    }
-                    Text(d, style = ZnakyType.caption, color = c.textTertiary)
-                }
-            }
-        }
-    }
-}
-
-/** A winding road to a flag with a calendar page showing the exam day. */
-@Composable
-private fun DateScene(horizon: ExamHorizon) {
-    val c = ZnakyTheme.colors
-    val day = LocalDate.now().plusDays((horizon.days ?: 45).toLong())
-    val transition = rememberInfiniteTransition(label = "date")
-    val t by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(4000, easing = LinearEasing), RepeatMode.Reverse), label = "car")
-    Box(Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(24.dp))) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            drawRect(Brush.linearGradient(if (c.isDark) listOf(Color(0xFF1F2D47), Color(0xFF3A2A1F)) else listOf(Color(0xFFDCE7FA), Color(0xFFFCEBDC))))
-            val road = Path().apply {
-                moveTo(-10f, h * 0.95f)
-                cubicTo(w * 0.25f, h * 0.9f, w * 0.2f, h * 0.55f, w * 0.5f, h * 0.55f)
-                cubicTo(w * 0.75f, h * 0.55f, w * 0.7f, h * 0.35f, w * 0.88f, h * 0.38f)
-            }
-            drawPath(road, if (c.isDark) Color(0xFF55606E) else Color(0xFFB7C0CC), style = Stroke(26.dp.toPx(), cap = StrokeCap.Round))
-            drawPath(road, Color.White.copy(alpha = 0.9f), style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 12f))))
-            // Flag at the end of the road.
-            val fx = w * 0.9f
-            val fy = h * 0.36f
-            drawLine(Color(0xFF14202E), Offset(fx, fy), Offset(fx, fy - 26.dp.toPx()), 2.dp.toPx())
-            drawRect(Color(0xFF14202E), Offset(fx, fy - 26.dp.toPx()), Size(12.dp.toPx(), 8.dp.toPx()))
-            // A little car moving along the middle part of the road.
-            val cx = w * (0.3f + 0.35f * t)
-            val cy = h * 0.55f + (if (cx < w * 0.5f) (w * 0.5f - cx) / w * h * 0.2f else -(cx - w * 0.5f) / w * h * 0.1f)
-            drawRoundRect(Color(0xFF2F62C9), Offset(cx - 14.dp.toPx(), cy - 7.dp.toPx()), Size(28.dp.toPx(), 14.dp.toPx()), CornerRadius(5.dp.toPx()))
-            drawRoundRect(Color(0xFFCFE3FF), Offset(cx - 6.dp.toPx(), cy - 5.dp.toPx()), Size(12.dp.toPx(), 10.dp.toPx()), CornerRadius(3.dp.toPx()))
-        }
-        // Calendar page.
-        Column(
-            Modifier.align(Alignment.TopEnd).padding(14.dp).width(92.dp).clip(RoundedCornerShape(14.dp)).background(Color.White),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(Modifier.fillMaxWidth().background(Color(0xFFE5484D)).padding(vertical = 3.dp), contentAlignment = Alignment.Center) {
-                Text(MonthNames[day.monthValue - 1], style = ZnakyType.caption, color = Color.White, maxLines = 1)
-            }
-            Text(if (horizon.days == null) "?" else "${day.dayOfMonth}", style = ZnakyType.title.copy(fontSize = 30.sp), color = Color(0xFF14202E))
-            Text("іспит у ТСЦ", style = ZnakyType.caption.copy(fontWeight = FontWeight.SemiBold), color = Color(0xFF56616F), modifier = Modifier.padding(bottom = 6.dp))
-        }
-    }
-}
-
-@Composable
-private fun ReminderStep(hour: Int, onSelect: (Int) -> Unit) {
-    val c = ZnakyTheme.colors
-    ReminderScene(hour)
-    StepTitle("Нагадувати щодня?", "Одне коротке нагадування. Без спаму.")
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(8, 13, 19, 21).forEach { h ->
-            val selected = h == hour
-            Box(
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = 46.dp)
-                    .clip(CircleShape)
-                    .background(if (selected) c.primary else c.surface)
-                    .selectable(selected = selected, role = Role.RadioButton, onClick = { onSelect(h) }),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("%02d:00".format(h), style = ZnakyType.bodyStrong, color = if (selected) c.onPrimary else c.textPrimary)
-            }
-        }
-    }
-}
-
-/** A traffic light turning green next to a phone showing the reminder. */
-@Composable
-private fun ReminderScene(hour: Int) {
-    val c = ZnakyTheme.colors
-    val transition = rememberInfiniteTransition(label = "reminder")
-    val phase by transition.animateFloat(0f, 3f, infiniteRepeatable(tween(3000, easing = LinearEasing)), label = "light")
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(200.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(Brush.linearGradient(if (c.isDark) listOf(Color(0xFF1F2D47), Color(0xFF3A2A1F)) else listOf(Color(0xFFDCE7FA), Color(0xFFFCEBDC)))),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceEvenly,
-    ) {
-        Canvas(Modifier.size(width = 40.dp, height = 104.dp)) {
-            drawRoundRect(Color(0xFF242B35), cornerRadius = CornerRadius(12.dp.toPx()))
-            val lit = phase.toInt().coerceIn(0, 2)
-            val colors = listOf(Color(0xFFFF4D4D), Color(0xFFFFC233), Color(0xFF2EDB6E))
-            colors.forEachIndexed { i, col ->
-                val center = Offset(size.width / 2, size.height * (0.2f + 0.3f * i))
-                drawCircle(if (i == lit) col else col.copy(alpha = 0.18f), 12.dp.toPx(), center)
-            }
-        }
-        Column(
-            Modifier.width(150.dp).height(176.dp).clip(RoundedCornerShape(26.dp)).background(Color(0xFF1B2433)).padding(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text("%02d:00".format(hour), style = ZnakyType.title.copy(fontSize = 28.sp, fontWeight = FontWeight.Normal), color = Color.White)
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.92f)).padding(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Notifications, contentDescription = null, tint = Color(0xFF2F62C9), modifier = Modifier.size(12.dp))
-                    Text(" Знаки · зараз", style = ZnakyType.caption.copy(fontSize = 10.sp), color = Color(0xFF56616F))
-                }
-                Text("Зелене світло для 10 хвилин", style = ZnakyType.caption, color = Color(0xFF14202E))
-                Text("Помилки чекають на повтор", style = ZnakyType.caption.copy(fontSize = 10.sp, fontWeight = FontWeight.Normal), color = Color(0xFF56616F))
-            }
-        }
-        Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0xFF1F5FBF)), contentAlignment = Alignment.Center) {
-            Text("↑", style = ZnakyType.title, color = Color.White)
-        }
-    }
-}
-

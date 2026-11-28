@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.znaky.core.domain.repository.ALL_DAYS_MASK
 import com.znaky.core.domain.repository.ExamHorizon
 import com.znaky.core.domain.repository.SettingsRepository
 import com.znaky.core.domain.repository.StudyPlan
@@ -29,6 +30,9 @@ class DataStoreSettingsRepository @Inject constructor(
     private val examDateKey = longPreferencesKey("exam_date")
     private val planDaysKey = intPreferencesKey("plan_days")
     private val planMinutesKey = intPreferencesKey("plan_minutes")
+    private val reminderDaysKey = intPreferencesKey("reminder_days")
+    private val examAlertKey = booleanPreferencesKey("exam_alert")
+    private val eveningKey = booleanPreferencesKey("evening_review")
 
     override val licenseCategory: Flow<LicenseCategory> = dataStore.data.map { prefs ->
         prefs[categoryKey]?.let { runCatching { LicenseCategory.valueOf(it) }.getOrNull() } ?: LicenseCategory.B
@@ -86,5 +90,23 @@ class DataStoreSettingsRepository @Inject constructor(
             it[planDaysKey] = plan.daysPerWeek.coerceIn(1, 7)
             it[planMinutesKey] = plan.minutesPerDay.coerceIn(5, 120)
         }
+    }
+
+    override val reminderDays: Flow<Int> = dataStore.data.map { (it[reminderDaysKey] ?: ALL_DAYS_MASK) and ALL_DAYS_MASK }
+
+    override suspend fun setReminderDays(mask: Int) {
+        dataStore.edit { it[reminderDaysKey] = mask and ALL_DAYS_MASK }
+    }
+
+    override val examAlert: Flow<Boolean> = dataStore.data.map { it[examAlertKey] ?: true }
+
+    override suspend fun setExamAlert(on: Boolean) {
+        dataStore.edit { it[examAlertKey] = on }
+    }
+
+    override val eveningReview: Flow<Boolean> = dataStore.data.map { it[eveningKey] ?: false }
+
+    override suspend fun setEveningReview(on: Boolean) {
+        dataStore.edit { it[eveningKey] = on }
     }
 }
