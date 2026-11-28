@@ -40,6 +40,25 @@ class ArtRenderTest {
         }
     }
 
+    @Test fun everySituationIn3dDrawsFromEveryView() {
+        assertEquals(13, Situations3D.all.size)
+        assertEquals(Situations3D.all.size, Situations3D.all.map { it.id }.toSet().size)
+        Situations3D.all.forEach { s ->
+            assertTrue(s.id, s.correct in s.answers.indices)
+            assertTrue(s.id, s.right.cues.isNotEmpty() && s.crash.cues.isNotEmpty())
+            assertTrue(s.id, s.crash.play.crash != null)
+            assertEquals(s, Situations3D.fromBookmark(s.bookmarkId))
+            Traffic3D.View.entries.forEach { view ->
+                listOf(s.right, s.crash).forEach { v ->
+                    for (k in 0..4) {
+                        val t = v.play.duration * k / 4f
+                        assertTrue("${s.id} $view $t", painted(358f, 250f) { Traffic3D.draw(it, s.stage, v.play, t, Traffic3D.camera(s.stage, view), dark = k % 2 == 0, paths = true, blinkPhase = 0.3f) } > 0.99f)
+                    }
+                }
+            }
+        }
+    }
+
     @Test fun officerDrawsInBothPoses() {
         assertTrue(painted(70f, 110f) { Officer.draw(it, armsOut = true, t = 0f) } > 0.2f)
         assertTrue(painted(70f, 110f) { Officer.draw(it, armsOut = false, t = 0.7f) } > 0.2f)

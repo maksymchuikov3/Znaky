@@ -1,6 +1,7 @@
 package com.znaky.feature.practice
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,6 +43,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.znaky.core.art.RoadSigns
+import com.znaky.core.art.Situations3D
+import com.znaky.core.designsystem.R
 import com.znaky.core.designsystem.art.ArtImage
 import com.znaky.core.designsystem.component.LargeTitle
 import com.znaky.core.designsystem.component.LoadingBox
@@ -54,12 +60,17 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @Immutable
 data class BookmarkItem(val question: Question, val label: String)
+
+/** A saved «Ситуації в 3D» scene. */
+@Immutable
+data class SavedSituation(val id: String, val title: String, val topic: String)
 
 @HiltViewModel
 class BookmarksViewModel @Inject constructor(
@@ -71,6 +82,14 @@ class BookmarksViewModel @Inject constructor(
         questions.getQuestions(ids).map { BookmarkItem(it, labels[it.topicId].orEmpty()) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    val situations: StateFlow<List<SavedSituation>> = progress.observeBookmarks()
+        .map { ids -> ids.mapNotNull { Situations3D.fromBookmark(it) }.map { SavedSituation(it.id, it.title, it.topic.title) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun removeSituation(id: String) {
+        viewModelScope.launch { progress.setBookmarked(Situations3D.BOOKMARK_PREFIX + id, false) }
+    }
+
     fun remove(id: String) {
         viewModelScope.launch { progress.setBookmarked(id, false) }
     }
@@ -79,8 +98,14 @@ class BookmarksViewModel @Inject constructor(
 private val Filters = listOf(null, "rules", "vehicle")
 
 @Composable
-internal fun BookmarksScreen(onBack: () -> Unit, onStart: (String?) -> Unit, viewModel: BookmarksViewModel = hiltViewModel()) {
+internal fun BookmarksScreen(
+    onBack: () -> Unit,
+    onStart: (String?) -> Unit,
+    onOpenSituation: (String) -> Unit = {},
+    viewModel: BookmarksViewModel = hiltViewModel(),
+) {
     val items by viewModel.items.collectAsStateWithLifecycle()
+    val situations by viewModel.situations.collectAsStateWithLifecycle()
     val all = items ?: return LoadingBox()
     val c = ZnakyTheme.colors
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -105,7 +130,20 @@ internal fun BookmarksScreen(onBack: () -> Unit, onStart: (String?) -> Unit, vie
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
-            if (shown.isEmpty()) {
+            if (situations.isNotEmpty() && tab != 2) {
+                item(key = "situations") {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("СИТУАЦІЇ В 3D", style = ZnakyType.footnote, color = c.textTertiary, modifier = Modifier.padding(horizontal = 6.dp))
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface)) {
+                            situations.forEachIndexed { i, sit ->
+                                if (i > 0) HorizontalDivider(Modifier.padding(start = 64.dp), thickness = 1.dp, color = c.separator)
+                                SituationRow(sit, onOpen = { onOpenSituation(sit.id) }, onRemove = { viewModel.removeSituation(sit.id) })
+                            }
+                        }
+                    }
+                }
+            }
+            if (shown.isEmpty() && (situations.isEmpty() || tab == 2)) {
                 item(key = "empty") {
                     Text(
                         "Тут поки порожньо. Під час тренування натисніть значок «Зберегти» вгорі.",
@@ -115,7 +153,7 @@ internal fun BookmarksScreen(onBack: () -> Unit, onStart: (String?) -> Unit, vie
                         modifier = Modifier.fillMaxWidth().padding(24.dp),
                     )
                 }
-            } else {
+            } else if (shown.isNotEmpty()) {
                 item(key = "list") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.surface)) {
                         shown.forEachIndexed { i, item ->
@@ -142,6 +180,27 @@ internal fun BookmarksScreen(onBack: () -> Unit, onStart: (String?) -> Unit, vie
                 icon = Icons.Rounded.PlayArrow,
                 modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
             )
+        }
+    }
+}
+
+@Composable
+private fun SituationRow(item: SavedSituation, onOpen: () -> Unit, onRemove: () -> Unit) {
+    val c = ZnakyTheme.colors
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen).padding(start = 14.dp, top = 12.dp, bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x33EE6B5B)), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ph_path), contentDescription = null, tint = Color(0xFFEE6B5B), modifier = Modifier.size(20.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(item.topic.uppercase(), style = ZnakyType.caption, color = c.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.title, style = ZnakyType.bodyStrong, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        IconButton(onClick = onRemove) {
+            Icon(Icons.Rounded.Bookmark, contentDescription = "Прибрати із закладок", tint = c.accent)
         }
     }
 }
