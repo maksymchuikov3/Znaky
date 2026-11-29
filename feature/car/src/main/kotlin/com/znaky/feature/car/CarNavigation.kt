@@ -10,6 +10,10 @@ import kotlinx.serialization.Serializable
 @Serializable data class CarTopicRoute(val id: String, val step: Int = 0)
 @Serializable data object GlossaryRoute
 
+/** Glossary games; [chapter] is a TermCategory name, or null for the whole glossary. */
+@Serializable data class GlossaryQuizRoute(val chapter: String? = null)
+@Serializable data class GlossaryCardsRoute(val chapter: String? = null)
+
 /** «Будова авто»: [kind] is ice, ev, moto or boat. */
 @Serializable data class AnatomyRoute(val kind: String = "ice")
 
@@ -39,7 +43,15 @@ fun NavGraphBuilder.carScreens(
         val route = entry.toRoute<CarTopicRoute>()
         CarTopicScreen(route.id, route.step, onBack = back, onTrain = onTrainTopic)
     }
-    composable<GlossaryRoute> { GlossaryScreen(onBack = back) }
+    composable<GlossaryRoute> {
+        GlossaryScreen(
+            onBack = back,
+            onQuiz = { navController.navigate(GlossaryQuizRoute(it)) },
+            onCards = { navController.navigate(GlossaryCardsRoute(it)) },
+        )
+    }
+    composable<GlossaryQuizRoute> { entry -> GlossaryQuizScreen(entry.toRoute<GlossaryQuizRoute>().chapter, onBack = back) }
+    composable<GlossaryCardsRoute> { entry -> GlossaryCardsScreen(entry.toRoute<GlossaryCardsRoute>().chapter, onBack = back) }
     composable<OverviewRoute> { entry ->
         OverviewScreen(entry.toRoute<OverviewRoute>().vehicle, onBack = back, onOpenSystem = { navController.navigate(OverviewSystemRoute(it)) })
     }

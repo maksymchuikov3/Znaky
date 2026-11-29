@@ -43,4 +43,22 @@ class GlossaryTest {
         assertEquals("11 термінів", termsCount(11))
         assertEquals("415 термінів", termsCount(415))
     }
+
+    @Test
+    fun quizHidesTheAnswerInItsClue() {
+        assertEquals("… з виїздом на смугу зустрічного руху.", maskTerm("Обгін з виїздом на смугу зустрічного руху.", "Обгін"))
+        val clue = maskTerm("Перехрестя — місце, де дороги перетинаються. На перехрестях діють правила.", "Перехрестя")
+        assertTrue(clue, !clue.contains("ерехрест", ignoreCase = true))
+    }
+
+    @Test
+    fun quizRoundsHaveFourDistinctOptionsWithTheAnswer() {
+        val rounds = buildQuiz(null, random = kotlin.random.Random(7))
+        assertEquals(QUIZ_ROUNDS, rounds.size)
+        rounds.forEach { r ->
+            assertEquals(4, r.options.toSet().size)
+            assertTrue(r.answer.term in r.options)
+        }
+        assertTrue(buildQuiz(TermCategory.WATER, random = kotlin.random.Random(1)).all { it.answer.category == TermCategory.WATER })
+    }
 }
