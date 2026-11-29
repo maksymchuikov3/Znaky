@@ -40,11 +40,17 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,9 +73,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -129,15 +140,16 @@ internal fun OnboardingScreen(onDone: () -> Unit, onRequestNotifications: () -> 
     LaunchedEffect(state.finished) { if (state.finished) onDone() }
     BackHandler(enabled = state.step > 0) { viewModel.back() }
     val p = onbPalette()
+    var showPolicy by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(p.page)) {
         AnimatedContent(state.step, transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(200)) }, label = "onboarding") { step ->
             when (step) {
                 0 -> SheetPage(
                     step = 0,
                     scene = { WelcomeScene(it) },
-                    button = "Почати",
+                    button = "Далі",
                     onButton = viewModel::next,
-                    footer = "Продовжуючи, ви погоджуєтесь з Політикою конфіденційності та Умовами користування",
+                    footer = { PolicyLine(onOpen = { showPolicy = true }) },
                 ) {
                     Text("ПРАВА З ПЕРШОЇ СПРОБИ", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp, color = p.ink2)
                     Text(
@@ -197,6 +209,7 @@ internal fun OnboardingScreen(onDone: () -> Unit, onRequestNotifications: () -> 
             }
         }
     }
+    if (showPolicy) PolicySheet(onDismiss = { showPolicy = false })
 }
 
 /**
@@ -213,7 +226,7 @@ private fun SheetPage(
     onSkip: (() -> Unit)? = null,
     secondary: String? = null,
     onSecondary: () -> Unit = {},
-    footer: String? = null,
+    footer: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val p = onbPalette()
@@ -272,11 +285,54 @@ private fun SheetPage(
                     modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onSecondary).padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
-            if (footer != null) {
-                Text(footer, fontSize = 11.sp, lineHeight = 15.sp, color = p.ink2, textAlign = TextAlign.Center)
-            }
+            footer?.invoke()
         }
     }
+}
+
+/** «Продовжуючи, ви погоджуєтесь…» with both documents as links that open [PolicySheet]. */
+@Composable
+private fun PolicyLine(onOpen: () -> Unit) {
+    val p = onbPalette()
+    val link = TextLinkStyles(SpanStyle(color = p.coral, fontWeight = FontWeight.ExtraBold))
+    val text = buildAnnotatedString {
+        append("Продовжуючи, ви погоджуєтесь з ")
+        withLink(LinkAnnotation.Clickable("privacy", link) { onOpen() }) { append("Політикою конфіденційності") }
+        append(" та ")
+        withLink(LinkAnnotation.Clickable("terms", link) { onOpen() }) { append("Умовами користування") }
+    }
+    Text(text, fontSize = 11.sp, lineHeight = 15.sp, color = p.ink2, textAlign = TextAlign.Center)
+}
+
+/** Short privacy policy and terms, in plain words. The app keeps everything on the phone. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PolicySheet(onDismiss: () -> Unit) {
+    val p = onbPalette()
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = p.sheet) {
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().heightIn(max = 600.dp).verticalScroll(rememberScrollState()).padding(start = 22.dp, end = 22.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Політика конфіденційності", fontSize = 22.sp, fontWeight = FontWeight.Black, color = p.ink, modifier = Modifier.semantics { heading() })
+            PolicyText("Rushai працює без облікового запису і без реклами.")
+            PolicyText("Що зберігається: твій прогрес, відповіді, закладки, дата іспиту і налаштування нагадувань. Усе це лежить лише на твоєму телефоні.")
+            PolicyText("Що ми не збираємо: ім'я, телефон, пошту, геолокацію, контакти. Застосунок не надсилає твої дані на сервери.")
+            PolicyText("Нагадування: це звичайні сповіщення на телефоні. Їх можна вимкнути в налаштуваннях застосунку або телефона.")
+            PolicyText("Резервна копія: якщо в телефоні ввімкнене резервне копіювання Google, Android може зберегти туди й дані застосунку.")
+            PolicyText("Видалення: видали застосунок або очисти його дані в налаштуваннях телефона, і все зникне.")
+            Text("Умови користування", fontSize = 22.sp, fontWeight = FontWeight.Black, color = p.ink, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
+            PolicyText("Rushai допомагає готуватися до теоретичного іспиту, але не замінює автошколу, офіційний текст ПДР і рішення сервісного центру МВС.")
+            PolicyText("Питання і пояснення ми звіряємо з чинними Правилами. Якщо щось розходиться, правильним є офіційне джерело.")
+            GradientButton("Зрозуміло", onDismiss)
+        }
+    }
+}
+
+@Composable
+private fun PolicyText(text: String) {
+    Text(text, fontSize = 15.sp, lineHeight = 21.sp, color = onbPalette().ink2)
 }
 
 /** Tells new users that the home tiles can be rearranged with a long press. */
@@ -351,28 +407,27 @@ private fun Chip(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Mo
 private class CategoryOption(val category: LicenseCategory, val code: String, val label: String, val icon: Int, val tint: Color)
 
 private val CategoryOptions = listOf(
-    CategoryOption(LicenseCategory.B, "B", "Легковий автомобіль", DsR.drawable.ph_car_profile, Color(0xFFEE6B5B)),
-    CategoryOption(LicenseCategory.A, "A", "Мотоцикл", DsR.drawable.ph_motorcycle, Color(0xFF4F7FD6)),
-    CategoryOption(LicenseCategory.A1, "A1", "Мопед, скутер", DsR.drawable.ph_scooter, Color(0xFF3FB08A)),
+    CategoryOption(LicenseCategory.B, "Авто", "Категорія B", DsR.drawable.ph_car_profile, Color(0xFFEE6B5B)),
+    CategoryOption(LicenseCategory.A, "Мото", "A і A1, мопед", DsR.drawable.ph_motorcycle, Color(0xFF4F7FD6)),
     CategoryOption(LicenseCategory.BOAT, "Човен", "Катер, гідроцикл", DsR.drawable.ph_boat, Color(0xFFE5793D)),
 )
 
 @Composable
 private fun CategoryStep(selected: LicenseCategory, onSelect: (LicenseCategory) -> Unit) {
     val p = onbPalette()
-    Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        CategoryOptions.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { o ->
-                    Chip(o.category == selected, { onSelect(o.category) }, Modifier.weight(1f).heightIn(min = 56.dp), RoundedCornerShape(16.dp)) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(painterResource(o.icon), contentDescription = null, tint = o.tint, modifier = Modifier.size(26.dp))
-                            Column {
-                                Text(o.code, fontSize = 16.sp, fontWeight = FontWeight.Black, color = p.ink, maxLines = 1)
-                                Text(o.label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
+    // Three choices only: the moped and scooter (A1) study together with the motorcycle under «Мото».
+    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CategoryOptions.forEach { o ->
+            val on = o.category == selected || (o.category.isMoto && selected.isMoto)
+            Chip(on, { onSelect(o.category) }, Modifier.weight(1f).heightIn(min = 92.dp), RoundedCornerShape(18.dp)) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Icon(painterResource(o.icon), contentDescription = null, tint = o.tint, modifier = Modifier.size(30.dp))
+                    Text(o.code, fontSize = 16.sp, fontWeight = FontWeight.Black, color = p.ink, maxLines = 1)
+                    Text(o.label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                 }
             }
         }
@@ -539,7 +594,7 @@ private fun WelcomeScene(modifier: Modifier) {
 
 private class VehicleSpot(val category: LicenseCategory, val icon: Int, val tint: Color, val x: Float, val y: Float, val phase: Float)
 
-/** Four vehicles on soft round pads; they bob gently, the chosen one sits on a coral ring. */
+/** Car, motorcycle and boat on soft round pads; they bob gently, the chosen one sits on a coral ring. */
 @Composable
 private fun VehiclesScene(selected: LicenseCategory, modifier: Modifier) {
     val p = onbPalette()
@@ -547,10 +602,9 @@ private fun VehiclesScene(selected: LicenseCategory, modifier: Modifier) {
     val transition = rememberInfiniteTransition(label = "vehicles")
     val t by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "bob")
     val spots = listOf(
-        VehicleSpot(LicenseCategory.B, DsR.drawable.ph_car_profile, Color(0xFFEE6B5B), 0.27f, 0.36f, 0f),
-        VehicleSpot(LicenseCategory.A, DsR.drawable.ph_motorcycle, Color(0xFF4F7FD6), 0.73f, 0.32f, 0.25f),
-        VehicleSpot(LicenseCategory.A1, DsR.drawable.ph_scooter, Color(0xFF3FB08A), 0.27f, 0.72f, 0.5f),
-        VehicleSpot(LicenseCategory.BOAT, DsR.drawable.ph_boat, Color(0xFFE5793D), 0.73f, 0.7f, 0.75f),
+        VehicleSpot(LicenseCategory.B, DsR.drawable.ph_car_profile, Color(0xFFEE6B5B), 0.27f, 0.38f, 0f),
+        VehicleSpot(LicenseCategory.A, DsR.drawable.ph_motorcycle, Color(0xFF4F7FD6), 0.73f, 0.34f, 0.33f),
+        VehicleSpot(LicenseCategory.BOAT, DsR.drawable.ph_boat, Color(0xFFE5793D), 0.5f, 0.72f, 0.66f),
     )
     BoxWithConstraints(modifier.background(if (dark) Color(0xFF26222F) else Color(0xFFFBEFEA))) {
         val w = maxWidth
@@ -559,7 +613,7 @@ private fun VehiclesScene(selected: LicenseCategory, modifier: Modifier) {
             drawCircle(if (dark) Color(0xFF3A3346) else Color(0xFFF8D9D2), size.minDimension * 0.24f, Offset(size.width * 0.2f, size.height * 0.22f))
             drawCircle(if (dark) Color(0xFF332D44) else Color(0xFFEADCF4), size.minDimension * 0.3f, Offset(size.width * 0.95f, size.height * 0.8f))
             spots.forEach { s ->
-                val on = s.category == selected
+                val on = s.category == selected || (s.category.isMoto && selected.isMoto)
                 val centre = Offset(size.width * s.x, size.height * s.y + 28.dp.toPx())
                 drawOval(
                     if (on) p.coral.copy(alpha = 0.22f) else Color.Black.copy(alpha = if (dark) 0.25f else 0.06f),
@@ -572,7 +626,7 @@ private fun VehiclesScene(selected: LicenseCategory, modifier: Modifier) {
             }
         }
         spots.forEach { s ->
-            val on = s.category == selected
+            val on = s.category == selected || (s.category.isMoto && selected.isMoto)
             val bob = sin((t + s.phase) * 2 * PI.toFloat()) * 4f
             val size = if (on) 76.dp else 64.dp
             Icon(

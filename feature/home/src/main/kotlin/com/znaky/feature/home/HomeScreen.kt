@@ -18,7 +18,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -67,7 +66,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.onPlaced
@@ -715,10 +713,10 @@ private fun Hero(vehicle: Vehicle, started: Boolean, surface: Color, onStart: ()
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(surface).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Image(
-            painterResource(if (c.isDark) vehicle.scene else vehicle.sceneDay),
-            contentDescription = vehicle.title,
-            contentScale = ContentScale.Crop,
+        HeroScene(
+            category = vehicle.category,
+            dark = c.isDark,
+            description = vehicle.title,
             modifier = Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(18.dp)),
         )
         Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
