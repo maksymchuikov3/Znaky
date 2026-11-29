@@ -44,4 +44,20 @@ class BundledContentTest {
             questions.forEach { assertEquals("${it.id} categories", allowed, it.categories.toSet()) }
         }
     }
+
+    @Test
+    fun `the whole official bank is bundled with its pictures`() {
+        val official = pack.questions.filter { it.id.startsWith("o-") }
+        assertEquals(2332, official.size)
+        val pictures = official.mapNotNull { it.image }
+        assertEquals(1166, pictures.size)
+        pictures.forEach { assertTrue("missing $it", File("src/main/assets/$it").exists()) }
+    }
+
+    @Test
+    fun `category B gets every block of the exam from the official bank`() {
+        val topics = pack.topics.associateBy { it.id }
+        val blocks = pack.questions.filter { it.id.startsWith("o-") && "B" in it.categories }.groupingBy { topics.getValue(it.topicId).block }.eachCount()
+        ExamRules.Default.blockDistribution.forEach { (block, n) -> assertTrue("$block: ${blocks[block.name]}", (blocks[block.name] ?: 0) >= n) }
+    }
 }

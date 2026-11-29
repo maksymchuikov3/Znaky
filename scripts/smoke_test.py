@@ -82,7 +82,12 @@ DEFAULT_STEPS = [
     # First launch: onboarding (welcome, category, exam date, reminder).
     "Почати", "Далі", "Далі", "Не зараз",
     # Home: the vehicle card opens the theory; the button then says «Продовжити навчання».
-    "Почати вчитись", "Дорожні знаки", "BACK", "BACK",
+    "Почати вчитись", "Дорожні знаки", "BACK",
+    # The reference cards of the theory: markings, the traffic officer and first aid.
+    "Дорожня розмітка", "BACK",
+    "Регулювальник", "Руки в сторони: усі боки", "BACK", "BACK",
+    "Медицина", "Серцево-легенева реанімація", "BACK", "BACK",
+    "BACK",
     "Продовжити навчання", "BACK",
     "Мото", "Авто",
     "Пробний іспит", "BACK",

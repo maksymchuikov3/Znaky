@@ -50,7 +50,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -103,10 +102,6 @@ fun NavGraphBuilder.homeScreen(
     composable<HomeRoute> {
         val viewModel: HomeViewModel = hiltViewModel()
         val state by viewModel.uiState.collectAsStateWithLifecycle()
-        LifecycleResumeEffect(Unit) {
-            viewModel.refresh()
-            onPauseOrDispose { }
-        }
         HomeScreen(state, onOpenSection, onOpenTopic, viewModel::setCategory, viewModel::markStarted, viewModel::closeBanner)
     }
 }
@@ -129,7 +124,6 @@ internal fun plural(n: Int, one: String, few: String, many: String): String {
     }
 }
 
-internal fun chaptersWord(n: Int): String = plural(n, "розділу", "розділів", "розділів")
 
 /** Tile and vehicle colours of the home mockup; the same hue is used in both themes. */
 private class Hue(val color: Color)
@@ -192,7 +186,6 @@ internal fun HomeScreen(
         }
         is HomeUiState.Ready -> {
             val vehicle = vehicleFor(state.category)
-            val current = state.chapters.getOrNull(state.current)
             LazyColumn(
                 Modifier.fillMaxSize().background(c.background).statusBarsPadding(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
@@ -217,7 +210,7 @@ internal fun HomeScreen(
                         modifier = Modifier.padding(start = 6.dp, top = 4.dp).semantics { heading() },
                     )
                 }
-                val tiles = homeTiles(state, current)
+                val tiles = homeTiles(state)
                 tiles.forEach { row ->
                     item(key = "tiles:" + row.first().title) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -248,24 +241,9 @@ private class HomeTile(
 )
 
 /** Tiles in rows of two; a wide tile takes a row of its own. */
-private fun homeTiles(state: HomeUiState.Ready, current: BookChapter?): List<List<HomeTile>> {
+private fun homeTiles(state: HomeUiState.Ready): List<List<HomeTile>> {
     val n = state.counts
     val water = state.category.isWater
-    val stepTarget = current?.let { ch ->
-        when {
-            ch.readTarget != null && !ch.read -> ch.readTarget
-            ch.hasQuestions -> ch.topicId
-            else -> ch.readTarget
-        }
-    }
-    val step = HomeTile(
-        "Крок за кроком",
-        current?.let { if (it.num.isNotBlank()) "Розділ ${it.num}: ${it.title}" else it.title } ?: "Усе пройдено",
-        R.drawable.ph_traffic_signal,
-        Hue(Color(0xFFE0566A)),
-        section = if (stepTarget == null) HomeSection.EXAM_INTRO else null,
-        topic = stepTarget,
-    )
     val all = HomeTile("Усі питання", if (n.questions > 0) "${n.questions} ${questionsWord(n.questions)}" else "За темами", R.drawable.ph_list_checks, Hue(Color(0xFF3D8BD9)), HomeSection.TOPICS)
     val theory = HomeTile(
         if (water) "Теорія судноводія" else "Теорія ПДР",
@@ -295,9 +273,9 @@ private fun homeTiles(state: HomeUiState.Ready, current: BookChapter?): List<Lis
     val saved = HomeTile("Збережене", if (n.saved > 0) "${n.saved} ${savedWord(n.saved)}" else "Поки порожньо", R.drawable.ph_bookmark_simple, Hue(Color(0xFFD94F86)), HomeSection.BOOKMARKS)
     val random = HomeTile("20 випадкових", "Швидка розминка", R.drawable.ph_dice_five, Hue(Color(0xFF5FA03E)), HomeSection.RANDOM)
     val glossary = HomeTile(if (water) "Словник" else "Словник водія", "Терміни простими словами", R.drawable.ph_books, Hue(Color(0xFF5C74A8)), HomeSection.GLOSSARY)
-    if (water) return listOf(listOf(step, all), listOf(theory), listOf(exam, overview), listOf(repeat, saved), listOf(random, glossary))
+    if (water) return listOf(listOf(theory), listOf(all, exam), listOf(overview, glossary), listOf(repeat, saved), listOf(random))
     val situations = HomeTile("Ситуації в 3D", "Перехрестя, кільце, обгін: розбір з анімацією й голосом", R.drawable.ph_path, Hue(Color(0xFFEE6B5B)), HomeSection.SITUATIONS, wide = true)
-    return listOf(listOf(step, all), listOf(theory), listOf(situations), listOf(exam, overview), listOf(repeat, saved), listOf(random, glossary))
+    return listOf(listOf(theory), listOf(all, exam), listOf(situations), listOf(overview, glossary), listOf(repeat, saved), listOf(random))
 }
 
 internal fun savedWord(n: Int): String = plural(n, "збережене", "збережені", "збережених")

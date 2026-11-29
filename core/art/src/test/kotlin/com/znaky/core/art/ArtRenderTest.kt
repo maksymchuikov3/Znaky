@@ -64,6 +64,25 @@ class ArtRenderTest {
         assertTrue(painted(70f, 110f) { Officer.draw(it, armsOut = false, t = 0.7f) } > 0.2f)
     }
 
+    @Test fun officerPosesAndSchemesDraw() {
+        Officer.poses.forEach { pose ->
+            listOf(0f, 0.6f).forEach { t -> assertTrue(pose, painted(70f, 118f) { Officer.pose(it, pose, t) } > 0.15f) }
+            listOf(false, true).forEach { dark ->
+                assertTrue(pose, painted(100f, 100f) { OfficerScheme.draw(it, pose, dark = dark) } > 0.99f)
+                assertTrue(pose, painted(100f, 100f) { OfficerScheme.draw(it, pose, focus = "W", answers = false, dark = dark) } > 0.99f)
+            }
+        }
+        // Arms out: straight and right from the sides, nothing from the chest or the back.
+        assertEquals("SR", OfficerScheme.allowed("sides", 'W'))
+        assertEquals("", OfficerScheme.allowed("sides", 'S'))
+    }
+
+    @Test fun firstAidPicturesDraw() {
+        FirstAid.keys.forEach { key ->
+            listOf(false, true).forEach { dark -> assertTrue(key, painted(160f, 120f) { FirstAid.draw(it, key, dark) } > 0.03f) }
+        }
+    }
+
     @Test fun carScenesDrawAcrossTheLoop() {
         CarScenes.Kind.entries.forEach { kind ->
             for (i in 0..10) assertTrue("$kind at ${i / 10f}", painted(358f, 250f) { CarScenes.draw(it, kind, i / 10f, dark = i % 2 == 0) } > 0.05f)

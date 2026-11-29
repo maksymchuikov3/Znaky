@@ -137,7 +137,7 @@ object Markings {
                     path(p, stroke(PAINT, 2.2f, roundJoin = false))
                 }
             }
-            "1.25" -> { var x = 20f; var gap = 26f; while (x < 150f) { rect(x, 8f, x + 7f, 88f, fill(YELLOW)); x += gap; gap -= 3.5f } }
+            "1.25" -> { var x = 20f; var gap = 26f; while (x < 150f) { rect(x, 8f, x + 7f, 88f, fill(YELLOW)); x += gap; gap = maxOf(gap - 3.5f, 11f) } }
             "1.26" -> { rect(40f, 26f, 120f, 70f, stroke(PAINT, 2f)); text("М-06", 80f, 48f, 18f, PAINT) }
             "1.27" -> { line(14f, 5f); layer { scale(1.7f, 1f); text("А", 47f, 52f, 34f, PAINT) } }
             "1.28.1" -> { line(14f, 5f); layer { scale(1.5f, 1f); text("А", 36f, 52f, 30f, PAINT) }; at(110f, 54f, 0.9f) { bicycle(PAINT, 3f) } }
