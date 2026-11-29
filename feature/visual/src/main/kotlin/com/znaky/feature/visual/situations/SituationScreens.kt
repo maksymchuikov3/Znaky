@@ -86,13 +86,25 @@ private val all get() = Situations3D.all
 
 // ---------------------------------------------------------------- hub
 
-/** «Ситуації в 3D»: the list of hard topics with progress. */
+/** The situations [set] stands for: "" all, "t:<TOPIC>" one topic, "mistakes" those answered wrong. */
+internal fun situationSet(set: String, results: Map<String, Boolean>): List<Situations3D.Situation> = when {
+    set.startsWith("t:") -> all.filter { it.topic.name == set.removePrefix("t:") }
+    set == "mistakes" -> all.filter { results[it.id] == false }
+    else -> all
+}.ifEmpty { all }
+
+/** «Ситуації в 3D»: overall progress, mistakes to go over again and the topics. */
 @Composable
-internal fun SituationsHubScreen(onBack: () -> Unit, onOpen: (String) -> Unit, viewModel: SituationsViewModel = hiltViewModel()) {
+internal fun SituationsHubScreen(
+    onBack: () -> Unit,
+    onOpen: (id: String, set: String) -> Unit,
+    onOpenTopic: (String) -> Unit,
+    viewModel: SituationsViewModel = hiltViewModel(),
+) {
     val c = ZnakyTheme.colors
     val results by viewModel.results.collectAsStateWithLifecycle()
-    val saved by viewModel.saved.collectAsStateWithLifecycle()
-    val done = results.size
+    val done = all.count { it.id in results }
+    val mistakes = all.filter { results[it.id] == false }
     val next = all.firstOrNull { it.id !in results } ?: all.first()
     Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding()) {
         TopBar(onBack = onBack, backLabel = "Головна")
@@ -102,7 +114,7 @@ internal fun SituationsHubScreen(onBack: () -> Unit, onOpen: (String) -> Unit, v
         ) {
             LargeTitle(
                 "Ситуації в 3D",
-                subtitle = "Найскладніші теми іспиту як 3D-сцени. Дивіться з трьох боків, відповідайте, а потім розбір з анімацією й голосом.",
+                subtitle = "${all.size} дорожніх ситуацій як 3D-сцени. Дивіться з трьох боків, відповідайте, а потім розбір з анімацією й голосом.",
             )
             ZCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -117,30 +129,91 @@ internal fun SituationsHubScreen(onBack: () -> Unit, onOpen: (String) -> Unit, v
                     Icon(painterResource(R.drawable.ph_path), contentDescription = null, tint = Coral, modifier = Modifier.size(30.dp))
                 }
                 LinearBar(done / all.size.toFloat(), Modifier.padding(vertical = 12.dp), color = Coral)
-                ZButton(if (done == 0) "Почати" else if (done < all.size) "Продовжити" else "Пройти ще раз", onClick = { onOpen(next.id) }, modifier = Modifier.fillMaxWidth())
+                ZButton(if (done == 0) "Почати" else if (done < all.size) "Продовжити" else "Пройти ще раз", onClick = { onOpen(next.id, "") }, modifier = Modifier.fillMaxWidth())
             }
-            Situations3D.topics().forEach { (topic, list) ->
-                GroupedList(Modifier.padding(horizontal = 16.dp), header = topic.title) {
-                    list.forEachIndexed { i, s ->
-                        val number = all.indexOf(s) + 1
-                        ListRow(
-                            s.title,
-                            subtitle = "п. ${s.point} ПДР" + if (s.id in saved) " · у «Збереженому»" else "",
-                            showDivider = i > 0,
-                            onClick = { onOpen(s.id) },
-                            leading = {
-                                when (results[s.id]) {
-                                    true -> StatusDot(c.success, Icons.Rounded.Check)
-                                    false -> StatusDot(c.error, Icons.Rounded.Close)
-                                    null -> NumberBadge("$number", c.surfaceMuted, c.textSecondary, Modifier.size(32.dp))
-                                }
-                            },
-                        )
-                    }
+            if (mistakes.isNotEmpty()) {
+                GroupedList(Modifier.padding(horizontal = 16.dp)) {
+                    ListRow(
+                        "Помилки",
+                        subtitle = "${mistakes.size} ${plural(mistakes.size, "ситуація", "ситуації", "ситуацій")}, де відповідь була неправильна",
+                        onClick = { onOpen(mistakes.first().id, "mistakes") },
+                        leading = { StatusDot(c.error, Icons.Rounded.Close) },
+                    )
+                }
+            }
+            GroupedList(Modifier.padding(horizontal = 16.dp), header = "Теми") {
+                Situations3D.topics().forEachIndexed { i, (topic, list) ->
+                    val d = list.count { it.id in results }
+                    val wrong = list.count { results[it.id] == false }
+                    ListRow(
+                        topic.title,
+                        subtitle = "Розібрано $d з ${list.size}" + if (wrong > 0) " · помилок $wrong" else "",
+                        showDivider = i > 0,
+                        onClick = { onOpenTopic(topic.name) },
+                        leading = {
+                            if (d == list.size) StatusDot(if (wrong == 0) c.success else c.accent, Icons.Rounded.Check)
+                            else NumberBadge("${list.size}", c.surfaceMuted, c.textSecondary, Modifier.size(32.dp))
+                        },
+                    )
                 }
             }
         }
     }
+}
+
+/** One topic: its situations with their results. */
+@Composable
+internal fun SituationsTopicScreen(
+    topic: String,
+    onBack: () -> Unit,
+    onOpen: (id: String, set: String) -> Unit,
+    viewModel: SituationsViewModel = hiltViewModel(),
+) {
+    val c = ZnakyTheme.colors
+    val results by viewModel.results.collectAsStateWithLifecycle()
+    val saved by viewModel.saved.collectAsStateWithLifecycle()
+    val set = "t:$topic"
+    val list = situationSet(set, results)
+    val title = Situations3D.Topic.entries.firstOrNull { it.name == topic }?.title ?: "Ситуації в 3D"
+    val done = list.count { it.id in results }
+    val next = list.firstOrNull { it.id !in results } ?: list.first()
+    Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding()) {
+        TopBar(onBack = onBack, backLabel = "Ситуації в 3D")
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            LargeTitle(title, subtitle = "Розібрано $done з ${list.size}")
+            ZButton(
+                if (done == 0) "Почати" else if (done < list.size) "Продовжити" else "Пройти ще раз",
+                onClick = { onOpen(next.id, set) },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            )
+            GroupedList(Modifier.padding(horizontal = 16.dp)) {
+                list.forEachIndexed { i, s ->
+                    ListRow(
+                        s.title,
+                        subtitle = "п. ${s.point} ПДР" + if (s.id in saved) " · у «Збереженому»" else "",
+                        showDivider = i > 0,
+                        onClick = { onOpen(s.id, set) },
+                        leading = {
+                            when (results[s.id]) {
+                                true -> StatusDot(c.success, Icons.Rounded.Check)
+                                false -> StatusDot(c.error, Icons.Rounded.Close)
+                                null -> NumberBadge("${i + 1}", c.surfaceMuted, c.textSecondary, Modifier.size(32.dp))
+                            }
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun plural(n: Int, one: String, few: String, many: String): String = when {
+    n % 10 == 1 && n % 100 != 11 -> one
+    n % 10 in 2..4 && n % 100 !in 12..14 -> few
+    else -> many
 }
 
 @Composable
@@ -158,6 +231,7 @@ private val Speeds = floatArrayOf(1f, 1.5f, 0.75f)
 @Composable
 internal fun SituationScreen(
     startId: String,
+    set: String,
     onBack: () -> Unit,
     onOpenRule: (Int) -> Unit,
     viewModel: SituationsViewModel = hiltViewModel(),
@@ -166,8 +240,11 @@ internal fun SituationScreen(
     val results by viewModel.results.collectAsStateWithLifecycle()
     val saved by viewModel.saved.collectAsStateWithLifecycle()
     val sound by viewModel.sound.collectAsStateWithLifecycle()
-    var index by rememberSaveable { mutableIntStateOf(all.indexOfFirst { it.id == startId }.coerceAtLeast(0)) }
-    val s = all[index]
+    // The set is fixed when the screen opens, so answering a mistake right doesn't reshuffle it.
+    val ids = rememberSaveable(set) { ArrayList(situationSet(set, results).map { it.id }) }
+    val items = remember(ids) { ids.mapNotNull { Situations3D.byId(it) }.ifEmpty { all } }
+    var index by rememberSaveable { mutableIntStateOf(items.indexOfFirst { it.id == startId }.coerceAtLeast(0)) }
+    val s = items[index.coerceIn(0, items.size - 1)]
     var selected by rememberSaveable(index) { mutableStateOf<Int?>(null) }
     var view by rememberSaveable(index) { mutableIntStateOf(0) }
     /** 1 = «Правильний проїзд», 0 = «Приклад ДТП». */
@@ -225,7 +302,7 @@ internal fun SituationScreen(
                         modifier = Modifier.semantics { heading() },
                     )
                     Text(
-                        if (answered) "Питання ${index + 1} з ${all.size}" else if (sound) "Звук увімкнено" else "Звук вимкнено",
+                        if (answered) "Питання ${index + 1} з ${items.size}" else if (sound) "Звук увімкнено" else "Звук вимкнено",
                         style = ZnakyType.footnote, color = c.textTertiary,
                     )
                 }
@@ -260,15 +337,15 @@ internal fun SituationScreen(
                                 .background(c.surface)
                                 .clickable(role = Role.Button) { menu = true }
                                 .padding(horizontal = 14.dp, vertical = 8.dp)
-                                .semantics { contentDescription = "Ситуація ${index + 1} з ${all.size}. Вибрати іншу" },
+                                .semantics { contentDescription = "Ситуація ${index + 1} з ${items.size}. Вибрати іншу" },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text("%02d".format(index + 1), style = ZnakyType.headline, color = c.textPrimary)
-                            Text(" / ${all.size}", style = ZnakyType.headline, color = c.textTertiary)
+                            Text(" / ${items.size}", style = ZnakyType.headline, color = c.textTertiary)
                             Icon(painterResource(R.drawable.ph_caret_down), contentDescription = null, tint = c.textSecondary, modifier = Modifier.padding(start = 4.dp).size(16.dp))
                         }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            all.forEachIndexed { i, item ->
+                            items.forEachIndexed { i, item ->
                                 DropdownMenuItem(
                                     text = { Text("${i + 1}. ${item.title}", style = ZnakyType.callout, color = c.textPrimary) },
                                     onClick = { menu = false; narrator.stop(); index = i; scope.launch { scroll.scrollTo(0) } },
@@ -280,8 +357,8 @@ internal fun SituationScreen(
                         }
                     }
                     Column(Modifier.weight(1f).padding(start = 14.dp), horizontalAlignment = Alignment.End) {
-                        Text("Відповіли ${results.size} з ${all.size}", style = ZnakyType.footnote, color = c.textSecondary)
-                        LinearBar(results.size / all.size.toFloat(), Modifier.padding(top = 6.dp), height = 5.dp, color = c.success)
+                        Text("Відповіли ${items.count { it.id in results }} з ${items.size}", style = ZnakyType.footnote, color = c.textSecondary)
+                        LinearBar(items.count { it.id in results } / items.size.toFloat(), Modifier.padding(top = 6.dp), height = 5.dp, color = c.success)
                     }
                 }
 
@@ -355,7 +432,7 @@ internal fun SituationScreen(
                 }
             }
             if (answered) {
-                val last = index == all.size - 1
+                val last = index == items.size - 1
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ZButton("До списку", onClick = { narrator.stop(); onBack() }, kind = ButtonKind.Tinted, modifier = Modifier.weight(1f))
                     ZButton(

@@ -23,8 +23,13 @@ import kotlin.math.hypot
  */
 object Situations3D {
     enum class Topic(val title: String) {
-        CROSSROADS("Перехрестя без світлофора"),
+        EQUAL("Рівнозначні перехрестя"),
+        PRIORITY("Головна і другорядна"),
+        MAIN_BENDS("Головна змінює напрямок"),
+        TRAM("Трамвай на перехресті"),
+        ROUNDABOUT("Круговий рух"),
         LIGHTS("Світлофор і спецтранспорт"),
+        OFFICER("Регулювальник"),
         OVERTAKING("Обгін і зустрічний роз'їзд"),
         MANOEUVRES("Маневри"),
     }
@@ -137,7 +142,7 @@ object Situations3D {
             greenLeft(), pedestrianOnTurn(), ambulance(),
             overtakeCrossing(), overtakeSignal(), obstacle(),
             yard(), laneChange(),
-        )
+        ) + Crossroads.generated
     }
 
     fun topics(): List<Pair<Topic, List<Situation>>> = Topic.entries.map { t -> t to all.filter { it.topic == t } }.filter { it.second.isNotEmpty() }
@@ -154,7 +159,7 @@ object Situations3D {
         val (dm, dc, cr) = collide(S_N, E_W, 2.3f)
         return Situation(
             id = "right-hand",
-            topic = Topic.CROSSROADS,
+            topic = Topic.EQUAL,
             title = "Перешкода справа",
             question = "Перехрестя рівнозначних доріг, знаків немає. Хто проїде першим?",
             answers = listOf("Ви, бо їдете прямо", "Легковий, що наближається праворуч", "Той, хто першим під'їхав"),
@@ -189,7 +194,7 @@ object Situations3D {
         val (dm, dc, cr) = collide(S_W, N_S, 2.6f)
         return Situation(
             id = "left-turn",
-            topic = Topic.CROSSROADS,
+            topic = Topic.EQUAL,
             title = "Поворот ліворуч",
             question = "Кому ви повинні дати дорогу, повертаючи ліворуч?",
             answers = listOf("Тільки автобусу", "Тільки легковому автомобілю", "Нікому"),
@@ -219,7 +224,7 @@ object Situations3D {
         val (dm, db, cr) = collide(S_N, W, 2.6f, aBack = 2.4f, bBack = 1.5f)
         return Situation(
             id = "give-way",
-            topic = Topic.CROSSROADS,
+            topic = Topic.PRIORITY,
             title = "Знак «Дати дорогу»",
             question = "Перед вами знак «Дати дорогу». Хто проїде перехрестя першим?",
             answers = listOf("Ви, бо автобус ліворуч", "Автобус", "Ви, бо їдете прямо"),
@@ -248,7 +253,7 @@ object Situations3D {
         val (dm, dt, cr) = collide(S_N, T, 2.6f, aBack = 2.4f, bBack = 2f)
         return Situation(
             id = "tram",
-            topic = Topic.CROSSROADS,
+            topic = Topic.TRAM,
             title = "Трамвай ліворуч",
             question = "Рівнозначне перехрестя. Ліворуч наближається трамвай. Хто має перевагу?",
             answers = listOf("Ви, бо трамвай ліворуч", "Трамвай", "Той, хто першим виїхав на перехрестя"),
@@ -294,7 +299,7 @@ object Situations3D {
         val (dm, dc, cr) = collide(meR, ringRoute, 2.8f, aBack = 2.4f, bBack = 0.8f)
         return Situation(
             id = "roundabout",
-            topic = Topic.CROSSROADS,
+            topic = Topic.ROUNDABOUT,
             title = "Круговий рух",
             question = "Ви в'їжджаєте на кільце. Ліворуч по колу вже їде легковий. Хто проїде першим?",
             answers = listOf("Ви, бо легковий ліворуч", "Легковий, що вже рухається по колу", "Хто швидше"),
