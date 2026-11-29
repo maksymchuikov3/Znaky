@@ -110,7 +110,7 @@ object OfficerScheme {
         rect(43f, 51.2f, 57f, 52.6f, fill(0xFFE4E8EE))
         circle(50f, 49.5f, 3.6f, fill(0xFFFFFFFF))
         circle(50f, 49.5f, 1.4f, fill(uniform))
-        // The chest side is marked once: «ГРУДИ» faces the bottom of the picture.
-        text("ГРУДИ", 50f, 41.5f, 3f, 0xFFFFFFFF)
+        // The chest faces the bottom of the picture; the label sits on that side, clear of the arm.
+        text("ГРУДИ", 57.5f, 59f, 3f, 0xFFFFFFFF)
     }
 }

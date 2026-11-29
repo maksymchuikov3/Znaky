@@ -114,13 +114,14 @@ object FirstAid {
     }
 
     private fun hand(c: ArtCanvas, x: Float, y: Float) = with(c) {
-        oval(x - 4f, y - 2.6f, x + 4f, y + 2.6f, fill(SKIN_DARK))
-        line(x + 3f, y, x + 12f, y - 10f, stroke(HELPER, 3.6f))
+        // The helper's sleeve comes in from above, the palm rests on the casualty.
+        line(x + 4f, y - 3f, x + 16f, y - 18f, stroke(HELPER, 6f))
+        oval(x - 5f, y - 3.4f, x + 5f, y + 3.4f, fill(SKIN_DARK))
     }
 
     private fun waves(c: ArtCanvas, x: Float, y: Float) = with(c) {
         for (i in 0..2) arc(x - 6f - i * 4f, y - 10f - i * 4f, x + 6f + i * 4f, y + 2f + i * 4f, 220f, 100f, stroke(0xFF3F6FD1, 1.6f, alpha = 0.9f - i * 0.25f))
-        text("10 с", x + 26f, y - 14f, 8f, 0xFF3F6FD1)
+        text("10 с", x + 40f, y - 14f, 8f, 0xFF3F6FD1)
     }
 
     /** A forearm across the picture, hand on the right. */
