@@ -97,6 +97,8 @@ DEFAULT_STEPS = [
     "Збережене", "BACK",
     "Повторення", "BACK",
     "20 випадкових", "BACK",
+    # «Словник водія» book: contents, then chapter 1; Back closes the chapter, then the book.
+    "Словник водія", "Терміни Правил", "BACK", "BACK",
     "Огляд ТЗ", "Двигун", "BACK", "Акумулятор", "BACK", "BACK",
     "TAB:Мій профіль", "Налаштувати", "BACK",
     "TAB:Головна",

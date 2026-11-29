@@ -1,12 +1,28 @@
 package com.znaky.feature.home
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector2D
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -28,27 +45,52 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toOffset
+import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
@@ -59,9 +101,11 @@ import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.model.ExamBlock
 import com.znaky.core.model.LicenseCategory
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 import java.util.Locale
+import kotlin.math.sin
 
 @Serializable
 data object HomeRoute
@@ -102,7 +146,11 @@ fun NavGraphBuilder.homeScreen(
     composable<HomeRoute> {
         val viewModel: HomeViewModel = hiltViewModel()
         val state by viewModel.uiState.collectAsStateWithLifecycle()
-        HomeScreen(state, onOpenSection, onOpenTopic, viewModel::setCategory, viewModel::markStarted, viewModel::closeBanner)
+        val tileOrder by viewModel.tileOrder.collectAsStateWithLifecycle()
+        HomeScreen(
+            state, tileOrder, onOpenSection, onOpenTopic, viewModel::setCategory, viewModel::markStarted, viewModel::closeBanner,
+            viewModel::setTileOrder, viewModel::resetTileOrder,
+        )
     }
 }
 
@@ -125,33 +173,30 @@ internal fun plural(n: Int, one: String, few: String, many: String): String {
 }
 
 
-/** Tile and vehicle colours of the home mockup; the same hue is used in both themes. */
-private class Hue(val color: Color)
-
-@Composable
-private fun Hue.tileBg(): Color {
-    val c = ZnakyTheme.colors
-    return if (c.isDark) lerp(c.surface, color, 0.18f) else lerp(Color.White, color, 0.12f)
+/** Vehicle colours; the same hue is used in both themes. */
+private class Hue(val color: Color) {
+    /** Soft tint of the hue on white, kept light in the dark theme too. */
+    fun soft(dark: Boolean): Color = if (dark) lerp(Color(0xFF231F1B), color, 0.22f) else lerp(Color.White, color, 0.12f)
 }
-
-@Composable
-private fun Hue.ink(): Color = if (ZnakyTheme.colors.isDark) lerp(color, Color.White, 0.35f) else color
 
 /** What the learner is studying for. The moped is part of «Мото». */
 private class Vehicle(
     val category: LicenseCategory,
     val label: String,
     @DrawableRes val icon: Int,
+    /** Sunset picture for the dark theme. */
     @DrawableRes val scene: Int,
+    /** Sunny daytime picture for the light theme. */
+    @DrawableRes val sceneDay: Int,
     val title: String,
     val meta: String,
     val hue: Hue,
 )
 
 private val Vehicles = listOf(
-    Vehicle(LicenseCategory.B, "Авто", R.drawable.ph_car_profile, R.drawable.scene_car, "Автомобіль", "Категорія B · 34 розділи ПДР", Hue(Color(0xFFEE6B5B))),
-    Vehicle(LicenseCategory.A, "Мото", R.drawable.ph_motorcycle, R.drawable.scene_moto, "Мотоцикл і мопед", "Категорії A і A1 · 34 розділи ПДР", Hue(Color(0xFF4F7FD6))),
-    Vehicle(LicenseCategory.BOAT, "Човен", R.drawable.ph_boat, R.drawable.scene_boat, "Маломірне судно", "Правила плавання для малих суден", Hue(Color(0xFFE5793D))),
+    Vehicle(LicenseCategory.B, "Авто", R.drawable.ph_car_profile, R.drawable.scene_car, R.drawable.scene_car_day, "Автомобіль", "Категорія B · 34 розділи ПДР", Hue(Color(0xFFEE6B5B))),
+    Vehicle(LicenseCategory.A, "Мото", R.drawable.ph_motorcycle, R.drawable.scene_moto, R.drawable.scene_moto_day, "Мотоцикл і мопед", "Категорії A і A1 · 34 розділи ПДР", Hue(Color(0xFF4F7FD6))),
+    Vehicle(LicenseCategory.BOAT, "Човен", R.drawable.ph_boat, R.drawable.scene_boat, R.drawable.scene_boat_day, "Маломірне судно", "Правила плавання для малих суден", Hue(Color(0xFFE5793D))),
 )
 
 private fun vehicleFor(category: LicenseCategory): Vehicle = when {
@@ -163,20 +208,76 @@ private fun vehicleFor(category: LicenseCategory): Vehicle = when {
 /** Soft green of «Почати вчитись»: the colour of a start. */
 private val StartGreen = Color(0xFF4DB384)
 
+/** Text on the pastel tiles and chips: they stay light in the dark theme, so the text stays dark. */
+private val TileInk = Color(0xFF2B2622)
+private val TileInk2 = Color(0xFF655C54)
+
 private val ExamDay = java.time.format.DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("uk"))
 
 /**
+ * The soft home background «B»: warm sand at the top fading into pale sky, a few warm specks
+ * and a faint ridge of hills. It stays still while the content scrolls over it.
+ */
+object HomeBackdrop {
+    private val LightStops = listOf(Color(0xFFF8EDCB), Color(0xFFD7EAF7), Color(0xFFEEF5FA))
+    private val DarkStops = listOf(Color(0xFF27231F), Color(0xFF1F2C40), Color(0xFF1A2738))
+
+    /** Colour at the bottom edge, used under the tab bar so the two join without a seam. */
+    fun bottom(dark: Boolean): Color = if (dark) DarkStops[2] else LightStops[2]
+
+    /** Translucent card surface that lets the background show through a little. */
+    fun surface(dark: Boolean): Color = if (dark) Color(0xDB231F1B) else Color(0xE6FFFDF7)
+
+    // Ridge points on a 360-wide canvas: x, offset from the ridge line.
+    private val Ridge = listOf(
+        0 to 12, 20 to 2, 38 to 6, 56 to -10, 74 to -4, 94 to -20, 116 to -12, 134 to -24, 156 to -16, 174 to -28,
+        196 to -18, 212 to -26, 234 to -14, 256 to -22, 278 to -10, 298 to -18, 320 to -8, 340 to -14, 360 to -12,
+    )
+
+    // Fixed specks (x share, y share of the top band, radius in dp, opacity share).
+    private val Specks = java.util.Random(3).let { r -> List(45) { floatArrayOf(r.nextFloat(), r.nextFloat(), 0.6f + r.nextFloat() * 1.4f, 0.4f + r.nextFloat() * 0.6f) } }
+
+    @Composable
+    fun Draw(modifier: Modifier = Modifier) {
+        val dark = ZnakyTheme.colors.isDark
+        Canvas(modifier) {
+            val stops = if (dark) DarkStops else LightStops
+            drawRect(Brush.verticalGradient(0f to stops[0], 0.4f to stops[1], 1f to stops[2]))
+            val speck = if (dark) Color(0xFFE9D9A8) else Color(0xFFC98A3A)
+            val alpha = if (dark) 0.18f else 0.28f
+            val band = size.height * 0.3f
+            Specks.forEach { (x, y, r, a) ->
+                drawCircle(speck.copy(alpha = alpha * a), radius = r.dp.toPx(), center = Offset(x * size.width, y * band))
+            }
+            val sx = size.width / 360f
+            val line = size.height * 0.33f
+            val path = Path().apply {
+                Ridge.forEachIndexed { i, (x, dy) -> if (i == 0) moveTo(x * sx, line + dy.dp.toPx()) else lineTo(x * sx, line + dy.dp.toPx()) }
+                lineTo(size.width, size.height)
+                lineTo(0f, size.height)
+                close()
+            }
+            drawPath(path, if (dark) Color(0xFF2A3D58) else Color(0xFFBBDCF3), alpha = 0.55f)
+        }
+    }
+}
+
+/**
  * Home: vehicle tabs, the chosen vehicle with «Почати вчитись», a small exam-plan banner
- * that can be closed, and every section as a pastel tile.
+ * that can be closed, and every section as a pastel tile. A long press on a tile starts
+ * rearranging: tiles jiggle and can be dragged to a new place; the order is kept.
  */
 @Composable
 internal fun HomeScreen(
     state: HomeUiState,
+    tileOrder: List<String>,
     onOpenSection: (HomeSection) -> Unit,
     onOpenTopic: (String) -> Unit,
     onCategory: (LicenseCategory) -> Unit,
     onStarted: () -> Unit,
     onCloseBanner: () -> Unit,
+    onTileOrder: (List<String>) -> Unit,
+    onResetTileOrder: () -> Unit,
 ) {
     val c = ZnakyTheme.colors
     when (state) {
@@ -186,75 +287,155 @@ internal fun HomeScreen(
         }
         is HomeUiState.Ready -> {
             val vehicle = vehicleFor(state.category)
-            LazyColumn(
-                Modifier.fillMaxSize().background(c.background).statusBarsPadding(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item(key = "header") { Header(onSettings = { onOpenSection(HomeSection.PROGRESS) }) }
-                item(key = "tabs") { VehicleTabs(vehicle, onCategory) }
-                item(key = "hero") {
-                    Hero(vehicle, state.started) {
-                        onStarted()
-                        onOpenSection(if (state.category.isWater) HomeSection.LEARN else HomeSection.RULES)
-                    }
-                }
-                if (!state.bannerClosed) item(key = "plan") {
-                    PlanBanner(state.plan, onOpen = { onOpenSection(HomeSection.PROGRESS) }, onClose = onCloseBanner)
-                }
-                item(key = "sectionsTitle") {
-                    Text(
-                        "РОЗДІЛИ",
-                        style = ZnakyType.caption,
-                        color = c.textTertiary,
-                        modifier = Modifier.padding(start = 6.dp, top = 4.dp).semantics { heading() },
-                    )
-                }
-                val tiles = homeTiles(state)
-                tiles.forEach { row ->
-                    item(key = "tiles:" + row.first().title) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            row.forEach { t ->
-                                Tile(t, Modifier.weight(1f)) {
-                                    when {
-                                        t.topic != null -> onOpenTopic(t.topic)
-                                        t.section != null -> onOpenSection(t.section)
-                                    }
-                                }
-                            }
+            val surface = HomeBackdrop.surface(c.isDark)
+            val defaults = homeTiles(state)
+            val byId = defaults.associateBy { it.id }
+            val ids = defaults.map { it.id }
+            var order by remember(tileOrder, ids) { mutableStateOf(arrange(tileOrder, ids)) }
+            var editing by rememberSaveable { mutableStateOf(false) }
+            BackHandler(enabled = editing) { editing = false }
+            Box(Modifier.fillMaxSize()) {
+                HomeBackdrop.Draw(Modifier.matchParentSize())
+                LazyColumn(
+                    Modifier.fillMaxSize().statusBarsPadding(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    item(key = "header") { Header(surface, onSettings = { onOpenSection(HomeSection.PROGRESS) }) }
+                    item(key = "tabs") { VehicleTabs(vehicle, surface, onCategory) }
+                    item(key = "hero") {
+                        Hero(vehicle, state.started, surface) {
+                            onStarted()
+                            onOpenSection(if (state.category.isWater) HomeSection.LEARN else HomeSection.RULES)
                         }
                     }
+                    if (!state.bannerClosed) item(key = "plan") {
+                        PlanBanner(state.plan, onOpen = { onOpenSection(HomeSection.PROGRESS) }, onClose = onCloseBanner)
+                    }
+                    item(key = "sectionsTitle") {
+                        Text(
+                            "РОЗДІЛИ",
+                            style = ZnakyType.caption,
+                            color = c.textTertiary,
+                            modifier = Modifier.padding(start = 6.dp, top = 4.dp).semantics { heading() },
+                        )
+                    }
+                    item(key = "tiles") {
+                        TileGrid(
+                            tiles = order.mapNotNull { byId[it] },
+                            editing = editing,
+                            onStartEditing = { editing = true },
+                            onSwap = { a, b ->
+                                val i = order.indexOf(a)
+                                val j = order.indexOf(b)
+                                if (i >= 0 && j >= 0) order = order.toMutableList().apply { this[i] = b; this[j] = a }
+                            },
+                            onDrop = { onTileOrder(order) },
+                            onOpen = { t ->
+                                when {
+                                    t.topic != null -> onOpenTopic(t.topic)
+                                    t.section != null -> onOpenSection(t.section)
+                                }
+                            },
+                        )
+                    }
+                }
+                AnimatedVisibility(editing, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
+                    EditBar(
+                        surface = surface,
+                        canReset = order != ids,
+                        onReset = {
+                            order = ids
+                            onResetTileOrder()
+                        },
+                        onDone = { editing = false },
+                    )
                 }
             }
         }
     }
 }
 
+/** The saved order with unknown ids dropped and new tiles added at the end. */
+private fun arrange(saved: List<String>, ids: List<String>): List<String> {
+    val kept = saved.filter { it in ids }.distinct()
+    return kept + ids.filter { it !in kept }
+}
+
+/** «Перетягни плитку» hint, «Скинути» and «Готово» shown over the top while rearranging. */
+@Composable
+private fun EditBar(surface: Color, canReset: Boolean, onReset: () -> Unit, onDone: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            "Перетягни плитку на нове місце",
+            style = ZnakyType.caption,
+            color = TileInk2,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .shadow(2.dp, CircleShape)
+                .clip(CircleShape)
+                .background(Color(0xF2FFFDF7))
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+        )
+        Box(Modifier.weight(1f))
+        if (canReset) {
+            Text(
+                "Скинути",
+                style = ZnakyType.footnote,
+                color = TileInk,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(surface)
+                    .clickable(role = Role.Button, onClick = onReset)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            )
+        }
+        Text(
+            "Готово",
+            style = ZnakyType.footnote,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(TileInk)
+                .clickable(role = Role.Button, onClick = onDone)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
+}
+
 private class HomeTile(
+    val id: String,
     val title: String,
     val subtitle: String,
     @DrawableRes val icon: Int,
-    val hue: Hue,
+    /** Fixed pastel fill and the icon colour, the same in both themes. */
+    val bg: Color,
+    val ink: Color,
     val section: HomeSection? = null,
     val topic: String? = null,
     val wide: Boolean = false,
 )
 
-/** Tiles in rows of two; a wide tile takes a row of its own. */
-private fun homeTiles(state: HomeUiState.Ready): List<List<HomeTile>> {
+/** Every home tile in the default order. Each one has a colour of its own. */
+private fun homeTiles(state: HomeUiState.Ready): List<HomeTile> {
     val n = state.counts
     val water = state.category.isWater
-    val all = HomeTile("Усі питання", if (n.questions > 0) "${n.questions} ${questionsWord(n.questions)}" else "За темами", R.drawable.ph_list_checks, Hue(Color(0xFF3D8BD9)), HomeSection.TOPICS)
-    val theory = HomeTile(
-        if (water) "Теорія судноводія" else "Теорія ПДР",
-        if (water) "Правила плавання, судно, безпека на воді" else "Розділи 1–34, знаки, розмітка, регулювальник",
-        R.drawable.ph_book_open_text,
-        Hue(Color(0xFF2FA66F)),
-        if (water) HomeSection.LEARN else HomeSection.RULES,
-        wide = true,
+    val all = HomeTile(
+        "all", "Усі питання", if (n.questions > 0) "${n.questions} ${questionsWord(n.questions)}" else "За темами",
+        R.drawable.ph_list_checks, Color(0xFFFFE2BF), Color(0xFFC26E12), HomeSection.TOPICS,
     )
-    val exam = HomeTile("Пробний іспит", "20 питань, 20 хвилин", R.drawable.ph_timer, Hue(Color(0xFF5B6FD6)), HomeSection.EXAM_INTRO)
     val overview = HomeTile(
+        "overview",
         "Огляд ТЗ",
         when {
             water -> "Будова судна"
@@ -262,26 +443,213 @@ private fun homeTiles(state: HomeUiState.Ready): List<List<HomeTile>> {
             else -> "Будова авто й електромобіля"
         },
         R.drawable.ph_engine,
-        Hue(Color(0xFF22A3A3)),
+        Color(0xFFCDEEEE),
+        Color(0xFF1E8E8E),
         when {
             water -> HomeSection.ANATOMY_BOAT
             state.category.isMoto -> HomeSection.ANATOMY_MOTO
             else -> HomeSection.CAR
         },
     )
-    val repeat = HomeTile("Повторення", if (n.due > 0) "${n.due} на повтор" else "Усе повторено", R.drawable.ph_arrows_clockwise, Hue(Color(0xFFD99A12)), HomeSection.REPETITION)
-    val saved = HomeTile("Збережене", if (n.saved > 0) "${n.saved} ${savedWord(n.saved)}" else "Поки порожньо", R.drawable.ph_bookmark_simple, Hue(Color(0xFFD94F86)), HomeSection.BOOKMARKS)
-    val random = HomeTile("20 випадкових", "Швидка розминка", R.drawable.ph_dice_five, Hue(Color(0xFF5FA03E)), HomeSection.RANDOM)
-    val glossary = HomeTile(if (water) "Словник" else "Словник водія", "Терміни простими словами", R.drawable.ph_books, Hue(Color(0xFF5C74A8)), HomeSection.GLOSSARY)
-    if (water) return listOf(listOf(theory), listOf(all, exam), listOf(overview, glossary), listOf(repeat, saved), listOf(random))
-    val situations = HomeTile("Ситуації в 3D", "Перехрестя, кільце, обгін: розбір з анімацією й голосом", R.drawable.ph_path, Hue(Color(0xFFEE6B5B)), HomeSection.SITUATIONS, wide = true)
-    return listOf(listOf(theory), listOf(all, exam), listOf(situations), listOf(overview, glossary), listOf(repeat, saved), listOf(random))
+    val theory = HomeTile(
+        "theory",
+        if (water) "Теорія судноводія" else "Теорія ПДР",
+        if (water) "Правила плавання, судно, безпека на воді" else "Розділи 1–34, знаки, розмітка, регулювальник",
+        R.drawable.ph_book_open_text,
+        Color(0xFFD3F0E1),
+        Color(0xFF2E9466),
+        if (water) HomeSection.LEARN else HomeSection.RULES,
+        wide = true,
+    )
+    val situations = HomeTile(
+        "situations", "Ситуації в 3D", "Перехрестя, кільце, обгін: розбір з анімацією й голосом",
+        R.drawable.ph_path, Color(0xFFE6DDFA), Color(0xFF7458C4), HomeSection.SITUATIONS, wide = true,
+    )
+    val exam = HomeTile("exam", "Пробний іспит", "20 питань, 20 хвилин", R.drawable.ph_timer, Color(0xFFFBEFC4), Color(0xFFB0840F), HomeSection.EXAM_INTRO)
+    val repeat = HomeTile(
+        "repeat", "Повторення", if (n.due > 0) "${n.due} на повтор" else "Усе повторено",
+        R.drawable.ph_arrows_clockwise, Color(0xFFFADCE7), Color(0xFFC4477A), HomeSection.REPETITION,
+    )
+    val saved = HomeTile(
+        "saved", "Збережене", if (n.saved > 0) "${n.saved} ${savedWord(n.saved)}" else "Поки порожньо",
+        R.drawable.ph_bookmark_simple, Color(0xFFF3DAF0), Color(0xFFA2479B), HomeSection.BOOKMARKS,
+    )
+    val random = HomeTile("random", "20 випадкових", "Швидка розминка", R.drawable.ph_dice_five, Color(0xFFE4F2CE), Color(0xFF5A942C), HomeSection.RANDOM)
+    val glossary = HomeTile(
+        "glossary", if (water) "Словник" else "Словник водія", "Терміни простими словами",
+        R.drawable.ph_books, Color(0xFFF1E5D5), Color(0xFF8A653A), HomeSection.GLOSSARY,
+    )
+    return if (water) {
+        listOf(all, overview, theory, exam, repeat, saved, random, glossary)
+    } else {
+        listOf(all, overview, theory, situations, exam, repeat, saved, random, glossary)
+    }
+}
+
+/**
+ * Rows of the grid as indexes into the tile list: a wide tile takes a row of its own, other
+ * tiles go in pairs, and a tile left without a pair takes the whole row.
+ */
+private fun packRows(tiles: List<HomeTile>): List<List<Int>> {
+    val rows = mutableListOf<List<Int>>()
+    var i = 0
+    while (i < tiles.size) {
+        if (tiles[i].wide || i + 1 >= tiles.size || tiles[i + 1].wide) {
+            rows += listOf(i)
+            i += 1
+        } else {
+            rows += listOf(i, i + 1)
+            i += 2
+        }
+    }
+    return rows
+}
+
+/** Where a tile sits and the animation that glides it there after the order changes. */
+private class TileMotion {
+    var slot by mutableStateOf(IntOffset.Zero)
+    var size = IntSize.Zero
+    var glide: Animatable<IntOffset, AnimationVector2D>? = null
+}
+
+/**
+ * All tiles in one layout, so a tile keeps its gesture while it moves between rows.
+ * Long press lifts a tile; dragging it over another one swaps the two.
+ */
+@Composable
+private fun TileGrid(
+    tiles: List<HomeTile>,
+    editing: Boolean,
+    onStartEditing: () -> Unit,
+    onSwap: (String, String) -> Unit,
+    onDrop: () -> Unit,
+    onOpen: (HomeTile) -> Unit,
+) {
+    val rows = packRows(tiles)
+    val single = remember(rows) { rows.filter { it.size == 1 }.flatten().toSet() }
+    val motions = remember { mutableMapOf<String, TileMotion>() }
+    val scope = rememberCoroutineScope()
+    var dragId by remember { mutableStateOf<String?>(null) }
+    var dragPos by remember { mutableStateOf(Offset.Zero) }
+    // The tile last swapped with; it is skipped until the finger leaves it, so a swap never undoes itself.
+    var lastSwap by remember { mutableStateOf<String?>(null) }
+    val swap by rememberUpdatedState(onSwap)
+    val drop by rememberUpdatedState(onDrop)
+    val startEditing by rememberUpdatedState(onStartEditing)
+    val ids by rememberUpdatedState(tiles.map { it.id })
+    val jiggle = if (editing) {
+        rememberInfiniteTransition(label = "jiggle").animateFloat(0f, 6.2832f, infiniteRepeatable(tween(240, easing = LinearEasing)), label = "phase")
+    } else {
+        null
+    }
+    Layout(
+        content = {
+            tiles.forEachIndexed { index, tile ->
+                key(tile.id) {
+                    val m = motions.getOrPut(tile.id) { TileMotion() }
+                    val dragged = dragId == tile.id
+                    val lift by animateFloatAsState(if (dragged) 1.06f else 1f, label = "lift")
+                    Tile(
+                        tile = tile,
+                        wide = index in single,
+                        enabled = !editing,
+                        onClick = { onOpen(tile) },
+                        onMove = { by ->
+                            val i = ids.indexOf(tile.id)
+                            ids.getOrNull(i + by)?.let { other ->
+                                swap(tile.id, other)
+                                drop()
+                            }
+                        },
+                        modifier = Modifier
+                            .onPlaced {
+                                m.slot = it.positionInParent().round()
+                                m.size = it.size
+                            }
+                            .offset {
+                                val target = m.slot
+                                if (dragId == tile.id) {
+                                    dragPos.round() - target
+                                } else {
+                                    val g = m.glide ?: Animatable(target, IntOffset.VectorConverter).also { m.glide = it }
+                                    if (g.targetValue != target) scope.launch { g.animateTo(target, spring(stiffness = Spring.StiffnessMediumLow)) }
+                                    g.value - target
+                                }
+                            }
+                            .zIndex(if (dragged) 1f else 0f)
+                            .graphicsLayer {
+                                scaleX = lift
+                                scaleY = lift
+                                rotationZ = if (dragged) 0f else jiggle?.let { sin(it.value + index * 1.7f) * 1.1f } ?: 0f
+                                shadowElevation = if (dragged) 14.dp.toPx() else 0f
+                                shape = RoundedCornerShape(20.dp)
+                            }
+                            .pointerInput(tile.id) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = {
+                                        startEditing()
+                                        dragId = tile.id
+                                        dragPos = m.slot.toOffset()
+                                        lastSwap = null
+                                    },
+                                    onDrag = { change, amount ->
+                                        change.consume()
+                                        dragPos += amount
+                                        val center = dragPos + Offset(m.size.width / 2f, m.size.height / 2f)
+                                        val over = ids.firstOrNull { id ->
+                                            id != tile.id && motions[id]?.let { o -> Rect(o.slot.toOffset(), o.size.toSize()).contains(center) } == true
+                                        }
+                                        when {
+                                            over == null -> lastSwap = null
+                                            over != lastSwap -> {
+                                                lastSwap = over
+                                                swap(tile.id, over)
+                                            }
+                                        }
+                                    },
+                                    onDragEnd = {
+                                        m.glide = Animatable(dragPos.round(), IntOffset.VectorConverter)
+                                        dragId = null
+                                        drop()
+                                    },
+                                    onDragCancel = {
+                                        m.glide = Animatable(dragPos.round(), IntOffset.VectorConverter)
+                                        dragId = null
+                                        drop()
+                                    },
+                                )
+                            },
+                    )
+                }
+            }
+        },
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val gap = 10.dp.roundToPx()
+        val rowGap = 12.dp.roundToPx()
+        val half = (width - gap) / 2
+        val placeables = arrayOfNulls<Placeable>(measurables.size)
+        val positions = arrayOfNulls<IntOffset>(measurables.size)
+        var y = 0
+        rows.forEach { row ->
+            val cell = if (row.size == 1) width else half
+            val height = row.maxOf { measurables[it].maxIntrinsicHeight(cell) }
+            row.forEachIndexed { k, i ->
+                placeables[i] = measurables[i].measure(Constraints.fixed(cell, height))
+                positions[i] = IntOffset(k * (half + gap), y)
+            }
+            y += height + rowGap
+        }
+        layout(width, (y - rowGap).coerceAtLeast(0)) {
+            placeables.forEachIndexed { i, p -> p?.place(positions[i] ?: IntOffset.Zero) }
+        }
+    }
 }
 
 internal fun savedWord(n: Int): String = plural(n, "збережене", "збережені", "збережених")
 
 @Composable
-private fun Header(onSettings: () -> Unit) {
+private fun Header(surface: Color, onSettings: () -> Unit) {
     val c = ZnakyTheme.colors
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Rushai", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.weight(1f).semantics { heading() })
@@ -289,7 +657,7 @@ private fun Header(onSettings: () -> Unit) {
             Modifier
                 .size(44.dp)
                 .clip(CircleShape)
-                .background(c.surface)
+                .background(surface)
                 .clickable(role = Role.Button, onClick = onSettings)
                 .semantics { contentDescription = "Налаштування" },
             contentAlignment = Alignment.Center,
@@ -299,48 +667,56 @@ private fun Header(onSettings: () -> Unit) {
     }
 }
 
+/** Slim Авто / Мото / Човен switch. */
 @Composable
-private fun VehicleTabs(selected: Vehicle, onCategory: (LicenseCategory) -> Unit) {
+private fun VehicleTabs(selected: Vehicle, surface: Color, onCategory: (LicenseCategory) -> Unit) {
     val c = ZnakyTheme.colors
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(c.surface)
-            .padding(4.dp)
+            .clip(RoundedCornerShape(13.dp))
+            .background(surface)
+            .padding(3.dp)
             .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Vehicles.forEach { v ->
             val on = v === selected
-            val bg by animateColorAsState(if (on) v.hue.tileBg() else Color.Transparent, label = "vehicleTab")
+            val bg by animateColorAsState(if (on) v.hue.soft(c.isDark) else Color.Transparent, label = "vehicleTab")
             Row(
                 Modifier
                     .weight(1f)
-                    .heightIn(min = 40.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .height(28.dp)
+                    .clip(RoundedCornerShape(10.dp))
                     .background(bg)
                     .selectable(selected = on, role = Role.Tab) { if (!on) onCategory(v.category) }
-                    .padding(vertical = 8.dp),
+                    .padding(horizontal = 6.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(painterResource(v.icon), contentDescription = null, tint = if (on) v.hue.ink() else c.textTertiary, modifier = Modifier.size(18.dp))
-                Text(v.label, style = ZnakyType.footnote, color = if (on) c.textPrimary else c.textTertiary, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+                Icon(painterResource(v.icon), contentDescription = null, tint = if (on) v.hue.color else c.textTertiary, modifier = Modifier.size(15.dp))
+                Text(
+                    v.label,
+                    style = ZnakyType.footnote.copy(fontSize = 12.5.sp, lineHeight = 16.sp),
+                    color = if (on) c.textPrimary else c.textTertiary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 5.dp),
+                )
             }
         }
     }
 }
 
 @Composable
-private fun Hero(vehicle: Vehicle, started: Boolean, onStart: () -> Unit) {
+private fun Hero(vehicle: Vehicle, started: Boolean, surface: Color, onStart: () -> Unit) {
     val c = ZnakyTheme.colors
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.surface).padding(10.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(surface).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Image(
-            painterResource(vehicle.scene),
+            painterResource(if (c.isDark) vehicle.scene else vehicle.sceneDay),
             contentDescription = vehicle.title,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(18.dp)),
@@ -368,11 +744,13 @@ private fun Hero(vehicle: Vehicle, started: Boolean, onStart: () -> Unit) {
                 style = ZnakyType.headline,
                 color = Color.White,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 8.dp),
             )
         }
     }
 }
+
 
 private val BannerBrush = Brush.linearGradient(listOf(Color(0xFFF2877A), Color(0xFFE393B0), Color(0xFFB898DE)))
 
@@ -448,30 +826,50 @@ private fun ReadinessRing(percent: Int, modifier: Modifier) {
     }
 }
 
+
+/**
+ * A pastel section tile. Its colours are fixed and light in both themes, so the text on it is
+ * always dark. Titles that do not fit end with «…».
+ */
 @Composable
-private fun Tile(tile: HomeTile, modifier: Modifier, onClick: () -> Unit) {
-    val c = ZnakyTheme.colors
+private fun Tile(tile: HomeTile, wide: Boolean, enabled: Boolean, onClick: () -> Unit, onMove: (Int) -> Unit, modifier: Modifier) {
+    val dark = ZnakyTheme.colors.isDark
+    val shape = RoundedCornerShape(20.dp)
+    // Dark theme: the same pastels, a little muted toward the dark base.
+    val base = Color(0xFF1F1B18)
+    val fill = if (dark) lerp(tile.bg, base, 0.30f) else tile.bg
+    val ink = if (dark) lerp(tile.ink, base, 0.05f) else tile.ink
+    val iconBg = if (dark) Color(0x8CFFFDFA) else Color(0xBFFFFDFA)
     Row(
         modifier
-            .heightIn(min = if (tile.wide) 76.dp else 92.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(tile.hue.tileBg())
-            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = if (wide) 76.dp else 92.dp)
+            .then(if (dark) Modifier else Modifier.shadow(3.dp, shape, ambientColor = Color(0x1F28405A), spotColor = Color(0x1F28405A)))
+            .clip(shape)
+            .background(fill)
+            .then(if (dark) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = 0.7f), shape))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction("Перемістити раніше") { onMove(-1); true },
+                    CustomAccessibilityAction("Перемістити далі") { onMove(1); true },
+                )
+            }
             .padding(14.dp),
-        verticalAlignment = if (tile.wide) Alignment.CenterVertically else Alignment.Top,
+        verticalAlignment = if (wide) Alignment.CenterVertically else Alignment.Top,
     ) {
         Column(Modifier.weight(1f).padding(end = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(tile.title, style = ZnakyType.bodyStrong, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(tile.subtitle, style = ZnakyType.caption, color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(tile.title, style = ZnakyType.bodyStrong, color = TileInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(tile.subtitle, style = ZnakyType.caption, color = TileInk2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Box(
-            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(c.surface.copy(alpha = if (c.isDark) 0.35f else 0.75f)),
+            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(iconBg),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(painterResource(tile.icon), contentDescription = null, tint = tile.hue.ink(), modifier = Modifier.size(24.dp))
+            Icon(painterResource(tile.icon), contentDescription = null, tint = ink, modifier = Modifier.size(24.dp))
         }
     }
 }
+
 
 internal fun ExamBlock.label() = when (this) {
     ExamBlock.TRAFFIC_RULES -> "Правила дорожнього руху"
@@ -479,3 +877,4 @@ internal fun ExamBlock.label() = when (this) {
     ExamBlock.VEHICLE -> "Будова й експлуатація авто"
     ExamBlock.FIRST_AID -> "Домедична допомога"
 }
+
