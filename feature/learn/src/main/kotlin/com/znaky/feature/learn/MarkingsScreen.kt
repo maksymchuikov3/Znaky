@@ -103,7 +103,7 @@ internal fun MarkingsScreen(onBack: () -> Unit, onTest: () -> Unit, viewModel: R
                             .background(bg)
                             .border(if (on) 2.dp else 0.dp, if (on) g.color else c.surface, CircleShape)
                             .clickable(role = Role.Tab) { selected = g.id }
-                            .semantics { selected = on }
+                            .semantics { this.selected = on }
                             .heightIn(min = 44.dp)
                             .padding(start = 6.dp, end = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
