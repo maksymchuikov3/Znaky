@@ -64,7 +64,7 @@ internal fun ExamBlock.shortTitle() = when (this) {
 internal fun Topic.label(): String = when {
     id.startsWith(MOTO_TOPIC_PREFIX) -> "Мото · $title"
     id.startsWith(BOAT_TOPIC_PREFIX) -> "Судноводій · $title"
-    number.toIntOrNull() != null -> "Розділ $number · $title"
+    number.substringBefore('.').toIntOrNull() != null -> "Розділ $number · $title"
     else -> "${block.shortTitle()} · $title"
 }
 
@@ -92,7 +92,11 @@ class PracticeViewModel @Inject constructor(
                 PracticeMode.MISTAKES -> questions.getQuestions(progress.observeMistakes().first().keys.toList())
                 PracticeMode.BOOKMARKS -> questions.getQuestions(progress.observeBookmarks().first())
                     .filter { q -> route.filter == null || blockFilter(route.filter, q.block) }
-                else -> route.topicId?.let { questions.getQuestionsForTopic(it).shuffled() }.orEmpty()
+                else -> route.topicId.orEmpty().split(',').filter { it.isNotBlank() }
+                    .flatMap { questions.getQuestionsForTopic(it.trim()) }
+                    .filter { q -> route.filter == null || q.text.contains(route.filter, ignoreCase = true) }
+                    .shuffled()
+                    .let { all -> route.count?.let { all.take(it) } ?: all }
             }
             val topics = questions.observeTopics().first()
             val title = when (route.mode) {
@@ -100,7 +104,7 @@ class PracticeViewModel @Inject constructor(
                 PracticeMode.RANDOM -> "$RANDOM_COUNT випадкових"
                 PracticeMode.MISTAKES -> "Мої помилки"
                 PracticeMode.BOOKMARKS -> "Збережене"
-                else -> topics.firstOrNull { it.id == route.topicId }?.title ?: "Тема"
+                else -> route.title ?: topics.firstOrNull { it.id == route.topicId }?.title ?: "Тема"
             }
             _state.value = PracticeUiState(
                 mode = route.mode,
@@ -148,5 +152,8 @@ internal fun blockFilter(filter: String, block: ExamBlock): Boolean = when (filt
     else -> true
 }
 
-/** Answer order is shuffled each time so users learn the content, not the position. */
-internal fun Question.withShuffledAnswers(): Question = copy(answers = answers.shuffled())
+/**
+ * Answer order is shuffled each time so users learn the content, not the position. Official
+ * questions keep the exam order: their options refer to each other by number.
+ */
+internal fun Question.withShuffledAnswers(): Question = if (official) this else copy(answers = answers.shuffled())

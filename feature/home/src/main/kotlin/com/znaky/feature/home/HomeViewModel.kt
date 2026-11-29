@@ -16,14 +16,11 @@ import com.znaky.core.model.Topic
 import com.znaky.core.model.TopicProgress
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -96,9 +93,6 @@ sealed interface HomeUiState {
 
     @Immutable
     data class Ready(
-        val chapters: List<BookChapter>,
-        /** Index of the chapter to do next; -1 once the whole book is done. */
-        val current: Int,
         /** Bookmarked questions plus questions last answered wrong. */
         val saved: Int,
         val streak: Int,
@@ -109,9 +103,7 @@ sealed interface HomeUiState {
         val started: Boolean = false,
         /** The plan banner was closed with ×; the full plan stays in the profile. */
         val bannerClosed: Boolean = false,
-    ) : HomeUiState {
-        val doneCount: Int get() = chapters.count { it.done }
-    }
+    ) : HomeUiState
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -153,7 +145,6 @@ class HomeViewModel @Inject constructor(
     }
 
     private val contentState = MutableStateFlow<Boolean?>(null)
-    private val readState = MutableStateFlow(readChapters(context))
     private val today = LocalDate.now().toEpochDay()
 
     init {
@@ -162,18 +153,9 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    /** Reading progress lives outside Room, so the screen asks for a refresh when it comes back. */
-    fun refresh() {
-        readState.value = readChapters(context)
-    }
-
     fun setCategory(category: LicenseCategory) {
         viewModelScope.launch { settings.setLicenseCategory(category) }
     }
-
-    private val book = settings.licenseCategory
-        .mapLatest { category -> category to loadBook(context, category) }
-        .flowOn(Dispatchers.IO)
 
     private val route = combine(questions.observeTopics(), progress.observeTopicProgress()) { topics, p -> studyRoute(topics, p) }
 
@@ -206,16 +188,14 @@ class HomeViewModel @Inject constructor(
 
     private val extras = combine(plan, counts, flags) { p, c, f -> Triple(p, c, f) }
 
-    val uiState: StateFlow<HomeUiState> = combine(contentState, book, route, readState, combine(streak, extras) { a, b -> a to b }) { loaded, b, r, read, rest ->
+    val uiState: StateFlow<HomeUiState> = combine(contentState, settings.licenseCategory, combine(streak, extras) { a, b -> a to b }) { loaded, category, rest ->
         when (loaded) {
             null -> HomeUiState.Loading
             false -> HomeUiState.ContentError
             true -> {
-                val (category, specs) = b
                 val (st, ex) = rest
                 val (p, c, f) = ex
-                val chapters = buildBook(specs, r, read, category)
-                HomeUiState.Ready(chapters, chapters.indexOfFirst { !it.done }, st.second, st.first, category, p, c, f.first, f.second)
+                HomeUiState.Ready(st.second, st.first, category, p, c, f.first, f.second)
             }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState.Loading)

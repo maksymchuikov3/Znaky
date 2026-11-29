@@ -27,14 +27,19 @@ object PracticeMode {
 }
 
 /**
- * A practice session without a timer. [topicId] is used in [PracticeMode.TOPIC];
- * [filter] narrows bookmarks to one exam block (null = all).
+ * A practice session without a timer. [topicId] is used in [PracticeMode.TOPIC] and may list
+ * several topics separated by commas (a whole ПДР section such as 33 spans several topics);
+ * [filter] narrows bookmarks to one exam block (null = all) and, in a topic session, keeps only
+ * questions whose text contains it. [count] takes that many random questions (a short test);
+ * [title] replaces the topic title in the header.
  */
 @Serializable
 data class PracticeRoute(
     val mode: String = PracticeMode.TOPIC,
     val topicId: String? = null,
     val filter: String? = null,
+    val count: Int? = null,
+    val title: String? = null,
 )
 
 fun NavController.navigateToTopics(navOptions: NavOptions? = null) = navigate(TopicsRoute, navOptions)

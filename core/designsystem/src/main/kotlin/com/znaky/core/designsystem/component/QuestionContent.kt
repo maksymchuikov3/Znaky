@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.znaky.core.art.Officer
+import com.znaky.core.art.OfficerScheme
 import com.znaky.core.art.RoadSigns
 import com.znaky.core.art.Street
 import com.znaky.core.designsystem.art.ArtImage
@@ -150,6 +151,17 @@ fun QuestionImage(path: String, modifier: Modifier = Modifier) {
     val parts = path.split(':')
     val kind = parts.getOrNull(1)
     val name = parts.getOrNull(2).orEmpty()
+    if (kind == "officer") {
+        // «art:officer:<pose>:<approaches>»: the crossroads from above, without the answer drawn in.
+        val focus = parts.getOrNull(3) ?: "S"
+        Box(modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(18.dp)).background(c.surface), contentAlignment = Alignment.Center) {
+            ArtImage("Перехрестя з регулювальником, вигляд згори", Modifier.size(230.dp)) {
+                OfficerScheme.draw(this, name, focus, answers = false, dark = c.isDark)
+            }
+            ArtImage("Регулювальник", Modifier.align(Alignment.BottomStart).padding(8.dp).size(52.dp, 88.dp)) { Officer.pose(this, name) }
+        }
+        return
+    }
     if (kind == "sign") {
         Box(
             modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(18.dp)).background(c.surface),
@@ -178,12 +190,20 @@ private fun AssetImage(path: String) {
             runCatching { context.assets.open(path).use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull()
         }
     }
+    val c = ZnakyTheme.colors
     bitmap?.let {
-        Image(
-            bitmap = it,
-            contentDescription = null,
-            contentScale = ContentScale.FillWidth,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)),
-        )
+        if (it.width < 260) {
+            // Official pictures of a single sign are small: show them at a readable size on a card, not stretched.
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(16.dp), contentAlignment = Alignment.Center) {
+                Image(bitmap = it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.height(120.dp))
+            }
+        } else {
+            Image(
+                bitmap = it,
+                contentDescription = null,
+                contentScale = ContentScale.FillWidth,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)),
+            )
+        }
     }
 }

@@ -13,11 +13,20 @@ import kotlinx.serialization.Serializable
 @Serializable data class RulesRoute(val book: String = "pdr", val moto: Boolean = false)
 @Serializable data class RuleSectionRoute(val section: Int, val book: String = "pdr", val moto: Boolean = false)
 @Serializable data object MarkingsRoute
+/** The traffic officer's signals (п. 8.8–8.11), laid out like the sign catalogue. */
+@Serializable data object OfficerGuideRoute
+/** «Медицина»: first aid after a crash. */
+@Serializable data object MedicineRoute
+
+/**
+ * Opens a practice run: [topics] is one topic id or a comma list, [count] limits the questions
+ * (null = all), [filter] keeps only questions whose text contains it.
+ */
+typealias OpenPractice = (topics: String, title: String, count: Int?, filter: String?) -> Unit
 
 fun NavGraphBuilder.learnScreens(
     navController: NavController,
-    onTrainTopic: (topicId: String) -> Unit,
-    onOpenOfficer: () -> Unit = {},
+    onPractice: OpenPractice,
 ) {
     val back: () -> Unit = { navController.popBackStack() }
     composable<SignsRoute> {
@@ -41,7 +50,8 @@ fun NavGraphBuilder.learnScreens(
             onOpen = { navController.navigate(RuleSectionRoute(it, r.book, r.moto)) },
             onOpenSigns = { navController.navigate(SignsRoute) },
             onOpenMarkings = { navController.navigate(MarkingsRoute) },
-            onOpenOfficer = onOpenOfficer,
+            onOpenOfficer = { navController.navigate(OfficerGuideRoute) },
+            onOpenMedicine = { navController.navigate(MedicineRoute) },
         )
     }
     composable<RuleSectionRoute> { entry ->
@@ -51,10 +61,18 @@ fun NavGraphBuilder.learnScreens(
             r.book,
             r.moto,
             onBack = back,
-            onTrain = onTrainTopic,
+            onTest = { onPractice(it.topics, it.title, it.count, null) },
             onOpenSign = { group, code -> navController.navigate(SignCardsRoute(group, code)) },
             onOpenMarkings = { navController.navigate(MarkingsRoute) },
         )
     }
-    composable<MarkingsRoute> { MarkingsScreen(onBack = back) }
+    composable<MarkingsRoute> {
+        MarkingsScreen(onBack = back, onTest = { onPractice("tr-34", "Тест · розмітка", null, null) })
+    }
+    composable<OfficerGuideRoute> {
+        OfficerScreen(onBack = back, onTest = { onPractice("tr-08,of-01", "Тест · регулювальник", null, "егулювальник") })
+    }
+    composable<MedicineRoute> {
+        MedicineScreen(onBack = back, onTest = { onPractice("fa-37", "Тест · домедична допомога", null, null) })
+    }
 }

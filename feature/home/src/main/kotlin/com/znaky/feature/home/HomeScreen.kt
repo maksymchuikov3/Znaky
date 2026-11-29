@@ -92,7 +92,6 @@ import androidx.compose.ui.unit.toOffset
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -148,10 +147,6 @@ fun NavGraphBuilder.homeScreen(
         val viewModel: HomeViewModel = hiltViewModel()
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         val tileOrder by viewModel.tileOrder.collectAsStateWithLifecycle()
-        LifecycleResumeEffect(Unit) {
-            viewModel.refresh()
-            onPauseOrDispose { }
-        }
         HomeScreen(
             state, tileOrder, onOpenSection, onOpenTopic, viewModel::setCategory, viewModel::markStarted, viewModel::closeBanner,
             viewModel::setTileOrder, viewModel::resetTileOrder,
@@ -177,7 +172,6 @@ internal fun plural(n: Int, one: String, few: String, many: String): String {
     }
 }
 
-internal fun chaptersWord(n: Int): String = plural(n, "розділу", "розділів", "розділів")
 
 /** Vehicle colours; the same hue is used in both themes. */
 private class Hue(val color: Color) {
