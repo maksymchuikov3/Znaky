@@ -329,7 +329,7 @@ private fun RuleRow(topic: PlanTopic, isHere: Boolean, onClick: () -> Unit, show
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(topic.number, style = ZnakyType.footnote, color = c.textTertiary, modifier = Modifier.width(22.dp))
+        Text(topic.number, style = ZnakyType.footnote, color = c.textTertiary, modifier = Modifier.width(32.dp))
         val sign = if (showSign) SectionSigns[topic.number] else null
         Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
             if (sign != null && RoadSigns.has(sign)) ArtImage(null, Modifier.size(30.dp)) { RoadSigns.draw(this, sign) }

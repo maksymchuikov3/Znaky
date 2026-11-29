@@ -129,7 +129,7 @@ class StatsViewModel @Inject constructor(
             week.map { d -> PlanDay(d, LocalDate.ofEpochDay(d).dayOfMonth, ExamPlanner.kind(d, todayDay, exam, inputs.plan, activeDays), d == todayDay) }
         }
         val byId = topicProgress.associateBy { it.topicId }
-        val rows = topics.filter { it.block == ExamBlock.TRAFFIC_RULES && it.number.toIntOrNull() != null }
+        val rows = topics.filter { it.block == ExamBlock.TRAFFIC_RULES && it.number.substringBefore('.').toIntOrNull() != null }
             .map { t -> TopicRow(t.id, t.number, t.title, byId[t.id]?.completion ?: 0f) to (byId[t.id]?.answeredQuestions ?: 0) }
         val total = topics.sumOf { it.questionCount }
         val answered = topicProgress.sumOf { it.answeredQuestions }
@@ -182,7 +182,7 @@ class StatsViewModel @Inject constructor(
 
         val byId = topicProgress.associateBy { it.topicId }
         val rows = topics
-            .map { t -> TopicRow(t.id, t.number.takeIf { n -> n.toIntOrNull() != null }.orEmpty(), t.title, byId[t.id]?.completion ?: 0f) }
+            .map { t -> TopicRow(t.id, t.number.takeIf { n -> n.substringBefore('.').toIntOrNull() != null }.orEmpty(), t.title, byId[t.id]?.completion ?: 0f) }
             .sortedBy { it.completion }
         val last5 = exams.sortedByDescending { it.finishedAtMillis }.take(5)
         StatsUiState(

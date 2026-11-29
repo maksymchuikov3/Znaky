@@ -18,6 +18,9 @@ try:
     EXTRA.append(("mo", moto_questions, ["A", "A1"]))
 except ImportError:
     pass
+import officer_questions  # noqa: E402
+
+EXTRA.append(("of", officer_questions, officer_questions.ALL))
 
 pack = json.loads(PACK.read_text())
 prefixes = tuple(f"{p}-" for p, _, _ in EXTRA)
@@ -35,9 +38,11 @@ for prefix, mod, cats in EXTRA:
             "correctAnswerId": "abcdef"[correct],
             "ruleRefs": refs,
             "explanation": expl,
-            "categories": rest[0] if rest else cats,
+            "categories": (rest[0] if rest else None) or cats,
         }
+        if len(rest) > 1 and rest[1]:
+            q["image"] = rest[1]
         pack["questions"].append(q)
-pack["version"] = max(pack["version"], 3)
-PACK.write_text(json.dumps(pack, ensure_ascii=False, indent=2) + "\n")
+pack["version"] = max(pack["version"], 4)
+PACK.write_text(json.dumps(pack, ensure_ascii=False, indent=1) + "\n")
 print(len(pack["topics"]), "topics,", len(pack["questions"]), "questions")

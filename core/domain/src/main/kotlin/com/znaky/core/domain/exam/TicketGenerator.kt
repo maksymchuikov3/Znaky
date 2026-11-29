@@ -27,6 +27,6 @@ class TicketGenerator(
                 .take(rules.questionCount - picked.size)
                 .forEach(picked::add)
         }
-        return picked.map { q -> if (shuffleAnswers) q.copy(answers = q.answers.shuffled(random)) else q }
+        return picked.map { q -> if (shuffleAnswers && !q.official) q.copy(answers = q.answers.shuffled(random)) else q }
     }
 }

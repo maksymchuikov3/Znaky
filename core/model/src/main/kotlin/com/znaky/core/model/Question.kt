@@ -23,7 +23,17 @@ data class Question(
     }
 
     fun isCorrect(answerId: String): Boolean = answerId == correctAnswerId
+
+    /**
+     * Official ГСЦ questions keep the order of their answers, as at the exam: options such as
+     * «Відповіді, зазначені в пунктах 1 та 2» refer to the others by number.
+     */
+    val official: Boolean get() = id.startsWith(OFFICIAL_QUESTION_PREFIX)
 }
+
+/** Ids of questions from the official ГСЦ МВС bank: «o-<section>-<number>». */
+const val OFFICIAL_QUESTION_PREFIX = "o-"
+
 
 data class Answer(
     val id: String,

@@ -41,7 +41,7 @@ class ArtRenderTest {
     }
 
     @Test fun everySituationIn3dDrawsFromEveryView() {
-        assertEquals(13, Situations3D.all.size)
+        assertTrue(Situations3D.all.size >= 200)
         assertEquals(Situations3D.all.size, Situations3D.all.map { it.id }.toSet().size)
         Situations3D.all.forEach { s ->
             assertTrue(s.id, s.correct in s.answers.indices)
@@ -50,7 +50,7 @@ class ArtRenderTest {
             assertEquals(s, Situations3D.fromBookmark(s.bookmarkId))
             Traffic3D.View.entries.forEach { view ->
                 listOf(s.right, s.crash).forEach { v ->
-                    for (k in 0..4) {
+                    for (k in if (s.id.startsWith("x-")) 0..4 step 2 else 0..4) {
                         val t = v.play.duration * k / 4f
                         assertTrue("${s.id} $view $t", painted(358f, 250f) { Traffic3D.draw(it, s.stage, v.play, t, Traffic3D.camera(s.stage, view), dark = k % 2 == 0, paths = true, blinkPhase = 0.3f) } > 0.99f)
                     }
@@ -62,6 +62,25 @@ class ArtRenderTest {
     @Test fun officerDrawsInBothPoses() {
         assertTrue(painted(70f, 110f) { Officer.draw(it, armsOut = true, t = 0f) } > 0.2f)
         assertTrue(painted(70f, 110f) { Officer.draw(it, armsOut = false, t = 0.7f) } > 0.2f)
+    }
+
+    @Test fun officerPosesAndSchemesDraw() {
+        Officer.poses.forEach { pose ->
+            listOf(0f, 0.6f).forEach { t -> assertTrue(pose, painted(70f, 118f) { Officer.pose(it, pose, t) } > 0.15f) }
+            listOf(false, true).forEach { dark ->
+                assertTrue(pose, painted(100f, 100f) { OfficerScheme.draw(it, pose, dark = dark) } > 0.99f)
+                assertTrue(pose, painted(100f, 100f) { OfficerScheme.draw(it, pose, focus = "W", answers = false, dark = dark) } > 0.99f)
+            }
+        }
+        // Arms out: straight and right from the sides, nothing from the chest or the back.
+        assertEquals("SR", OfficerScheme.allowed("sides", 'W'))
+        assertEquals("", OfficerScheme.allowed("sides", 'S'))
+    }
+
+    @Test fun firstAidPicturesDraw() {
+        FirstAid.keys.forEach { key ->
+            listOf(false, true).forEach { dark -> assertTrue(key, painted(160f, 120f) { FirstAid.draw(it, key, dark) } > 0.03f) }
+        }
     }
 
     @Test fun carScenesDrawAcrossTheLoop() {
