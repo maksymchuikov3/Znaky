@@ -259,11 +259,9 @@ internal fun ExplanationCard(question: Question, rules: Map<String, String>, cor
     ) {
         // Only official material is shown: the correct answer and, where the question cites it, the clause of the Rules word for word.
         val answer = question.answers.first { it.id == question.correctAnswerId }.text.trimEnd('.')
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("ПРАВИЛЬНА ВІДПОВІДЬ", style = ZnakyType.caption, color = if (correct) c.success else c.error, modifier = Modifier.weight(1f))
-            if (!correct) Text("Помилка", style = ZnakyType.caption, color = c.error)
-        }
-        Text(question.explanation ?: answer, style = ZnakyType.callout, color = c.textPrimary)
+        // Neutral grey: the test itself already shows whether the answer was right.
+        Text("ПОЯСНЕННЯ", style = ZnakyType.caption, color = c.textTertiary)
+        Text(question.explanation ?: answer, style = ZnakyType.callout, color = c.textSecondary)
         question.ruleRefs.forEach { point ->
             val clause = rules[point]
             Row(
