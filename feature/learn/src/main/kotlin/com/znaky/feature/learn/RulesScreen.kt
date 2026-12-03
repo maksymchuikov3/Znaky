@@ -390,7 +390,7 @@ private fun TestCard(section: Int, questions: Int, compact: Boolean, onShort: ()
             }
             Column(Modifier.weight(1f)) {
                 Text(if (compact) "Тест за розділом $section" else "Закріпіть розділ $section", style = ZnakyType.headline, color = c.textPrimary)
-                Text("$questions офіційних питань ГСЦ лише з цього розділу", style = ZnakyType.subhead, color = c.textSecondary)
+                Text("$questions питань лише з цього розділу", style = ZnakyType.subhead, color = c.textSecondary)
             }
         }
         Spacer(Modifier.height(12.dp))
