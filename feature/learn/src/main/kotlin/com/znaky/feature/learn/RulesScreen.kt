@@ -271,12 +271,6 @@ internal fun RuleSectionScreen(
         position = 2
         item(key = "top") { TopBar(onBack = onBack, backLabel = "Розділ ${book?.sectionNumber(s.n)}") }
         item(key = "title") { LargeTitle(s.title, subtitle = "${pointsLabel(s)} · ${s.readMinutes} хв читання") }
-        if (questionCount > 0) {
-            position++
-            item(key = "testTop") {
-                TestCard(s.n, questionCount, compact = true, onShort = { onTest(SectionTest(testTopics, testTitle, SHORT_TEST)) }, onAll = { onTest(SectionTest(testTopics, testTitle, null)) })
-            }
-        }
         val contents = s.points.withIndex().filter { !it.value.note && !it.value.excluded }
         if (contents.size in 3..40) {
             position++
@@ -316,7 +310,7 @@ internal fun RuleSectionScreen(
         val next = sections.getOrNull(sections.indexOfFirst { it.n == s.n } + 1)
         if (questionCount > 0) {
             item(key = "train") {
-                TestCard(s.n, questionCount, compact = false, onShort = { onTest(SectionTest(testTopics, testTitle, SHORT_TEST)) }, onAll = { onTest(SectionTest(testTopics, testTitle, null)) })
+                TestCard(s.n, questionCount, onShort = { onTest(SectionTest(testTopics, testTitle, SHORT_TEST)) }, onAll = { onTest(SectionTest(testTopics, testTitle, null)) })
             }
         }
         item(key = "nav") {
@@ -388,19 +382,18 @@ private fun SectionContents(points: List<PdrPoint>, narrator: SectionNarrator, o
 private const val SHORT_TEST = 10
 
 /**
- * «Тест за розділом»: official questions of this section only. The compact card sits under the
- * title, the full one closes the section after the last point.
+ * «Тест за розділом»: official questions of this section only. It closes the section, after the last point.
  */
 @Composable
-private fun TestCard(section: Int, questions: Int, compact: Boolean, onShort: () -> Unit, onAll: () -> Unit) {
+private fun TestCard(section: Int, questions: Int, onShort: () -> Unit, onAll: () -> Unit) {
     val c = ZnakyTheme.colors
-    ZCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (compact) 0.dp else 8.dp), radius = 20.dp) {
+    ZCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), radius = 20.dp) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(c.primaryTint), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Quiz, contentDescription = null, tint = c.primary, modifier = Modifier.size(22.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(if (compact) "Тест за розділом $section" else "Закріпіть розділ $section", style = ZnakyType.headline, color = c.textPrimary)
+                Text("Тест за розділом $section", style = ZnakyType.headline, color = c.textPrimary)
                 Text("$questions питань лише з цього розділу", style = ZnakyType.subhead, color = c.textSecondary)
             }
         }
@@ -411,7 +404,7 @@ private fun TestCard(section: Int, questions: Int, compact: Boolean, onShort: ()
             }
             ZButton("Усі $questions", onClick = onAll, modifier = Modifier.weight(1f), kind = if (questions > SHORT_TEST) ButtonKind.Tinted else ButtonKind.Primary)
         }
-        if (!compact) {
+        run {
             Text(
                 "Помилки потраплять у «Повторення».",
                 style = ZnakyType.footnote.copy(fontWeight = ZnakyType.subhead.fontWeight),

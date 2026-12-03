@@ -78,7 +78,7 @@ internal fun MarkingsScreen(onBack: () -> Unit, onTest: () -> Unit, viewModel: R
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(key = "top", span = { GridItemSpan(maxLineSpan) }) {
-            TopBar(onBack = onBack) { Pill("Тест", icon = Icons.Rounded.Quiz, onClick = onTest) }
+            TopBar(onBack = onBack)
         }
         item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -161,6 +161,9 @@ internal fun MarkingsScreen(onBack: () -> Unit, onTest: () -> Unit, viewModel: R
                 textAlign = TextAlign.Start,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
             )
+        }
+        item(key = "testButton", span = { GridItemSpan(maxLineSpan) }) {
+            ZButton("Тест з розмітки", onClick = onTest, icon = Icons.Rounded.Quiz, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
         }
     }
     val m = opened?.let(MarkingCatalog::byCode)

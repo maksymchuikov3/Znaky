@@ -62,7 +62,7 @@ internal fun MedicineScreen(onBack: () -> Unit, onTest: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(key = "top", span = { GridItemSpan(maxLineSpan) }) {
-            TopBar(onBack = onBack) { Pill("Тест", icon = Icons.Rounded.Quiz, onClick = onTest) }
+            TopBar(onBack = onBack)
         }
         item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
