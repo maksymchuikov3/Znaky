@@ -212,10 +212,10 @@ private fun AssetImage(path: String) {
     var zoomed by remember { mutableStateOf(false) }
     if (zoomed) bitmap?.let { ZoomDialog(it) { zoomed = false } }
     bitmap?.let {
-        if (it.width < 260) {
+        if (path.substringAfterLast('/').startsWith("sm_")) {
             // Official pictures of a single sign are small: show them at a readable size on a card, not stretched.
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).clickable { zoomed = true }.padding(16.dp), contentAlignment = Alignment.Center) {
-                Image(bitmap = it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.height(120.dp))
+                Image(bitmap = it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.height(140.dp))
             }
         } else {
             Image(
