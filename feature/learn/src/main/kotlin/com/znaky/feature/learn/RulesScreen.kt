@@ -242,11 +242,11 @@ internal fun RuleSectionScreen(
     val sectionTopics = when (bookKey) {
         PdrText.PDR -> topics[s.n].orEmpty()
         // The boat book has seven sections, the question bank eight themes: each section tests the themes it covers.
-        PdrText.BOAT -> allTopics.filter { it.id in BoatSectionTopics[s.n].orEmpty() }
+        PdrText.BOAT -> emptyList() // no official boat questions
         else -> emptyList()
     }
     // Motorcycle questions cite the same points; they join the per-point practice of the moto rules.
-    val pointTopics = sectionTopics + if (moto) allTopics.filter { it.id.startsWith("mo-") } else emptyList()
+    val pointTopics = sectionTopics
     val questionCount = sectionTopics.sumOf { it.questionCount }
     val testTopics = sectionTopics.joinToString(",") { it.id }
     val testTitle = "Тест · розділ ${s.n}"
@@ -383,14 +383,6 @@ private fun SectionContents(points: List<PdrPoint>, narrator: SectionNarrator, o
         }
     }
 }
-
-/** Question themes of the boat bank that belong to each section of the boat book. */
-private val BoatSectionTopics = mapOf(
-    1 to listOf("bt-01"),
-    2 to listOf("bt-02", "bt-03", "bt-04"),
-    3 to listOf("bt-05"),
-    5 to listOf("bt-08"),
-)
 
 /** Questions in a short section test. */
 private const val SHORT_TEST = 10

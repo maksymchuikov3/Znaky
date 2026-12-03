@@ -35,20 +35,15 @@ class BundledContentTest {
     }
 
     @Test
-    fun `moto and boat learners have enough questions for a full ticket`() {
-        for (category in listOf("A", "A1", "BOAT")) {
-            val n = pack.questions.count { category in it.categories }
-            assertTrue("Only $n questions for $category", n >= ExamRules.Default.questionCount)
-        }
+    fun `only official questions are bundled`() {
+        pack.questions.forEach { assertTrue("${it.id} is not official", it.id.startsWith("o-")) }
     }
 
     @Test
-    fun `every moto and boat topic has questions only for its learners`() {
-        for (topic in pack.topics.filter { it.id.startsWith("mo-") || it.id.startsWith("bt-") }) {
-            val questions = pack.questions.filter { it.topicId == topic.id }
-            assertTrue("${topic.id} has no questions", questions.isNotEmpty())
-            val allowed = if (topic.id.startsWith("bt-")) setOf("BOAT") else setOf("A", "A1")
-            questions.forEach { assertEquals("${it.id} categories", allowed, it.categories.toSet()) }
+    fun `moto learners have enough official questions for a full ticket`() {
+        for (category in listOf("A", "A1")) {
+            val n = pack.questions.count { category in it.categories }
+            assertTrue("Only $n questions for $category", n >= ExamRules.Default.questionCount)
         }
     }
 

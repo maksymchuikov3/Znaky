@@ -35,7 +35,7 @@ from PIL import Image
 
 PACK = pathlib.Path("core/data/src/main/assets/content/questions.json")
 IMG = pathlib.Path("core/data/src/main/assets/content/img")
-KEEP = ("mo-", "bt-", "of-")
+KEEP = ()  # own questions removed 2026-12-03: only the official bank
 
 ROAD = ["A1", "A", "B1", "B", "C1", "C", "D1", "D", "BE", "C1E", "CE", "D1E", "DE", "T"]
 GROUPS = {  # sections 40–63: extra questions for one group of categories

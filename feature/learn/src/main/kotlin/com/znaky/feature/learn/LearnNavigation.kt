@@ -71,7 +71,7 @@ fun NavGraphBuilder.learnScreens(
         MarkingsScreen(onBack = back, onTest = { onPractice("tr-34", "Тест · розмітка", null, null) })
     }
     composable<OfficerGuideRoute> {
-        OfficerScreen(onBack = back, onTest = { onPractice("tr-08,of-01", "Тест · регулювальник", null, "егулювальник") })
+        OfficerScreen(onBack = back, onTest = { onPractice("tr-08", "Тест · регулювальник", null, "егулювальник") })
     }
     composable<MedicineRoute> {
         MedicineScreen(onBack = back, onTest = { onPractice("fa-37", "Тест · домедична допомога", null, null) })

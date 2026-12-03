@@ -477,7 +477,12 @@ private fun homeTiles(state: HomeUiState.Ready): List<HomeTile> {
         "glossary", if (water) "Словник" else "Словник водія", "Терміни простими словами",
         R.drawable.ph_books, Color(0xFFF1E5D5), Color(0xFF8A653A), HomeSection.GLOSSARY,
     )
-    return listOfNotNull(all, overview, theory, situations.takeIf { kind.situations3D }, exam, repeat, saved, random, glossary)
+    // The boat course has no official questions: its tests, repetition and bookmarks do not show.
+    val tests = !water || n.questions > 0
+    return listOfNotNull(
+        all.takeIf { tests }, overview, theory, situations.takeIf { kind.situations3D },
+        exam.takeIf { tests }, repeat.takeIf { tests }, saved.takeIf { tests }, random.takeIf { tests }, glossary,
+    )
 }
 
 /**
