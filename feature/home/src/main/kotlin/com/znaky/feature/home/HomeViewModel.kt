@@ -15,6 +15,7 @@ import com.znaky.core.model.ExamBlock
 import com.znaky.core.model.LicenseCategory
 import com.znaky.core.model.Topic
 import com.znaky.core.model.TopicProgress
+import com.znaky.core.model.Vehicle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -126,19 +128,29 @@ class HomeViewModel @Inject constructor(
         flags.value = true to flags.value.second
     }
 
-    private val _tileOrder = MutableStateFlow(prefs.getString(KEY_TILE_ORDER, null)?.split(',')?.filter { it.isNotBlank() }.orEmpty())
+    /** Tile order of each kind of vehicle: their tile sets differ, so each keeps its own arrangement. */
+    private val orders = MutableStateFlow(
+        Vehicle.entries.associateWith { v ->
+            // The single order saved before vehicles had their own one belongs to the car.
+            val saved = prefs.getString(orderKey(v), null) ?: if (v == Vehicle.CAR) prefs.getString(KEY_TILE_ORDER, null) else null
+            saved?.split(',')?.filter { it.isNotBlank() }.orEmpty()
+        },
+    )
 
-    /** Tile ids in the order the user arranged them; empty means the default order. */
-    val tileOrder: StateFlow<List<String>> = _tileOrder
+    /** Tile ids in the order the user arranged them for the chosen vehicle; empty means the default order. */
+    val tileOrder: StateFlow<List<String>> = combine(orders, settings.licenseCategory) { o, c -> o[c.vehicle].orEmpty() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    fun setTileOrder(order: List<String>) {
-        prefs.edit().putString(KEY_TILE_ORDER, order.joinToString(",")).apply()
-        _tileOrder.value = order
-    }
+    fun setTileOrder(order: List<String>) = saveOrder(order)
 
-    fun resetTileOrder() {
-        prefs.edit().remove(KEY_TILE_ORDER).apply()
-        _tileOrder.value = emptyList()
+    fun resetTileOrder() = saveOrder(emptyList())
+
+    private fun saveOrder(order: List<String>) {
+        viewModelScope.launch {
+            val v = settings.licenseCategory.first().vehicle
+            prefs.edit().apply { if (order.isEmpty()) remove(orderKey(v)) else putString(orderKey(v), order.joinToString(",")) }.apply()
+            orders.value = orders.value + (v to order)
+        }
     }
 
     fun closeBanner() {
@@ -211,3 +223,4 @@ class HomeViewModel @Inject constructor(
 private const val KEY_STARTED = "started"
 private const val KEY_BANNER_CLOSED = "plan_banner_closed"
 private const val KEY_TILE_ORDER = "tile_order"
+private fun orderKey(v: Vehicle) = "tile_order_${v.name.lowercase()}"

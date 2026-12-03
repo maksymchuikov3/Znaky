@@ -99,6 +99,7 @@ import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.model.ExamBlock
 import com.znaky.core.model.LicenseCategory
+import com.znaky.core.model.Vehicle
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
@@ -177,31 +178,29 @@ private class Hue(val color: Color) {
     fun soft(dark: Boolean): Color = if (dark) lerp(Color(0xFF231F1B), color, 0.22f) else lerp(Color.White, color, 0.12f)
 }
 
-/** What the learner is studying for. The moped is part of «Мото». */
-private class Vehicle(
-    val category: LicenseCategory,
-    val label: String,
+/** How a [Vehicle] looks on home: icon, hero scenes, caption and colour. The moped is part of «Мото». */
+private class VehicleLook(
+    val kind: Vehicle,
     @DrawableRes val icon: Int,
     /** Sunset picture for the dark theme. */
     @DrawableRes val scene: Int,
     /** Sunny daytime picture for the light theme. */
     @DrawableRes val sceneDay: Int,
-    val title: String,
     val meta: String,
     val hue: Hue,
-)
-
-private val Vehicles = listOf(
-    Vehicle(LicenseCategory.B, "Авто", R.drawable.ph_car_profile, R.drawable.scene_car, R.drawable.scene_car_day, "Автомобіль", "Категорія B · 34 розділи ПДР", Hue(Color(0xFFEE6B5B))),
-    Vehicle(LicenseCategory.A, "Мото", R.drawable.ph_motorcycle, R.drawable.scene_moto, R.drawable.scene_moto_day, "Мотоцикл і мопед", "Категорії A і A1 · 34 розділи ПДР", Hue(Color(0xFF4F7FD6))),
-    Vehicle(LicenseCategory.BOAT, "Човен", R.drawable.ph_boat, R.drawable.scene_boat, R.drawable.scene_boat_day, "Маломірне судно", "Правила плавання для малих суден", Hue(Color(0xFFE5793D))),
-)
-
-private fun vehicleFor(category: LicenseCategory): Vehicle = when {
-    category.isWater -> Vehicles[2]
-    category.isMoto -> Vehicles[1]
-    else -> Vehicles[0]
+) {
+    val category: LicenseCategory get() = kind.category
+    val label: String get() = kind.label
+    val title: String get() = kind.title
 }
+
+private val Looks = listOf(
+    VehicleLook(Vehicle.CAR, R.drawable.ph_car_profile, R.drawable.scene_car, R.drawable.scene_car_day, "Категорія B · 34 розділи ПДР", Hue(Color(0xFFEE6B5B))),
+    VehicleLook(Vehicle.MOTO, R.drawable.ph_motorcycle, R.drawable.scene_moto, R.drawable.scene_moto_day, "Категорії A і A1 · 34 розділи ПДР", Hue(Color(0xFF4F7FD6))),
+    VehicleLook(Vehicle.BOAT, R.drawable.ph_boat, R.drawable.scene_boat, R.drawable.scene_boat_day, "Правила плавання для малих суден", Hue(Color(0xFFE5793D))),
+)
+
+private fun vehicleFor(category: LicenseCategory): VehicleLook = Looks.first { it.kind == category.vehicle }
 
 /** Soft green of «Почати вчитись»: the colour of a start. */
 private val StartGreen = Color(0xFF4DB384)
@@ -304,7 +303,7 @@ internal fun HomeScreen(
                     item(key = "hero") {
                         Hero(vehicle, state.started, surface) {
                             onStarted()
-                            onOpenSection(if (state.category.isWater) HomeSection.LEARN else HomeSection.RULES)
+                            onOpenSection(if (state.category.vehicle.roadRules) HomeSection.RULES else HomeSection.LEARN)
                         }
                     }
                     if (!state.bannerClosed) item(key = "plan") {
@@ -427,7 +426,8 @@ private class HomeTile(
 /** Every home tile in the default order. Each one has a colour of its own. */
 private fun homeTiles(state: HomeUiState.Ready): List<HomeTile> {
     val n = state.counts
-    val water = state.category.isWater
+    val kind = state.category.vehicle
+    val water = !kind.roadRules
     val all = HomeTile(
         "all", "Усі питання", if (n.questions > 0) "${n.questions} ${questionsWord(n.questions)}" else "За темами",
         R.drawable.ph_list_checks, Color(0xFFFFE2BF), Color(0xFFC26E12), HomeSection.TOPICS,
@@ -435,18 +435,18 @@ private fun homeTiles(state: HomeUiState.Ready): List<HomeTile> {
     val overview = HomeTile(
         "overview",
         "Огляд ТЗ",
-        when {
-            water -> "Будова судна"
-            state.category.isMoto -> "Будова мотоцикла"
-            else -> "Будова авто й електромобіля"
+        when (kind) {
+            Vehicle.BOAT -> "Будова судна"
+            Vehicle.MOTO -> "Будова мотоцикла"
+            Vehicle.CAR -> "Будова авто й електромобіля"
         },
         R.drawable.ph_engine,
         Color(0xFFCDEEEE),
         Color(0xFF1E8E8E),
-        when {
-            water -> HomeSection.ANATOMY_BOAT
-            state.category.isMoto -> HomeSection.ANATOMY_MOTO
-            else -> HomeSection.CAR
+        when (kind) {
+            Vehicle.BOAT -> HomeSection.ANATOMY_BOAT
+            Vehicle.MOTO -> HomeSection.ANATOMY_MOTO
+            Vehicle.CAR -> HomeSection.CAR
         },
     )
     val theory = HomeTile(
@@ -477,11 +477,7 @@ private fun homeTiles(state: HomeUiState.Ready): List<HomeTile> {
         "glossary", if (water) "Словник" else "Словник водія", "Терміни простими словами",
         R.drawable.ph_books, Color(0xFFF1E5D5), Color(0xFF8A653A), HomeSection.GLOSSARY,
     )
-    return if (water) {
-        listOf(all, overview, theory, exam, repeat, saved, random, glossary)
-    } else {
-        listOf(all, overview, theory, situations, exam, repeat, saved, random, glossary)
-    }
+    return listOfNotNull(all, overview, theory, situations.takeIf { kind.situations3D }, exam, repeat, saved, random, glossary)
 }
 
 /**
@@ -667,7 +663,7 @@ private fun Header(surface: Color, onSettings: () -> Unit) {
 
 /** Slim Авто / Мото / Човен switch. */
 @Composable
-private fun VehicleTabs(selected: Vehicle, surface: Color, onCategory: (LicenseCategory) -> Unit) {
+private fun VehicleTabs(selected: VehicleLook, surface: Color, onCategory: (LicenseCategory) -> Unit) {
     val c = ZnakyTheme.colors
     Row(
         Modifier
@@ -678,7 +674,7 @@ private fun VehicleTabs(selected: Vehicle, surface: Color, onCategory: (LicenseC
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Vehicles.forEach { v ->
+        Looks.forEach { v ->
             val on = v === selected
             val bg by animateColorAsState(if (on) v.hue.soft(c.isDark) else Color.Transparent, label = "vehicleTab")
             Row(
@@ -707,7 +703,7 @@ private fun VehicleTabs(selected: Vehicle, surface: Color, onCategory: (LicenseC
 }
 
 @Composable
-private fun Hero(vehicle: Vehicle, started: Boolean, surface: Color, onStart: () -> Unit) {
+private fun Hero(vehicle: VehicleLook, started: Boolean, surface: Color, onStart: () -> Unit) {
     val c = ZnakyTheme.colors
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(surface).padding(10.dp),

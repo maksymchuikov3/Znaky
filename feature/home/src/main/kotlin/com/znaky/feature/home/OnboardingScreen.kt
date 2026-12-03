@@ -433,7 +433,7 @@ private fun CategoryStep(selected: LicenseCategory, onSelect: (LicenseCategory) 
         }
     }
     Text(
-        if (selected.isWater) "Іспит на судноводія: кваліфікаційна комісія, з 18 років" else "Іспит у ТСЦ: 20 питань, 20 хвилин, до 2 помилок",
+        selected.vehicle.examNote,
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
         color = p.ink2,
