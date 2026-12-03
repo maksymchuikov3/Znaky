@@ -29,7 +29,6 @@ import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -438,7 +437,7 @@ internal fun SituationScreen(
             }
         }
         if (menu) {
-            ModalBottomSheet(onDismissRequest = { menu = false }, containerColor = c.surface) {
+            com.znaky.core.designsystem.component.ZSheet(onDismiss = { menu = false }) {
                 Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Ситуації", style = ZnakyType.title2, color = c.textPrimary)
                     Text(

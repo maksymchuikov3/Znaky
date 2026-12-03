@@ -42,9 +42,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -308,10 +306,9 @@ private fun PolicyLine(onOpen: () -> Unit) {
 @Composable
 private fun PolicySheet(onDismiss: () -> Unit) {
     val p = onbPalette()
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = p.sheet) {
+    com.znaky.core.designsystem.component.ZSheet(onDismiss = onDismiss, containerColor = p.sheet) {
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().heightIn(max = 600.dp).verticalScroll(rememberScrollState()).padding(start = 22.dp, end = 22.dp, bottom = 24.dp),
+            Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text("Політика конфіденційності", fontSize = 22.sp, fontWeight = FontWeight.Black, color = p.ink, modifier = Modifier.semantics { heading() })
