@@ -73,6 +73,12 @@ internal fun OverviewScreen(
             Column(Modifier.padding(horizontal = 20.dp)) {
                 Text("Будова, робота й догляд", style = ZnakyType.footnote, color = c.textTertiary)
                 Text("Огляд ТЗ", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.semantics { heading() })
+                Text(
+                    "Як це працює простими словами. Схеми спрощені, а рух уповільнений, щоб його було видно: це наочний посібник, а не інструкція з ремонту.",
+                    style = ZnakyType.footnote,
+                    color = c.textSecondary,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
             }
         }
         item(key = "tabs") {
@@ -150,7 +156,7 @@ internal fun OverviewScreen(
             g.systems.chunked(2).forEachIndexed { ri, row ->
                 item(key = "r:${vehicle.id}:$gi:$ri") {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { s -> SystemTile(s, s.id in done, tint, Modifier.weight(1f)) { onOpenSystem(s.id) } }
+                        row.forEach { s -> SystemTile(s, viewModel.book.lessons[s.lesson], s.id in done, tint, Modifier.weight(1f)) { onOpenSystem(s.id) } }
                         if (row.size == 1) Box(Modifier.weight(1f))
                     }
                 }
@@ -160,21 +166,34 @@ internal fun OverviewScreen(
 }
 
 @Composable
-private fun SystemTile(s: OverviewSystem, done: Boolean, tint: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun SystemTile(s: OverviewSystem, lesson: OverviewLesson?, done: Boolean, tint: Color, modifier: Modifier, onClick: () -> Unit) {
     val c = ZnakyTheme.colors
     Column(
-        modifier.heightIn(min = 78.dp).clip(RoundedCornerShape(18.dp)).background(tint).clickable(role = Role.Button, onClick = onClick).padding(12.dp),
+        modifier.heightIn(min = 118.dp).clip(RoundedCornerShape(18.dp)).background(tint).clickable(role = Role.Button, onClick = onClick).padding(12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(s.title, style = ZnakyType.footnote.copy(fontSize = 14.sp), color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(s.title, style = ZnakyType.footnote.copy(fontSize = 14.sp), color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val blurb = s.card?.text ?: lesson?.steps?.firstOrNull()?.text
+            if (!blurb.isNullOrBlank()) {
+                Text(blurb.substringBefore(". ").trimEnd('.'), fontSize = 12.sp, color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             val (icon, label, color) = when {
                 done -> Triple(DsR.drawable.ph_check_circle, "вивчено", c.success)
-                s.lesson != null -> Triple(DsR.drawable.ph_play, "анімація + тест", c.success)
+                s.lesson != null -> Triple(DsR.drawable.ph_play, "${lesson?.steps?.size ?: 0} ${stepsWord(lesson?.steps?.size ?: 0)} + тест", c.success)
                 else -> Triple(DsR.drawable.ph_book_open_text, "картка + тест", c.success)
             }
             Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(13.dp))
             Text(" $label", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = c.textSecondary)
         }
     }
+}
+
+private fun stepsWord(n: Int) = when {
+    n % 100 in 11..14 -> "кроків"
+    n % 10 == 1 -> "крок"
+    n % 10 in 2..4 -> "кроки"
+    else -> "кроків"
 }
