@@ -42,8 +42,9 @@ def tap_text(text, last=False):
     own headings with the same words (for example "Вчити").
     """
     root = ET.Element("hierarchy")
-    pushed = 0
-    for attempt in range(18):
+    up = last
+    prev = None
+    for attempt in range(16):
         adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False)
         xml = adb("shell", "cat", "/sdcard/ui.xml", check=False)
         try:
@@ -56,8 +57,9 @@ def tap_text(text, last=False):
             node = matches[-1] if last else matches[0]
             x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
             w, h = screen_size()
-            if not last and pushed < 2 and (y1 + y2) // 2 > h * 4 // 5:
-                pushed += 1
+            labels = {n.get("text") for n in root.iter("node")}
+            # Only screens with the floating tab bar (its two labels are on screen).
+            if not last and {"Головна", "Профіль"} <= labels and (y1 + y2) // 2 > h * 4 // 5:
                 # The floating tab bar covers the bottom of the screen: scroll the target up first.
                 adb("shell", "input", "swipe", str(w // 2), str(h * 3 // 4), str(w // 2), str(h // 2), "400", check=False)
                 time.sleep(1)
@@ -67,8 +69,12 @@ def tap_text(text, last=False):
             return
         # Not visible yet: the target may be further down a scrolling screen.
         w, h = screen_size()
-        if last or attempt >= 10:
-            # Tab labels (or a target scrolled past the top): the bar hides while scrolling down, a scroll up brings it back.
+        # Scroll down until the screen stops moving, then look back up: a screen may already
+        # be scrolled past the target. Tab labels always scroll up: that brings the bar back.
+        if not up and xml == prev:
+            up = True
+        prev = xml
+        if up:
             adb("shell", "input", "swipe", str(w // 2), str(h * 2 // 5), str(w // 2), str(h * 3 // 4), "400", check=False)
         else:
             adb("shell", "input", "swipe", str(w // 2), str(h * 3 // 4), str(w // 2), str(h * 2 // 5), "400", check=False)
