@@ -91,7 +91,10 @@ class PracticeViewModel @Inject constructor(
                 PracticeMode.RANDOM -> questions.getQuestionPool(settings.licenseCategory.first()).shuffled().take(RANDOM_COUNT)
                 PracticeMode.MISTAKES -> questions.getQuestions(progress.observeMistakes().first().keys.toList())
                 PracticeMode.BOOKMARKS -> questions.getQuestions(progress.observeBookmarks().first())
-                    .filter { q -> route.filter == null || blockFilter(route.filter, q.block) }
+                    .filter { q ->
+                        route.filter == null ||
+                            if (route.filter.startsWith("ids:")) q.id in route.filter.removePrefix("ids:").split(',') else blockFilter(route.filter, q.block)
+                    }
                 else -> route.topicId.orEmpty().split(',').filter { it.isNotBlank() }
                     .flatMap { questions.getQuestionsForTopic(it.trim()) }
                     .filter { q -> route.filter == null || matchesFilter(q, route.filter) }
