@@ -288,7 +288,7 @@ object Traffic3D {
 
     private const val HOLD_RADIUS = 17f
 
-    fun camera(stage: Stage, view: View): Camera = when (view) {
+    fun camera(stage: Stage, view: View, play: Play? = null): Camera = when (view) {
         View.CITY -> when (stage.layout) {
             Layout.ROAD -> Camera(stage.focusX, 0f, stage.focusZ, 32f, 40f, 48f)
             Layout.ROUNDABOUT -> Camera(stage.focusX, 0f, stage.focusZ + 3f, 30f, 46f, 52f)
@@ -298,7 +298,15 @@ object Traffic3D {
         View.TICKET -> {
             // From behind and above «Ви», looking along the road like the pictures in exam tickets.
             val yaw = (stage.ticketYaw * PI / 180).toFloat()
-            Camera(stage.ticketX - sin(yaw) * 24f, 0f, stage.ticketZ - cos(yaw) * 24f, stage.ticketYaw, 22f, 34f)
+            // Pull back when someone starts far from «Ви», so every participant is in the picture at the start.
+            var far = 0f
+            val pos = FloatArray(4)
+            play?.actors?.forEach { a ->
+                a.drive.route.at(a.drive.distance(0f), pos)
+                far = maxOf(far, hypot(pos[0] - stage.ticketX, pos[1] - stage.ticketZ))
+            }
+            val dist = (34f + (far - 16f).coerceAtLeast(0f) * 0.9f).coerceAtMost(72f)
+            Camera(stage.ticketX - sin(yaw) * 24f, 0f, stage.ticketZ - cos(yaw) * 24f, stage.ticketYaw, 22f + (dist - 34f) * 0.2f, dist)
         }
     }
 

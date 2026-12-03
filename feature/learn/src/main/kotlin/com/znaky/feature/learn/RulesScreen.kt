@@ -360,11 +360,12 @@ private fun SectionContents(points: List<PdrPoint>, onJump: (Int) -> Unit) {
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(c.tealTint).padding(horizontal = 8.dp, vertical = 3.dp),
                 )
                 Text(
-                    p.heading ?: p.blocks.firstOrNull { it.text.isNotBlank() }?.text.orEmpty(),
+                    // The whole first sentence, wrapped onto as many lines as it needs.
+                    p.heading ?: p.blocks.firstOrNull { it.text.isNotBlank() }?.text.orEmpty().let { t ->
+                        t.substringBefore(". ").let { first -> if (first.length < t.length) "$first." else first }
+                    },
                     style = ZnakyType.subhead,
                     color = c.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
             }
