@@ -42,7 +42,9 @@ def tap_text(text, last=False):
     own headings with the same words (for example "Вчити").
     """
     root = ET.Element("hierarchy")
-    for attempt in range(12):
+    up = last
+    prev = None
+    for attempt in range(16):
         adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False)
         xml = adb("shell", "cat", "/sdcard/ui.xml", check=False)
         try:
@@ -67,9 +69,12 @@ def tap_text(text, last=False):
             return
         # Not visible yet: the target may be further down a scrolling screen.
         w, h = screen_size()
-        if last or attempt >= 5:
-            # Tab labels: the bar hides while scrolling down, a scroll up brings it back.
-            # Other targets: after a few tries downwards, look back up (the screen may be scrolled).
+        # Scroll down until the screen stops moving, then look back up: a screen may already
+        # be scrolled past the target. Tab labels always scroll up: that brings the bar back.
+        if not up and xml == prev:
+            up = True
+        prev = xml
+        if up:
             adb("shell", "input", "swipe", str(w // 2), str(h * 2 // 5), str(w // 2), str(h * 3 // 4), "400", check=False)
         else:
             adb("shell", "input", "swipe", str(w // 2), str(h * 3 // 4), str(w // 2), str(h * 2 // 5), "400", check=False)
