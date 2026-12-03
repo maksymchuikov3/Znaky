@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.znaky.core.art.Situations3D
 import com.znaky.core.domain.plan.ExamPlanner
 import com.znaky.core.domain.progress.streakLength
 import com.znaky.core.domain.readiness.ReadinessCalculator
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -93,7 +95,7 @@ sealed interface HomeUiState {
 
     @Immutable
     data class Ready(
-        /** Bookmarked questions plus questions last answered wrong. */
+        /** Saved questions and 3D situations, as listed in «Збережене». */
         val saved: Int,
         val streak: Int,
         val category: LicenseCategory = LicenseCategory.B,
@@ -159,7 +161,12 @@ class HomeViewModel @Inject constructor(
 
     private val route = combine(questions.observeTopics(), progress.observeTopicProgress()) { topics, p -> studyRoute(topics, p) }
 
-    private val saved = combine(progress.observeBookmarks(), progress.observeMistakes()) { b, m -> (b.toSet() + m.keys).size }
+    /** What «Збережене» lists: bookmarked questions that still exist plus saved 3D situations. Mistakes live in «Помилки». */
+    private val saved = progress.observeBookmarks().map { ids ->
+        val set = ids.toSet()
+        val scenes = set.count { Situations3D.fromBookmark(it) != null }
+        scenes + questions.getQuestions(set.filterNot { it.startsWith(Situations3D.BOOKMARK_PREFIX) }).size
+    }
 
     // 60 days back is enough to count a realistic streak.
     private val streak = combine(progress.observeActiveDays(today - 60), saved) { days, s -> streakLength(days, today) to s }
@@ -182,8 +189,8 @@ class HomeViewModel @Inject constructor(
         )
     }
 
-    private val counts = combine(progress.observeDueForReview(), progress.observeBookmarks(), progress.observeMistakes(), route) { due, b, m, r ->
-        HomeCounts(questions = r.sumOf { it.questions }, due = due.size, saved = (b.toSet() + m.keys).size)
+    private val counts = combine(progress.observeDueForReview(), saved, route) { due, s, r ->
+        HomeCounts(questions = r.sumOf { it.questions }, due = due.size, saved = s)
     }
 
     private val extras = combine(plan, counts, flags) { p, c, f -> Triple(p, c, f) }
