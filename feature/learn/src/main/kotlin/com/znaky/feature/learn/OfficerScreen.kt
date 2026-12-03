@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.znaky.core.designsystem.component.ScrollTrack
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -173,7 +175,9 @@ internal fun OfficerScreen(onBack: () -> Unit, onTest: () -> Unit) {
             }
         }
         item(key = "groups", span = { GridItemSpan(maxLineSpan) }) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val stripState = rememberLazyListState()
+            Column {
+            LazyRow(state = stripState, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(OfficerGuide.groups, key = { it.id }) { g ->
                     val on = g.id == selected
                     val bg by animateColorAsState(if (on) g.color.copy(alpha = 0.16f) else c.surface, label = "group")
@@ -193,6 +197,8 @@ internal fun OfficerScreen(onBack: () -> Unit, onTest: () -> Unit) {
                         Text(g.name, style = ZnakyType.footnote, color = if (on) c.textPrimary else c.textSecondary, maxLines = 1)
                     }
                 }
+            }
+                ScrollTrack(stripState, Modifier.padding(horizontal = 0.dp))
             }
         }
         item(key = "note:$selected", span = { GridItemSpan(maxLineSpan) }) {

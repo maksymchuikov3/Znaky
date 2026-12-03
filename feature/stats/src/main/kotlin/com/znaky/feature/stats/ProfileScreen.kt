@@ -314,9 +314,11 @@ private fun StatCards(p: ProfileState, readiness: Int) {
         StatCard("${p.examsPassed}/${p.examsTaken}", "пробних складено", "щоб скласти: 18 з 20", c.purple, c.purpleTint, if (p.examsTaken == 0) 0f else p.examsPassed.toFloat() / p.examsTaken),
         StatCard("$readiness%", "готовність", "іспити + покриття тем", c.red, c.redTint, readiness / 100f),
     )
-    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    val cardsState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LazyRow(state = cardsState, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         items(cards.size) { i -> cards[i].Draw() }
     }
+    com.znaky.core.designsystem.component.ScrollTrack(cardsState)
 }
 
 private class StatCard(val value: String, val label: String, val note: String, val fg: Color, val bg: Color, val fraction: Float) {
