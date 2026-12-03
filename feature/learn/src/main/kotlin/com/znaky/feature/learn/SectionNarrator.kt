@@ -18,6 +18,9 @@ internal class SectionNarrator(context: Context) {
         private set
     var playing by mutableStateOf(false)
         private set
+    /** What is being read now (e.g. a point label); null when nothing plays. */
+    var current by mutableStateOf<String?>(null)
+        private set
     /** The phone has no Ukrainian voice. */
     var missing by mutableStateOf(false)
         private set
@@ -33,17 +36,19 @@ internal class SectionNarrator(context: Context) {
             if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) { missing = true; return@TextToSpeech }
             engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {}
-                override fun onDone(utteranceId: String?) { if (utteranceId == LAST) playing = false }
+                override fun onDone(utteranceId: String?) { if (utteranceId == LAST) { playing = false; current = null } }
                 @Deprecated("Deprecated in Java")
-                override fun onError(utteranceId: String?) { if (utteranceId == LAST) playing = false }
+                override fun onError(utteranceId: String?) { if (utteranceId == LAST) { playing = false; current = null } }
             })
             ready = true
             pending?.let { pending = null; start(it) }
         }
     }
 
-    fun toggle(chunks: List<String>) {
-        if (playing) stop() else if (ready) start(chunks) else pending = chunks
+    fun toggle(chunks: List<String>, key: String? = null) {
+        if (playing && current == key) { stop(); return }
+        current = key
+        if (ready) start(chunks) else pending = chunks
     }
 
     private fun start(chunks: List<String>) {
@@ -60,6 +65,7 @@ internal class SectionNarrator(context: Context) {
     fun stop() {
         tts?.stop()
         playing = false
+        current = null
     }
 
     fun release() {
@@ -89,4 +95,11 @@ internal fun PdrSection.spokenLines(): List<String> = buildList {
         if (!p.note) add("Пункт ${p.n}.")
         p.blocks.forEach { if (it.text.isNotBlank()) add(it.text) }
     }
+}
+
+/** One point as speakable lines. */
+internal fun PdrPoint.spokenLines(): List<String> = buildList {
+    heading?.let { add(it) }
+    if (!note) add("Пункт $n.")
+    blocks.forEach { if (it.text.isNotBlank()) add(it.text) }
 }

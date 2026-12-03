@@ -23,6 +23,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Quiz
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.res.painterResource
+import com.znaky.core.designsystem.R as DsR
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -267,20 +271,6 @@ internal fun RuleSectionScreen(
         position = 2
         item(key = "top") { TopBar(onBack = onBack, backLabel = "Розділ ${book?.sectionNumber(s.n)}") }
         item(key = "title") { LargeTitle(s.title, subtitle = "${pointsLabel(s)} · ${s.readMinutes} хв читання") }
-        position++
-        item(key = "listen") {
-            ZButton(
-                when {
-                    narrator.missing -> "Немає українського голосу на телефоні"
-                    narrator.playing -> "Зупинити озвучення"
-                    else -> "Слухати розділ"
-                },
-                onClick = { narrator.toggle(s.spokenLines()) },
-                enabled = !narrator.missing,
-                kind = ButtonKind.Tinted,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            )
-        }
         if (questionCount > 0) {
             position++
             item(key = "testTop") {
@@ -291,7 +281,7 @@ internal fun RuleSectionScreen(
         if (contents.size in 3..40) {
             position++
             item(key = "toc") {
-                SectionContents(contents.map { it.value }) { k -> scope.launch { listState.animateScrollToItem(pointAt[contents[k].index] ?: 0) } }
+                SectionContents(contents.map { it.value }, narrator) { k -> scope.launch { listState.animateScrollToItem(pointAt[contents[k].index] ?: 0) } }
             }
         }
         if (s.n == 12 && bookKey == PdrText.PDR) { position++; item(key = "speed") { SpeedLimits() } }
@@ -340,7 +330,7 @@ internal fun RuleSectionScreen(
 
 /** «У цьому розділі»: the points with their first words; a tap scrolls to the point. */
 @Composable
-private fun SectionContents(points: List<PdrPoint>, onJump: (Int) -> Unit) {
+private fun SectionContents(points: List<PdrPoint>, narrator: SectionNarrator, onJump: (Int) -> Unit) {
     val c = ZnakyTheme.colors
     var expanded by rememberSaveable { mutableStateOf(false) }
     val shown = if (expanded || points.size <= 6) points else points.take(5)
@@ -368,6 +358,19 @@ private fun SectionContents(points: List<PdrPoint>, onJump: (Int) -> Unit) {
                     color = c.textPrimary,
                     modifier = Modifier.weight(1f),
                 )
+                val on = narrator.playing && narrator.current == p.label
+                val label = if (on) "Зупинити озвучення" else "Слухати пункт ${p.label}"
+                Box(
+                    Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = label, enabled = !narrator.missing) { narrator.toggle(p.spokenLines(), p.label) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        if (on) rememberVectorPainter(Icons.Rounded.Stop) else painterResource(DsR.drawable.ph_speaker_high),
+                        contentDescription = label,
+                        tint = c.textSecondary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         }
         if (points.size > 6) {
