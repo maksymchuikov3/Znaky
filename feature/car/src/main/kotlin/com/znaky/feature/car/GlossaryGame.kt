@@ -60,7 +60,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.znaky.core.designsystem.R as DsR
+import com.znaky.core.designsystem.component.ButtonKind
 import com.znaky.core.designsystem.component.LinearBar
+import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.component.TopBar
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
@@ -205,17 +207,16 @@ internal fun GlossaryQuizScreen(chapterName: String?, onBack: () -> Unit) {
                     Spacer(Modifier.height(8.dp))
                 }
             }
-            PrimaryButton(
+            ZButton(
                 text = if (index == rounds.size - 1) "Результат" else "Далі",
-                color = if (picked == null) c.surfaceMuted else style.hue,
-                textColor = if (picked == null) c.textTertiary else Color.White,
+                onClick = {
+                    picked = null
+                    index++
+                    if (index >= rounds.size) record = GlossaryScores.submit(context, score)
+                },
                 enabled = picked != null,
-                modifier = Modifier.padding(16.dp),
-            ) {
-                picked = null
-                index++
-                if (index >= rounds.size) record = GlossaryScores.submit(context, score)
-            }
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+            )
         }
     }
 }
@@ -311,24 +312,9 @@ private fun QuizResult(score: Int, total: Int, record: Boolean, missed: List<Glo
             Spacer(Modifier.height(8.dp))
         }
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PrimaryButton("До словника", c.surfaceMuted, c.textPrimary, true, Modifier.weight(1f), onBack)
-            PrimaryButton("Ще раз", Rose, Color.White, true, Modifier.weight(1f), onAgain)
+            ZButton("До словника", onClick = onBack, kind = ButtonKind.Tinted, modifier = Modifier.weight(1f))
+            ZButton("Ще раз", onClick = onAgain, modifier = Modifier.weight(1f))
         }
-    }
-}
-
-@Composable
-private fun PrimaryButton(text: String, color: Color, textColor: Color, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 54.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(color)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, style = ZnakyType.headline, color = textColor)
     }
 }
 
@@ -413,8 +399,8 @@ internal fun GlossaryCardsScreen(chapterName: String?, onBack: () -> Unit) {
             }
         }
         Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PrimaryButton("Ще не знаю", Bad.copy(alpha = if (c.isDark) 0.24f else 0.12f), Bad, true, Modifier.weight(1f)) { answer(false) }
-            PrimaryButton("Знаю", Good, Color.White, true, Modifier.weight(1f)) { answer(true) }
+            ZButton("Ще не знаю", onClick = { answer(false) }, kind = ButtonKind.Danger, modifier = Modifier.weight(1f))
+            ZButton("Знаю", onClick = { answer(true) }, kind = ButtonKind.Success, modifier = Modifier.weight(1f))
         }
     }
 }

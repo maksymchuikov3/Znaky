@@ -34,7 +34,10 @@ import com.znaky.core.designsystem.theme.ZnakyType
 
 enum class ButtonKind { Primary, Tinted, Plain, Danger, Success }
 
-/** 56 dp full-width button. Primary = filled blue, Tinted = light blue. */
+/**
+ * The one button of the app: 54 dp, soft rounded. Primary = main action (soft blue), Tinted = secondary,
+ * Success / Danger = «Знаю» / «Ще не знаю» in pastel green and rose.
+ */
 @Composable
 fun ZButton(
     text: String,
@@ -56,7 +59,7 @@ fun ZButton(
     }
     Row(
         modifier
-            .heightIn(min = 56.dp)
+            .heightIn(min = 54.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(if (enabled) bg else c.surfaceMuted)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)

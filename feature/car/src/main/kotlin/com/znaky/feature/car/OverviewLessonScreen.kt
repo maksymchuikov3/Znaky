@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.znaky.core.designsystem.R as DsR
+import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.component.LoadingBox
 import com.znaky.core.designsystem.component.TopBar
 import com.znaky.core.designsystem.theme.ZnakyTheme
@@ -448,12 +449,7 @@ private fun QuizCard(quiz: Quiz, alreadyDone: Boolean, onPassed: () -> Unit) {
     var open by remember(quiz) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (!open) {
-            Box(
-                Modifier.fillMaxWidth().heightIn(min = 54.dp).clip(RoundedCornerShape(18.dp)).background(c.success).clickable(role = Role.Button) { open = true },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(if (alreadyDone) "Міні-тест ще раз" else "Міні-тест", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-            }
+            ZButton(if (alreadyDone) "Міні-тест ще раз" else "Міні-тест", onClick = { open = true }, modifier = Modifier.fillMaxWidth())
         }
         AnimatedVisibility(open) {
             Column(
