@@ -50,7 +50,7 @@ fun ScrollTrack(state: LazyListState, modifier: Modifier = Modifier) {
                 .height(3.dp)
                 .align(BiasAlignment(horizontalBias = -1f + 2f * m.second, verticalBias = 0f))
                 .clip(CircleShape)
-                .background(c.textTertiary),
+                .background(androidx.compose.ui.graphics.Color(0xFF8E8E8E)),
         )
     }
 }
