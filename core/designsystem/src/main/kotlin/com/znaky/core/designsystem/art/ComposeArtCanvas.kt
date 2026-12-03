@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -186,5 +187,6 @@ fun DrawScope.drawArt(canvas: ComposeArtCanvas, block: ArtCanvas.() -> Unit) = c
 fun ArtImage(description: String?, modifier: Modifier = Modifier, block: ArtCanvas.() -> Unit) {
     val art = rememberArtCanvas()
     val semantics = if (description != null) Modifier.semantics { contentDescription = description } else Modifier
-    Canvas(modifier.then(semantics)) { drawArt(art, block) }
+    // Clipped to its own bounds so an illustration can never run over the text around it.
+    Canvas(modifier.clipToBounds().then(semantics)) { drawArt(art, block) }
 }

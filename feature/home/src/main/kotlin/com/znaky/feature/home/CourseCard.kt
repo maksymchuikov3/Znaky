@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -62,11 +63,13 @@ internal fun CourseCard(course: ExtraCourse, onOpenSection: (HomeSection) -> Uni
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(150.dp)
+                // The picture has its own proportions and labels of its own: it must fit whole, never run under the title.
+                .aspectRatio(CourseScenes.GRID_W / CourseScenes.GRID_H)
+                .clipToBounds()
                 .background(if (c.isDark) Color(0xFF141D27) else Color(0xFFEEF2F7))
                 .clickable(role = Role.Button) { onOpenSection(course.course) },
         ) {
-            ArtImage(null, Modifier.fillMaxWidth().height(150.dp)) { CourseScenes.draw(this, course.scene, 0.45f, c.isDark) }
+            ArtImage(null, Modifier.fillMaxSize()) { CourseScenes.draw(this, course.scene, 0.45f, c.isDark) }
             Text(
                 "НОВЕ",
                 style = ZnakyType.caption,
