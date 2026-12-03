@@ -1129,8 +1129,14 @@ object Traffic3D {
             }
         }
 
-        // Labels above the vehicles.
+        // Labels above the vehicles: kept inside the picture, clear of the buttons on top and of each other.
         if (labels) {
+            val size = c.width * 0.028f
+            val h = size * 2.1f
+            val margin = c.width * 0.02f
+            val top = c.height * 0.25f          // the badge and the view switch live above this line
+            val bottom = c.height * 0.72f       // and the legend below it
+            val placed = ArrayList<FloatArray>() // l, t, r, b
             play.actors.forEachIndexed { i, a ->
                 if (!a.labelled || t < a.appearAt) return@forEachIndexed
                 val st = states[i]
@@ -1138,17 +1144,29 @@ object Traffic3D {
                 val y = mdl.height + 1.1f
                 val d = pr.depth(st[0], y, st[1])
                 if (d < NEAR || !pr.project(st[0], y, st[1], xs, ys, 0)) return@forEachIndexed
-                label(c, a.label, xs[0], ys[0], a.color, p)
+                val w = labelWidth(a.label, size)
+                val cx = xs[0].coerceIn(margin + w / 2, c.width - margin - w / 2)
+                var cy = ys[0].coerceIn(top + h, bottom)
+                // Move down while it overlaps a label that is already placed.
+                var tries = 0
+                while (tries < 4 && placed.any { r -> cx - w / 2 < r[2] && cx + w / 2 > r[0] && cy - h < r[3] && cy > r[1] }) {
+                    cy += h + 3f; tries++
+                }
+                if (cy > bottom) cy = bottom
+                placed += floatArrayOf(cx - w / 2, cy - h, cx + w / 2, cy)
+                label(c, a.label, cx, cy, a.color, p)
             }
         }
     }
+
+    private fun labelWidth(text: String, size: Float) = text.length * size * 0.66f + size * 2.4f
 
     /** Small pill with a coloured dot, like the labels in the mockup. */
     fun label(c: ArtCanvas, text: String, cx: Float, cy: Float, dot: Long, dark: Boolean) = label(c, text, cx, cy, dot, Palette(dark))
 
     private fun label(c: ArtCanvas, text: String, cx: Float, cy: Float, dot: Long, p: Palette) {
         val size = c.width * 0.028f
-        val w = text.length * size * 0.66f + size * 2.4f
+        val w = labelWidth(text, size)
         val h = size * 2.1f
         val l = cx - w / 2; val t = cy - h
         c.rect(l + 1f, t + 2f, l + w + 1f, t + h + 2f, fill(0xFF000000, 0.12f), radius = h / 2)

@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -56,6 +57,7 @@ internal val Coral = Color(0xFFEE6B5B)
  * The 3D scene card: the street from the chosen [view] with the cars of [version] at [time]
  * seconds. Swipe sideways to turn the camera; switching views flies the camera over.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun SituationScene(
     situation: Situations3D.Situation,
@@ -123,9 +125,10 @@ internal fun SituationScene(
             Box(Modifier.weight(1f))
             ViewSwitch(view, onView)
         }
-        Row(
+        FlowRow(
             Modifier.align(Alignment.BottomStart).padding(10.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             situation.legend.forEach { (label, color) -> Chip(label, Color(if (color == Traffic3D.Colors.AMBULANCE) 0xFFE15B5B else color)) }
         }

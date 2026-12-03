@@ -58,6 +58,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -395,7 +396,7 @@ internal fun SituationScreen(
                     VoiceLine(caption, showMissingVoice = sound && !narrator.available)
                 }
 
-                Text("${s.topic.title.uppercase()} · ${s.title.uppercase()}", style = ZnakyType.caption, color = c.textTertiary, modifier = Modifier.padding(top = 4.dp))
+                Text("${s.topic.title.uppercase()} · ${s.title.substringBefore(" · ").uppercase()}", style = ZnakyType.caption, color = c.textTertiary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                 Text(s.question, style = ZnakyType.title2, color = c.textPrimary)
                 s.answers.forEachIndexed { i, a ->
                     val state = when {
