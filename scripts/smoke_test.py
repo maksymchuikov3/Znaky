@@ -44,6 +44,7 @@ def tap_text(text, last=False):
     root = ET.Element("hierarchy")
     up = last
     prev = None
+    still = 0
     for attempt in range(16):
         adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False)
         xml = adb("shell", "cat", "/sdcard/ui.xml", check=False)
@@ -71,7 +72,8 @@ def tap_text(text, last=False):
         w, h = screen_size()
         # Scroll down until the screen stops moving, then look back up: a screen may already
         # be scrolled past the target. Tab labels always scroll up: that brings the bar back.
-        if not up and xml == prev:
+        still = still + 1 if xml == prev else 0
+        if not up and still >= 3:
             up = True
         prev = xml
         if up:
