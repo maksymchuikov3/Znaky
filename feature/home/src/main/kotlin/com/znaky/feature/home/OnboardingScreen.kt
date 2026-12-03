@@ -166,7 +166,6 @@ internal fun OnboardingScreen(onDone: () -> Unit, onRequestNotifications: () -> 
                         color = p.ink2,
                         textAlign = TextAlign.Center,
                     )
-                    ReorderTip()
                 }
                 1 -> SheetPage(
                     step = 1,
@@ -333,26 +332,6 @@ private fun PolicySheet(onDismiss: () -> Unit) {
 @Composable
 private fun PolicyText(text: String) {
     Text(text, fontSize = 15.sp, lineHeight = 21.sp, color = onbPalette().ink2)
-}
-
-/** Tells new users that the home tiles can be rearranged with a long press. */
-@Composable
-private fun ReorderTip() {
-    val p = onbPalette()
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(p.chip).padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(painterResource(DsR.drawable.ph_hand_palm), contentDescription = null, tint = p.coral, modifier = Modifier.size(22.dp))
-        Text(
-            "Порада: утримуй плитку на головній, щоб переставити розділи так, як тобі зручно.",
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
-            fontWeight = FontWeight.Bold,
-            color = p.ink2,
-        )
-    }
 }
 
 @Composable
