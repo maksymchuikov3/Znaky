@@ -89,9 +89,16 @@ class PracticeViewModel @Inject constructor(
             val list: List<Question> = when (route.mode) {
                 PracticeMode.REVIEW -> questions.getQuestions(progress.observeDueForReview().first())
                 PracticeMode.RANDOM -> questions.getQuestionPool(settings.licenseCategory.first()).shuffled().take(RANDOM_COUNT)
-                PracticeMode.MISTAKES -> questions.getQuestions(progress.observeMistakes().first().keys.toList())
+                PracticeMode.MISTAKES -> {
+                    // Only the mistakes that belong to the chosen vehicle's question pool.
+                    val pool = questions.getQuestionPool(settings.licenseCategory.first()).map { it.id }.toSet()
+                    questions.getQuestions(progress.observeMistakes().first().keys.filter { it in pool })
+                }
                 PracticeMode.BOOKMARKS -> questions.getQuestions(progress.observeBookmarks().first())
-                    .filter { q -> route.filter == null || blockFilter(route.filter, q.block) }
+                    .filter { q ->
+                        route.filter == null ||
+                            if (route.filter.startsWith("ids:")) q.id in route.filter.removePrefix("ids:").split(',') else blockFilter(route.filter, q.block)
+                    }
                 else -> route.topicId.orEmpty().split(',').filter { it.isNotBlank() }
                     .flatMap { questions.getQuestionsForTopic(it.trim()) }
                     .filter { q -> route.filter == null || matchesFilter(q, route.filter) }

@@ -22,7 +22,16 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -188,15 +197,25 @@ private fun AssetImage(path: String) {
     val context = LocalContext.current
     val bitmap by produceState<ImageBitmap?>(null, path) {
         value = withContext(Dispatchers.IO) {
-            runCatching { context.assets.open(path).use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull()
+            runCatching {
+                // Cap the decoded size so a long scroll through picture questions stays light on memory.
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.assets.open(path).use { BitmapFactory.decodeStream(it, null, bounds) }
+                var sample = 1
+                while (bounds.outWidth / (sample * 2) >= 1600) sample *= 2
+                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                context.assets.open(path).use { BitmapFactory.decodeStream(it, null, opts)?.asImageBitmap() }
+            }.getOrNull()
         }
     }
     val c = ZnakyTheme.colors
+    var zoomed by remember { mutableStateOf(false) }
+    if (zoomed) bitmap?.let { ZoomDialog(it) { zoomed = false } }
     bitmap?.let {
-        if (it.width < 260) {
+        if (path.substringAfterLast('/').startsWith("sm_")) {
             // Official pictures of a single sign are small: show them at a readable size on a card, not stretched.
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(16.dp), contentAlignment = Alignment.Center) {
-                Image(bitmap = it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.height(120.dp))
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).clickable { zoomed = true }.padding(16.dp), contentAlignment = Alignment.Center) {
+                Image(bitmap = it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.height(140.dp))
             }
         } else {
             Image(
@@ -204,7 +223,35 @@ private fun AssetImage(path: String) {
                 contentDescription = null,
                 contentScale = ContentScale.FillWidth,
                 filterQuality = FilterQuality.High,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable { zoomed = true },
+            )
+        }
+    }
+}
+
+/** Full-screen view of a picture: pinch to zoom, drag to move, tap outside to close. */
+@Composable
+private fun ZoomDialog(bitmap: ImageBitmap, onClose: () -> Unit) {
+    var scale by remember { mutableStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(
+            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.92f)).clickable(onClick = onClose),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                bitmap = bitmap,
+                contentDescription = "Збільшене зображення",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pointerInput(Unit) {
+                        detectTransformGestures { _, pan, zoom, _ ->
+                            scale = (scale * zoom).coerceIn(1f, 5f)
+                            offset = if (scale == 1f) Offset.Zero else offset + pan
+                        }
+                    }
+                    .graphicsLayer(scaleX = scale, scaleY = scale, translationX = offset.x, translationY = offset.y),
             )
         }
     }

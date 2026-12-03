@@ -28,6 +28,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -114,6 +116,8 @@ internal fun BookmarksScreen(
     val c = ZnakyTheme.colors
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val filter = Filters[tab]
+    // Questions the user ticked to practise; empty means «all of them».
+    var picked by rememberSaveable { mutableStateOf(listOf<String>()) }
     val shown = all.filter { filter == null || blockFilter(filter, it.question.block) }
     val total = all.size + situations.size
     val counts = Filters.map { f -> all.count { f == null || blockFilter(f, it.question.block) } }.mapIndexed { i, n -> if (i == 0) n + situations.size else n }
@@ -157,13 +161,19 @@ internal fun BookmarksScreen(
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.surface)) {
                         shown.forEachIndexed { i, item ->
                             if (i > 0) HorizontalDivider(Modifier.padding(start = 64.dp), thickness = 1.dp, color = c.separator)
-                            BookmarkRow(item, onRemove = { viewModel.remove(item.question.id); toast.show(false) })
+                            val id = item.question.id
+                            BookmarkRow(
+                                item,
+                                selected = id in picked,
+                                onToggle = { picked = if (id in picked) picked - id else picked + id },
+                                onRemove = { viewModel.remove(id); picked = picked - id; toast.show(false) },
+                            )
                         }
                     }
                 }
                 item(key = "hint") {
                     Text(
-                        "Натисніть значок ще раз, щоб прибрати питання",
+                        "Торкніться питань, щоб вибрати, що пройти. Значок закладки прибирає питання",
                         style = ZnakyType.footnote,
                         color = c.textTertiary,
                         textAlign = TextAlign.Center,
@@ -173,9 +183,10 @@ internal fun BookmarksScreen(
             }
         }
         if (shown.isNotEmpty()) {
+            val chosen = picked.filter { id -> shown.any { it.question.id == id } }
             ZButton(
-                "Пройти всі ${shown.size}",
-                onClick = { onStart(filter) },
+                if (chosen.isEmpty()) "Пройти всі ${shown.size}" else "Пройти вибрані ${chosen.size}",
+                onClick = { onStart(if (chosen.isEmpty()) filter else "ids:" + chosen.joinToString(",")) },
                 icon = Icons.Rounded.PlayArrow,
                 modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
             )
@@ -243,9 +254,15 @@ private fun SituationRow(item: SavedSituation, onOpen: () -> Unit, onRemove: () 
 }
 
 @Composable
-private fun BookmarkRow(item: BookmarkItem, onRemove: () -> Unit) {
+private fun BookmarkRow(item: BookmarkItem, selected: Boolean, onToggle: () -> Unit, onRemove: () -> Unit) {
     val c = ZnakyTheme.colors
-    Row(Modifier.fillMaxWidth().padding(start = 14.dp, top = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(
+        Modifier.fillMaxWidth()
+            .background(if (selected) c.primaryTint else Color.Transparent)
+            .clickable(role = Role.Checkbox, onClickLabel = if (selected) "Зняти вибір" else "Вибрати", onClick = onToggle)
+            .padding(start = 14.dp, top = 12.dp, bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         val sign = item.question.imageAsset?.takeIf { it.startsWith("art:sign:") }?.removePrefix("art:sign:")
         Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
             if (sign != null && RoadSigns.has(sign)) {
@@ -260,6 +277,7 @@ private fun BookmarkRow(item: BookmarkItem, onRemove: () -> Unit) {
             Text(item.label.uppercase(), style = ZnakyType.caption, color = c.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(item.question.text, style = ZnakyType.bodyStrong, color = c.textPrimary, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
+        if (selected) Icon(Icons.Rounded.Check, contentDescription = "Вибрано", tint = c.link, modifier = Modifier.align(Alignment.CenterVertically))
         IconButton(onClick = onRemove) {
             Icon(Icons.Rounded.Bookmark, contentDescription = "Прибрати із закладок", tint = c.accent)
         }

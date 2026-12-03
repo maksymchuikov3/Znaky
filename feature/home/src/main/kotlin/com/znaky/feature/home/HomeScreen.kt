@@ -823,8 +823,7 @@ private fun ReadinessRing(percent: Int, modifier: Modifier) {
 
 
 /**
- * A pastel section tile. Its colours are fixed and light in both themes, so the text on it is
- * always dark. Titles that do not fit end with «…».
+ * A pastel section tile: light with dark text in the light theme, deep tinted with light text in the dark one. Titles that do not fit end with «…».
  */
 @Composable
 private fun Tile(tile: HomeTile, wide: Boolean, enabled: Boolean, onClick: () -> Unit, onMove: (Int) -> Unit, modifier: Modifier) {
@@ -832,9 +831,12 @@ private fun Tile(tile: HomeTile, wide: Boolean, enabled: Boolean, onClick: () ->
     val shape = RoundedCornerShape(20.dp)
     // Dark theme: the same pastels, a little muted toward the dark base.
     val base = Color(0xFF1F1B18)
-    val fill = if (dark) lerp(tile.bg, base, 0.30f) else tile.bg
-    val ink = if (dark) lerp(tile.ink, base, 0.05f) else tile.ink
-    val iconBg = if (dark) Color(0x8CFFFDFA) else Color(0xBFFFFDFA)
+    val fill = if (dark) lerp(tile.bg, base, 0.78f) else tile.bg
+    // Dark theme: deep tinted tiles with light text, so contrast stays high.
+    val ink = if (dark) lerp(tile.ink, Color.White, 0.35f) else tile.ink
+    val iconBg = if (dark) Color(0x24FFFFFF) else Color(0xBFFFFDFA)
+    val titleColor = if (dark) ZnakyTheme.colors.textPrimary else TileInk
+    val subColor = if (dark) ZnakyTheme.colors.textSecondary else TileInk2
     Row(
         modifier
             .heightIn(min = if (wide) 76.dp else 92.dp)
@@ -853,8 +855,8 @@ private fun Tile(tile: HomeTile, wide: Boolean, enabled: Boolean, onClick: () ->
         verticalAlignment = if (wide) Alignment.CenterVertically else Alignment.Top,
     ) {
         Column(Modifier.weight(1f).padding(end = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(tile.title, style = ZnakyType.bodyStrong, color = TileInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(tile.subtitle, style = ZnakyType.caption, color = TileInk2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(tile.title, style = ZnakyType.bodyStrong, color = titleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(tile.subtitle, style = ZnakyType.caption, color = subColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Box(
             Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(iconBg),

@@ -32,6 +32,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.activity.compose.BackHandler
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -88,10 +91,22 @@ private fun RunningExam(
 ) {
     val c = ZnakyTheme.colors
     val question = session.currentQuestion ?: return
+    // Leaving mid-exam ends the attempt, so both the X and the system Back ask first.
+    var confirmExit by rememberSaveable { mutableStateOf(false) }
+    BackHandler { confirmExit = true }
+    if (confirmExit) {
+        AlertDialog(
+            onDismissRequest = { confirmExit = false },
+            title = { Text("Завершити іспит?") },
+            text = { Text("Спробу буде перервано, і її не можна буде продовжити.") },
+            confirmButton = { TextButton(onClick = { confirmExit = false; onAbandon() }) { Text("Завершити") } },
+            dismissButton = { TextButton(onClick = { confirmExit = false }) { Text("Продовжити іспит") } },
+        )
+    }
     // The choice is only committed with "Відповісти", like in the service-centre software.
     var selected by rememberSaveable(question.id) { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize()) {
-        TopBar(onBack = onAbandon, close = true) {
+        TopBar(onBack = { confirmExit = true }, close = true) {
             Text("Питання ${session.currentIndex + 1} з ${session.questions.size}", style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f))
             MistakeDots(session.mistakes, session.rules.maxMistakes)
             TimerPill(remainingSeconds)

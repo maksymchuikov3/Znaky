@@ -78,7 +78,7 @@ internal fun SituationScene(
     val stage = situation.stage
     // Cars that drive out of the picture would leave an empty street at the end: hold the last full frame.
     val hold = remember(situation.id, version) { Traffic3D.lastFullFrame(stage, version.play) }
-    val target = Traffic3D.camera(stage, Views[view].first)
+    val target = Traffic3D.camera(stage, Views[view].first, version.play)
     var from by remember(situation.id) { mutableStateOf(target) }
     var to by remember(situation.id) { mutableStateOf(target) }
     val fly = remember(situation.id) { Animatable(1f) }

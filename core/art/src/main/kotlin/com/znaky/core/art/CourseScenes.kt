@@ -196,8 +196,8 @@ object CourseScenes {
         boatTop(x, 125f + off, 56f, ang, BLUE)
         boatTop(GRID_W - x, 125f - off, 56f, 180f + ang, ORANGE)
         line(0f, 125f, GRID_W, 125f, stroke(if (dark) 0xFF4D7A94 else 0xFF7FB3CC, 1.4f, dash = floatArrayOf(6f, 6f)))
-        label("ЛІВИМИ БОРТАМИ", 179f, 26f, GOOD)
-        text("кожне відвертає праворуч", 179f, 228f, 9f, text(dark))
+        label("ЛІВИМИ БОРТАМИ", 179f, 46f, GOOD)
+        text("кожне відвертає праворуч", 179f, 204f, 9f, text(dark))
     }
 
     private fun ArtCanvas.crossing(t: Float, dark: Boolean) {

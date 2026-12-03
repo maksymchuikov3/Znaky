@@ -302,7 +302,7 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
                 }
             }
             RoundIcon(DsR.drawable.ph_caret_right, "Наступний крок") { time = ((step + 1) % n) * stepLen + 0.01f }
-            SmallButton(if (voice) "Голос" else "Тихо", "Озвучка") { voice = !voice }
+            RoundIcon(if (voice) DsR.drawable.ph_speaker_high else DsR.drawable.ph_speaker_slash, if (voice) "Озвучка увімкнена" else "Озвучка вимкнена") { voice = !voice }
         }
     }
 }

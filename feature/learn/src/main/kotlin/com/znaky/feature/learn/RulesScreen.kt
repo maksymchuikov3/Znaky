@@ -251,6 +251,7 @@ internal fun RuleSectionScreen(
     val atEnd by remember { derivedStateOf { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index == listState.layoutInfo.totalItemsCount - 1 } }
     LaunchedEffect(atEnd) { if (atEnd) viewModel.markRead(bookKey, s.n) }
     val scope = rememberCoroutineScope()
+    val narrator = rememberSectionNarrator()
     val perPoint by produceState(emptyMap<String, Int>(), pointTopics) { value = if (bookKey != PdrText.PDR || pointTopics.isEmpty()) emptyMap() else viewModel.questionsPerPoint(pointTopics.map { it.id }) }
     // Lazy-list position of every point, for the contents card at the top.
     val pointAt = HashMap<Int, Int>()
@@ -266,6 +267,20 @@ internal fun RuleSectionScreen(
         position = 2
         item(key = "top") { TopBar(onBack = onBack, backLabel = "Розділ ${book?.sectionNumber(s.n)}") }
         item(key = "title") { LargeTitle(s.title, subtitle = "${pointsLabel(s)} · ${s.readMinutes} хв читання") }
+        position++
+        item(key = "listen") {
+            ZButton(
+                when {
+                    narrator.missing -> "Немає українського голосу на телефоні"
+                    narrator.playing -> "Зупинити озвучення"
+                    else -> "Слухати розділ"
+                },
+                onClick = { narrator.toggle(s.spokenLines()) },
+                enabled = !narrator.missing,
+                kind = ButtonKind.Tinted,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            )
+        }
         if (questionCount > 0) {
             position++
             item(key = "testTop") {
@@ -345,11 +360,12 @@ private fun SectionContents(points: List<PdrPoint>, onJump: (Int) -> Unit) {
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(c.tealTint).padding(horizontal = 8.dp, vertical = 3.dp),
                 )
                 Text(
-                    p.heading ?: p.blocks.firstOrNull { it.text.isNotBlank() }?.text.orEmpty(),
+                    // The whole first sentence, wrapped onto as many lines as it needs.
+                    p.heading ?: p.blocks.firstOrNull { it.text.isNotBlank() }?.text.orEmpty().let { t ->
+                        t.substringBefore(". ").let { first -> if (first.length < t.length) "$first." else first }
+                    },
                     style = ZnakyType.subhead,
                     color = c.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
             }

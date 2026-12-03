@@ -115,14 +115,15 @@ class HubViewModel @Inject constructor(
     val training: StateFlow<TrainingState?> = combine(
         progress.observeExamResults(),
         progress.observeDueForReview(),
-        progress.observeMistakes(),
+        combine(progress.observeMistakes(), settings.licenseCategory) { m, c -> m to c },
         progress.observeBookmarks(),
         questions.observeTopics(),
-    ) { exams, due, mistakes, bookmarks, topics ->
+    ) { exams, due, (mistakes, category), bookmarks, topics ->
+        val pool = questions.getQuestionPool(category).map { it.id }.toSet()
         TrainingState(
             bestExam = exams.maxOfOrNull { it.correctAnswers },
             due = due.size,
-            mistakes = mistakes.size,
+            mistakes = mistakes.keys.count { it in pool },
             bookmarks = bookmarks.size,
             topics = topics.size,
             ruleSections = topics.count { it.block == ExamBlock.TRAFFIC_RULES },
