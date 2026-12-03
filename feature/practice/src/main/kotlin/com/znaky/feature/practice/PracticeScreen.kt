@@ -266,6 +266,9 @@ internal fun ExplanationCard(question: Question, rules: Map<String, String>, cor
             style = ZnakyType.callout,
             color = c.textPrimary,
         )
+        // No personal explanation yet: remind the idea of the section so the answer is not just a bare fact.
+        val idea = if (question.explanation == null) TopicRules.forTopic(question.topicId) else null
+        if (idea != null) Text(idea, style = ZnakyType.subhead, color = c.textSecondary)
         question.ruleRefs.forEach { point ->
             val clause = rules[point]
             Row(
