@@ -22,6 +22,13 @@ class BundledContentTest {
     }
 
     @Test
+    fun `answers have no full stop at the end`() {
+        val kept = listOf(" ін.", " д.", "т.д.", "т.п.", "...")
+        val bad = pack.questions.flatMap { q -> q.answers.filter { it.text.endsWith(".") && kept.none { k -> it.text.endsWith(k) } }.map { q.id } }
+        assertEquals(emptyList<String>(), bad)
+    }
+
+    @Test
     fun `category B has enough questions for a full ticket`() {
         val forB = pack.questions.count { "B" in it.categories }
         assertTrue("Only $forB questions for B", forB >= ExamRules.Default.questionCount)

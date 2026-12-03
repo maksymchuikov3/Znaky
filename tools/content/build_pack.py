@@ -22,6 +22,20 @@ import officer_questions  # noqa: E402
 
 EXTRA.append(("of", officer_questions, officer_questions.ALL))
 
+
+
+def clean_answer(t):
+    """Answers carry no full stop at the end (Maks, 2026-12-03); «ін.», «т. д.» and ellipses keep theirs."""
+    t = t.strip()
+    if t.endswith("»."):
+        t = t[:-2]
+    while t.endswith("..") and not t.endswith("..."):
+        t = t[:-1]
+    if t.endswith(".") and not t.endswith((" ін.", " д.", "т.д.", "т.п.", "...")):
+        t = t[:-1]
+    return t
+
+
 pack = json.loads(PACK.read_text())
 prefixes = tuple(f"{p}-" for p, _, _ in EXTRA)
 pack["topics"] = [t for t in pack["topics"] if not t["id"].startswith(prefixes)]
@@ -34,7 +48,7 @@ for prefix, mod, cats in EXTRA:
             "id": f"{prefix}-q-{k:03d}",
             "topicId": topic,
             "text": text,
-            "answers": [{"id": "abcdef"[i], "text": a} for i, a in enumerate(answers)],
+            "answers": [{"id": "abcdef"[i], "text": clean_answer(a)} for i, a in enumerate(answers)],
             "correctAnswerId": "abcdef"[correct],
             "ruleRefs": refs,
             "explanation": expl,
@@ -43,6 +57,6 @@ for prefix, mod, cats in EXTRA:
         if len(rest) > 1 and rest[1]:
             q["image"] = rest[1]
         pack["questions"].append(q)
-pack["version"] = max(pack["version"], 4)
+pack["version"] = max(pack["version"], 5)
 PACK.write_text(json.dumps(pack, ensure_ascii=False, indent=1) + "\n")
 print(len(pack["topics"]), "topics,", len(pack["questions"]), "questions")

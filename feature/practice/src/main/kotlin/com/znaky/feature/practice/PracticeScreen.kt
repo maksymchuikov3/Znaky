@@ -253,7 +253,7 @@ internal fun ExplanationCard(question: Question, rules: Map<String, String>, cor
             Text(if (correct) "Правильно" else "Помилка", style = ZnakyType.caption, color = if (correct) c.success else c.error)
         }
         Text(
-            question.explanation ?: "Правильна відповідь: «${question.answers.first { it.id == question.correctAnswerId }.text}».",
+            question.explanation ?: "Правильна відповідь: «${question.answers.first { it.id == question.correctAnswerId }.text.trimEnd('.')}».",
             style = ZnakyType.callout,
             color = c.textPrimary,
         )
