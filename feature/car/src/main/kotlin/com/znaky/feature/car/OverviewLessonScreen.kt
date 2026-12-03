@@ -109,7 +109,9 @@ internal fun OverviewLessonScreen(
             }
         }
         item(key = "views") {
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val viewsState = androidx.compose.foundation.lazy.rememberLazyListState()
+            Column {
+            LazyRow(state = viewsState, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val views = buildList<ViewChip> {
                     if (system.lesson == "ice") {
                         add(ViewChip("Один циліндр", !fullEngine) { fullEngine = false })
@@ -129,6 +131,8 @@ internal fun OverviewLessonScreen(
                             .clickable(role = Role.Tab, onClick = action).padding(horizontal = 14.dp, vertical = 8.dp),
                     )
                 }
+            }
+                com.znaky.core.designsystem.component.ScrollTrack(viewsState)
             }
         }
         if (lesson != null) {

@@ -20,15 +20,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.znaky.core.designsystem.R as DsR
 import com.znaky.core.designsystem.component.SearchField
 import com.znaky.core.designsystem.component.TopBar
+import com.znaky.core.designsystem.component.ZSheet
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import java.text.Collator
@@ -179,8 +176,7 @@ internal fun GlossaryScreen(onBack: () -> Unit, onQuiz: (chapter: String?) -> Un
     val index = results.indexOfFirst { it.term == openedTerm }
     val opened = results.getOrNull(index) ?: GlossaryTerms.firstOrNull { it.term == openedTerm }
     if (opened != null) {
-        val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(onDismissRequest = { openedTerm = null }, sheetState = sheet, containerColor = c.surface) {
+        ZSheet(onDismiss = { openedTerm = null }) {
             TermSheet(
                 term = opened,
                 onPrevious = results.getOrNull(index - 1)?.let { prev -> { openedTerm = prev.term } },
@@ -221,8 +217,11 @@ private fun GameTile(title: String, subtitle: String, icon: Int, hue: Color, onC
 @Composable
 private fun ChapterChips(selected: TermCategory?, onSelect: (TermCategory?) -> Unit) {
     val c = ZnakyTheme.colors
+    val stripState = androidx.compose.foundation.lazy.rememberLazyListState()
+    androidx.compose.foundation.layout.Column {
     LazyRow(
-        Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 0.dp),
+        state = stripState,
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -234,6 +233,8 @@ private fun ChapterChips(selected: TermCategory?, onSelect: (TermCategory?) -> U
             val on = ch == selected
             Chip("${s.short} · ${GlossaryTerms.count { it.category == ch }}", s.icon, s.hue, on) { onSelect(if (on) null else ch) }
         }
+    }
+    com.znaky.core.designsystem.component.ScrollTrack(stripState)
     }
 }
 
@@ -296,9 +297,6 @@ private fun TermSheet(term: GlossaryTerm, onPrevious: (() -> Unit)?, onNext: (()
     Column(
         Modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
-            .heightIn(max = 620.dp)
-            .verticalScroll(rememberScrollState())
             .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

@@ -244,7 +244,7 @@ internal fun daysWord(n: Int): String {
     }
 }
 
-/** «ПОЯСНЕННЯ» with our explanation and the quoted road-rules clause. */
+/** The correct answer and, where the question cites the Rules, the clause quoted word for word. No explanations of our own. */
 @Composable
 internal fun ExplanationCard(question: Question, rules: Map<String, String>, correct: Boolean) {
     val c = ZnakyTheme.colors
@@ -257,18 +257,11 @@ internal fun ExplanationCard(question: Question, rules: Map<String, String>, cor
             .semantics { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("ПОЯСНЕННЯ", style = ZnakyType.caption, color = if (correct) c.success else c.error, modifier = Modifier.weight(1f))
-            Text(if (correct) "Правильно" else "Помилка", style = ZnakyType.caption, color = if (correct) c.success else c.error)
-        }
-        Text(
-            question.explanation ?: "Правильна відповідь: «${question.answers.first { it.id == question.correctAnswerId }.text.trimEnd('.')}».",
-            style = ZnakyType.callout,
-            color = c.textPrimary,
-        )
-        // No personal explanation yet: remind the idea of the section so the answer is not just a bare fact.
-        val idea = if (question.explanation == null) TopicRules.forTopic(question.topicId) else null
-        if (idea != null) Text(idea, style = ZnakyType.subhead, color = c.textSecondary)
+        // Only official material is shown: the correct answer and, where the question cites it, the clause of the Rules word for word.
+        val answer = question.answers.first { it.id == question.correctAnswerId }.text.trimEnd('.')
+        // Neutral grey: the test itself already shows whether the answer was right.
+        Text("ПОЯСНЕННЯ", style = ZnakyType.caption, color = c.textTertiary)
+        Text(question.explanation ?: answer, style = ZnakyType.callout, color = c.textSecondary)
         question.ruleRefs.forEach { point ->
             val clause = rules[point]
             Row(

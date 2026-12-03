@@ -23,6 +23,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Quiz
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.ui.text.withStyle
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.res.painterResource
+import com.znaky.core.designsystem.R as DsR
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -228,6 +240,7 @@ internal fun RuleSectionScreen(
     onOpenSign: (group: String, code: String) -> Unit,
     onOpenMarkings: () -> Unit,
     onOpenSection: (Int) -> Unit = {},
+    onRead: () -> Unit = {},
     viewModel: RulesViewModel = hiltViewModel(),
 ) {
     val book by viewModel.book(bookKey).collectAsStateWithLifecycle()
@@ -238,11 +251,11 @@ internal fun RuleSectionScreen(
     val sectionTopics = when (bookKey) {
         PdrText.PDR -> topics[s.n].orEmpty()
         // The boat book has seven sections, the question bank eight themes: each section tests the themes it covers.
-        PdrText.BOAT -> allTopics.filter { it.id in BoatSectionTopics[s.n].orEmpty() }
+        PdrText.BOAT -> emptyList() // no official boat questions
         else -> emptyList()
     }
     // Motorcycle questions cite the same points; they join the per-point practice of the moto rules.
-    val pointTopics = sectionTopics + if (moto) allTopics.filter { it.id.startsWith("mo-") } else emptyList()
+    val pointTopics = sectionTopics
     val questionCount = sectionTopics.sumOf { it.questionCount }
     val testTopics = sectionTopics.joinToString(",") { it.id }
     val testTitle = "Тест · розділ ${s.n}"
@@ -256,91 +269,77 @@ internal fun RuleSectionScreen(
     // Lazy-list position of every point, for the contents card at the top.
     val pointAt = HashMap<Int, Int>()
     var position = 2 // «top» and «title»
-    LazyColumn(
-        Modifier.fillMaxSize().background(c.background).statusBarsPadding(),
-        state = listState,
-        contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        // This block can run again without the screen recomposing: count positions from the start each time.
-        pointAt.clear()
-        position = 2
-        item(key = "top") { TopBar(onBack = onBack, backLabel = "Розділ ${book?.sectionNumber(s.n)}") }
-        item(key = "title") { LargeTitle(s.title, subtitle = "${pointsLabel(s)} · ${s.readMinutes} хв читання") }
-        position++
-        item(key = "listen") {
-            ZButton(
-                when {
-                    narrator.missing -> "Немає українського голосу на телефоні"
-                    narrator.playing -> "Зупинити озвучення"
-                    else -> "Слухати розділ"
-                },
-                onClick = { narrator.toggle(s.spokenLines()) },
-                enabled = !narrator.missing,
-                kind = ButtonKind.Tinted,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            )
-        }
-        if (questionCount > 0) {
-            position++
-            item(key = "testTop") {
-                TestCard(s.n, questionCount, compact = true, onShort = { onTest(SectionTest(testTopics, testTitle, SHORT_TEST)) }, onAll = { onTest(SectionTest(testTopics, testTitle, null)) })
-            }
-        }
-        val contents = s.points.withIndex().filter { !it.value.note && !it.value.excluded }
-        if (contents.size in 3..40) {
-            position++
-            item(key = "toc") {
-                SectionContents(contents.map { it.value }) { k -> scope.launch { listState.animateScrollToItem(pointAt[contents[k].index] ?: 0) } }
-            }
-        }
-        if (s.n == 12 && bookKey == PdrText.PDR) { position++; item(key = "speed") { SpeedLimits() } }
-        if (s.intro.isNotEmpty()) { position++; item(key = "intro") { Blocks(s.intro, Modifier.padding(horizontal = 20.dp)) } }
-        s.points.forEachIndexed { i, p ->
-            if (p.heading != null) {
+    Box(Modifier.fillMaxSize().background(c.background)) {
+        LazyColumn(
+            Modifier.fillMaxSize().background(c.background).statusBarsPadding(),
+            state = listState,
+            contentPadding = PaddingValues(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            // This block can run again without the screen recomposing: count positions from the start each time.
+            pointAt.clear()
+            position = 2
+            item(key = "top") { TopBar(onBack = onBack, backLabel = "Розділ ${book?.sectionNumber(s.n)}") { com.znaky.core.designsystem.component.Pill("Читати", icon = Icons.AutoMirrored.Rounded.MenuBook, onClick = onRead) } }
+            item(key = "title") { LargeTitle(s.title, subtitle = "${pointsLabel(s)} · ${s.readMinutes} хв читання") }
+            val contents = s.points.withIndex().filter { !it.value.note && !it.value.excluded }
+            if (contents.size in 3..40) {
                 position++
-                item(key = "h$i") {
-                    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(p.heading, style = ZnakyType.title2, color = c.textPrimary)
-                        if (p.headingIntro.isNotEmpty()) Blocks(p.headingIntro)
+                item(key = "toc") {
+                    SectionContents(contents.map { it.value }, narrator) { k -> scope.launch { listState.animateScrollToItem(pointAt[contents[k].index] ?: 0) } }
+                }
+            }
+            if (s.n == 12 && bookKey == PdrText.PDR) { position++; item(key = "speed") { SpeedLimits() } }
+            if (s.intro.isNotEmpty()) { position++; item(key = "intro") { Blocks(s.intro, Modifier.padding(horizontal = 20.dp)) } }
+            s.points.forEachIndexed { i, p ->
+                if (p.heading != null) {
+                    position++
+                    item(key = "h$i") {
+                        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(p.heading, style = ZnakyType.title2, color = c.textPrimary)
+                            if (p.headingIntro.isNotEmpty()) Blocks(p.headingIntro)
+                        }
+                    }
+                }
+                pointAt[i] = position++
+                item(key = "p$i") {
+                    when (if (bookKey == PdrText.PDR) s.n else 0) {
+                        33 -> {
+                            val signs = p.linkedSigns()
+                            PointCard(p, signs = signs, moto = moto, onClick = signs.firstOrNull()?.let { first -> { onOpenSign(first.group, first.code) } })
+                        }
+                        34 -> PointCard(p, moto = moto, onClick = if (p.note) null else onOpenMarkings)
+                        else -> {
+                            val n = perPoint[p.n] ?: 0
+                            PointCard(p, moto = moto, questions = n, onQuestions = { onTest(SectionTest(pointTopics.joinToString(",") { it.id }, "Тест · п. ${p.n}", null, "ref:${p.n}")) })
+                        }
                     }
                 }
             }
-            pointAt[i] = position++
-            item(key = "p$i") {
-                when (if (bookKey == PdrText.PDR) s.n else 0) {
-                    33 -> {
-                        val signs = p.linkedSigns()
-                        PointCard(p, signs = signs, moto = moto, onClick = signs.firstOrNull()?.let { first -> { onOpenSign(first.group, first.code) } })
-                    }
-                    34 -> PointCard(p, moto = moto, onClick = if (p.note) null else onOpenMarkings)
-                    else -> {
-                        val n = perPoint[p.n] ?: 0
-                        PointCard(p, moto = moto, questions = n, onQuestions = { onTest(SectionTest(pointTopics.joinToString(",") { it.id }, "Тест · п. ${p.n}", null, "ref:${p.n}")) })
-                    }
+            if (s.footnote.isNotEmpty()) item(key = "foot") { Blocks(s.footnote, Modifier.padding(horizontal = 20.dp)) }
+            val sections = book?.sections.orEmpty()
+            val here = sections.indexOfFirst { it.n == s.n }
+            val next = sections.getOrNull(here + 1)
+            val prev = sections.getOrNull(here - 1)
+            if (questionCount > 0) {
+                item(key = "train") {
+                    TestCard(s.n, questionCount, onShort = { onTest(SectionTest(testTopics, testTitle, SHORT_TEST)) }, onAll = { onTest(SectionTest(testTopics, testTitle, null)) })
+                }
+            }
+            item(key = "nav") {
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (next != null) ZButton("Далі: розділ ${book?.sectionNumber(next.n)} · ${next.title}", onClick = { onOpenSection(next.n) }, modifier = Modifier.fillMaxWidth())
+                    if (prev != null) ZButton("Назад: розділ ${book?.sectionNumber(prev.n)} · ${prev.title}", onClick = { onOpenSection(prev.n) }, kind = ButtonKind.Tinted, modifier = Modifier.fillMaxWidth())
+                    ZButton("До всіх розділів", onClick = onBack, kind = ButtonKind.Tinted, modifier = Modifier.fillMaxWidth())
                 }
             }
         }
-        if (s.footnote.isNotEmpty()) item(key = "foot") { Blocks(s.footnote, Modifier.padding(horizontal = 20.dp)) }
-        val sections = book?.sections.orEmpty()
-        val next = sections.getOrNull(sections.indexOfFirst { it.n == s.n } + 1)
-        if (questionCount > 0) {
-            item(key = "train") {
-                TestCard(s.n, questionCount, compact = false, onShort = { onTest(SectionTest(testTopics, testTitle, SHORT_TEST)) }, onAll = { onTest(SectionTest(testTopics, testTitle, null)) })
-            }
-        }
-        item(key = "nav") {
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (next != null) ZButton("Далі: розділ ${book?.sectionNumber(next.n)} · ${next.title}", onClick = { onOpenSection(next.n) }, modifier = Modifier.fillMaxWidth())
-                ZButton("До всіх розділів", onClick = onBack, kind = ButtonKind.Tinted, modifier = Modifier.fillMaxWidth())
-            }
-        }
+        ScrollArrows(listState, Modifier.align(Alignment.BottomEnd))
     }
 }
 
 /** «У цьому розділі»: the points with their first words; a tap scrolls to the point. */
 @Composable
-private fun SectionContents(points: List<PdrPoint>, onJump: (Int) -> Unit) {
+private fun SectionContents(points: List<PdrPoint>, narrator: SectionNarrator, onJump: (Int) -> Unit) {
     val c = ZnakyTheme.colors
     var expanded by rememberSaveable { mutableStateOf(false) }
     val shown = if (expanded || points.size <= 6) points else points.take(5)
@@ -368,6 +367,19 @@ private fun SectionContents(points: List<PdrPoint>, onJump: (Int) -> Unit) {
                     color = c.textPrimary,
                     modifier = Modifier.weight(1f),
                 )
+                val on = narrator.playing && narrator.current == p.label
+                val label = if (on) "Зупинити озвучення" else "Слухати пункт ${p.label}"
+                Box(
+                    Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = label, enabled = !narrator.missing) { narrator.toggle(p.spokenLines(), p.label) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        if (on) rememberVectorPainter(Icons.Rounded.Stop) else painterResource(DsR.drawable.ph_speaker_high),
+                        contentDescription = label,
+                        tint = c.textSecondary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         }
         if (points.size > 6) {
@@ -381,31 +393,22 @@ private fun SectionContents(points: List<PdrPoint>, onJump: (Int) -> Unit) {
     }
 }
 
-/** Question themes of the boat bank that belong to each section of the boat book. */
-private val BoatSectionTopics = mapOf(
-    1 to listOf("bt-01"),
-    2 to listOf("bt-02", "bt-03", "bt-04"),
-    3 to listOf("bt-05"),
-    5 to listOf("bt-08"),
-)
-
 /** Questions in a short section test. */
 private const val SHORT_TEST = 10
 
 /**
- * «Тест за розділом»: official questions of this section only. The compact card sits under the
- * title, the full one closes the section after the last point.
+ * «Тест за розділом»: official questions of this section only. It closes the section, after the last point.
  */
 @Composable
-private fun TestCard(section: Int, questions: Int, compact: Boolean, onShort: () -> Unit, onAll: () -> Unit) {
+private fun TestCard(section: Int, questions: Int, onShort: () -> Unit, onAll: () -> Unit) {
     val c = ZnakyTheme.colors
-    ZCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (compact) 0.dp else 8.dp), radius = 20.dp) {
+    ZCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), radius = 20.dp) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(c.primaryTint), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Quiz, contentDescription = null, tint = c.primary, modifier = Modifier.size(22.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(if (compact) "Тест за розділом $section" else "Закріпіть розділ $section", style = ZnakyType.headline, color = c.textPrimary)
+                Text("Тест за розділом $section", style = ZnakyType.headline, color = c.textPrimary)
                 Text("$questions питань лише з цього розділу", style = ZnakyType.subhead, color = c.textSecondary)
             }
         }
@@ -416,7 +419,7 @@ private fun TestCard(section: Int, questions: Int, compact: Boolean, onShort: ()
             }
             ZButton("Усі $questions", onClick = onAll, modifier = Modifier.weight(1f), kind = if (questions > SHORT_TEST) ButtonKind.Tinted else ButtonKind.Primary)
         }
-        if (!compact) {
+        run {
             Text(
                 "Помилки потраплять у «Повторення».",
                 style = ZnakyType.footnote.copy(fontWeight = ZnakyType.subhead.fontWeight),
@@ -479,6 +482,17 @@ private fun PointCard(p: PdrPoint, signs: List<RoadSignInfo> = emptyList(), moto
                     color = if (p.excluded) c.textTertiary else c.teal,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (p.excluded) c.surfaceMuted else c.tealTint).padding(horizontal = 8.dp, vertical = 3.dp),
                 )
+                if (!p.excluded) {
+                    val tone = p.tone()
+                    if (tone != null) Row(
+                        Modifier.clip(RoundedCornerShape(8.dp)).background(tone.tint(c)).padding(horizontal = 6.dp, vertical = 3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(tone.icon, contentDescription = null, tint = tone.ink(c), modifier = Modifier.size(14.dp))
+                        Text(tone.label, style = ZnakyType.caption, color = tone.ink(c))
+                    }
+                }
                 if (p.excluded) Text("Виключено з ПДР", style = ZnakyType.caption, color = c.textTertiary)
                 if (moto && p.moto) MotoBadge()
             }
@@ -520,9 +534,15 @@ private fun Blocks(blocks: List<PdrBlock>, modifier: Modifier = Modifier, dim: B
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         blocks.forEach { b ->
             when (b.t) {
-                "li" -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(b.mark.orEmpty(), style = ZnakyType.bodyStrong, color = c.teal, modifier = Modifier.width(28.dp))
-                    Text(b.text, style = ZnakyType.body, color = text, modifier = Modifier.weight(1f))
+                "li" -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        b.mark.orEmpty().trimEnd(')'),
+                        style = ZnakyType.caption,
+                        color = c.teal,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 2.dp).defaultMinSize(minWidth = 26.dp).clip(CircleShape).background(c.tealTint).padding(horizontal = 6.dp, vertical = 3.dp),
+                    )
+                    Text(emphasize(b.text), style = ZnakyType.body, color = text, modifier = Modifier.weight(1f))
                 }
                 "note" -> Text(
                     b.text,
@@ -531,9 +551,58 @@ private fun Blocks(blocks: List<PdrBlock>, modifier: Modifier = Modifier, dim: B
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.sandTint).padding(12.dp),
                 )
                 "table" -> PdrTable(b.rows)
-                else -> Text(b.text, style = ZnakyType.body, color = text)
+                else -> Text(emphasize(b.text), style = ZnakyType.body, color = text)
             }
         }
+    }
+}
+
+/** What a point is about, for the small badge by its number: a duty, a ban or a permission. */
+private enum class Tone(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    MUST("Обов’язок", Icons.Rounded.Info),
+    BAN("Заборона", Icons.Rounded.Block),
+    MAY("Дозвіл", Icons.Rounded.CheckCircle);
+
+    fun tint(c: com.znaky.core.designsystem.theme.ZnakyColors) = when (this) { MUST -> c.primaryTint; BAN -> c.redTint; MAY -> c.successTint }
+    fun ink(c: com.znaky.core.designsystem.theme.ZnakyColors) = when (this) { MUST -> c.onPrimaryTint; BAN -> c.red; MAY -> c.success }
+}
+
+private val BanWords = Regex("забороня|заборон|не дозволя|не можна|не повинен|не повинні|не має права", RegexOption.IGNORE_CASE)
+private val MayWords = Regex("дозволя|може |можуть |має право|мають право", RegexOption.IGNORE_CASE)
+private val MustWords = Regex("зобов['’]яз|повинен|повинні|повинна", RegexOption.IGNORE_CASE)
+
+private fun PdrPoint.tone(): Tone? {
+    val first = blocks.firstOrNull { it.text.isNotBlank() }?.text ?: return null
+    val all = blocks.joinToString(" ") { it.text }
+    return when {
+        BanWords.containsMatchIn(first) -> Tone.BAN
+        MustWords.containsMatchIn(first) -> Tone.MUST
+        MayWords.containsMatchIn(first) -> Tone.MAY
+        BanWords.containsMatchIn(all) && !MustWords.containsMatchIn(all) -> Tone.BAN
+        else -> null
+    }
+}
+
+private val Emphasis = Regex("(зобов['’]яз\\p{L}*|повинн\\p{L}*|забороня\\p{L}*|заборон\\p{L}*|не дозволя\\p{L}*|дозволя\\p{L}*)|(\\d+(?:[,.]\\d+)?\\s?(?:км/год|км|м|хв|с|год|т|кг)\\b)", RegexOption.IGNORE_CASE)
+
+/** Key words of the Rules in bold and the numbers with units in bold; the text itself is not changed. */
+@Composable
+private fun emphasize(text: String): androidx.compose.ui.text.AnnotatedString {
+    val c = ZnakyTheme.colors
+    return androidx.compose.ui.text.buildAnnotatedString {
+        var last = 0
+        for (m in Emphasis.findAll(text)) {
+            append(text.substring(last, m.range.first))
+            val modal = m.groups[1] != null
+            withStyle(
+                androidx.compose.ui.text.SpanStyle(
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    background = if (modal) c.accentTint else Color.Unspecified,
+                ),
+            ) { append(m.value) }
+            last = m.range.last + 1
+        }
+        append(text.substring(last))
     }
 }
 
@@ -590,5 +659,43 @@ private fun Limit(value: String, label: String) {
             Text(value, style = ZnakyType.headline, color = SignColors.Black)
         }
         Text(label, style = ZnakyType.caption.copy(fontWeight = ZnakyType.subhead.fontWeight), color = c.textSecondary, textAlign = TextAlign.Center)
+    }
+}
+
+
+/** Soft round «up» and «down» buttons at the right edge while the page scrolls (Maks, 2026-12-03). */
+@Composable
+private fun ScrollArrows(state: androidx.compose.foundation.lazy.LazyListState, modifier: Modifier = Modifier) {
+    val c = ZnakyTheme.colors
+    val scope = rememberCoroutineScope()
+    var visible by remember { mutableStateOf(false) }
+    val scrolling = state.isScrollInProgress
+    LaunchedEffect(scrolling, state.firstVisibleItemIndex) {
+        if (scrolling) visible = true else { kotlinx.coroutines.delay(2200); visible = false }
+    }
+    val canUp = state.canScrollBackward
+    val canDown = state.canScrollForward
+    androidx.compose.animation.AnimatedVisibility(
+        visible = visible && (canUp || canDown),
+        modifier = modifier.padding(end = 12.dp, bottom = 28.dp),
+        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.85f),
+        exit = androidx.compose.animation.fadeOut(),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf(
+                Triple(Icons.Rounded.KeyboardArrowUp, "На початок розділу", canUp),
+                Triple(Icons.Rounded.KeyboardArrowDown, "У кінець розділу", canDown),
+            ).forEach { (icon, label, enabled) ->
+                Box(
+                    Modifier.size(48.dp).clip(CircleShape).background(c.surface.copy(alpha = if (enabled) 0.92f else 0.5f))
+                        .clickable(enabled = enabled, role = Role.Button, onClickLabel = label) {
+                            scope.launch { if (icon == Icons.Rounded.KeyboardArrowUp) state.animateScrollToItem(0) else state.animateScrollToItem(state.layoutInfo.totalItemsCount - 1) }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(icon, contentDescription = label, tint = if (enabled) c.textSecondary else c.textTertiary.copy(alpha = 0.5f), modifier = Modifier.size(26.dp))
+                }
+            }
+        }
     }
 }

@@ -13,10 +13,11 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.znaky.core.designsystem.component.ScrollTrack
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -29,9 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.znaky.core.designsystem.component.Pill
 import com.znaky.core.designsystem.component.TopBar
+import com.znaky.core.designsystem.component.ZSheet
 import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
@@ -85,7 +85,9 @@ internal fun SignsScreen(onBack: () -> Unit, onOpenCards: (group: String, code: 
             }
         }
         item(key = "groups", span = { GridItemSpan(maxLineSpan) }) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val stripState = rememberLazyListState()
+            Column {
+            LazyRow(state = stripState, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(SignCatalog.groups, key = { it.number }) { g ->
                     val on = g.number == selectedGroup
                     val bg by animateColorAsState(if (on) g.color.copy(alpha = 0.16f) else c.surface, label = "group")
@@ -105,6 +107,8 @@ internal fun SignsScreen(onBack: () -> Unit, onOpenCards: (group: String, code: 
                         Text("${g.number} · ${g.name}", style = ZnakyType.footnote, color = if (on) c.textPrimary else c.textSecondary, maxLines = 1)
                     }
                 }
+            }
+                ScrollTrack(stripState, Modifier.padding(horizontal = 0.dp))
             }
         }
         item(key = "note:$selectedGroup", span = { GridItemSpan(maxLineSpan) }) {
@@ -147,11 +151,10 @@ internal fun SignsScreen(onBack: () -> Unit, onOpenCards: (group: String, code: 
     }
     val sign = opened?.let(SignCatalog::byCode)
     if (sign != null) {
-        val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val g = SignCatalog.groups.first { it.number == sign.group }
-        ModalBottomSheet(onDismissRequest = { opened = null }, sheetState = sheet, containerColor = c.surface) {
+        ZSheet(onDismiss = { opened = null }) {
             Column(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text("${sign.code} · ${sign.name}", style = ZnakyType.title2, color = c.textPrimary)

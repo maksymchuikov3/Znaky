@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -18,16 +17,12 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +40,7 @@ import com.znaky.core.art.FirstAid
 import com.znaky.core.designsystem.art.ArtImage
 import com.znaky.core.designsystem.component.Pill
 import com.znaky.core.designsystem.component.TopBar
+import com.znaky.core.designsystem.component.ZSheet
 import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
@@ -66,7 +62,7 @@ internal fun MedicineScreen(onBack: () -> Unit, onTest: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(key = "top", span = { GridItemSpan(maxLineSpan) }) {
-            TopBar(onBack = onBack) { Pill("Тест", icon = Icons.Rounded.Quiz, onClick = onTest) }
+            TopBar(onBack = onBack)
         }
         item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -82,6 +78,23 @@ internal fun MedicineScreen(onBack: () -> Unit, onTest: () -> Unit) {
                 Text("ПОРЯДОК ДІЙ", style = ZnakyType.caption, color = c.red)
                 Text("1 Безпека   2 Виклик 103   3 Кровотеча   4 Дихання   5 Реанімація або положення на боці", style = ZnakyType.subhead, color = c.textPrimary)
             }
+        }
+        item(key = "pdr-head", span = { GridItemSpan(maxLineSpan) }) {
+            Text("З ПРАВИЛ ДОРОЖНЬОГО РУХУ", style = ZnakyType.caption, color = c.textTertiary, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
+        }
+        MedicinePdrQuotes.forEach { quote ->
+            item(key = "pdr-${quote.point}", span = { GridItemSpan(maxLineSpan) }) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text("ПДР, п. ${quote.point}", style = ZnakyType.caption, color = c.link)
+                    Text(quote.text, style = ZnakyType.callout, color = c.textPrimary)
+                }
+            }
+        }
+        item(key = "moz-head", span = { GridItemSpan(maxLineSpan) }) {
+            Text("ПОРЯДКИ МОЗ · НАКАЗ № 441 ВІД 09.03.2022", style = ZnakyType.caption, color = c.textTertiary, modifier = Modifier.padding(start = 4.dp, top = 10.dp))
         }
         itemsIndexed(Medicine.chapters, key = { _, ch -> ch.id }) { i, ch ->
             Column(
@@ -110,7 +123,7 @@ internal fun MedicineScreen(onBack: () -> Unit, onTest: () -> Unit) {
         }
         item(key = "footer", span = { GridItemSpan(maxLineSpan) }) {
             Text(
-                "Текст наш, за порядками надання домедичної допомоги МОЗ (${Medicine.SOURCE}). Він допомагає запам'ятати порядок дій, але не замінює курсу першої допомоги.",
+                "Джерело: ${Medicine.SOURCE}.",
                 style = ZnakyType.footnote.copy(fontWeight = ZnakyType.subhead.fontWeight),
                 color = c.textTertiary,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
@@ -119,10 +132,9 @@ internal fun MedicineScreen(onBack: () -> Unit, onTest: () -> Unit) {
     }
     val ch = Medicine.chapters.firstOrNull { it.id == opened }
     if (ch != null) {
-        val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(onDismissRequest = { opened = null }, sheetState = sheet, containerColor = c.surface) {
+        ZSheet(onDismiss = { opened = null }) {
             Column(
-                Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(ch.title, style = ZnakyType.title2, color = c.textPrimary)

@@ -237,8 +237,6 @@ private fun LearnHubScreen(state: LearnState?, onOpenSection: (HomeSection) -> U
 @Composable
 private fun BoatLearnHub(s: LearnState, onOpenSection: (HomeSection) -> Unit, onOpenTopic: (String) -> Unit) {
     val c = ZnakyTheme.colors
-    val topics = s.route
-    val here = topics.indexOfFirst { it.completion < LEARNED }
     LazyColumn(
         Modifier.fillMaxSize().background(c.background).statusBarsPadding(),
         contentPadding = PaddingValues(bottom = 24.dp),
@@ -252,28 +250,6 @@ private fun BoatLearnHub(s: LearnState, onOpenSection: (HomeSection) -> Unit, on
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 RefTile("Словник", Modifier.weight(1f), { onOpenSection(HomeSection.GLOSSARY) }) {
                     Text("Aa", style = ZnakyType.title.copy(fontSize = 26.sp), color = c.link)
-                }
-                RefTile("20 випадкових", Modifier.weight(1f), { onOpenSection(HomeSection.RANDOM) }) {
-                    Icon(Icons.Rounded.Shuffle, contentDescription = null, tint = c.link, modifier = Modifier.size(28.dp))
-                }
-                RefTile("Мої помилки", Modifier.weight(1f), { onOpenSection(HomeSection.MISTAKES) }) {
-                    Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = c.red, modifier = Modifier.size(28.dp))
-                }
-            }
-        }
-        item(key = "topicsTitle") {
-            Text(
-                "ТЕМИ · ${topics.size} ${plural(topics.size, "ТЕМА", "ТЕМИ", "ТЕМ")}",
-                style = ZnakyType.footnote,
-                color = c.textTertiary,
-                modifier = Modifier.padding(horizontal = 22.dp).padding(top = 6.dp).semantics { heading() },
-            )
-        }
-        item(key = "topics") {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.surface)) {
-                topics.forEachIndexed { i, topic ->
-                    if (i > 0) HorizontalDivider(Modifier.padding(start = 64.dp), thickness = 1.dp, color = c.separator)
-                    RuleRow(topic, isHere = i == here, onClick = { onOpenTopic(topic.id) }, showSign = false)
                 }
             }
         }

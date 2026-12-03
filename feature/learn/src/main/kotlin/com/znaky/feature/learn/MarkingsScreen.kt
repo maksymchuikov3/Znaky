@@ -13,26 +13,23 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.znaky.core.designsystem.component.ScrollTrack
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +51,7 @@ import com.znaky.core.art.Markings
 import com.znaky.core.designsystem.art.ArtImage
 import com.znaky.core.designsystem.component.Pill
 import com.znaky.core.designsystem.component.TopBar
+import com.znaky.core.designsystem.component.ZSheet
 import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
@@ -80,7 +78,7 @@ internal fun MarkingsScreen(onBack: () -> Unit, onTest: () -> Unit, viewModel: R
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(key = "top", span = { GridItemSpan(maxLineSpan) }) {
-            TopBar(onBack = onBack) { Pill("Тест", icon = Icons.Rounded.Quiz, onClick = onTest) }
+            TopBar(onBack = onBack)
         }
         item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -93,7 +91,9 @@ internal fun MarkingsScreen(onBack: () -> Unit, onTest: () -> Unit, viewModel: R
             }
         }
         item(key = "groups", span = { GridItemSpan(maxLineSpan) }) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val stripState = rememberLazyListState()
+            Column {
+            LazyRow(state = stripState, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(MarkingCatalog.groups, key = { it.id }) { g ->
                     val on = g.id == selected
                     val bg by animateColorAsState(if (on) g.color.copy(alpha = 0.16f) else c.surface, label = "group")
@@ -118,6 +118,8 @@ internal fun MarkingsScreen(onBack: () -> Unit, onTest: () -> Unit, viewModel: R
                         )
                     }
                 }
+            }
+                ScrollTrack(stripState, Modifier.padding(horizontal = 0.dp))
             }
         }
         item(key = "note:$selected", span = { GridItemSpan(maxLineSpan) }) {
@@ -160,17 +162,19 @@ internal fun MarkingsScreen(onBack: () -> Unit, onTest: () -> Unit, viewModel: R
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
             )
         }
+        item(key = "testButton", span = { GridItemSpan(maxLineSpan) }) {
+            ZButton("Тест з розмітки", onClick = onTest, icon = Icons.Rounded.Quiz, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+        }
     }
     val m = opened?.let(MarkingCatalog::byCode)
     if (m != null) {
-        val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val g = MarkingCatalog.groups.first { it.id == m.group }
         val official = book?.sections?.firstOrNull { it.n == 34 }?.points
             ?.lastOrNull { it.n == m.code && !it.note }
             ?.blocks?.firstOrNull()?.text
-        ModalBottomSheet(onDismissRequest = { opened = null }, sheetState = sheet, containerColor = c.surface) {
+        ZSheet(onDismiss = { opened = null }) {
             Column(
-                Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text("${m.codes} · ${m.name}", style = ZnakyType.title2, color = c.textPrimary)

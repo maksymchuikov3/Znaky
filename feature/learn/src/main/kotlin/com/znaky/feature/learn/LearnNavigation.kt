@@ -12,6 +12,7 @@ import kotlinx.serialization.Serializable
 /** [book]: «pdr» or «boat» (see [PdrText]); [moto] marks the points about motorcycles. */
 @Serializable data class RulesRoute(val book: String = "pdr", val moto: Boolean = false)
 @Serializable data class RuleSectionRoute(val section: Int, val book: String = "pdr", val moto: Boolean = false)
+@Serializable data class ReaderRoute(val section: Int, val book: String = "pdr")
 @Serializable data object MarkingsRoute
 /** The traffic officer's signals (п. 8.8–8.11), laid out like the sign catalogue. */
 @Serializable data object OfficerGuideRoute
@@ -65,13 +66,18 @@ fun NavGraphBuilder.learnScreens(
             onOpenSign = { group, code -> navController.navigate(SignCardsRoute(group, code)) },
             onOpenMarkings = { navController.navigate(MarkingsRoute) },
             onOpenSection = { navController.navigate(RuleSectionRoute(it, r.book, r.moto)) },
+            onRead = { navController.navigate(ReaderRoute(r.section, r.book)) },
         )
+    }
+    composable<ReaderRoute> { entry ->
+        val r = entry.toRoute<ReaderRoute>()
+        ReaderScreen(r.section, r.book, onBack = back)
     }
     composable<MarkingsRoute> {
         MarkingsScreen(onBack = back, onTest = { onPractice("tr-34", "Тест · розмітка", null, null) })
     }
     composable<OfficerGuideRoute> {
-        OfficerScreen(onBack = back, onTest = { onPractice("tr-08,of-01", "Тест · регулювальник", null, "егулювальник") })
+        OfficerScreen(onBack = back, onTest = { onPractice("tr-08", "Тест · регулювальник", null, "егулювальник") })
     }
     composable<MedicineRoute> {
         MedicineScreen(onBack = back, onTest = { onPractice("fa-37", "Тест · домедична допомога", null, null) })

@@ -153,6 +153,16 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    private val tipClosed = MutableStateFlow(prefs.getBoolean(KEY_REORDER_TIP_CLOSED, false))
+
+    /** The «Головна, як тобі зручно» tip about rearranging tiles was closed with ×. */
+    val reorderTipClosed: StateFlow<Boolean> = tipClosed
+
+    fun closeReorderTip() {
+        prefs.edit().putBoolean(KEY_REORDER_TIP_CLOSED, true).apply()
+        tipClosed.value = true
+    }
+
     fun closeBanner() {
         prefs.edit().putBoolean(KEY_BANNER_CLOSED, true).apply()
         flags.value = flags.value.first to true
@@ -222,5 +232,6 @@ class HomeViewModel @Inject constructor(
 
 private const val KEY_STARTED = "started"
 private const val KEY_BANNER_CLOSED = "plan_banner_closed"
+private const val KEY_REORDER_TIP_CLOSED = "reorder_tip_closed"
 private const val KEY_TILE_ORDER = "tile_order"
 private fun orderKey(v: Vehicle) = "tile_order_${v.name.lowercase()}"
