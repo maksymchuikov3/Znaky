@@ -208,6 +208,9 @@ private fun vehicleFor(category: LicenseCategory): VehicleLook = Looks.first { i
 /** Soft green of «Почати вчитись»: the colour of a start. */
 private val StartGreen = Color(0xFF4DB384)
 
+/** «Почати вчитись» in the dark theme: the same green, softer at night. */
+private val StartGreenDark = Color(0xFF3F8F6B)
+
 /** Text on the pastel tiles and chips: they stay light in the dark theme, so the text stays dark. */
 private val TileInk = Color(0xFF2B2622)
 private val TileInk2 = Color(0xFF655C54)
@@ -685,7 +688,7 @@ private fun Hero(vehicle: VehicleLook, started: Boolean, surface: Color, onStart
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(16.dp))
-                .background(StartGreen)
+                .background(if (ZnakyTheme.colors.isDark) StartGreenDark else StartGreen)
                 .clickable(role = Role.Button, onClick = onStart)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.Center,
