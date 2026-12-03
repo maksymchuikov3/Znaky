@@ -264,6 +264,30 @@ object Traffic3D {
         }
     }
 
+    /**
+     * The last moment (s) at which the scene still shows the cars: after it most vehicles have driven out of
+     * the picture. The player holds this frame at the end instead of showing an empty street.
+     */
+    fun lastFullFrame(stage: Stage, play: Play): Float {
+        if (play.actors.isEmpty()) return play.duration
+        val pos = FloatArray(4)
+        val need = (play.actors.size + 1) / 2
+        var t = play.duration
+        while (t > 0f) {
+            var inside = 0
+            for (a in play.actors) {
+                a.drive.route.at(a.drive.distance(t), pos)
+                val dx = pos[0] - stage.focusX; val dz = pos[1] - stage.focusZ
+                if (dx * dx + dz * dz <= HOLD_RADIUS * HOLD_RADIUS) inside++
+            }
+            if (inside >= need) return t
+            t -= 0.1f
+        }
+        return 0f
+    }
+
+    private const val HOLD_RADIUS = 17f
+
     fun camera(stage: Stage, view: View): Camera = when (view) {
         View.CITY -> when (stage.layout) {
             Layout.ROAD -> Camera(stage.focusX, 0f, stage.focusZ, 32f, 40f, 48f)

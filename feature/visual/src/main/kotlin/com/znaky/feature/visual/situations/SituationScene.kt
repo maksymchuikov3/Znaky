@@ -74,6 +74,8 @@ internal fun SituationScene(
         0f, 1f, infiniteRepeatable(tween(1000, easing = LinearEasing), RepeatMode.Restart), label = "phase",
     )
     val stage = situation.stage
+    // Cars that drive out of the picture would leave an empty street at the end: hold the last full frame.
+    val hold = remember(situation.id, version) { Traffic3D.lastFullFrame(stage, version.play) }
     val target = Traffic3D.camera(stage, Views[view].first)
     var from by remember(situation.id) { mutableStateOf(target) }
     var to by remember(situation.id) { mutableStateOf(target) }
@@ -109,7 +111,7 @@ internal fun SituationScene(
             val cam = Traffic3D.Camera(cam0.tx, cam0.ty, cam0.tz, cam0.yaw + turn, cam0.pitch, cam0.dist)
             drawArt(art) {
                 Traffic3D.draw(
-                    this, stage, version.play, time.value, cam, dark,
+                    this, stage, version.play, minOf(time.value, hold), cam, dark,
                     paths = showPaths || view == 1,
                     blinkPhase = blink.value,
                 )
