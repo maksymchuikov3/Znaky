@@ -1,5 +1,6 @@
 package com.znaky.feature.home
 
+import com.znaky.core.designsystem.component.HomeBackdrop
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
@@ -61,6 +62,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -146,9 +148,10 @@ fun NavGraphBuilder.homeScreen(
         val viewModel: HomeViewModel = hiltViewModel()
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         val tileOrder by viewModel.tileOrder.collectAsStateWithLifecycle()
+        val tipClosed by viewModel.reorderTipClosed.collectAsStateWithLifecycle()
         HomeScreen(
             state, tileOrder, onOpenSection, onOpenTopic, viewModel::setCategory, viewModel::markStarted, viewModel::closeBanner,
-            viewModel::setTileOrder, viewModel::resetTileOrder,
+            viewModel::setTileOrder, viewModel::resetTileOrder, tipClosed, viewModel::closeReorderTip,
         )
     }
 }
@@ -205,59 +208,15 @@ private fun vehicleFor(category: LicenseCategory): VehicleLook = Looks.first { i
 /** Soft green of «Почати вчитись»: the colour of a start. */
 private val StartGreen = Color(0xFF4DB384)
 
+/** «Почати вчитись» in the dark theme: the same green, softer at night. */
+private val StartGreenDark = Color(0xFF3F8F6B)
+
 /** Text on the pastel tiles and chips: they stay light in the dark theme, so the text stays dark. */
 private val TileInk = Color(0xFF2B2622)
 private val TileInk2 = Color(0xFF655C54)
 
 private val ExamDay = java.time.format.DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("uk"))
 
-/**
- * The soft home background «B»: warm sand at the top fading into pale sky, a few warm specks
- * and a faint ridge of hills. It stays still while the content scrolls over it.
- */
-object HomeBackdrop {
-    private val LightStops = listOf(Color(0xFFF8EDCB), Color(0xFFD7EAF7), Color(0xFFEEF5FA))
-    private val DarkStops = listOf(Color(0xFF27231F), Color(0xFF1F2C40), Color(0xFF1A2738))
-
-    /** Colour at the bottom edge, used under the tab bar so the two join without a seam. */
-    fun bottom(dark: Boolean): Color = if (dark) DarkStops[2] else LightStops[2]
-
-    /** Translucent card surface that lets the background show through a little. */
-    fun surface(dark: Boolean): Color = if (dark) Color(0xDB231F1B) else Color(0xE6FFFDF7)
-
-    // Ridge points on a 360-wide canvas: x, offset from the ridge line.
-    private val Ridge = listOf(
-        0 to 12, 20 to 2, 38 to 6, 56 to -10, 74 to -4, 94 to -20, 116 to -12, 134 to -24, 156 to -16, 174 to -28,
-        196 to -18, 212 to -26, 234 to -14, 256 to -22, 278 to -10, 298 to -18, 320 to -8, 340 to -14, 360 to -12,
-    )
-
-    // Fixed specks (x share, y share of the top band, radius in dp, opacity share).
-    private val Specks = java.util.Random(3).let { r -> List(45) { floatArrayOf(r.nextFloat(), r.nextFloat(), 0.6f + r.nextFloat() * 1.4f, 0.4f + r.nextFloat() * 0.6f) } }
-
-    @Composable
-    fun Draw(modifier: Modifier = Modifier) {
-        val dark = ZnakyTheme.colors.isDark
-        Canvas(modifier) {
-            val stops = if (dark) DarkStops else LightStops
-            drawRect(Brush.verticalGradient(0f to stops[0], 0.4f to stops[1], 1f to stops[2]))
-            val speck = if (dark) Color(0xFFE9D9A8) else Color(0xFFC98A3A)
-            val alpha = if (dark) 0.18f else 0.28f
-            val band = size.height * 0.3f
-            Specks.forEach { (x, y, r, a) ->
-                drawCircle(speck.copy(alpha = alpha * a), radius = r.dp.toPx(), center = Offset(x * size.width, y * band))
-            }
-            val sx = size.width / 360f
-            val line = size.height * 0.33f
-            val path = Path().apply {
-                Ridge.forEachIndexed { i, (x, dy) -> if (i == 0) moveTo(x * sx, line + dy.dp.toPx()) else lineTo(x * sx, line + dy.dp.toPx()) }
-                lineTo(size.width, size.height)
-                lineTo(0f, size.height)
-                close()
-            }
-            drawPath(path, if (dark) Color(0xFF2A3D58) else Color(0xFFBBDCF3), alpha = 0.55f)
-        }
-    }
-}
 
 /**
  * Home: vehicle tabs, the chosen vehicle with «Почати вчитись», a small exam-plan banner
@@ -275,6 +234,8 @@ internal fun HomeScreen(
     onCloseBanner: () -> Unit,
     onTileOrder: (List<String>) -> Unit,
     onResetTileOrder: () -> Unit,
+    reorderTipClosed: Boolean = true,
+    onCloseReorderTip: () -> Unit = {},
 ) {
     val c = ZnakyTheme.colors
     when (state) {
@@ -295,7 +256,7 @@ internal fun HomeScreen(
                 HomeBackdrop.Draw(Modifier.matchParentSize())
                 LazyColumn(
                     Modifier.fillMaxSize().statusBarsPadding(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item(key = "header") { Header(surface, onSettings = { onOpenSection(HomeSection.PROGRESS) }) }
@@ -309,6 +270,7 @@ internal fun HomeScreen(
                     if (!state.bannerClosed) item(key = "plan") {
                         PlanBanner(state.plan, onOpen = { onOpenSection(HomeSection.PROGRESS) }, onClose = onCloseBanner)
                     }
+                    if (!reorderTipClosed) item(key = "reorderTip") { ReorderTip(onClose = onCloseReorderTip) }
                     item(key = "sectionsTitle") {
                         Text(
                             "РОЗДІЛИ",
@@ -731,7 +693,7 @@ private fun Hero(vehicle: VehicleLook, started: Boolean, surface: Color, onStart
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(16.dp))
-                .background(StartGreen)
+                .background(if (ZnakyTheme.colors.isDark) StartGreenDark else StartGreen)
                 .clickable(role = Role.Button, onClick = onStart)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.Center,
@@ -751,7 +713,28 @@ private fun Hero(vehicle: VehicleLook, started: Boolean, surface: Color, onStart
 }
 
 
+/** Dark-theme tile gradients: each pastel gets a soft deep hue of its own (Огляд ТЗ is sky blue). */
+private val DarkTiles = mapOf(
+    Color(0xFFFFE2BF) to (Color(0xFF6E4C35) to Color(0xFF50392B)),
+    Color(0xFFCDEEEE) to (Color(0xFF2F5A78) to Color(0xFF22425A)),
+    Color(0xFFD3F0E1) to (Color(0xFF375A46) to Color(0xFF294334)),
+    Color(0xFFE6DDFA) to (Color(0xFF4D4475) to Color(0xFF393358)),
+    Color(0xFFFBEFC4) to (Color(0xFF615533) to Color(0xFF483F27)),
+    Color(0xFFFADCE7) to (Color(0xFF6C3E51) to Color(0xFF50303D)),
+    Color(0xFFF3DAF0) to (Color(0xFF5A4063) to Color(0xFF43304B)),
+    Color(0xFFE4F2CE) to (Color(0xFF2F5E5A) to Color(0xFF234644)),
+    Color(0xFFF1E5D5) to (Color(0xFF5C4A3E) to Color(0xFF45382F)),
+)
+
+private fun darkTileBrush(bg: Color): Brush {
+    val (from, to) = DarkTiles[bg] ?: (lerp(bg, Color(0xFF1A1B1E), 0.6f) to lerp(bg, Color(0xFF1A1B1E), 0.7f))
+    return Brush.linearGradient(listOf(from, to))
+}
+
 private val BannerBrush = Brush.linearGradient(listOf(Color(0xFFF2877A), Color(0xFFE393B0), Color(0xFFB898DE)))
+
+/** The same banner muted for the dark theme, so it does not glare at night. */
+private val BannerBrushDark = Brush.linearGradient(listOf(Color(0xFF6E4446), Color(0xFF664A5E), Color(0xFF544C6E)))
 
 @Composable
 private fun PlanBanner(plan: HomePlan, onOpen: () -> Unit, onClose: () -> Unit) {
@@ -767,7 +750,7 @@ private fun PlanBanner(plan: HomePlan, onOpen: () -> Unit, onClose: () -> Unit) 
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(BannerBrush)
+            .background(if (ZnakyTheme.colors.isDark) BannerBrushDark else BannerBrush)
             .clickable(role = Role.Button, onClick = onOpen),
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -782,19 +765,13 @@ private fun PlanBanner(plan: HomePlan, onOpen: () -> Unit, onClose: () -> Unit) 
             }
             ReadinessRing(plan.readiness, Modifier.padding(end = 18.dp))
         }
-        Box(
-            Modifier
-                .align(Alignment.TopEnd)
-                .padding(4.dp)
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.22f))
-                .clickable(role = Role.Button, onClick = onClose)
-                .semantics { contentDescription = "Закрити план" },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(painterResource(R.drawable.ph_x), contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-        }
+        CloseButton(
+            onClick = onClose,
+            label = "Закрити план",
+            background = Color.White.copy(alpha = 0.22f),
+            tint = Color.White,
+            modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
+        )
     }
 }
 
@@ -835,13 +812,12 @@ private fun Tile(tile: HomeTile, wide: Boolean, enabled: Boolean, onClick: () ->
     val dark = ZnakyTheme.colors.isDark
     val shape = RoundedCornerShape(20.dp)
     // Dark theme: the same pastels, a little muted toward the dark base.
-    val base = Color(0xFF1F1B18)
-    val fill = if (dark) lerp(tile.bg, base, 0.78f) else tile.bg
-    // Dark theme: deep tinted tiles with light text, so contrast stays high.
-    val ink = if (dark) lerp(tile.ink, Color.White, 0.35f) else tile.ink
-    val iconBg = if (dark) Color(0x24FFFFFF) else Color(0xBFFFFDFA)
+    // Dark theme: a soft deep gradient of the tile's own hue, light text on it.
+    val fill = if (dark) darkTileBrush(tile.bg) else SolidColor(tile.bg)
+    val ink = if (dark) lerp(tile.ink, Color.White, 0.6f) else tile.ink
+    val iconBg = if (dark) Color(0x1FFFFFFF) else Color(0xBFFFFDFA)
     val titleColor = if (dark) ZnakyTheme.colors.textPrimary else TileInk
-    val subColor = if (dark) ZnakyTheme.colors.textSecondary else TileInk2
+    val subColor = if (dark) Color.White.copy(alpha = 0.72f) else TileInk2
     Row(
         modifier
             .heightIn(min = if (wide) 76.dp else 92.dp)
@@ -880,3 +856,110 @@ internal fun ExamBlock.label() = when (this) {
     ExamBlock.FIRST_AID -> "Домедична допомога"
 }
 
+
+
+/**
+ * A small tip under the plan banner: tiles can be rearranged with a long press. A tiny
+ * looping demo shows a tile lifting and swapping places. Closed with × for good.
+ */
+@Composable
+private fun ReorderTip(onClose: () -> Unit) {
+    val c = ZnakyTheme.colors
+    val shape = RoundedCornerShape(20.dp)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .then(if (c.isDark) Modifier else Modifier.shadow(3.dp, shape, ambientColor = Color(0x1F28405A), spotColor = Color(0x1F28405A)))
+            .clip(shape)
+            .background(HomeBackdrop.surface(c.isDark))
+            .then(if (c.isDark) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = 0.7f), shape)),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 40.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            ReorderDemo()
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Головна, як тобі зручно", style = ZnakyType.bodyStrong, color = c.textPrimary)
+                Text("Утримуй плитку, щоб змінити порядок", style = ZnakyType.caption, color = c.textSecondary)
+            }
+        }
+        CloseButton(
+            onClick = onClose,
+            label = "Закрити підказку",
+            background = c.surfaceMuted,
+            tint = c.textSecondary,
+            modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
+        )
+    }
+}
+
+/** The one close button of the app: a 32 dp circle with a 16 dp ×, 4 dp from the corner. */
+@Composable
+private fun CloseButton(onClick: () -> Unit, label: String, background: Color, tint: Color, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .size(32.dp)
+            .clip(CircleShape)
+            .background(background)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(R.drawable.ph_x), contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+    }
+}
+
+private val DemoTiles = listOf(Color(0xFFFFE2BF), Color(0xFFCDEEEE), Color(0xFFD3F0E1), Color(0xFFE6DDFA))
+
+/** 2×2 mini tiles: the orange one is pressed, lifts, moves right, and the teal one slides into its place. 2 s loop. */
+@Composable
+private fun ReorderDemo() {
+    val dark = ZnakyTheme.colors.isDark
+    val t by rememberInfiniteTransition(label = "tip").animateFloat(
+        0f, 2f, infiniteRepeatable(tween(2000, easing = LinearEasing)), label = "tipT",
+    )
+    fun ez(x: Float) = if (x < 0.5f) 2 * x * x else 1 - (-2 * x + 2) * (-2 * x + 2) / 2
+    fun cl(x: Float) = x.coerceIn(0f, 1f)
+    val up = ez(cl((t - 0.1f) / 0.3f)) * (1 - ez(cl((t - 1.2f) / 0.25f)))
+    val mv = ez(cl((t - 0.4f) / 0.7f))
+    val sl = ez(cl((t - 0.55f) / 0.55f))
+    val finger = cl(t / 0.12f) * (1 - cl((t - 1.25f) / 0.15f))
+    val alpha = minOf(cl(t / 0.12f), cl((2f - t) / 0.18f))
+    val step = 46f
+    Box(Modifier.size(88.dp, 68.dp).graphicsLayer { this.alpha = alpha }.semantics { contentDescription = "" }) {
+        val fills = DemoTiles.map { if (dark) darkTileBrush(it) else SolidColor(it) }
+        @Composable
+        fun mini(i: Int, x: Float, y: Float, lift: Float = 0f) {
+            Box(
+                Modifier
+                    .offset(x.dp, y.dp)
+                    .size(42.dp, 32.dp)
+                    .graphicsLayer {
+                        scaleX = 1 + 0.14f * lift; scaleY = scaleX; rotationZ = -5 * lift
+                        shadowElevation = 6.dp.toPx() * lift; shape = RoundedCornerShape(9.dp); clip = true
+                    }
+                    .background(fills[i]),
+            ) {
+                val bar = if (dark) Color.White.copy(alpha = 0.4f) else Color(0x592B2622)
+                Box(Modifier.offset(6.dp, 7.dp).size(18.dp, 4.dp).clip(CircleShape).background(bar))
+                Box(Modifier.offset(6.dp, 15.dp).size(12.dp, 4.dp).clip(CircleShape).background(bar.copy(alpha = bar.alpha * 0.6f)))
+            }
+        }
+        mini(2, 0f, 36f)
+        mini(3, step, 36f)
+        mini(1, step * (1 - sl), 0f)
+        mini(0, step * mv, 0f, up)
+        val ring = if (dark) Color(0xFFA9C2F8) else Color(0xFF4F7ACE)
+        Box(
+            Modifier
+                .offset((step * mv + 16).dp, 10.dp)
+                .size(22.dp)
+                .graphicsLayer { this.alpha = finger; val k = 1.3f - 0.3f * cl(t / 0.35f); scaleX = k; scaleY = k }
+                .clip(CircleShape)
+                .background(ring.copy(alpha = 0.28f))
+                .border(2.dp, ring.copy(alpha = 0.8f), CircleShape),
+        )
+    }
+}

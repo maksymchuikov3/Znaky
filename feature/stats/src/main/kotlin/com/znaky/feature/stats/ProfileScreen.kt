@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import com.znaky.core.designsystem.component.HomeBackdrop
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -66,6 +67,9 @@ private val WeekdaysShort = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб
 
 internal val PlanGradient = Brush.linearGradient(listOf(Color(0xFFF2877A), Color(0xFFE79AAE), Color(0xFFB593DA)))
 
+/** The same plan gradient, muted for the dark theme so it does not glare at night. */
+internal val PlanGradientDark = Brush.linearGradient(listOf(Color(0xFF6E4446), Color(0xFF664A5E), Color(0xFF544C6E)))
+
 internal fun daysWord(n: Int): String = when {
     n % 100 in 11..14 -> "днів"
     n % 10 == 1 -> "день"
@@ -88,9 +92,11 @@ internal fun ProfileScreen(
     val p = profile ?: return LoadingBox()
     val readiness = stats?.readiness?.score ?: 0
     val c = ZnakyTheme.colors
+    Box(Modifier.fillMaxSize()) {
+    HomeBackdrop.Draw(Modifier.matchParentSize())
     LazyColumn(
-        Modifier.fillMaxSize().background(c.background).statusBarsPadding(),
-        contentPadding = PaddingValues(bottom = 24.dp),
+        Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(bottom = 112.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "title") {
@@ -125,6 +131,7 @@ internal fun ProfileScreen(
         item(key = "themeTitle") { Header("Вигляд") }
         item(key = "theme") { ThemePicker(theme, viewModel::setThemeMode) }
     }
+    }
 }
 
 @Composable
@@ -143,7 +150,7 @@ private fun Banner(p: ProfileState, readiness: Int, onOpenPlan: () -> Unit) {
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .clip(RoundedCornerShape(24.dp))
-            .background(PlanGradient)
+            .background(if (ZnakyTheme.colors.isDark) PlanGradientDark else PlanGradient)
             .clickable(role = Role.Button, onClick = onOpenPlan)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
