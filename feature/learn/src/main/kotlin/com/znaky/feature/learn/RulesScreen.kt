@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
@@ -77,12 +78,12 @@ import kotlinx.coroutines.launch
 private const val ROAD_TOPIC_PREFIX = "tr-"
 
 /** A section test: the section's topics (comma-separated), a title, and how many questions (null = all). */
-internal data class SectionTest(val topics: String, val title: String, val count: Int?)
+internal data class SectionTest(val topics: String, val title: String, val count: Int?, val filter: String? = null)
 
 @HiltViewModel
 internal class RulesViewModel @Inject constructor(
     @ApplicationContext context: Context,
-    questions: QuestionRepository,
+    private val questions: QuestionRepository,
 ) : ViewModel() {
     private val appContext = context
     private val books = mutableMapOf<String, StateFlow<PdrBook?>>()
@@ -104,6 +105,15 @@ internal class RulesViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { runCatching { questions.ensureContentLoaded() } }
+    }
+
+    /** How many questions of the given topics cite each point of the rules (lettered parts count for their point). */
+    suspend fun questionsPerPoint(topicIds: List<String>): Map<String, Int> {
+        val counts = HashMap<String, Int>()
+        topicIds.flatMap { questions.getQuestionsForTopic(it) }.forEach { q ->
+            q.ruleRefs.map { it.substringBefore(' ') }.distinct().forEach { counts[it] = (counts[it] ?: 0) + 1 }
+        }
+        return counts
     }
 
     /**
@@ -219,6 +229,7 @@ internal fun RuleSectionScreen(
     val atEnd by remember { derivedStateOf { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index == listState.layoutInfo.totalItemsCount - 1 } }
     LaunchedEffect(atEnd) { if (atEnd) viewModel.markRead(bookKey, s.n) }
     val scope = rememberCoroutineScope()
+    val perPoint by produceState(emptyMap<String, Int>(), testTopics) { value = if (testTopics.isEmpty()) emptyMap() else viewModel.questionsPerPoint(sectionTopics.map { it.id }) }
     // Lazy-list position of every point, for the contents card at the top.
     val pointAt = HashMap<Int, Int>()
     var position = 2 // «top» and «title»
@@ -266,7 +277,10 @@ internal fun RuleSectionScreen(
                         PointCard(p, signs = signs, moto = moto, onClick = signs.firstOrNull()?.let { first -> { onOpenSign(first.group, first.code) } })
                     }
                     34 -> PointCard(p, moto = moto, onClick = if (p.note) null else onOpenMarkings)
-                    else -> PointCard(p, moto = moto)
+                    else -> {
+                        val n = perPoint[p.n] ?: 0
+                        PointCard(p, moto = moto, questions = n, onQuestions = { onTest(SectionTest(testTopics, "Тест · п. ${p.n}", null, "ref:${p.n}")) })
+                    }
                 }
             }
         }
@@ -400,7 +414,7 @@ private fun NumberBadge(text: String) {
 }
 
 @Composable
-private fun PointCard(p: PdrPoint, signs: List<RoadSignInfo> = emptyList(), moto: Boolean = false, onClick: (() -> Unit)? = null) {
+private fun PointCard(p: PdrPoint, signs: List<RoadSignInfo> = emptyList(), moto: Boolean = false, questions: Int = 0, onQuestions: () -> Unit = {}, onClick: (() -> Unit)? = null) {
     val c = ZnakyTheme.colors
     ZCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp), radius = 18.dp, onClick = onClick) {
         if (signs.isNotEmpty()) {
@@ -434,6 +448,21 @@ private fun PointCard(p: PdrPoint, signs: List<RoadSignInfo> = emptyList(), moto
             }
         } else {
             Blocks(p.blocks)
+        }
+        if (questions > 0 && !p.excluded) {
+            Row(
+                Modifier
+                    .padding(top = 12.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(c.primaryTint)
+                    .clickable(role = Role.Button, onClick = onQuestions)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(Icons.Rounded.Quiz, contentDescription = null, tint = c.onPrimaryTint, modifier = Modifier.size(16.dp))
+                Text("$questions ${if (questions % 10 == 1 && questions % 100 != 11) "питання" else if (questions % 10 in 2..4 && questions % 100 !in 12..14) "питання" else "питань"} з цього пункту", style = ZnakyType.footnote, color = c.onPrimaryTint)
+            }
         }
     }
 }
