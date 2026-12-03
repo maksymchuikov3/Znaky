@@ -91,7 +91,7 @@ internal fun TheoryScreen(
             item(key = "title") {
                 Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Теорія ПДР", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.semantics { heading() })
-                    Text("Повний текст Правил дорожнього руху, як у підручнику, з тестом після кожного розділу", style = ZnakyType.callout, color = c.textSecondary)
+                    Text("Правила дорожнього руху від першого пункту до останнього. Прочитав розділ — перевір себе тестом і впевнено йди до іспиту.", style = ZnakyType.callout, color = c.textSecondary)
                 }
             }
             item(key = "refsHeader") { Header("Довідники") }
