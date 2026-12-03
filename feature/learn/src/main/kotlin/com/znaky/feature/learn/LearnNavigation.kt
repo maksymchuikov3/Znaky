@@ -64,6 +64,7 @@ fun NavGraphBuilder.learnScreens(
             onTest = { onPractice(it.topics, it.title, it.count, null) },
             onOpenSign = { group, code -> navController.navigate(SignCardsRoute(group, code)) },
             onOpenMarkings = { navController.navigate(MarkingsRoute) },
+            onOpenSection = { navController.navigate(RuleSectionRoute(it, r.book, r.moto)) },
         )
     }
     composable<MarkingsRoute> {

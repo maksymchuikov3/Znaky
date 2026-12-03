@@ -26,6 +26,13 @@ import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -196,6 +203,7 @@ internal fun RuleSectionScreen(
     onTest: (SectionTest) -> Unit,
     onOpenSign: (group: String, code: String) -> Unit,
     onOpenMarkings: () -> Unit,
+    onOpenSection: (Int) -> Unit = {},
     viewModel: RulesViewModel = hiltViewModel(),
 ) {
     val book by viewModel.book(bookKey).collectAsStateWithLifecycle()
@@ -210,23 +218,39 @@ internal fun RuleSectionScreen(
     val listState = rememberLazyListState()
     val atEnd by remember { derivedStateOf { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index == listState.layoutInfo.totalItemsCount - 1 } }
     LaunchedEffect(atEnd) { if (atEnd) viewModel.markRead(bookKey, s.n) }
+    val scope = rememberCoroutineScope()
+    // Lazy-list position of every point, for the contents card at the top.
+    val pointAt = HashMap<Int, Int>()
+    var position = 2 // «top» and «title»
     LazyColumn(
         Modifier.fillMaxSize().background(c.background).statusBarsPadding(),
         state = listState,
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        // This block can run again without the screen recomposing: count positions from the start each time.
+        pointAt.clear()
+        position = 2
         item(key = "top") { TopBar(onBack = onBack, backLabel = "Розділ ${book?.sectionNumber(s.n)}") }
         item(key = "title") { LargeTitle(s.title, subtitle = "${pointsLabel(s)} · ${s.readMinutes} хв читання") }
         if (questionCount > 0) {
+            position++
             item(key = "testTop") {
                 TestCard(s.n, questionCount, compact = true, onShort = { onTest(SectionTest(testTopics, testTitle, SHORT_TEST)) }, onAll = { onTest(SectionTest(testTopics, testTitle, null)) })
             }
         }
-        if (s.n == 12 && bookKey == PdrText.PDR) item(key = "speed") { SpeedLimits() }
-        if (s.intro.isNotEmpty()) item(key = "intro") { Blocks(s.intro, Modifier.padding(horizontal = 20.dp)) }
+        val contents = s.points.withIndex().filter { !it.value.note && !it.value.excluded }
+        if (contents.size in 3..40) {
+            position++
+            item(key = "toc") {
+                SectionContents(contents.map { it.value }) { k -> scope.launch { listState.animateScrollToItem(pointAt[contents[k].index] ?: 0) } }
+            }
+        }
+        if (s.n == 12 && bookKey == PdrText.PDR) { position++; item(key = "speed") { SpeedLimits() } }
+        if (s.intro.isNotEmpty()) { position++; item(key = "intro") { Blocks(s.intro, Modifier.padding(horizontal = 20.dp)) } }
         s.points.forEachIndexed { i, p ->
             if (p.heading != null) {
+                position++
                 item(key = "h$i") {
                     Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(p.heading, style = ZnakyType.title2, color = c.textPrimary)
@@ -234,6 +258,7 @@ internal fun RuleSectionScreen(
                     }
                 }
             }
+            pointAt[i] = position++
             item(key = "p$i") {
                 when (if (bookKey == PdrText.PDR) s.n else 0) {
                     33 -> {
@@ -246,10 +271,60 @@ internal fun RuleSectionScreen(
             }
         }
         if (s.footnote.isNotEmpty()) item(key = "foot") { Blocks(s.footnote, Modifier.padding(horizontal = 20.dp)) }
+        val sections = book?.sections.orEmpty()
+        val next = sections.getOrNull(sections.indexOfFirst { it.n == s.n } + 1)
         if (questionCount > 0) {
             item(key = "train") {
                 TestCard(s.n, questionCount, compact = false, onShort = { onTest(SectionTest(testTopics, testTitle, SHORT_TEST)) }, onAll = { onTest(SectionTest(testTopics, testTitle, null)) })
             }
+        }
+        item(key = "nav") {
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (next != null) ZButton("Далі: розділ ${book?.sectionNumber(next.n)} · ${next.title}", onClick = { onOpenSection(next.n) }, modifier = Modifier.fillMaxWidth())
+                ZButton("До всіх розділів", onClick = onBack, kind = ButtonKind.Tinted, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+/** «У цьому розділі»: the points with their first words; a tap scrolls to the point. */
+@Composable
+private fun SectionContents(points: List<PdrPoint>, onJump: (Int) -> Unit) {
+    val c = ZnakyTheme.colors
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val shown = if (expanded || points.size <= 6) points else points.take(5)
+    ZCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp), radius = 20.dp) {
+        Text("У ЦЬОМУ РОЗДІЛІ", style = ZnakyType.footnote, color = c.textTertiary)
+        Spacer(Modifier.height(6.dp))
+        shown.forEachIndexed { k, p ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { onJump(k) }.padding(vertical = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    p.label,
+                    style = ZnakyType.caption,
+                    color = c.teal,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(c.tealTint).padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+                Text(
+                    p.heading ?: p.blocks.firstOrNull { it.text.isNotBlank() }?.text.orEmpty(),
+                    style = ZnakyType.subhead,
+                    color = c.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        if (points.size > 6) {
+            Text(
+                if (expanded) "Сховати" else "Усі ${points.size} пунктів",
+                style = ZnakyType.footnote,
+                color = c.link,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { expanded = !expanded }.padding(vertical = 8.dp, horizontal = 2.dp),
+            )
         }
     }
 }
