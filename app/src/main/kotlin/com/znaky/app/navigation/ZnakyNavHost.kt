@@ -1,6 +1,22 @@
 package com.znaky.app.navigation
 
 import android.Manifest
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.border
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.znaky.feature.car.CarHubRoute
+import com.znaky.feature.car.CourseRoute
+import com.znaky.feature.car.GlossaryRoute
+import com.znaky.feature.car.OverviewRoute
+import com.znaky.feature.learn.SignsRoute
+import com.znaky.feature.visual.SituationsTopicRoute
 import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -50,9 +66,6 @@ import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.feature.car.AnatomyRoute
 import com.znaky.feature.car.CourseLessonRoute
-import com.znaky.feature.car.CourseRoute
-import com.znaky.feature.car.GlossaryRoute
-import com.znaky.feature.car.OverviewRoute
 import com.znaky.feature.car.carScreens
 import com.znaky.core.designsystem.component.HomeBackdrop
 import com.znaky.feature.exam.ExamIntroRoute
@@ -71,7 +84,6 @@ import com.znaky.feature.learn.MarkingsRoute
 import com.znaky.feature.learn.RuleSectionRoute
 import com.znaky.feature.learn.RulesRoute
 import com.znaky.feature.learn.SignSprintRoute
-import com.znaky.feature.learn.SignsRoute
 import com.znaky.feature.learn.OfficerGuideRoute
 import com.znaky.feature.learn.learnScreens
 import com.znaky.feature.practice.BookmarksRoute
@@ -93,11 +105,24 @@ import com.znaky.feature.visual.visualScreens
 
 /** Two tabs: home with every section, and the profile with statistics and the exam plan. */
 private enum class Tab(val label: String, @DrawableRes val icon: Int, val route: Any, val matches: (NavDestination) -> Boolean) {
-    HOME("Головна", R.drawable.ph_house, HomeRoute, { it.hasRoute<HomeRoute>() }),
-    PROFILE("Мій профіль", R.drawable.ph_user_circle, StatsRoute, { it.hasRoute<StatsRoute>() }),
+    HOME("Головна", R.drawable.ph_house_simple_fill, HomeRoute, { it.hasRoute<HomeRoute>() }),
+    PROFILE("Профіль", R.drawable.ph_user_circle_fill, StatsRoute, { it.hasRoute<StatsRoute>() }),
 }
 
 private fun NavDestination?.tab(): Tab? = this?.let { d -> Tab.entries.firstOrNull { it.matches(d) } }
+
+/**
+ * Screens that show the tab bar: the tabs themselves and the lists and hubs opened from home.
+ * Reading a ПДР section, answering questions, exams, 3D playback and onboarding stay full screen.
+ */
+private fun NavDestination?.showsTabBar(): Boolean = this != null && (
+    tab() != null ||
+        hasRoute<LearnHubRoute>() || hasRoute<TrainingRoute>() || hasRoute<TopicsRoute>() ||
+        hasRoute<RepetitionRoute>() || hasRoute<BookmarksRoute>() || hasRoute<RulesRoute>() ||
+        hasRoute<SignsRoute>() || hasRoute<MarkingsRoute>() || hasRoute<SituationsRoute>() ||
+        hasRoute<SituationsTopicRoute>() || hasRoute<CarHubRoute>() || hasRoute<GlossaryRoute>() ||
+        hasRoute<OverviewRoute>() || hasRoute<CourseRoute>()
+    )
 
 /** Switches tabs the standard way: one copy of each tab, state kept when you come back. */
 private fun NavController.openTab(tab: Tab) = navigate(
@@ -125,8 +150,20 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
     val entry by navController.currentBackStackEntryAsState()
     val currentTab = entry?.destination.tab()
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    Column(Modifier.fillMaxSize().background(c.background)) {
-        NavHost(navController = navController, startDestination = startRoute, modifier = Modifier.weight(1f)) {
+    // The tab bar floats over the content: it slides away while scrolling down and comes back on scroll up.
+    var barShown by remember { mutableStateOf(true) }
+    val destination = entry?.destination
+    LaunchedEffect(destination) { barShown = true }
+    val hideOnScroll = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y < -6f) barShown = false else if (available.y > 6f) barShown = true
+                return Offset.Zero
+            }
+        }
+    }
+    Box(Modifier.fillMaxSize().background(c.background).nestedScroll(hideOnScroll)) {
+        NavHost(navController = navController, startDestination = startRoute, modifier = Modifier.fillMaxSize()) {
             val openSection: (HomeSection) -> Unit = { section ->
                 when (section) {
                     HomeSection.EXAM -> navController.navigateToExam()
@@ -206,45 +243,55 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 onOpenRules = { course -> navController.navigate(if (course == "boat") RulesRoute(book = "boat") else RulesRoute(moto = true)) },
             )
         }
-        AnimatedVisibility(currentTab != null, enter = fadeIn(), exit = fadeOut()) {
-            TabBar(currentTab) { navController.openTab(it) }
+        AnimatedVisibility(
+            destination.showsTabBar() && barShown,
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            // Screens opened from home count as home.
+            TabBar(currentTab ?: Tab.HOME) { navController.openTab(it) }
         }
     }
 }
 
-/** Floating capsule tab bar; the selected tab sits in a tinted pill. */
+/**
+ * One floating capsule with both tabs, no panel behind it: a filled icon and a short label,
+ * the selected tab tinted. The capsule is a little see-through so the screen shows behind it.
+ */
 @Composable
-private fun TabBar(current: Tab?, onSelect: (Tab) -> Unit) {
-    val c = ZnakyTheme.colors
-    // On home the bar sits on the soft background, so its container takes that background's bottom colour.
-    val container = if (current == Tab.HOME || current == Tab.PROFILE) HomeBackdrop.bottom(c.isDark) else c.background
-    Box(Modifier.fillMaxWidth().background(container).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 8.dp, top = 4.dp)) {
+private fun TabBar(current: Tab, onSelect: (Tab) -> Unit) {
+    val dark = ZnakyTheme.colors.isDark
+    val shape = RoundedCornerShape(36.dp)
+    val capsule = if (dark) Color(0xCC2A2C31) else Color(0xB8FFFFFF)
+    val active = if (dark) Color(0xFF9DB6E6) else Color(0xFF4F7ACE)
+    val idle = if (dark) Color(0xFFA9ACB3) else Color(0xFF8C9098)
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 10.dp), contentAlignment = Alignment.Center) {
         Row(
             Modifier
-                .fillMaxWidth()
-                .shadow(10.dp, RoundedCornerShape(30.dp))
-                .clip(RoundedCornerShape(30.dp))
-                .background(c.surface)
+                .shadow(if (dark) 14.dp else 10.dp, shape, ambientColor = Color(0x3328405A), spotColor = Color(0x3328405A))
+                .clip(shape)
+                .background(capsule)
+                .border(1.dp, if (dark) Color(0x0FFFFFFF) else Color(0x99FFFFFF), shape)
                 .padding(6.dp)
                 .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Tab.entries.forEach { tab ->
                 val selected = tab == current
-                // The selected chip keeps its light colours in both themes.
-                val color = if (selected) Color(0xFF3A68C6) else c.textTertiary
-                val bg by animateColorAsState(if (selected) Color(0xFFE8EFFC) else Color.Transparent, label = "tab")
+                val color by animateColorAsState(if (selected) active else idle, label = "tabInk")
+                val bg by animateColorAsState(if (selected) active.copy(alpha = 0.12f) else Color.Transparent, label = "tab")
                 Column(
                     Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(24.dp))
+                        .size(width = 96.dp, height = 56.dp)
+                        .clip(RoundedCornerShape(30.dp))
                         .background(bg)
-                        .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(tab) })
-                        .padding(vertical = 6.dp),
+                        .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(tab) }),
                     horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                 ) {
                     Icon(painterResource(tab.icon), contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
-                    Text(tab.label, style = ZnakyType.caption.copy(letterSpacing = ZnakyType.footnote.letterSpacing), color = color, maxLines = 1)
+                    Text(tab.label, style = ZnakyType.caption, color = color, maxLines = 1)
                 }
             }
         }

@@ -96,7 +96,7 @@ internal fun ProfileScreen(
     HomeBackdrop.Draw(Modifier.matchParentSize())
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(bottom = 24.dp),
+        contentPadding = PaddingValues(bottom = 112.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "title") {

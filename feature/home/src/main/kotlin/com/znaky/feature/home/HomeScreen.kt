@@ -256,7 +256,7 @@ internal fun HomeScreen(
                 HomeBackdrop.Draw(Modifier.matchParentSize())
                 LazyColumn(
                     Modifier.fillMaxSize().statusBarsPadding(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item(key = "header") { Header(surface, onSettings = { onOpenSection(HomeSection.PROGRESS) }) }
