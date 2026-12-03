@@ -57,6 +57,6 @@ for prefix, mod, cats in EXTRA:
         if len(rest) > 1 and rest[1]:
             q["image"] = rest[1]
         pack["questions"].append(q)
-pack["version"] = max(pack["version"], 5)
+pack["version"] = max(pack["version"], 6)
 PACK.write_text(json.dumps(pack, ensure_ascii=False, indent=1) + "\n")
 print(len(pack["topics"]), "topics,", len(pack["questions"]), "questions")
