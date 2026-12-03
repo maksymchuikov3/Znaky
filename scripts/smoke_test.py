@@ -42,6 +42,7 @@ def tap_text(text, last=False):
     own headings with the same words (for example "Вчити").
     """
     root = ET.Element("hierarchy")
+    pushed = 0
     for _ in range(10):
         adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False)
         xml = adb("shell", "cat", "/sdcard/ui.xml", check=False)
@@ -55,7 +56,8 @@ def tap_text(text, last=False):
             node = matches[-1] if last else matches[0]
             x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
             w, h = screen_size()
-            if not last and (y1 + y2) // 2 > h * 4 // 5:
+            if not last and pushed < 2 and (y1 + y2) // 2 > h * 4 // 5:
+                pushed += 1
                 # The floating tab bar covers the bottom of the screen: scroll the target up first.
                 adb("shell", "input", "swipe", str(w // 2), str(h * 3 // 4), str(w // 2), str(h // 2), "400", check=False)
                 time.sleep(1)
