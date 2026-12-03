@@ -40,6 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.rounded.Close
@@ -134,30 +135,7 @@ internal fun TheoryScreen(
             }
             item(key = "sectionsHeader") { Header("Розділи ПДР по порядку · $readCount з ${pdr.sections.size}") }
             item(key = "search") { SectionSearch(query, onQuery = { query = it }) }
-            val found = pdr.sections.filter { q.isEmpty() || it.title.lowercase().contains(q) || pdr.sectionNumber(it.n) == q }
-            if (found.isEmpty()) {
-                item(key = "none") {
-                    Text("Нічого не знайдено. Спробуйте слово з назви розділу або його номер.", style = ZnakyType.callout, color = c.textTertiary, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
-                }
-            } else if (q.isNotEmpty()) {
-                items(found, key = { "f${it.n}" }) { s ->
-                    SectionRow(pdr.sectionNumber(s.n), s, isRead(s), s.n == here, tests[s.n] ?: 0) { onOpen(s.n) }
-                }
-            } else {
-                SectionGroups.forEach { g ->
-                    val inGroup = pdr.sections.filter { it.n in g.range }
-                    if (inGroup.isEmpty()) return@forEach
-                    item(key = "g${g.range.first}") {
-                        Column(Modifier.padding(start = 22.dp, end = 22.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(g.title, style = ZnakyType.headline, color = c.textPrimary, modifier = Modifier.semantics { heading() })
-                            Text(g.subtitle, style = ZnakyType.subhead, color = c.textTertiary)
-                        }
-                    }
-                    items(inGroup, key = { "s${it.n}" }) { s ->
-                        SectionRow(pdr.sectionNumber(s.n), s, isRead(s), s.n == here, tests[s.n] ?: 0) { onOpen(s.n) }
-                    }
-                }
-            }
+            pdrSections(pdr, q, isRead, here, tests, onOpen)
             item(key = "source") {
                 Text(
                     "${pdr.source}, ${pdr.edition}.",
@@ -178,6 +156,41 @@ internal fun TheoryScreen(
     }
 }
 
+/** The list of sections: by theme, or a flat list of matches while searching. */
+internal fun LazyListScope.pdrSections(
+    pdr: PdrBook,
+    q: String,
+    isRead: (PdrSection) -> Boolean,
+    here: Int?,
+    tests: Map<Int, Int>,
+    onOpen: (Int) -> Unit,
+) {
+    val found = pdr.sections.filter { q.isEmpty() || it.title.lowercase().contains(q) || pdr.sectionNumber(it.n) == q }
+    if (found.isEmpty()) {
+        item(key = "none") {
+            Text("Нічого не знайдено. Спробуйте слово з назви розділу або його номер.", style = ZnakyType.callout, color = ZnakyTheme.colors.textTertiary, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+        }
+    } else if (q.isNotEmpty()) {
+        items(found, key = { "f${it.n}" }) { s ->
+            SectionRow(pdr.sectionNumber(s.n), s, isRead(s), s.n == here, tests[s.n] ?: 0) { onOpen(s.n) }
+        }
+    } else {
+        SectionGroups.forEach { g ->
+            val inGroup = pdr.sections.filter { it.n in g.range }
+            if (inGroup.isEmpty()) return@forEach
+            item(key = "g${g.range.first}") {
+                Column(Modifier.padding(start = 22.dp, end = 22.dp, top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(g.title, style = ZnakyType.headline, color = ZnakyTheme.colors.textPrimary, modifier = Modifier.semantics { heading() })
+                    Text(g.subtitle, style = ZnakyType.subhead, color = ZnakyTheme.colors.textTertiary)
+                }
+            }
+            items(inGroup, key = { "s${it.n}" }) { s ->
+                SectionRow(pdr.sectionNumber(s.n), s, isRead(s), s.n == here, tests[s.n] ?: 0) { onOpen(s.n) }
+            }
+        }
+    }
+}
+
 /** Our own grouping of the 34 sections by what they are about; the order stays the official one. */
 private class SectionGroup(val range: IntRange, val title: String, val subtitle: String)
 
@@ -194,7 +207,7 @@ private val SectionGroups = listOf(
 
 /** A soft search field over the list of sections. */
 @Composable
-private fun SectionSearch(query: String, onQuery: (String) -> Unit) {
+internal fun SectionSearch(query: String, onQuery: (String) -> Unit) {
     val c = ZnakyTheme.colors
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(16.dp)).background(c.surface).padding(horizontal = 14.dp, vertical = 12.dp),

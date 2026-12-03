@@ -116,6 +116,8 @@ internal class RulesViewModel @Inject constructor(
         return counts
     }
 
+    val allTopics: StateFlow<List<Topic>> = questions.observeTopics().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     /**
      * Official question topics of each ПДР section, for the section test: «33» spans the seven
      * sign groups (33.1 … 33.7), the others have one topic each.
@@ -149,6 +151,10 @@ internal fun RulesScreen(
         val tests = topics.mapValues { (_, list) -> list.sumOf { it.questionCount } }
         return TheoryScreen(pdr, read, tests, onBack, onOpen, onOpenSigns, onOpenMarkings, onOpenOfficer, onOpenMedicine)
     }
+    val read by viewModel.read.collectAsStateWithLifecycle()
+    val sectionTopics by viewModel.topics.collectAsStateWithLifecycle()
+    val tests = sectionTopics.mapValues { (_, list) -> list.sumOf { it.questionCount } }
+    var query by rememberSaveable { mutableStateOf("") }
     val motoPoints = if (moto) pdr.sections.flatMap { s -> s.points.filter { it.moto }.map { s to it } } else emptyList()
     val c = ZnakyTheme.colors
     LazyColumn(
@@ -177,15 +183,23 @@ internal fun RulesScreen(
                 }
             }
         }
-        item(key = "list") {
+        if (bookKey == PdrText.PDR) {
+            item(key = "sectionsHeader") {
+                Text(
+                    "РОЗДІЛИ ${pdr.sectionNumber(1)}–${pdr.sectionNumber(pdr.sections.size)}",
+                    style = ZnakyType.footnote,
+                    color = c.textTertiary,
+                    modifier = Modifier.padding(horizontal = 22.dp),
+                )
+            }
+            item(key = "search") { SectionSearch(query, onQuery = { query = it }) }
+            pdrSections(pdr, query.trim().lowercase(), { "${PdrText.PDR}-${it.n}" in read }, null, tests, onOpen)
+        } else item(key = "list") {
             GroupedList(Modifier.padding(horizontal = 16.dp), header = "Розділи ${pdr.sectionNumber(1)}–${pdr.sectionNumber(pdr.sections.size)}") {
                 pdr.sections.forEachIndexed { i, s ->
                     ListRow(
                         title = s.title,
-                        subtitle = buildString {
-                            append("${pointsLabel(s)} · ${s.readMinutes} хв читання")
-                            if (moto) s.points.count { it.moto }.takeIf { it > 0 }?.let { append(" · $it про мото") }
-                        },
+                        subtitle = "${pointsLabel(s)} · ${s.readMinutes} хв читання",
                         showDivider = i > 0,
                         onClick = { onOpen(s.n) },
                         leading = { NumberBadge(pdr.sectionNumber(s.n)) },
@@ -220,7 +234,15 @@ internal fun RuleSectionScreen(
     val topics by viewModel.topics.collectAsStateWithLifecycle()
     val s = book?.sections?.firstOrNull { it.n == section } ?: return LoadingBox()
     // ПДР sections map to the official question topics by number; other books have no question bank of their own here.
-    val sectionTopics = if (bookKey == PdrText.PDR) topics[s.n].orEmpty() else emptyList()
+    val allTopics by viewModel.allTopics.collectAsStateWithLifecycle()
+    val sectionTopics = when (bookKey) {
+        PdrText.PDR -> topics[s.n].orEmpty()
+        // The boat book has seven sections, the question bank eight themes: each section tests the themes it covers.
+        PdrText.BOAT -> allTopics.filter { it.id in BoatSectionTopics[s.n].orEmpty() }
+        else -> emptyList()
+    }
+    // Motorcycle questions cite the same points; they join the per-point practice of the moto rules.
+    val pointTopics = sectionTopics + if (moto) allTopics.filter { it.id.startsWith("mo-") } else emptyList()
     val questionCount = sectionTopics.sumOf { it.questionCount }
     val testTopics = sectionTopics.joinToString(",") { it.id }
     val testTitle = "Тест · розділ ${s.n}"
@@ -229,7 +251,7 @@ internal fun RuleSectionScreen(
     val atEnd by remember { derivedStateOf { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index == listState.layoutInfo.totalItemsCount - 1 } }
     LaunchedEffect(atEnd) { if (atEnd) viewModel.markRead(bookKey, s.n) }
     val scope = rememberCoroutineScope()
-    val perPoint by produceState(emptyMap<String, Int>(), testTopics) { value = if (testTopics.isEmpty()) emptyMap() else viewModel.questionsPerPoint(sectionTopics.map { it.id }) }
+    val perPoint by produceState(emptyMap<String, Int>(), pointTopics) { value = if (bookKey != PdrText.PDR || pointTopics.isEmpty()) emptyMap() else viewModel.questionsPerPoint(pointTopics.map { it.id }) }
     // Lazy-list position of every point, for the contents card at the top.
     val pointAt = HashMap<Int, Int>()
     var position = 2 // «top» and «title»
@@ -279,7 +301,7 @@ internal fun RuleSectionScreen(
                     34 -> PointCard(p, moto = moto, onClick = if (p.note) null else onOpenMarkings)
                     else -> {
                         val n = perPoint[p.n] ?: 0
-                        PointCard(p, moto = moto, questions = n, onQuestions = { onTest(SectionTest(testTopics, "Тест · п. ${p.n}", null, "ref:${p.n}")) })
+                        PointCard(p, moto = moto, questions = n, onQuestions = { onTest(SectionTest(pointTopics.joinToString(",") { it.id }, "Тест · п. ${p.n}", null, "ref:${p.n}")) })
                     }
                 }
             }
@@ -342,6 +364,14 @@ private fun SectionContents(points: List<PdrPoint>, onJump: (Int) -> Unit) {
         }
     }
 }
+
+/** Question themes of the boat bank that belong to each section of the boat book. */
+private val BoatSectionTopics = mapOf(
+    1 to listOf("bt-01"),
+    2 to listOf("bt-02", "bt-03", "bt-04"),
+    3 to listOf("bt-05"),
+    5 to listOf("bt-08"),
+)
 
 /** Questions in a short section test. */
 private const val SHORT_TEST = 10
