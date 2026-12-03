@@ -55,7 +55,9 @@ def tap_text(text, last=False):
             node = matches[-1] if last else matches[0]
             x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
             w, h = screen_size()
-            if not last and (y1 + y2) // 2 > h * 4 // 5:
+            labels = {n.get("text") for n in root.iter("node")}
+            # Only screens with the floating tab bar (its two labels are on screen).
+            if not last and {"Головна", "Профіль"} <= labels and (y1 + y2) // 2 > h * 4 // 5:
                 # The floating tab bar covers the bottom of the screen: scroll the target up first.
                 adb("shell", "input", "swipe", str(w // 2), str(h * 3 // 4), str(w // 2), str(h // 2), "400", check=False)
                 time.sleep(1)
