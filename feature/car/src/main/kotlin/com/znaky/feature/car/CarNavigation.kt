@@ -53,7 +53,7 @@ fun NavGraphBuilder.carScreens(
     composable<GlossaryQuizRoute> { entry -> GlossaryQuizScreen(entry.toRoute<GlossaryQuizRoute>().chapter, onBack = back) }
     composable<GlossaryCardsRoute> { entry -> GlossaryCardsScreen(entry.toRoute<GlossaryCardsRoute>().chapter, onBack = back) }
     composable<OverviewRoute> { entry ->
-        OverviewScreen(entry.toRoute<OverviewRoute>().vehicle, onBack = back, onOpenSystem = { navController.navigate(OverviewSystemRoute(it)) })
+        OverviewScreen(entry.toRoute<OverviewRoute>().vehicle, onBack = back, onOpenSystem = { navController.navigate(OverviewSystemRoute(it)) }, onOpen3D = { navController.navigate(AnatomyRoute(it)) })
     }
     composable<OverviewSystemRoute> { entry ->
         OverviewLessonScreen(entry.toRoute<OverviewSystemRoute>().id, onBack = back, onOpenAnatomy = { navController.navigate(AnatomyRoute(it)) })

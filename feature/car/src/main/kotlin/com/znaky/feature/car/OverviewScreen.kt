@@ -52,6 +52,7 @@ internal fun OverviewScreen(
     initialVehicle: String,
     onBack: () -> Unit,
     onOpenSystem: (String) -> Unit,
+    onOpen3D: (String) -> Unit = {},
     viewModel: OverviewViewModel = hiltViewModel(),
 ) {
     val c = ZnakyTheme.colors
@@ -79,6 +80,26 @@ internal fun OverviewScreen(
                     color = c.textSecondary,
                     modifier = Modifier.padding(top = 4.dp),
                 )
+            }
+        }
+        item(key = "hero:${vehicleId}") {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(22.dp))
+                    .background(Brush.linearGradient(listOf(c.primaryTint, c.purpleTint))).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Зсередини в 3D", style = ZnakyType.title2, color = c.textPrimary)
+                    Text("Крутіть модель пальцем і дивіться, що під кузовом.", style = ZnakyType.footnote, color = c.textSecondary)
+                }
+                Row(
+                    Modifier.clip(RoundedCornerShape(14.dp)).background(c.primary)
+                        .clickable(role = Role.Button) { onOpen3D(anatomyKind(vehicleId)) }.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Відкрити 3D", style = ZnakyType.footnote, color = c.onPrimary, maxLines = 1)
+                }
             }
         }
         item(key = "tabs") {
