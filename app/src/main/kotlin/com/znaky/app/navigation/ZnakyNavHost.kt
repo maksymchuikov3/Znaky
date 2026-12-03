@@ -54,7 +54,7 @@ import com.znaky.feature.car.CourseRoute
 import com.znaky.feature.car.GlossaryRoute
 import com.znaky.feature.car.OverviewRoute
 import com.znaky.feature.car.carScreens
-import com.znaky.feature.home.HomeBackdrop
+import com.znaky.core.designsystem.component.HomeBackdrop
 import com.znaky.feature.exam.ExamIntroRoute
 import com.znaky.feature.exam.ExamRoute
 import com.znaky.feature.exam.examScreens
@@ -217,7 +217,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
 private fun TabBar(current: Tab?, onSelect: (Tab) -> Unit) {
     val c = ZnakyTheme.colors
     // On home the bar sits on the soft background, so its container takes that background's bottom colour.
-    val container = if (current == Tab.HOME) HomeBackdrop.bottom(c.isDark) else c.background
+    val container = if (current == Tab.HOME || current == Tab.PROFILE) HomeBackdrop.bottom(c.isDark) else c.background
     Box(Modifier.fillMaxWidth().background(container).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 8.dp, top = 4.dp)) {
         Row(
             Modifier
