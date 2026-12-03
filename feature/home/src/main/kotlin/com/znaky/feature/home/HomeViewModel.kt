@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.znaky.core.art.Situations3D
 import com.znaky.core.domain.plan.ExamPlanner
 import com.znaky.core.domain.progress.streakLength
 import com.znaky.core.domain.readiness.ReadinessCalculator
@@ -14,6 +15,7 @@ import com.znaky.core.model.ExamBlock
 import com.znaky.core.model.LicenseCategory
 import com.znaky.core.model.Topic
 import com.znaky.core.model.TopicProgress
+import com.znaky.core.model.Vehicle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -21,6 +23,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -93,7 +97,7 @@ sealed interface HomeUiState {
 
     @Immutable
     data class Ready(
-        /** Bookmarked questions plus questions last answered wrong. */
+        /** Saved questions and 3D situations, as listed in «Збережене». */
         val saved: Int,
         val streak: Int,
         val category: LicenseCategory = LicenseCategory.B,
@@ -124,19 +128,29 @@ class HomeViewModel @Inject constructor(
         flags.value = true to flags.value.second
     }
 
-    private val _tileOrder = MutableStateFlow(prefs.getString(KEY_TILE_ORDER, null)?.split(',')?.filter { it.isNotBlank() }.orEmpty())
+    /** Tile order of each kind of vehicle: their tile sets differ, so each keeps its own arrangement. */
+    private val orders = MutableStateFlow(
+        Vehicle.entries.associateWith { v ->
+            // The single order saved before vehicles had their own one belongs to the car.
+            val saved = prefs.getString(orderKey(v), null) ?: if (v == Vehicle.CAR) prefs.getString(KEY_TILE_ORDER, null) else null
+            saved?.split(',')?.filter { it.isNotBlank() }.orEmpty()
+        },
+    )
 
-    /** Tile ids in the order the user arranged them; empty means the default order. */
-    val tileOrder: StateFlow<List<String>> = _tileOrder
+    /** Tile ids in the order the user arranged them for the chosen vehicle; empty means the default order. */
+    val tileOrder: StateFlow<List<String>> = combine(orders, settings.licenseCategory) { o, c -> o[c.vehicle].orEmpty() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    fun setTileOrder(order: List<String>) {
-        prefs.edit().putString(KEY_TILE_ORDER, order.joinToString(",")).apply()
-        _tileOrder.value = order
-    }
+    fun setTileOrder(order: List<String>) = saveOrder(order)
 
-    fun resetTileOrder() {
-        prefs.edit().remove(KEY_TILE_ORDER).apply()
-        _tileOrder.value = emptyList()
+    fun resetTileOrder() = saveOrder(emptyList())
+
+    private fun saveOrder(order: List<String>) {
+        viewModelScope.launch {
+            val v = settings.licenseCategory.first().vehicle
+            prefs.edit().apply { if (order.isEmpty()) remove(orderKey(v)) else putString(orderKey(v), order.joinToString(",")) }.apply()
+            orders.value = orders.value + (v to order)
+        }
     }
 
     fun closeBanner() {
@@ -159,7 +173,12 @@ class HomeViewModel @Inject constructor(
 
     private val route = combine(questions.observeTopics(), progress.observeTopicProgress()) { topics, p -> studyRoute(topics, p) }
 
-    private val saved = combine(progress.observeBookmarks(), progress.observeMistakes()) { b, m -> (b.toSet() + m.keys).size }
+    /** What «Збережене» lists: bookmarked questions that still exist plus saved 3D situations. Mistakes live in «Помилки». */
+    private val saved = progress.observeBookmarks().map { ids ->
+        val set = ids.toSet()
+        val scenes = set.count { Situations3D.fromBookmark(it) != null }
+        scenes + questions.getQuestions(set.filterNot { it.startsWith(Situations3D.BOOKMARK_PREFIX) }).size
+    }
 
     // 60 days back is enough to count a realistic streak.
     private val streak = combine(progress.observeActiveDays(today - 60), saved) { days, s -> streakLength(days, today) to s }
@@ -182,8 +201,8 @@ class HomeViewModel @Inject constructor(
         )
     }
 
-    private val counts = combine(progress.observeDueForReview(), progress.observeBookmarks(), progress.observeMistakes(), route) { due, b, m, r ->
-        HomeCounts(questions = r.sumOf { it.questions }, due = due.size, saved = (b.toSet() + m.keys).size)
+    private val counts = combine(progress.observeDueForReview(), saved, route) { due, s, r ->
+        HomeCounts(questions = r.sumOf { it.questions }, due = due.size, saved = s)
     }
 
     private val extras = combine(plan, counts, flags) { p, c, f -> Triple(p, c, f) }
@@ -204,3 +223,4 @@ class HomeViewModel @Inject constructor(
 private const val KEY_STARTED = "started"
 private const val KEY_BANNER_CLOSED = "plan_banner_closed"
 private const val KEY_TILE_ORDER = "tile_order"
+private fun orderKey(v: Vehicle) = "tile_order_${v.name.lowercase()}"

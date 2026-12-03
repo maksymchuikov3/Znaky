@@ -110,6 +110,7 @@ internal fun AnatomyScreen(startKind: String, onBack: () -> Unit, onOpenLessons:
     val c = ZnakyTheme.colors
     var kindIndex by rememberSaveable { mutableIntStateOf(Kinds.indexOfFirst { it.first == startKind }.coerceAtLeast(0)) }
     var selected by rememberSaveable(kindIndex) { mutableStateOf<String?>(null) }
+    var viewIndex by rememberSaveable { mutableIntStateOf(1) }
     val d = data
     Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
         TopBar(onBack = onBack) {
@@ -132,26 +133,27 @@ internal fun AnatomyScreen(startKind: String, onBack: () -> Unit, onOpenLessons:
             val i = ids.indexOf(selected)
             if (i >= 0) listState.animateScrollToItem(HEADER_ITEMS + i)
         }
+        Text(when (Kinds[kindIndex].first) { "moto" -> "Будова мотоцикла"; "boat" -> "Будова катера"; else -> "Будова авто" }, style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.padding(horizontal = 20.dp))
+        SegmentedControl(
+            listOf("Авто", "Електро", "Мото", "Човен"),
+            selectedIndex = kindIndex,
+            onSelect = { kindIndex = it },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+        )
+        // The model stays pinned while the list of parts scrolls under it.
+        ModelView(kind, ids, d.parts, selected, viewIndex, onSelect = { selected = if (selected == it) null else it })
+        SegmentedControl(
+            listOf("Зовні", "Наскрізь", "Схема"),
+            selectedIndex = viewIndex,
+            onSelect = { viewIndex = it },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+        )
         LazyColumn(
             Modifier.fillMaxSize(),
             state = listState,
             contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "title") {
-                Text(when (Kinds[kindIndex].first) { "moto" -> "Будова мотоцикла"; "boat" -> "Будова катера"; else -> "Будова авто" }, style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.padding(horizontal = 20.dp))
-            }
-            item(key = "kinds") {
-                SegmentedControl(
-                    listOf("Авто", "Електро", "Мото", "Човен"),
-                    selectedIndex = kindIndex,
-                    onSelect = { kindIndex = it },
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            }
-            item(key = "model") {
-                ModelView(kind, ids, d.parts, selected, onSelect = { selected = if (selected == it) null else it })
-            }
             item(key = "lead") {
                 Text(info.lead, style = ZnakyType.callout, color = c.textSecondary, modifier = Modifier.padding(horizontal = 20.dp))
             }
@@ -186,15 +188,15 @@ internal fun AnatomyScreen(startKind: String, onBack: () -> Unit, onOpenLessons:
     }
 }
 
-/** Items above the part list in the LazyColumn: title, segments, model, lead. */
-private const val HEADER_ITEMS = 4
+/** Items above the part list in the LazyColumn: the lead. */
+private const val HEADER_ITEMS = 1
 
 /**
  * The model spins slowly with numbered markers on every part. Dragging turns it; tapping a
  * marker selects that part, which is highlighted while the rest dims.
  */
 @Composable
-private fun ModelView(kind: Anatomy3D.Kind, ids: List<String>, parts: Map<String, AnatomyPart>, selected: String?, onSelect: (String) -> Unit) {
+private fun ModelView(kind: Anatomy3D.Kind, ids: List<String>, parts: Map<String, AnatomyPart>, selected: String?, viewIndex: Int, onSelect: (String) -> Unit) {
     val c = ZnakyTheme.colors
     val model = remember(kind) { Anatomy3D.build(kind) { id -> parts[id]?.argb ?: 0xFF8B95A3 } }
     val renderer = remember(model) { Car3D.Renderer(model.mesh) }
@@ -217,7 +219,7 @@ private fun ModelView(kind: Anatomy3D.Kind, ids: List<String>, parts: Map<String
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .height(250.dp)
+            .height(230.dp)
             .clip(RoundedCornerShape(26.dp))
             .background(Brush.verticalGradient(sky))
             .semantics { contentDescription = "Тривимірна модель з пронумерованими частинами. Торкніться номера, щоб прочитати про частину." }
@@ -254,7 +256,7 @@ private fun ModelView(kind: Anatomy3D.Kind, ids: List<String>, parts: Map<String
             val textSize = 9.dp.toPx()
             drawArt(art) {
                 Car3D.shadow(this, pitch)
-                renderer.draw(this, yaw.value, pitch, Car3D.View.X_RAY, highlight = selected, shellAlpha = shellAlpha)
+                renderer.draw(this, yaw.value, pitch, Car3D.View.entries[viewIndex.coerceIn(0, 2)], highlight = selected, shellAlpha = shellAlpha)
                 ids.forEachIndexed { i, id ->
                     val a = model.anchors[id] ?: return@forEachIndexed
                     renderer.project(width, height, yaw.value, pitch, a[0], a[1], a[2], point)

@@ -26,6 +26,14 @@ import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -70,12 +78,12 @@ import kotlinx.coroutines.launch
 private const val ROAD_TOPIC_PREFIX = "tr-"
 
 /** A section test: the section's topics (comma-separated), a title, and how many questions (null = all). */
-internal data class SectionTest(val topics: String, val title: String, val count: Int?)
+internal data class SectionTest(val topics: String, val title: String, val count: Int?, val filter: String? = null)
 
 @HiltViewModel
 internal class RulesViewModel @Inject constructor(
     @ApplicationContext context: Context,
-    questions: QuestionRepository,
+    private val questions: QuestionRepository,
 ) : ViewModel() {
     private val appContext = context
     private val books = mutableMapOf<String, StateFlow<PdrBook?>>()
@@ -98,6 +106,17 @@ internal class RulesViewModel @Inject constructor(
     init {
         viewModelScope.launch { runCatching { questions.ensureContentLoaded() } }
     }
+
+    /** How many questions of the given topics cite each point of the rules (lettered parts count for their point). */
+    suspend fun questionsPerPoint(topicIds: List<String>): Map<String, Int> {
+        val counts = HashMap<String, Int>()
+        topicIds.flatMap { questions.getQuestionsForTopic(it) }.forEach { q ->
+            q.ruleRefs.map { it.substringBefore(' ') }.distinct().forEach { counts[it] = (counts[it] ?: 0) + 1 }
+        }
+        return counts
+    }
+
+    val allTopics: StateFlow<List<Topic>> = questions.observeTopics().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /**
      * Official question topics of each ПДР section, for the section test: «33» spans the seven
@@ -132,6 +151,10 @@ internal fun RulesScreen(
         val tests = topics.mapValues { (_, list) -> list.sumOf { it.questionCount } }
         return TheoryScreen(pdr, read, tests, onBack, onOpen, onOpenSigns, onOpenMarkings, onOpenOfficer, onOpenMedicine)
     }
+    val read by viewModel.read.collectAsStateWithLifecycle()
+    val sectionTopics by viewModel.topics.collectAsStateWithLifecycle()
+    val tests = sectionTopics.mapValues { (_, list) -> list.sumOf { it.questionCount } }
+    var query by rememberSaveable { mutableStateOf("") }
     val motoPoints = if (moto) pdr.sections.flatMap { s -> s.points.filter { it.moto }.map { s to it } } else emptyList()
     val c = ZnakyTheme.colors
     LazyColumn(
@@ -160,15 +183,23 @@ internal fun RulesScreen(
                 }
             }
         }
-        item(key = "list") {
+        if (bookKey == PdrText.PDR) {
+            item(key = "sectionsHeader") {
+                Text(
+                    "РОЗДІЛИ ${pdr.sectionNumber(1)}–${pdr.sectionNumber(pdr.sections.size)}",
+                    style = ZnakyType.footnote,
+                    color = c.textTertiary,
+                    modifier = Modifier.padding(horizontal = 22.dp),
+                )
+            }
+            item(key = "search") { SectionSearch(query, onQuery = { query = it }) }
+            pdrSections(pdr, query.trim().lowercase(), { "${PdrText.PDR}-${it.n}" in read }, null, tests, onOpen)
+        } else item(key = "list") {
             GroupedList(Modifier.padding(horizontal = 16.dp), header = "Розділи ${pdr.sectionNumber(1)}–${pdr.sectionNumber(pdr.sections.size)}") {
                 pdr.sections.forEachIndexed { i, s ->
                     ListRow(
                         title = s.title,
-                        subtitle = buildString {
-                            append("${pointsLabel(s)} · ${s.readMinutes} хв читання")
-                            if (moto) s.points.count { it.moto }.takeIf { it > 0 }?.let { append(" · $it про мото") }
-                        },
+                        subtitle = "${pointsLabel(s)} · ${s.readMinutes} хв читання",
                         showDivider = i > 0,
                         onClick = { onOpen(s.n) },
                         leading = { NumberBadge(pdr.sectionNumber(s.n)) },
@@ -196,13 +227,22 @@ internal fun RuleSectionScreen(
     onTest: (SectionTest) -> Unit,
     onOpenSign: (group: String, code: String) -> Unit,
     onOpenMarkings: () -> Unit,
+    onOpenSection: (Int) -> Unit = {},
     viewModel: RulesViewModel = hiltViewModel(),
 ) {
     val book by viewModel.book(bookKey).collectAsStateWithLifecycle()
     val topics by viewModel.topics.collectAsStateWithLifecycle()
     val s = book?.sections?.firstOrNull { it.n == section } ?: return LoadingBox()
     // ПДР sections map to the official question topics by number; other books have no question bank of their own here.
-    val sectionTopics = if (bookKey == PdrText.PDR) topics[s.n].orEmpty() else emptyList()
+    val allTopics by viewModel.allTopics.collectAsStateWithLifecycle()
+    val sectionTopics = when (bookKey) {
+        PdrText.PDR -> topics[s.n].orEmpty()
+        // The boat book has seven sections, the question bank eight themes: each section tests the themes it covers.
+        PdrText.BOAT -> allTopics.filter { it.id in BoatSectionTopics[s.n].orEmpty() }
+        else -> emptyList()
+    }
+    // Motorcycle questions cite the same points; they join the per-point practice of the moto rules.
+    val pointTopics = sectionTopics + if (moto) allTopics.filter { it.id.startsWith("mo-") } else emptyList()
     val questionCount = sectionTopics.sumOf { it.questionCount }
     val testTopics = sectionTopics.joinToString(",") { it.id }
     val testTitle = "Тест · розділ ${s.n}"
@@ -210,23 +250,40 @@ internal fun RuleSectionScreen(
     val listState = rememberLazyListState()
     val atEnd by remember { derivedStateOf { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index == listState.layoutInfo.totalItemsCount - 1 } }
     LaunchedEffect(atEnd) { if (atEnd) viewModel.markRead(bookKey, s.n) }
+    val scope = rememberCoroutineScope()
+    val perPoint by produceState(emptyMap<String, Int>(), pointTopics) { value = if (bookKey != PdrText.PDR || pointTopics.isEmpty()) emptyMap() else viewModel.questionsPerPoint(pointTopics.map { it.id }) }
+    // Lazy-list position of every point, for the contents card at the top.
+    val pointAt = HashMap<Int, Int>()
+    var position = 2 // «top» and «title»
     LazyColumn(
         Modifier.fillMaxSize().background(c.background).statusBarsPadding(),
         state = listState,
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        // This block can run again without the screen recomposing: count positions from the start each time.
+        pointAt.clear()
+        position = 2
         item(key = "top") { TopBar(onBack = onBack, backLabel = "Розділ ${book?.sectionNumber(s.n)}") }
         item(key = "title") { LargeTitle(s.title, subtitle = "${pointsLabel(s)} · ${s.readMinutes} хв читання") }
         if (questionCount > 0) {
+            position++
             item(key = "testTop") {
                 TestCard(s.n, questionCount, compact = true, onShort = { onTest(SectionTest(testTopics, testTitle, SHORT_TEST)) }, onAll = { onTest(SectionTest(testTopics, testTitle, null)) })
             }
         }
-        if (s.n == 12 && bookKey == PdrText.PDR) item(key = "speed") { SpeedLimits() }
-        if (s.intro.isNotEmpty()) item(key = "intro") { Blocks(s.intro, Modifier.padding(horizontal = 20.dp)) }
+        val contents = s.points.withIndex().filter { !it.value.note && !it.value.excluded }
+        if (contents.size in 3..40) {
+            position++
+            item(key = "toc") {
+                SectionContents(contents.map { it.value }) { k -> scope.launch { listState.animateScrollToItem(pointAt[contents[k].index] ?: 0) } }
+            }
+        }
+        if (s.n == 12 && bookKey == PdrText.PDR) { position++; item(key = "speed") { SpeedLimits() } }
+        if (s.intro.isNotEmpty()) { position++; item(key = "intro") { Blocks(s.intro, Modifier.padding(horizontal = 20.dp)) } }
         s.points.forEachIndexed { i, p ->
             if (p.heading != null) {
+                position++
                 item(key = "h$i") {
                     Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(p.heading, style = ZnakyType.title2, color = c.textPrimary)
@@ -234,6 +291,7 @@ internal fun RuleSectionScreen(
                     }
                 }
             }
+            pointAt[i] = position++
             item(key = "p$i") {
                 when (if (bookKey == PdrText.PDR) s.n else 0) {
                     33 -> {
@@ -241,18 +299,79 @@ internal fun RuleSectionScreen(
                         PointCard(p, signs = signs, moto = moto, onClick = signs.firstOrNull()?.let { first -> { onOpenSign(first.group, first.code) } })
                     }
                     34 -> PointCard(p, moto = moto, onClick = if (p.note) null else onOpenMarkings)
-                    else -> PointCard(p, moto = moto)
+                    else -> {
+                        val n = perPoint[p.n] ?: 0
+                        PointCard(p, moto = moto, questions = n, onQuestions = { onTest(SectionTest(pointTopics.joinToString(",") { it.id }, "Тест · п. ${p.n}", null, "ref:${p.n}")) })
+                    }
                 }
             }
         }
         if (s.footnote.isNotEmpty()) item(key = "foot") { Blocks(s.footnote, Modifier.padding(horizontal = 20.dp)) }
+        val sections = book?.sections.orEmpty()
+        val next = sections.getOrNull(sections.indexOfFirst { it.n == s.n } + 1)
         if (questionCount > 0) {
             item(key = "train") {
                 TestCard(s.n, questionCount, compact = false, onShort = { onTest(SectionTest(testTopics, testTitle, SHORT_TEST)) }, onAll = { onTest(SectionTest(testTopics, testTitle, null)) })
             }
         }
+        item(key = "nav") {
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (next != null) ZButton("Далі: розділ ${book?.sectionNumber(next.n)} · ${next.title}", onClick = { onOpenSection(next.n) }, modifier = Modifier.fillMaxWidth())
+                ZButton("До всіх розділів", onClick = onBack, kind = ButtonKind.Tinted, modifier = Modifier.fillMaxWidth())
+            }
+        }
     }
 }
+
+/** «У цьому розділі»: the points with their first words; a tap scrolls to the point. */
+@Composable
+private fun SectionContents(points: List<PdrPoint>, onJump: (Int) -> Unit) {
+    val c = ZnakyTheme.colors
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val shown = if (expanded || points.size <= 6) points else points.take(5)
+    ZCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp), radius = 20.dp) {
+        Text("У ЦЬОМУ РОЗДІЛІ", style = ZnakyType.footnote, color = c.textTertiary)
+        Spacer(Modifier.height(6.dp))
+        shown.forEachIndexed { k, p ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button) { onJump(k) }.padding(vertical = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    p.label,
+                    style = ZnakyType.caption,
+                    color = c.teal,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(c.tealTint).padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+                Text(
+                    p.heading ?: p.blocks.firstOrNull { it.text.isNotBlank() }?.text.orEmpty(),
+                    style = ZnakyType.subhead,
+                    color = c.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        if (points.size > 6) {
+            Text(
+                if (expanded) "Сховати" else "Усі ${points.size} пунктів",
+                style = ZnakyType.footnote,
+                color = c.link,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { expanded = !expanded }.padding(vertical = 8.dp, horizontal = 2.dp),
+            )
+        }
+    }
+}
+
+/** Question themes of the boat bank that belong to each section of the boat book. */
+private val BoatSectionTopics = mapOf(
+    1 to listOf("bt-01"),
+    2 to listOf("bt-02", "bt-03", "bt-04"),
+    3 to listOf("bt-05"),
+    5 to listOf("bt-08"),
+)
 
 /** Questions in a short section test. */
 private const val SHORT_TEST = 10
@@ -271,7 +390,7 @@ private fun TestCard(section: Int, questions: Int, compact: Boolean, onShort: ()
             }
             Column(Modifier.weight(1f)) {
                 Text(if (compact) "Тест за розділом $section" else "Закріпіть розділ $section", style = ZnakyType.headline, color = c.textPrimary)
-                Text("$questions офіційних питань ГСЦ лише з цього розділу", style = ZnakyType.subhead, color = c.textSecondary)
+                Text("$questions питань лише з цього розділу", style = ZnakyType.subhead, color = c.textSecondary)
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -325,7 +444,7 @@ private fun NumberBadge(text: String) {
 }
 
 @Composable
-private fun PointCard(p: PdrPoint, signs: List<RoadSignInfo> = emptyList(), moto: Boolean = false, onClick: (() -> Unit)? = null) {
+private fun PointCard(p: PdrPoint, signs: List<RoadSignInfo> = emptyList(), moto: Boolean = false, questions: Int = 0, onQuestions: () -> Unit = {}, onClick: (() -> Unit)? = null) {
     val c = ZnakyTheme.colors
     ZCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp), radius = 18.dp, onClick = onClick) {
         if (signs.isNotEmpty()) {
@@ -359,6 +478,21 @@ private fun PointCard(p: PdrPoint, signs: List<RoadSignInfo> = emptyList(), moto
             }
         } else {
             Blocks(p.blocks)
+        }
+        if (questions > 0 && !p.excluded) {
+            Row(
+                Modifier
+                    .padding(top = 12.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(c.primaryTint)
+                    .clickable(role = Role.Button, onClick = onQuestions)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(Icons.Rounded.Quiz, contentDescription = null, tint = c.onPrimaryTint, modifier = Modifier.size(16.dp))
+                Text("$questions ${if (questions % 10 == 1 && questions % 100 != 11) "питання" else if (questions % 10 in 2..4 && questions % 100 !in 12..14) "питання" else "питань"} з цього пункту", style = ZnakyType.footnote, color = c.onPrimaryTint)
+            }
         }
     }
 }

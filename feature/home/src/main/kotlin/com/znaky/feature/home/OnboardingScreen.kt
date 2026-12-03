@@ -433,7 +433,7 @@ private fun CategoryStep(selected: LicenseCategory, onSelect: (LicenseCategory) 
         }
     }
     Text(
-        if (selected.isWater) "Іспит на судноводія: кваліфікаційна комісія, з 18 років" else "Іспит у ТСЦ: 20 питань, 20 хвилин, до 2 помилок",
+        selected.vehicle.examNote,
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
         color = p.ink2,
@@ -529,7 +529,7 @@ private fun WelcomeScene(modifier: Modifier) {
     val drive by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(6000, easing = LinearEasing)), label = "drive")
     val glow by transition.animateFloat(0.9f, 1.08f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "sun")
     val art = rememberArtCanvas()
-    Box(modifier.semantics { contentDescription = "Червоне авто їде дорогою на заході сонця повз знак «Дати дорогу»" }) {
+    Box(modifier.semantics { contentDescription = "Червоне авто їде дорогою на заході сонця повз знак «Головна дорога»" }) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
@@ -566,19 +566,19 @@ private fun WelcomeScene(modifier: Modifier) {
                 4.dp.toPx(),
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(period * 0.55f, period * 0.45f), shift % period),
             )
-            // «Дати дорогу» on a pole passes behind the car.
-            val signSize = 58.dp.toPx()
+            // «Головна дорога» on a pole passes behind the car.
+            val signSize = 66.dp.toPx()
             val sx = w + 60.dp.toPx() - travel * drive
             drawLine(Color(0xFFB9AFC2), Offset(sx, roadTop - 4.dp.toPx()), Offset(sx, roadTop - 100.dp.toPx()), 4.dp.toPx())
             drawArt(art) {
                 val canvas = this
                 canvas.layer {
-                    translate(sx - signSize / 2, roadTop - 100.dp.toPx() - signSize * 0.8f)
+                    translate(sx - signSize / 2, roadTop - 100.dp.toPx() - signSize * 0.94f)
                     scale(signSize / 100f)
                     RoadSigns.draw(object : ArtCanvas by canvas {
                         override val width = 100f
                         override val height = 100f
-                    }, "2.1")
+                    }, "2.3")
                 }
             }
             val carW = minOf(230.dp.toPx(), w * 0.6f)

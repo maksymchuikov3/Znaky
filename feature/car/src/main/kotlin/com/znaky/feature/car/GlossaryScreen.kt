@@ -352,12 +352,12 @@ private fun InfoLine(label: String, value: String) {
 private fun SheetButton(text: String, icon: Int, onClick: (() -> Unit)?, modifier: Modifier, iconAfter: Boolean = false) {
     val c = ZnakyTheme.colors
     val enabled = onClick != null
-    val tint = if (enabled) c.textPrimary else c.textTertiary.copy(alpha = 0.5f)
+    val tint = if (enabled) c.onPrimaryTint else c.textTertiary.copy(alpha = 0.5f)
     Row(
         modifier
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(c.surfaceMuted)
+            .background(if (enabled) c.primaryTint else c.surfaceMuted)
             .clickable(enabled = enabled, role = Role.Button) { onClick?.invoke() },
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,

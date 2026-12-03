@@ -94,7 +94,7 @@ class PracticeViewModel @Inject constructor(
                     .filter { q -> route.filter == null || blockFilter(route.filter, q.block) }
                 else -> route.topicId.orEmpty().split(',').filter { it.isNotBlank() }
                     .flatMap { questions.getQuestionsForTopic(it.trim()) }
-                    .filter { q -> route.filter == null || q.text.contains(route.filter, ignoreCase = true) }
+                    .filter { q -> route.filter == null || matchesFilter(q, route.filter) }
                     .shuffled()
                     .let { all -> route.count?.let { all.take(it) } ?: all }
             }
@@ -144,6 +144,16 @@ class PracticeViewModel @Inject constructor(
         else it.copy(index = it.index + 1, selectedAnswerId = null, cardAfter = null)
     }
 }
+
+/**
+ * Topic-session filter: «ref:14.6» keeps the questions that cite that point of the road rules (also its
+ * lettered parts, «14.6 д)»); any other text keeps the questions whose wording contains it.
+ */
+internal fun matchesFilter(q: Question, filter: String): Boolean =
+    if (filter.startsWith("ref:")) {
+        val ref = filter.removePrefix("ref:")
+        q.ruleRefs.any { it == ref || it.startsWith("$ref ") }
+    } else q.text.contains(filter, ignoreCase = true)
 
 /** Bookmark filters: «rules» = road rules and safety, «vehicle» = vehicle and first aid. */
 internal fun blockFilter(filter: String, block: ExamBlock): Boolean = when (filter) {

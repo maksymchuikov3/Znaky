@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.asImageBitmap
@@ -202,6 +203,7 @@ private fun AssetImage(path: String) {
                 bitmap = it,
                 contentDescription = null,
                 contentScale = ContentScale.FillWidth,
+                filterQuality = FilterQuality.High,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)),
             )
         }

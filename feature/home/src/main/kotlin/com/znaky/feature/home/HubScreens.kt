@@ -2,6 +2,11 @@ package com.znaky.feature.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -219,7 +224,7 @@ private fun LearnHubScreen(state: LearnState?, onOpenSection: (HomeSection) -> U
         item(key = "rules") {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.surface)) {
                 rules.forEachIndexed { i, topic ->
-                    if (i > 0) HorizontalDivider(Modifier.padding(start = 56.dp), thickness = 1.dp, color = c.separator)
+                    if (i > 0) HorizontalDivider(Modifier.padding(start = 14.dp), thickness = 1.dp, color = c.separator)
                     RuleRow(topic, isHere = i == here, onClick = { onOpenTopic(topic.id) })
                 }
             }
@@ -266,7 +271,7 @@ private fun BoatLearnHub(s: LearnState, onOpenSection: (HomeSection) -> Unit, on
         item(key = "topics") {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.surface)) {
                 topics.forEachIndexed { i, topic ->
-                    if (i > 0) HorizontalDivider(Modifier.padding(start = 56.dp), thickness = 1.dp, color = c.separator)
+                    if (i > 0) HorizontalDivider(Modifier.padding(start = 64.dp), thickness = 1.dp, color = c.separator)
                     RuleRow(topic, isHere = i == here, onClick = { onOpenTopic(topic.id) }, showSign = false)
                 }
             }
@@ -315,35 +320,66 @@ private fun RefTile(label: String, modifier: Modifier, onClick: () -> Unit, art:
     }
 }
 
+/**
+ * One topic of the route. The ring on the left shows how much of the topic is learned and holds its
+ * number; the line under the title says in words where the learner stands.
+ */
 @Composable
 private fun RuleRow(topic: PlanTopic, isHere: Boolean, onClick: () -> Unit, showSign: Boolean = true) {
     val c = ZnakyTheme.colors
     val learned = topic.completion >= LEARNED
+    val correct = (topic.completion * topic.questions).toInt()
+    val status = when {
+        learned -> "Вивчено · ${topic.questions} ${questionsWord(topic.questions)}"
+        correct > 0 -> "Правильно $correct з ${topic.questions}"
+        isHere -> "Наступна тема · ${topic.questions} ${questionsWord(topic.questions)}"
+        else -> "${topic.questions} ${questionsWord(topic.questions)}"
+    }
+    val statusColor = when {
+        learned -> c.success
+        isHere -> c.onAccentTint
+        else -> c.textSecondary
+    }
     Row(
         Modifier
             .fillMaxWidth()
             .background(if (isHere) c.accentTint else Color.Transparent)
             .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 54.dp)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(topic.number, style = ZnakyType.footnote, color = c.textTertiary, modifier = Modifier.width(32.dp))
         val sign = if (showSign) SectionSigns[topic.number] else null
-        Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
-            if (sign != null && RoadSigns.has(sign)) ArtImage(null, Modifier.size(30.dp)) { RoadSigns.draw(this, sign) }
-            else Box(Modifier.size(26.dp).clip(CircleShape).background(c.surfaceMuted))
+        if (sign != null && RoadSigns.has(sign)) {
+            Text(topic.number, style = ZnakyType.footnote, color = c.textTertiary, modifier = Modifier.width(24.dp))
+            ArtImage(null, Modifier.size(34.dp)) { RoadSigns.draw(this, sign) }
+        } else {
+            TopicRing(topic.number, topic.completion, learned, isHere)
         }
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(topic.title, style = ZnakyType.bodyStrong, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (isHere) {
-                val done = (topic.completion * topic.questions).toInt()
-                Text("ТИ ТУТ · $done з ${topic.questions}", style = ZnakyType.caption, color = c.onAccentTint)
-            }
+            Text(status, style = ZnakyType.footnote, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (learned) Icon(Icons.Rounded.Check, contentDescription = "Вивчено", tint = c.success, modifier = Modifier.size(20.dp))
-        else Text("${(topic.completion * 100).toInt()}%", style = ZnakyType.footnote, color = c.textSecondary)
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = c.textTertiary, modifier = Modifier.size(22.dp))
+    }
+}
+
+/** Progress ring with the topic number inside; a check mark once the topic is learned. */
+@Composable
+private fun TopicRing(number: String, completion: Float, learned: Boolean, isHere: Boolean) {
+    val c = ZnakyTheme.colors
+    val color = if (learned) c.success else if (isHere) c.onAccentTint else c.link
+    Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = 3.5.dp.toPx()
+            val d = size.minDimension - w
+            val tl = Offset(w / 2, w / 2)
+            drawArc(c.separator, 0f, 360f, false, tl, Size(d, d), style = Stroke(w))
+            if (completion > 0f) drawArc(color, -90f, 360f * completion.coerceIn(0f, 1f), false, tl, Size(d, d), style = Stroke(w, cap = StrokeCap.Round))
+        }
+        if (learned) Icon(Icons.Rounded.Check, contentDescription = "Вивчено", tint = c.success, modifier = Modifier.size(18.dp))
+        else Text(number, style = ZnakyType.footnote, color = c.textPrimary, maxLines = 1)
     }
 }
 

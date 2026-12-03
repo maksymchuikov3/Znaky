@@ -1,14 +1,14 @@
 package com.znaky.feature.visual.situations
 
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,8 +28,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -61,6 +61,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -75,11 +76,12 @@ import com.znaky.core.designsystem.component.LinearBar
 import com.znaky.core.designsystem.component.ListRow
 import com.znaky.core.designsystem.component.NumberBadge
 import com.znaky.core.designsystem.component.TopBar
+import com.znaky.core.designsystem.component.SavedToastHost
 import com.znaky.core.designsystem.component.ZButton
+import com.znaky.core.designsystem.component.rememberSavedToastState
 import com.znaky.core.designsystem.component.ZCard
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val all get() = Situations3D.all
@@ -228,6 +230,7 @@ private fun StatusDot(color: Color, icon: androidx.compose.ui.graphics.vector.Im
 private val Speeds = floatArrayOf(1f, 1.5f, 0.75f)
 
 /** One situation: the scene, the question and, after the answer, the animated breakdown with voice. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun SituationScreen(
     startId: String,
@@ -258,7 +261,7 @@ internal fun SituationScreen(
     var playing by remember(index, tab) { mutableStateOf(false) }
     var cue by remember(index, tab) { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf(false) }
-    var toast by remember { mutableStateOf(false) }
+    val toast = rememberSavedToastState()
     val narrator = rememberNarrator()
     val scope = rememberCoroutineScope()
     val scroll = rememberScrollState()
@@ -285,7 +288,6 @@ internal fun SituationScreen(
     }
     // Leaving the situation stops the voice.
     LaunchedEffect(index) { narrator.stop() }
-    LaunchedEffect(toast) { if (toast) { delay(1800); toast = false } }
 
     val caption = version.cues.lastOrNull { it.t <= time.floatValue }?.text ?: version.cues.firstOrNull()?.text.orEmpty()
     val isSaved = s.id in saved
@@ -320,7 +322,7 @@ internal fun SituationScreen(
                     if (isSaved) c.accentTint else c.surface, c.accent, filled = isSaved,
                 ) {
                     viewModel.setSaved(s.id, !isSaved)
-                    toast = !isSaved
+                    toast.show(!isSaved)
                 }
             }
             Column(
@@ -343,17 +345,6 @@ internal fun SituationScreen(
                             Text("%02d".format(index + 1), style = ZnakyType.headline, color = c.textPrimary)
                             Text(" / ${items.size}", style = ZnakyType.headline, color = c.textTertiary)
                             Icon(painterResource(R.drawable.ph_caret_down), contentDescription = null, tint = c.textSecondary, modifier = Modifier.padding(start = 4.dp).size(16.dp))
-                        }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            items.forEachIndexed { i, item ->
-                                DropdownMenuItem(
-                                    text = { Text("${i + 1}. ${item.title}", style = ZnakyType.callout, color = c.textPrimary) },
-                                    onClick = { menu = false; narrator.stop(); index = i; scope.launch { scroll.scrollTo(0) } },
-                                    trailingIcon = results[item.id]?.let { ok ->
-                                        { Icon(if (ok) Icons.Rounded.Check else Icons.Rounded.Close, contentDescription = null, tint = if (ok) c.success else c.error) }
-                                    },
-                                )
-                            }
                         }
                     }
                     Column(Modifier.weight(1f).padding(start = 14.dp), horizontalAlignment = Alignment.End) {
@@ -398,7 +389,7 @@ internal fun SituationScreen(
                     VoiceLine(caption, showMissingVoice = sound && !narrator.available)
                 }
 
-                Text("${s.topic.title.uppercase()} · ${s.title.uppercase()}", style = ZnakyType.caption, color = c.textTertiary, modifier = Modifier.padding(top = 4.dp))
+                Text("${s.topic.title.uppercase()} · ${s.title.substringBefore(" · ").uppercase()}", style = ZnakyType.caption, color = c.textTertiary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                 Text(s.question, style = ZnakyType.title2, color = c.textPrimary)
                 s.answers.forEachIndexed { i, a ->
                     val state = when {
@@ -446,17 +437,38 @@ internal fun SituationScreen(
                 }
             }
         }
-        AnimatedVisibility(toast, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 90.dp)) {
-            Row(
-                Modifier.shadow(8.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(Color(0xFF26303C)).padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(Icons.Rounded.Bookmark, contentDescription = null, tint = Color(0xFFF7A1C4), modifier = Modifier.size(18.dp))
-                Text("Додано в ", style = ZnakyType.bodyStrong, color = Color.White)
-                Text("«Збережене»", style = ZnakyType.bodyStrong, color = Color(0xFFF7A1C4), modifier = Modifier.padding(start = 0.dp))
+        if (menu) {
+            ModalBottomSheet(onDismissRequest = { menu = false }, containerColor = c.surface) {
+                Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Ситуації", style = ZnakyType.title2, color = c.textPrimary)
+                    Text(
+                        "Зелені відповіді вірні, червоні помилкові. Торкніться номера, щоб перейти.",
+                        style = ZnakyType.subhead, color = c.textSecondary,
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items.forEachIndexed { i, item ->
+                            val ok = results[item.id]
+                            val bg = when (ok) { true -> c.successTint; false -> c.errorTint; null -> c.surfaceMuted }
+                            val fg = when (ok) { true -> c.success; false -> c.error; null -> c.textSecondary }
+                            Box(
+                                Modifier
+                                    .size(46.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(bg)
+                                    .then(if (i == index) Modifier.border(2.dp, c.primary, RoundedCornerShape(14.dp)) else Modifier)
+                                    .clickable(role = Role.Button) {
+                                        menu = false; narrator.stop(); index = i
+                                        scope.launch { scroll.scrollTo(0) }
+                                    }
+                                    .semantics { contentDescription = "Ситуація ${i + 1}: ${item.title}" },
+                                contentAlignment = Alignment.Center,
+                            ) { Text("${i + 1}", style = ZnakyType.bodyStrong, color = fg) }
+                        }
+                    }
+                }
             }
         }
+        SavedToastHost(toast, Modifier.align(Alignment.BottomCenter))
     }
 }
 

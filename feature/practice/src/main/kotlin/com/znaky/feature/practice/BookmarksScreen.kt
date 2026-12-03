@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
@@ -46,9 +47,12 @@ import com.znaky.core.art.RoadSigns
 import com.znaky.core.art.Situations3D
 import com.znaky.core.designsystem.R
 import com.znaky.core.designsystem.art.ArtImage
+import com.znaky.core.designsystem.component.ButtonKind
 import com.znaky.core.designsystem.component.LargeTitle
 import com.znaky.core.designsystem.component.LoadingBox
+import com.znaky.core.designsystem.component.SavedToastHost
 import com.znaky.core.designsystem.component.SegmentedControl
+import com.znaky.core.designsystem.component.rememberSavedToastState
 import com.znaky.core.designsystem.component.TopBar
 import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.theme.ZnakyTheme
@@ -111,8 +115,11 @@ internal fun BookmarksScreen(
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val filter = Filters[tab]
     val shown = all.filter { filter == null || blockFilter(filter, it.question.block) }
-    val counts = Filters.map { f -> all.count { f == null || blockFilter(f, it.question.block) } }
-    Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
+    val total = all.size + situations.size
+    val counts = Filters.map { f -> all.count { f == null || blockFilter(f, it.question.block) } }.mapIndexed { i, n -> if (i == 0) n + situations.size else n }
+    val toast = rememberSavedToastState()
+    Box(Modifier.fillMaxSize().background(c.background)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
         LazyColumn(
             Modifier.weight(1f),
             contentPadding = PaddingValues(bottom = 16.dp),
@@ -120,7 +127,7 @@ internal fun BookmarksScreen(
         ) {
             item(key = "back") { TopBar(onBack = onBack, backLabel = "Тренування") }
             item(key = "title") {
-                LargeTitle("Збережене", subtitle = "${all.size} ${questionsWord(all.size)}, до яких ти хотів повернутись")
+                LargeTitle("Збережене", subtitle = if (total == 0) "Закладки для питань і ситуацій, до яких хочеться повернутись" else "Збережено: $total. Тут те, до чого ти хотів повернутись")
             }
             item(key = "segments") {
                 SegmentedControl(
@@ -137,28 +144,20 @@ internal fun BookmarksScreen(
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface)) {
                             situations.forEachIndexed { i, sit ->
                                 if (i > 0) HorizontalDivider(Modifier.padding(start = 64.dp), thickness = 1.dp, color = c.separator)
-                                SituationRow(sit, onOpen = { onOpenSituation(sit.id) }, onRemove = { viewModel.removeSituation(sit.id) })
+                                SituationRow(sit, onOpen = { onOpenSituation(sit.id) }, onRemove = { viewModel.removeSituation(sit.id); toast.show(false) })
                             }
                         }
                     }
                 }
             }
             if (shown.isEmpty() && (situations.isEmpty() || tab == 2)) {
-                item(key = "empty") {
-                    Text(
-                        "Тут поки порожньо. Під час тренування натисніть значок «Зберегти» вгорі.",
-                        style = ZnakyType.callout,
-                        color = c.textTertiary,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(24.dp),
-                    )
-                }
+                item(key = "empty") { EmptySaved(tab = tab, onBack = onBack) }
             } else if (shown.isNotEmpty()) {
                 item(key = "list") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.surface)) {
                         shown.forEachIndexed { i, item ->
                             if (i > 0) HorizontalDivider(Modifier.padding(start = 64.dp), thickness = 1.dp, color = c.separator)
-                            BookmarkRow(item, onRemove = { viewModel.remove(item.question.id) })
+                            BookmarkRow(item, onRemove = { viewModel.remove(item.question.id); toast.show(false) })
                         }
                     }
                 }
@@ -181,6 +180,44 @@ internal fun BookmarksScreen(
                 modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
             )
         }
+    }
+    SavedToastHost(toast, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+/** Friendly placeholder: a soft bookmark badge, what the section is for and how to fill it. */
+@Composable
+private fun EmptySaved(tab: Int, onBack: () -> Unit) {
+    val c = ZnakyTheme.colors
+    val dark = c.isDark
+    val tint = if (dark) Color(0xFF6C86B8) else Color(0xFF3A68C6)
+    val ring = if (dark) Color(0x336C86B8) else Color(0xFFE8EFFC)
+    val (title, text) = when (tab) {
+        1 -> "Серед правил поки нічого" to "Збережіть питання з правил, щоб швидко повернутись до складних місць."
+        2 -> "З будови авто поки нічого" to "Зберігайте питання про будову, які хочеться повторити."
+        else -> "Тут житимуть ваші закладки" to "Збережіть складне питання або ситуацію в 3D, і вони з’являться тут."
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.size(112.dp).clip(CircleShape).background(ring), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(76.dp).clip(CircleShape).background(c.surface), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ph_bookmark_simple), contentDescription = null, tint = tint, modifier = Modifier.size(40.dp))
+            }
+        }
+        Text(title, style = ZnakyType.title2, color = c.textPrimary, textAlign = TextAlign.Center)
+        Text(text, style = ZnakyType.callout, color = c.textSecondary, textAlign = TextAlign.Center)
+        Row(
+            Modifier.clip(RoundedCornerShape(14.dp)).background(c.surface).padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.Bookmark, contentDescription = null, tint = c.accent, modifier = Modifier.size(20.dp))
+            Text("Натисніть закладку вгорі під час тренування", style = ZnakyType.footnote, color = c.textSecondary)
+        }
+        ZButton("До тренування", onClick = onBack, kind = ButtonKind.Tinted, modifier = Modifier.padding(top = 6.dp))
     }
 }
 

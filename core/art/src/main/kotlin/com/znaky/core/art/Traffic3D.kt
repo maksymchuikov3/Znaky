@@ -264,6 +264,30 @@ object Traffic3D {
         }
     }
 
+    /**
+     * The last moment (s) at which the scene still shows the cars: after it most vehicles have driven out of
+     * the picture. The player holds this frame at the end instead of showing an empty street.
+     */
+    fun lastFullFrame(stage: Stage, play: Play): Float {
+        if (play.actors.isEmpty()) return play.duration
+        val pos = FloatArray(4)
+        val need = (play.actors.size + 1) / 2
+        var t = play.duration
+        while (t > 0f) {
+            var inside = 0
+            for (a in play.actors) {
+                a.drive.route.at(a.drive.distance(t), pos)
+                val dx = pos[0] - stage.focusX; val dz = pos[1] - stage.focusZ
+                if (dx * dx + dz * dz <= HOLD_RADIUS * HOLD_RADIUS) inside++
+            }
+            if (inside >= need) return t
+            t -= 0.1f
+        }
+        return 0f
+    }
+
+    private const val HOLD_RADIUS = 17f
+
     fun camera(stage: Stage, view: View): Camera = when (view) {
         View.CITY -> when (stage.layout) {
             Layout.ROAD -> Camera(stage.focusX, 0f, stage.focusZ, 32f, 40f, 48f)
@@ -551,12 +575,12 @@ object Traffic3D {
     // ---------------------------------------------------------------- palette
 
     private class Palette(dark: Boolean) {
-        val sky = if (dark) 0xFF1D2530 else 0xFFE9E8DE
-        val ground = if (dark) 0xFF262E36 else 0xFFE4E3D6
-        val grass = if (dark) 0xFF2E3B33 else 0xFFD3DDC0
-        val walk = if (dark) 0xFF3A424A else 0xFFDCDACB
+        val sky = if (dark) 0xFF1D2530 else 0xFFF3EBE0
+        val ground = if (dark) 0xFF262E36 else 0xFFF0E8DA
+        val grass = if (dark) 0xFF2E3B33 else 0xFFCFE3C8
+        val walk = if (dark) 0xFF3A424A else 0xFFF7F0E4
         val curb = if (dark) 0xFF4A535C else 0xFFF1EFE6
-        val road = if (dark) 0xFF44524E else 0xFF6F8479
+        val road = if (dark) 0xFF44524E else 0xFF9AA6BA
         val paint = if (dark) 0xFFD8DCD6 else 0xFFFFFFFF
         val rail = if (dark) 0xFF8B949C else 0xFF9AA3A9
         val tree = if (dark) longArrayOf(0xFF4B6B4E, 0xFF527353, 0xFF5A7A55) else longArrayOf(0xFFA9C99A, 0xFF9DBF9C, 0xFFB5CF9E)
@@ -1105,8 +1129,14 @@ object Traffic3D {
             }
         }
 
-        // Labels above the vehicles.
+        // Labels above the vehicles: kept inside the picture, clear of the buttons on top and of each other.
         if (labels) {
+            val size = c.width * 0.028f
+            val h = size * 2.1f
+            val margin = c.width * 0.02f
+            val top = c.height * 0.25f          // the badge and the view switch live above this line
+            val bottom = c.height * 0.72f       // and the legend below it
+            val placed = ArrayList<FloatArray>() // l, t, r, b
             play.actors.forEachIndexed { i, a ->
                 if (!a.labelled || t < a.appearAt) return@forEachIndexed
                 val st = states[i]
@@ -1114,17 +1144,29 @@ object Traffic3D {
                 val y = mdl.height + 1.1f
                 val d = pr.depth(st[0], y, st[1])
                 if (d < NEAR || !pr.project(st[0], y, st[1], xs, ys, 0)) return@forEachIndexed
-                label(c, a.label, xs[0], ys[0], a.color, p)
+                val w = labelWidth(a.label, size)
+                val cx = xs[0].coerceIn(margin + w / 2, c.width - margin - w / 2)
+                var cy = ys[0].coerceIn(top + h, bottom)
+                // Move down while it overlaps a label that is already placed.
+                var tries = 0
+                while (tries < 4 && placed.any { r -> cx - w / 2 < r[2] && cx + w / 2 > r[0] && cy - h < r[3] && cy > r[1] }) {
+                    cy += h + 3f; tries++
+                }
+                if (cy > bottom) cy = bottom
+                placed += floatArrayOf(cx - w / 2, cy - h, cx + w / 2, cy)
+                label(c, a.label, cx, cy, a.color, p)
             }
         }
     }
+
+    private fun labelWidth(text: String, size: Float) = text.length * size * 0.66f + size * 2.4f
 
     /** Small pill with a coloured dot, like the labels in the mockup. */
     fun label(c: ArtCanvas, text: String, cx: Float, cy: Float, dot: Long, dark: Boolean) = label(c, text, cx, cy, dot, Palette(dark))
 
     private fun label(c: ArtCanvas, text: String, cx: Float, cy: Float, dot: Long, p: Palette) {
         val size = c.width * 0.028f
-        val w = text.length * size * 0.66f + size * 2.4f
+        val w = labelWidth(text, size)
         val h = size * 2.1f
         val l = cx - w / 2; val t = cy - h
         c.rect(l + 1f, t + 2f, l + w + 1f, t + h + 2f, fill(0xFF000000, 0.12f), radius = h / 2)

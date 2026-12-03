@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.znaky.core.designsystem.R
 import com.znaky.core.model.LicenseCategory
+import com.znaky.core.model.Vehicle
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -70,10 +71,10 @@ private val CarSpec = HeroSpec(HeroKind.CAR, R.drawable.hero_bg_car_day, R.drawa
 private val MotoSpec = HeroSpec(HeroKind.MOTO, R.drawable.hero_bg_moto_day, R.drawable.hero_bg_moto_night, R.drawable.hero_veh_moto, Offset(446f, 252f), 348f)
 private val BoatSpec = HeroSpec(HeroKind.BOAT, R.drawable.hero_bg_boat_day, R.drawable.hero_bg_boat_night, R.drawable.hero_veh_boat, Offset(293f, 219f), 352f)
 
-private fun heroSpec(category: LicenseCategory) = when {
-    category.isWater -> BoatSpec
-    category.isMoto -> MotoSpec
-    else -> CarSpec
+private fun heroSpec(category: LicenseCategory) = when (category.vehicle) {
+    Vehicle.BOAT -> BoatSpec
+    Vehicle.MOTO -> MotoSpec
+    Vehicle.CAR -> CarSpec
 }
 
 /** Colours of the parts drawn in code; the night ones are the SVG's, the day ones match the sunny repaint. */

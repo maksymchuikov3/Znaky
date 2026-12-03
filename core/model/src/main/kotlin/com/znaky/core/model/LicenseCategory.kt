@@ -12,6 +12,13 @@ enum class LicenseCategory {
     BOAT,
     ;
 
-    val isMoto: Boolean get() = this == A || this == A1
-    val isWater: Boolean get() = this == BOAT
+    /** The kind of vehicle this category belongs to. */
+    val vehicle: Vehicle get() = when (this) {
+        BOAT -> Vehicle.BOAT
+        A, A1 -> Vehicle.MOTO
+        else -> Vehicle.CAR
+    }
+
+    val isMoto: Boolean get() = vehicle == Vehicle.MOTO
+    val isWater: Boolean get() = vehicle == Vehicle.BOAT
 }

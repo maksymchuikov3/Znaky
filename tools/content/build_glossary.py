@@ -6,6 +6,7 @@ import json, re, sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from glossary_pdr import PDR_OFFICIAL, PDR_OTHER
 from glossary_more import ELECTRIC, MOTO, WATER
+from glossary_texts import EXPANDED, EXTRA
 from glossary_car import BODY, ENGINE, TRANSMISSION, CHASSIS, BRAKES, SAFETY, ELECTRICS, SPECS, SERVICE
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -32,9 +33,12 @@ def kstr(s):
 seen = set()
 rows, js = [], []
 for cid, title, intro, default_src, items in CHAPTERS:
-    for term, text, see, syn in items:
+    for term, text, see, syn in list(items) + EXTRA.get(cid, []):
         key = (term, cid)
+        if any(t == term for t, _ in seen) and (term, text, see, syn) in EXTRA.get(cid, []):
+            print('skip duplicate', term); continue
         assert key not in seen, key
+        text = EXPANDED.get(term, text)
         seen.add(key)
         assert text.endswith((".", "»", ")")), term
         src = default_src if cid != "PDR" else "ПДР п. 1.10"
