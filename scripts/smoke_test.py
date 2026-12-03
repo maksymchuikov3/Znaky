@@ -54,12 +54,22 @@ def tap_text(text, last=False):
         if matches:
             node = matches[-1] if last else matches[0]
             x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
+            w, h = screen_size()
+            if not last and (y1 + y2) // 2 > h * 4 // 5:
+                # The floating tab bar covers the bottom of the screen: scroll the target up first.
+                adb("shell", "input", "swipe", str(w // 2), str(h * 3 // 4), str(w // 2), str(h // 2), "400", check=False)
+                time.sleep(1)
+                continue
             adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
             time.sleep(2)
             return
         # Not visible yet: the target may be further down a scrolling screen.
         w, h = screen_size()
-        adb("shell", "input", "swipe", str(w // 2), str(h * 3 // 4), str(w // 2), str(h * 2 // 5), "400", check=False)
+        if last:
+            # Tab labels: the bar hides while scrolling down, a scroll up brings it back.
+            adb("shell", "input", "swipe", str(w // 2), str(h * 2 // 5), str(w // 2), str(h * 3 // 4), "400", check=False)
+        else:
+            adb("shell", "input", "swipe", str(w // 2), str(h * 3 // 4), str(w // 2), str(h * 2 // 5), "400", check=False)
         time.sleep(1)
     seen = [n.get("text") or n.get("content-desc") for n in root.iter("node") if n.get("text") or n.get("content-desc")]
     raise SystemExit(f"'{text}' not found on screen. Visible: {seen}")
@@ -100,7 +110,7 @@ DEFAULT_STEPS = [
     # «Словник водія»: the «Вгадай термін» game and the flashcards, then back home.
     "Словник водія", "Вгадай термін", "BACK", "Картки", "BACK", "BACK",
     "Огляд ТЗ", "Двигун", "BACK", "Акумулятор", "BACK", "BACK",
-    "TAB:Мій профіль", "Налаштувати", "BACK",
+    "TAB:Профіль", "Налаштувати", "BACK",
     "TAB:Головна",
 ]
 for step in sys.argv[3:] or DEFAULT_STEPS:
