@@ -575,12 +575,12 @@ object Traffic3D {
     // ---------------------------------------------------------------- palette
 
     private class Palette(dark: Boolean) {
-        val sky = if (dark) 0xFF1D2530 else 0xFFE9E8DE
-        val ground = if (dark) 0xFF262E36 else 0xFFE4E3D6
-        val grass = if (dark) 0xFF2E3B33 else 0xFFD3DDC0
-        val walk = if (dark) 0xFF3A424A else 0xFFDCDACB
+        val sky = if (dark) 0xFF1D2530 else 0xFFF3EBE0
+        val ground = if (dark) 0xFF262E36 else 0xFFF0E8DA
+        val grass = if (dark) 0xFF2E3B33 else 0xFFCFE3C8
+        val walk = if (dark) 0xFF3A424A else 0xFFF7F0E4
         val curb = if (dark) 0xFF4A535C else 0xFFF1EFE6
-        val road = if (dark) 0xFF44524E else 0xFF6F8479
+        val road = if (dark) 0xFF44524E else 0xFF9AA6BA
         val paint = if (dark) 0xFFD8DCD6 else 0xFFFFFFFF
         val rail = if (dark) 0xFF8B949C else 0xFF9AA3A9
         val tree = if (dark) longArrayOf(0xFF4B6B4E, 0xFF527353, 0xFF5A7A55) else longArrayOf(0xFFA9C99A, 0xFF9DBF9C, 0xFFB5CF9E)
