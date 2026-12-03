@@ -255,6 +255,13 @@ object Car3D {
                 }
                 val lit = if (highlight != null && f.tag == highlight) 1.15f else 1f
                 val color = if (f.part == Part.LIGHT) f.color else Ink.shade(f.color, (shade[i] * lit).coerceAtMost(1.2f))
+                if (view == View.SCHEME) {
+                    // Blueprint look: faint fills with every edge drawn.
+                    val body = f.part == Part.BODY || f.part == Part.GLASS || f.part == Part.TRIM
+                    c.polygon(px, py, f.xs.size, fill(color, if (body) 0.04f else if (dim) 0.12f else 0.28f))
+                    c.polygon(px, py, f.xs.size, stroke(color, 1.1f * k, alpha = if (body) 0.35f else if (dim) 0.45f else 1f))
+                    continue
+                }
                 c.polygon(px, py, f.xs.size, fill(color, alpha))
                 // Glass gets a soft reflection streak.
                 if (f.part == Part.GLASS && !xray && f.xs.size == 4) {
