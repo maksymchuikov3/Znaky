@@ -787,6 +787,7 @@ private fun PlanBanner(plan: HomePlan, onOpen: () -> Unit, onClose: () -> Unit) 
                 .padding(4.dp)
                 .size(32.dp)
                 .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.22f))
                 .clickable(role = Role.Button, onClick = onClose)
                 .semantics { contentDescription = "Закрити план" },
             contentAlignment = Alignment.Center,
