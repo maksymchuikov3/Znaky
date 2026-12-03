@@ -1,9 +1,6 @@
 package com.znaky.feature.visual.situations
 
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -75,11 +72,12 @@ import com.znaky.core.designsystem.component.LinearBar
 import com.znaky.core.designsystem.component.ListRow
 import com.znaky.core.designsystem.component.NumberBadge
 import com.znaky.core.designsystem.component.TopBar
+import com.znaky.core.designsystem.component.SavedToastHost
 import com.znaky.core.designsystem.component.ZButton
+import com.znaky.core.designsystem.component.rememberSavedToastState
 import com.znaky.core.designsystem.component.ZCard
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val all get() = Situations3D.all
@@ -258,7 +256,7 @@ internal fun SituationScreen(
     var playing by remember(index, tab) { mutableStateOf(false) }
     var cue by remember(index, tab) { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf(false) }
-    var toast by remember { mutableStateOf(false) }
+    val toast = rememberSavedToastState()
     val narrator = rememberNarrator()
     val scope = rememberCoroutineScope()
     val scroll = rememberScrollState()
@@ -285,7 +283,6 @@ internal fun SituationScreen(
     }
     // Leaving the situation stops the voice.
     LaunchedEffect(index) { narrator.stop() }
-    LaunchedEffect(toast) { if (toast) { delay(1800); toast = false } }
 
     val caption = version.cues.lastOrNull { it.t <= time.floatValue }?.text ?: version.cues.firstOrNull()?.text.orEmpty()
     val isSaved = s.id in saved
@@ -320,7 +317,7 @@ internal fun SituationScreen(
                     if (isSaved) c.accentTint else c.surface, c.accent, filled = isSaved,
                 ) {
                     viewModel.setSaved(s.id, !isSaved)
-                    toast = !isSaved
+                    toast.show(!isSaved)
                 }
             }
             Column(
@@ -446,17 +443,7 @@ internal fun SituationScreen(
                 }
             }
         }
-        AnimatedVisibility(toast, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 90.dp)) {
-            Row(
-                Modifier.shadow(8.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(Color(0xFF26303C)).padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(Icons.Rounded.Bookmark, contentDescription = null, tint = Color(0xFFF7A1C4), modifier = Modifier.size(18.dp))
-                Text("Додано в ", style = ZnakyType.bodyStrong, color = Color.White)
-                Text("«Збережене»", style = ZnakyType.bodyStrong, color = Color(0xFFF7A1C4), modifier = Modifier.padding(start = 0.dp))
-            }
-        }
+        SavedToastHost(toast, Modifier.align(Alignment.BottomCenter))
     }
 }
 

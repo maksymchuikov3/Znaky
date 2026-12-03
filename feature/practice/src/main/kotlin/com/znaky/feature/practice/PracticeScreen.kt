@@ -51,6 +51,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.znaky.core.designsystem.component.SavedToastHost
+import com.znaky.core.designsystem.component.rememberSavedToastState
 import com.znaky.core.designsystem.component.AnswerOption
 import com.znaky.core.designsystem.component.ButtonKind
 import com.znaky.core.designsystem.component.LinearBar
@@ -72,14 +74,19 @@ internal fun PracticeScreen(onBack: () -> Unit, viewModel: PracticeViewModel = h
     val c = ZnakyTheme.colors
     val total = state.questions.size
     val question = state.current
-    Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
+    val toast = rememberSavedToastState()
+    Box(Modifier.fillMaxSize().background(c.background)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Header(
             title = state.title,
             subtitle = if (total > 0 && !state.isFinished) "питання ${state.index + 1} з $total · без таймера" else null,
             bookmarked = question != null && question.id in bookmarks,
             showBookmark = question != null && !state.isFinished,
             onBack = onBack,
-            onBookmark = viewModel::toggleBookmark,
+            onBookmark = {
+                toast.show(question != null && question.id !in bookmarks)
+                viewModel.toggleBookmark()
+            },
         )
         if (total > 0 && !state.isFinished) SegmentedProgress(state.results, state.index, Modifier.padding(horizontal = 16.dp))
         when {
@@ -88,6 +95,8 @@ internal fun PracticeScreen(onBack: () -> Unit, viewModel: PracticeViewModel = h
             state.isFinished -> Finished(state.correctCount, total, state.mode, onBack)
             question != null -> QuestionPage(state, question, question.id in bookmarks, viewModel::answer, viewModel::next, Modifier.weight(1f))
         }
+    }
+    SavedToastHost(toast, Modifier.align(Alignment.BottomCenter))
     }
 }
 

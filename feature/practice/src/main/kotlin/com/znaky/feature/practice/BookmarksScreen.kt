@@ -50,7 +50,9 @@ import com.znaky.core.designsystem.art.ArtImage
 import com.znaky.core.designsystem.component.ButtonKind
 import com.znaky.core.designsystem.component.LargeTitle
 import com.znaky.core.designsystem.component.LoadingBox
+import com.znaky.core.designsystem.component.SavedToastHost
 import com.znaky.core.designsystem.component.SegmentedControl
+import com.znaky.core.designsystem.component.rememberSavedToastState
 import com.znaky.core.designsystem.component.TopBar
 import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.theme.ZnakyTheme
@@ -115,7 +117,9 @@ internal fun BookmarksScreen(
     val shown = all.filter { filter == null || blockFilter(filter, it.question.block) }
     val total = all.size + situations.size
     val counts = Filters.map { f -> all.count { f == null || blockFilter(f, it.question.block) } }.mapIndexed { i, n -> if (i == 0) n + situations.size else n }
-    Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
+    val toast = rememberSavedToastState()
+    Box(Modifier.fillMaxSize().background(c.background)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
         LazyColumn(
             Modifier.weight(1f),
             contentPadding = PaddingValues(bottom = 16.dp),
@@ -140,7 +144,7 @@ internal fun BookmarksScreen(
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface)) {
                             situations.forEachIndexed { i, sit ->
                                 if (i > 0) HorizontalDivider(Modifier.padding(start = 64.dp), thickness = 1.dp, color = c.separator)
-                                SituationRow(sit, onOpen = { onOpenSituation(sit.id) }, onRemove = { viewModel.removeSituation(sit.id) })
+                                SituationRow(sit, onOpen = { onOpenSituation(sit.id) }, onRemove = { viewModel.removeSituation(sit.id); toast.show(false) })
                             }
                         }
                     }
@@ -153,7 +157,7 @@ internal fun BookmarksScreen(
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.surface)) {
                         shown.forEachIndexed { i, item ->
                             if (i > 0) HorizontalDivider(Modifier.padding(start = 64.dp), thickness = 1.dp, color = c.separator)
-                            BookmarkRow(item, onRemove = { viewModel.remove(item.question.id) })
+                            BookmarkRow(item, onRemove = { viewModel.remove(item.question.id); toast.show(false) })
                         }
                     }
                 }
@@ -176,6 +180,8 @@ internal fun BookmarksScreen(
                 modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
             )
         }
+    }
+    SavedToastHost(toast, Modifier.align(Alignment.BottomCenter))
     }
 }
 
