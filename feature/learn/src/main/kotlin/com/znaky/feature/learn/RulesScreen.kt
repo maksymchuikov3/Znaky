@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -239,6 +240,7 @@ internal fun RuleSectionScreen(
     onOpenSign: (group: String, code: String) -> Unit,
     onOpenMarkings: () -> Unit,
     onOpenSection: (Int) -> Unit = {},
+    onRead: () -> Unit = {},
     viewModel: RulesViewModel = hiltViewModel(),
 ) {
     val book by viewModel.book(bookKey).collectAsStateWithLifecycle()
@@ -277,7 +279,7 @@ internal fun RuleSectionScreen(
             // This block can run again without the screen recomposing: count positions from the start each time.
             pointAt.clear()
             position = 2
-            item(key = "top") { TopBar(onBack = onBack, backLabel = "Розділ ${book?.sectionNumber(s.n)}") }
+            item(key = "top") { TopBar(onBack = onBack, backLabel = "Розділ ${book?.sectionNumber(s.n)}") { com.znaky.core.designsystem.component.Pill("Читати", icon = Icons.AutoMirrored.Rounded.MenuBook, onClick = onRead) } }
             item(key = "title") { LargeTitle(s.title, subtitle = "${pointsLabel(s)} · ${s.readMinutes} хв читання") }
             val contents = s.points.withIndex().filter { !it.value.note && !it.value.excluded }
             if (contents.size in 3..40) {
