@@ -83,6 +83,23 @@ internal fun MedicineScreen(onBack: () -> Unit, onTest: () -> Unit) {
                 Text("1 Безпека   2 Виклик 103   3 Кровотеча   4 Дихання   5 Реанімація або положення на боці", style = ZnakyType.subhead, color = c.textPrimary)
             }
         }
+        item(key = "pdr-head", span = { GridItemSpan(maxLineSpan) }) {
+            Text("З ПРАВИЛ ДОРОЖНЬОГО РУХУ", style = ZnakyType.caption, color = c.textTertiary, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
+        }
+        MedicinePdrQuotes.forEach { quote ->
+            item(key = "pdr-${quote.point}", span = { GridItemSpan(maxLineSpan) }) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text("ПДР, п. ${quote.point}", style = ZnakyType.caption, color = c.link)
+                    Text(quote.text, style = ZnakyType.callout, color = c.textPrimary)
+                }
+            }
+        }
+        item(key = "moz-head", span = { GridItemSpan(maxLineSpan) }) {
+            Text("ПОРЯДКИ МОЗ · НАКАЗ № 441 ВІД 09.03.2022", style = ZnakyType.caption, color = c.textTertiary, modifier = Modifier.padding(start = 4.dp, top = 10.dp))
+        }
         itemsIndexed(Medicine.chapters, key = { _, ch -> ch.id }) { i, ch ->
             Column(
                 Modifier
@@ -110,7 +127,7 @@ internal fun MedicineScreen(onBack: () -> Unit, onTest: () -> Unit) {
         }
         item(key = "footer", span = { GridItemSpan(maxLineSpan) }) {
             Text(
-                "Текст наш, за порядками надання домедичної допомоги МОЗ (${Medicine.SOURCE}). Він допомагає запам'ятати порядок дій, але не замінює курсу першої допомоги.",
+                "Джерело: ${Medicine.SOURCE}.",
                 style = ZnakyType.footnote.copy(fontWeight = ZnakyType.subhead.fontWeight),
                 color = c.textTertiary,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
