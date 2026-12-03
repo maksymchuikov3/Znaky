@@ -2,10 +2,13 @@ package com.znaky.feature.visual.situations
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,8 +28,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -227,6 +230,7 @@ private fun StatusDot(color: Color, icon: androidx.compose.ui.graphics.vector.Im
 private val Speeds = floatArrayOf(1f, 1.5f, 0.75f)
 
 /** One situation: the scene, the question and, after the answer, the animated breakdown with voice. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun SituationScreen(
     startId: String,
@@ -342,17 +346,6 @@ internal fun SituationScreen(
                             Text(" / ${items.size}", style = ZnakyType.headline, color = c.textTertiary)
                             Icon(painterResource(R.drawable.ph_caret_down), contentDescription = null, tint = c.textSecondary, modifier = Modifier.padding(start = 4.dp).size(16.dp))
                         }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            items.forEachIndexed { i, item ->
-                                DropdownMenuItem(
-                                    text = { Text("${i + 1}. ${item.title}", style = ZnakyType.callout, color = c.textPrimary) },
-                                    onClick = { menu = false; narrator.stop(); index = i; scope.launch { scroll.scrollTo(0) } },
-                                    trailingIcon = results[item.id]?.let { ok ->
-                                        { Icon(if (ok) Icons.Rounded.Check else Icons.Rounded.Close, contentDescription = null, tint = if (ok) c.success else c.error) }
-                                    },
-                                )
-                            }
-                        }
                     }
                     Column(Modifier.weight(1f).padding(start = 14.dp), horizontalAlignment = Alignment.End) {
                         Text("Відповіли ${items.count { it.id in results }} з ${items.size}", style = ZnakyType.footnote, color = c.textSecondary)
@@ -441,6 +434,37 @@ internal fun SituationScreen(
                         },
                         modifier = Modifier.weight(1f),
                     )
+                }
+            }
+        }
+        if (menu) {
+            ModalBottomSheet(onDismissRequest = { menu = false }, containerColor = c.surface) {
+                Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Ситуації", style = ZnakyType.title2, color = c.textPrimary)
+                    Text(
+                        "Зелені відповіді вірні, червоні помилкові. Торкніться номера, щоб перейти.",
+                        style = ZnakyType.subhead, color = c.textSecondary,
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items.forEachIndexed { i, item ->
+                            val ok = results[item.id]
+                            val bg = when (ok) { true -> c.successTint; false -> c.errorTint; null -> c.surfaceMuted }
+                            val fg = when (ok) { true -> c.success; false -> c.error; null -> c.textSecondary }
+                            Box(
+                                Modifier
+                                    .size(46.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(bg)
+                                    .then(if (i == index) Modifier.border(2.dp, c.primary, RoundedCornerShape(14.dp)) else Modifier)
+                                    .clickable(role = Role.Button) {
+                                        menu = false; narrator.stop(); index = i
+                                        scope.launch { scroll.scrollTo(0) }
+                                    }
+                                    .semantics { contentDescription = "Ситуація ${i + 1}: ${item.title}" },
+                                contentAlignment = Alignment.Center,
+                            ) { Text("${i + 1}", style = ZnakyType.bodyStrong, color = fg) }
+                        }
+                    }
                 }
             }
         }
