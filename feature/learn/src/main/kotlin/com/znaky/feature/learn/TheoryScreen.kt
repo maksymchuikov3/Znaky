@@ -175,7 +175,7 @@ internal fun LazyListScope.pdrSections(
         }
     } else if (q.isNotEmpty()) {
         items(found, key = { "f${it.n}" }) { s ->
-            SectionRow(pdr.sectionNumber(s.n), s, isRead(s), s.n == here, tests[s.n] ?: 0, icon = if (pdr.romanSections) null else SectionIcons.getOrNull(s.n - 1)) { onOpen(s.n) }
+            SectionRow(pdr.sectionNumber(s.n), s, isRead(s), s.n == here, icon = if (pdr.romanSections) null else SectionIcons.getOrNull(s.n - 1)) { onOpen(s.n) }
         }
     } else {
         SectionGroups.forEach { g ->
@@ -188,7 +188,7 @@ internal fun LazyListScope.pdrSections(
                 }
             }
             items(inGroup, key = { "s${it.n}" }) { s ->
-                SectionRow(pdr.sectionNumber(s.n), s, isRead(s), s.n == here, tests[s.n] ?: 0, icon = if (pdr.romanSections) null else SectionIcons.getOrNull(s.n - 1)) { onOpen(s.n) }
+                SectionRow(pdr.sectionNumber(s.n), s, isRead(s), s.n == here, icon = if (pdr.romanSections) null else SectionIcons.getOrNull(s.n - 1)) { onOpen(s.n) }
             }
         }
     }
@@ -340,7 +340,7 @@ private fun Chevron() {
 }
 
 @Composable
-private fun SectionRow(number: String, s: PdrSection, read: Boolean, here: Boolean, questions: Int, icon: Int? = null, onClick: () -> Unit) {
+private fun SectionRow(number: String, s: PdrSection, read: Boolean, here: Boolean, icon: Int? = null, onClick: () -> Unit) {
     val c = ZnakyTheme.colors
     val shape = RoundedCornerShape(18.dp)
     Row(
@@ -397,19 +397,8 @@ private fun SectionRow(number: String, s: PdrSection, read: Boolean, here: Boole
                 Text(number, style = ZnakyType.footnote, color = badgeFg)
             }
         }
-        Column(Modifier.weight(1f)) {
-            Text(s.title, style = ZnakyType.bodyStrong, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val test = if (questions > 0) " · тест $questions" else ""
-            Text(
-                when {
-                    read -> "Прочитано$test"
-                    here -> "Ви тут$test"
-                    else -> test.removePrefix(" · ")
-                },
-                style = ZnakyType.caption.copy(fontWeight = ZnakyType.subhead.fontWeight),
-                color = if (here) c.link else c.textTertiary,
-            )
-        }
+        // Only the title: «Ви тут» shows as the card border, «Прочитано» as the check.
+        Text(s.title, style = ZnakyType.bodyStrong, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (read) Icon(painterResource(DsR.drawable.ph_check_circle), contentDescription = "Прочитано", tint = c.success, modifier = Modifier.size(22.dp))
         else Chevron()
     }
