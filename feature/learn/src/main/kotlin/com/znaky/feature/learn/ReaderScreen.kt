@@ -1,5 +1,6 @@
 package com.znaky.feature.learn
 
+import kotlin.math.roundToInt
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -152,6 +153,18 @@ internal fun ReaderScreen(
             }
         }
         // Tap zones: edges turn pages, the middle shows or hides the menu.
+        if (panel) {
+            ReadingMenu(
+                prefs = prefs,
+                colors = colors,
+                listening = narrator.playing && narrator.current == key,
+                onListen = { narrator.toggle(s.spokenLines(), key) },
+                saved = prefs.marks.filter { it.startsWith("$key:") }.mapNotNull { it.substringAfterLast(':').toIntOrNull() }.filter { it in points.indices }.sorted(),
+                savedLabel = { i -> points[i].let { p -> if (p.note) "Сторінка ${i + 1}" else "п. ${p.label}" } },
+                onOpenSaved = { i -> panel = false; scope.launch { pager.animateScrollToPage(i) } },
+                onDismiss = { panel = false },
+            )
+        }
         Row(Modifier.fillMaxSize()) {
             val none = remember { MutableInteractionSource() }
             Box(Modifier.width(72.dp).fillMaxHeight().clickable(none, null) { scope.launch { pager.animateScrollToPage((page - 1).coerceAtLeast(0)) } })
@@ -166,43 +179,10 @@ internal fun ReaderScreen(
                 ReaderIcon(rememberVectorPainter(if (has) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder), if (has) "Прибрати закладку" else "Додати закладку", colors.accent) {
                     prefs.marks = if (has) prefs.marks - mark else prefs.marks + mark; prefs.save()
                 }
-                ReaderIcon(rememberVectorPainter(Icons.Rounded.TextFields), "Вигляд тексту", colors.accent) { panel = !panel }
+                ReaderIcon(rememberVectorPainter(Icons.Rounded.TextFields), "Меню читання", colors.accent) { panel = true }
             }
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
-            AnimatedVisibility(panel && chrome, enter = fadeIn(), exit = fadeOut()) {
-                Column(Modifier.padding(12.dp).clip(RoundedCornerShape(22.dp)).background(colors.panel).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("A", fontSize = 13.sp, color = colors.text)
-                        Slider(
-                            value = prefs.size, onValueChange = { prefs.size = it }, onValueChangeFinished = { prefs.save() }, valueRange = 0.85f..1.6f,
-                            modifier = Modifier.weight(1f),
-                            colors = SliderDefaults.colors(thumbColor = colors.accent, activeTrackColor = colors.accent, inactiveTrackColor = colors.muted.copy(alpha = 0.35f)),
-                        )
-                        Text("A", fontSize = 24.sp, color = colors.text)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(Triple("Папір", 0, Paper), Triple("Сепія", 1, Sepia), Triple("Ніч", 2, Night)).forEach { (name, id, c) ->
-                            val on = colors === c
-                            Box(
-                                Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(c.bg)
-                                    .clickable(role = Role.RadioButton) { prefs.theme = id; prefs.save() },
-                                contentAlignment = Alignment.Center,
-                            ) { Text(name + if (on) " ✓" else "", color = c.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("З засічками" to true, "Без засічок" to false).forEach { (name, v) ->
-                            val on = prefs.serif == v
-                            Box(
-                                Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(if (on) colors.accent else colors.muted.copy(alpha = 0.15f))
-                                    .clickable(role = Role.RadioButton) { prefs.serif = v; prefs.save() },
-                                contentAlignment = Alignment.Center,
-                            ) { Text(name, fontSize = 13.sp, color = if (on) colors.bg else colors.text, fontFamily = if (v) FontFamily.Serif else FontFamily.SansSerif) }
-                        }
-                    }
-                }
-            }
             Column(Modifier.fillMaxWidth().background(colors.bg).navigationBarsPadding().padding(horizontal = 28.dp, vertical = 10.dp)) {
                 Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(colors.panel)) {
                     Box(Modifier.fillMaxWidth((page + 1f) / points.size).fillMaxHeight().background(colors.accent))
@@ -217,5 +197,91 @@ internal fun ReaderScreen(
 private fun ReaderIcon(icon: androidx.compose.ui.graphics.painter.Painter, label: String, tint: Color, onClick: () -> Unit) {
     Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = label, onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
+    }
+}
+
+
+/**
+ * Menu «S2 · Нижня шторка» behind «Тт»: theme (Світла / Темна / Системна), font size, «Слухати» the whole section and
+ * «Збережені» pages of this section.
+ */
+@Composable
+private fun ReadingMenu(
+    prefs: ReaderPrefs,
+    colors: ReaderColors,
+    listening: Boolean,
+    onListen: () -> Unit,
+    saved: List<Int>,
+    savedLabel: (Int) -> String,
+    onOpenSaved: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var showSaved by remember { mutableStateOf(false) }
+    com.znaky.core.designsystem.component.ZSheet(onDismiss = onDismiss, containerColor = colors.bg) {
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Читання", Modifier.weight(1f), style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold), color = colors.text)
+                Box(
+                    Modifier.size(32.dp).clip(CircleShape).background(colors.panel).clickable(role = Role.Button, onClickLabel = "Закрити", onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(painterResource(DsR.drawable.ph_x), contentDescription = "Закрити", tint = colors.muted, modifier = Modifier.size(16.dp)) }
+            }
+            Text("Тема", style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = colors.muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(Triple("Світла", 0, DsR.drawable.ph_sun), Triple("Темна", 2, DsR.drawable.ph_moon), Triple("Системна", -1, DsR.drawable.ph_device_mobile)).forEach { (name, id, icon) ->
+                    val on = prefs.theme == id
+                    Column(
+                        Modifier.weight(1f).heightIn(min = 60.dp).clip(RoundedCornerShape(16.dp)).background(if (on) colors.accent else colors.panel)
+                            .clickable(role = Role.RadioButton) { prefs.theme = id; prefs.save() }.padding(vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(painterResource(icon), contentDescription = null, tint = if (on) colors.bg else colors.text, modifier = Modifier.size(20.dp))
+                        Text(name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (on) colors.bg else colors.text)
+                    }
+                }
+            }
+            Text("Розмір шрифту", Modifier.padding(top = 4.dp), style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = colors.muted)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("A", fontSize = 14.sp, fontFamily = FontFamily.Serif, color = colors.text)
+                Slider(
+                    value = prefs.size, onValueChange = { prefs.size = it }, onValueChangeFinished = { prefs.save() }, valueRange = 0.85f..1.6f,
+                    modifier = Modifier.weight(1f),
+                    colors = SliderDefaults.colors(thumbColor = colors.accent, activeTrackColor = colors.accent, inactiveTrackColor = colors.muted.copy(alpha = 0.35f)),
+                )
+                Text("A", fontSize = 24.sp, fontFamily = FontFamily.Serif, color = colors.text)
+                Text("${(18 * prefs.size).roundToInt()}", fontSize = 13.sp, color = colors.muted)
+            }
+            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MenuButton(if (listening) "Зупинити" else "Слухати", DsR.drawable.ph_headphones, colors, Modifier.weight(1f), onListen)
+                MenuButton("Збережені", DsR.drawable.ph_bookmark_simple, colors, Modifier.weight(1f)) { showSaved = !showSaved }
+            }
+            if (showSaved) {
+                if (saved.isEmpty()) {
+                    Text("Тут з’являться сторінки, збережені закладкою вгорі", fontSize = 14.sp, color = colors.muted)
+                } else {
+                    saved.forEach { i ->
+                        Text(
+                            savedLabel(i),
+                            Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).clickable { onOpenSaved(i) }.padding(horizontal = 4.dp, vertical = 12.dp),
+                            fontSize = 15.sp,
+                            color = colors.accent,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MenuButton(label: String, icon: Int, colors: ReaderColors, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.heightIn(min = 52.dp).clip(CircleShape).background(colors.panel).clickable(role = Role.Button, onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = colors.text, modifier = Modifier.size(20.dp))
+        Text(label, Modifier.padding(start = 8.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
     }
 }

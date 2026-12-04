@@ -149,9 +149,12 @@ fun NavGraphBuilder.homeScreen(
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         val tileOrder by viewModel.tileOrder.collectAsStateWithLifecycle()
         val tipClosed by viewModel.reorderTipClosed.collectAsStateWithLifecycle()
+        val tileSizes by viewModel.tileSizes.collectAsStateWithLifecycle()
+        val theory by viewModel.theory.collectAsStateWithLifecycle()
         HomeScreen(
             state, tileOrder, onOpenSection, onOpenTopic, viewModel::setCategory, viewModel::markStarted, viewModel::closeBanner,
-            viewModel::setTileOrder, viewModel::resetTileOrder, tipClosed, viewModel::closeReorderTip,
+            viewModel::setTileOrder, { viewModel.resetTileOrder(); viewModel.resetTileSizes() }, tipClosed, viewModel::closeReorderTip,
+            tileSizes, viewModel::setTileSize, theory,
         )
     }
 }
@@ -236,6 +239,9 @@ internal fun HomeScreen(
     onResetTileOrder: () -> Unit,
     reorderTipClosed: Boolean = true,
     onCloseReorderTip: () -> Unit = {},
+    tileSizes: Map<String, TileSize> = emptyMap(),
+    onTileSize: (String, TileSize) -> Unit = { _, _ -> },
+    theory: TheoryProgress = TheoryProgress(1, 0),
 ) {
     val c = ZnakyTheme.colors
     when (state) {
@@ -246,7 +252,7 @@ internal fun HomeScreen(
         is HomeUiState.Ready -> {
             val vehicle = vehicleFor(state.category)
             val surface = HomeBackdrop.surface(c.isDark)
-            val defaults = homeTiles(state)
+            val defaults = homeTiles(state, theory)
             val byId = defaults.associateBy { it.id }
             val ids = defaults.map { it.id }
             var order by remember(tileOrder, ids) { mutableStateOf(arrange(tileOrder, ids)) }
@@ -285,6 +291,8 @@ internal fun HomeScreen(
                     item(key = "tiles") {
                         TileGrid(
                             tiles = order.mapNotNull { byId[it] },
+                            sizes = tileSizes,
+                            onSize = onTileSize,
                             editing = editing,
                             onStartEditing = { editing = true },
                             onSwap = { a, b ->
@@ -299,13 +307,20 @@ internal fun HomeScreen(
                                     t.section != null -> onOpenSection(t.section)
                                 }
                             },
+                            onContinue = { t ->
+                                onStarted()
+                                when {
+                                    t.continueTopic != null -> onOpenTopic(t.continueTopic)
+                                    t.section != null -> onOpenSection(t.section)
+                                }
+                            },
                         )
                     }
                 }
                 AnimatedVisibility(editing, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
                     EditBar(
                         surface = surface,
-                        canReset = order != ids,
+                        canReset = order != ids || tileSizes.isNotEmpty(),
                         onReset = {
                             order = ids
                             onResetTileOrder()
@@ -333,7 +348,7 @@ private fun EditBar(surface: Color, canReset: Boolean, onReset: () -> Unit, onDo
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
-            "Перетягни плитку на нове місце",
+            "Перетягни плитку або торкнись, щоб змінити розмір",
             style = ZnakyType.caption,
             color = TileInk2,
             maxLines = 1,
@@ -380,22 +395,27 @@ private class HomeTile(
     val title: String,
     val subtitle: String,
     @DrawableRes val icon: Int,
-    /** Fixed pastel fill and the icon colour, the same in both themes. */
+    /** Tonal fill and the text/icon colour of the light theme; the dark theme dims both (see [tileColors]). */
     val bg: Color,
     val ink: Color,
     val section: HomeSection? = null,
     val topic: String? = null,
-    val wide: Boolean = false,
+    val size: TileSize = TileSize.PILL,
+    /** Theory only: share of sections read, shown as a bar, and where «Продовжити» leads. */
+    val progress: Float? = null,
+    val continueTopic: String? = null,
+    /** Theory only: the title of the big tile, «Теорія ПДР · розділ 8». */
+    val longTitle: String? = null,
 )
 
-/** Every home tile in the default order. Each one has a colour of its own. */
-private fun homeTiles(state: HomeUiState.Ready): List<HomeTile> {
+/** Every home tile in the default order («C4 · Теорія зверху»). Each one has a tonal colour of its own. */
+private fun homeTiles(state: HomeUiState.Ready, theoryProgress: TheoryProgress): List<HomeTile> {
     val n = state.counts
     val kind = state.category.vehicle
     val water = !kind.roadRules
     val all = HomeTile(
         "all", "Усі питання", if (n.questions > 0) "${n.questions} ${questionsWord(n.questions)}" else "За темами",
-        R.drawable.ph_list_checks, Color(0xFFFFE2BF), Color(0xFFC26E12), HomeSection.TOPICS,
+        R.drawable.ph_list_checks, Color(0xFFC9D5F2), Color(0xFF1E2B4A), HomeSection.TOPICS, size = TileSize.BIG,
     )
     val overview = HomeTile(
         "overview",
@@ -406,47 +426,55 @@ private fun homeTiles(state: HomeUiState.Ready): List<HomeTile> {
             Vehicle.CAR -> "Будова авто й електромобіля"
         },
         R.drawable.ph_engine,
-        Color(0xFFCDEEEE),
-        Color(0xFF1E8E8E),
+        Color(0xFFBFE3E6),
+        Color(0xFF0F393D),
         when (kind) {
             Vehicle.BOAT -> HomeSection.ANATOMY_BOAT
             Vehicle.MOTO -> HomeSection.ANATOMY_MOTO
             Vehicle.CAR -> HomeSection.CAR
         },
     )
-    val theory = HomeTile(
-        "theory",
-        if (water) "Теорія судноводія" else "Теорія ПДР",
-        if (water) "Правила плавання, судно, безпека на воді" else "Розділи 1–34, знаки, розмітка, регулювальник",
-        R.drawable.ph_book_open_text,
-        Color(0xFFD3F0E1),
-        Color(0xFF2E9466),
-        if (water) HomeSection.LEARN else HomeSection.RULES,
-        wide = true,
-    )
+    val next = theoryProgress.next
+    val theory = if (water) {
+        HomeTile(
+            "theory", "Теорія судноводія", "Правила плавання, судно, безпека на воді",
+            R.drawable.ph_book_open_text, Color(0xFFC4E5D2), Color(0xFF173A29), HomeSection.LEARN, size = TileSize.WIDE,
+        )
+    } else {
+        HomeTile(
+            "theory", "Теорія ПДР", "Розділ $next · прочитано ${theoryProgress.read} з ${TheoryProgress.SECTIONS}",
+            R.drawable.ph_book_open_text, Color(0xFFC4E5D2), Color(0xFF173A29), HomeSection.RULES, size = TileSize.WIDE,
+            progress = theoryProgress.share,
+            continueTopic = "pdr:$next:${if (kind == Vehicle.MOTO) "moto" else "car"}",
+            longTitle = "Теорія ПДР · розділ $next",
+        )
+    }
     val situations = HomeTile(
-        "situations", "Ситуації в 3D", "Перехрестя, кільце, обгін: розбір з анімацією й голосом",
-        R.drawable.ph_path, Color(0xFFE6DDFA), Color(0xFF7458C4), HomeSection.SITUATIONS, wide = true,
+        "situations", "Ситуації в 3D", "Перехрестя, кільце, обгін",
+        R.drawable.ph_path, Color(0xFFDCCFF5), Color(0xFF2E1F52), HomeSection.SITUATIONS, size = TileSize.WIDE,
     )
-    val exam = HomeTile("exam", "Пробний іспит", "20 питань, 20 хвилин", R.drawable.ph_timer, Color(0xFFFBEFC4), Color(0xFFB0840F), HomeSection.EXAM_INTRO)
+    val exam = HomeTile(
+        "exam", "Пробний іспит", "20 питань, 20 хвилин", R.drawable.ph_timer, Color(0xFFF2DDB0), Color(0xFF45310A), HomeSection.EXAM_INTRO,
+        size = TileSize.BIG,
+    )
     val repeat = HomeTile(
         "repeat", "Повторення", if (n.due > 0) "${n.due} на повтор" else "Усе повторено",
-        R.drawable.ph_arrows_clockwise, Color(0xFFFADCE7), Color(0xFFC4477A), HomeSection.REPETITION,
+        R.drawable.ph_arrows_clockwise, Color(0xFFF4CFD9), Color(0xFF4A1C2A), HomeSection.REPETITION,
     )
     val saved = HomeTile(
         "saved", "Збережене", if (n.saved > 0) "${n.saved} ${savedWord(n.saved)}" else "Поки порожньо",
-        R.drawable.ph_bookmark_simple, Color(0xFFF3DAF0), Color(0xFFA2479B), HomeSection.BOOKMARKS,
+        R.drawable.ph_bookmark_simple, Color(0xFFECCDE9), Color(0xFF42193F), HomeSection.BOOKMARKS,
     )
-    val random = HomeTile("random", "20 випадкових", "Швидка розминка", R.drawable.ph_dice_five, Color(0xFFE4F2CE), Color(0xFF5A942C), HomeSection.RANDOM)
+    val random = HomeTile("random", "20 випадкових", "Швидка розминка", R.drawable.ph_dice_five, Color(0xFFD8E8BC), Color(0xFF29390F), HomeSection.RANDOM)
     val glossary = HomeTile(
         "glossary", if (water) "Словник" else "Словник водія", "Терміни простими словами",
-        R.drawable.ph_books, Color(0xFFF1E5D5), Color(0xFF8A653A), HomeSection.GLOSSARY,
+        R.drawable.ph_books, Color(0xFFE9D9C8), Color(0xFF3D2B19), HomeSection.GLOSSARY, size = TileSize.WIDE,
     )
     // The boat course has no official questions: its tests, repetition and bookmarks do not show.
     val tests = !water || n.questions > 0
     return listOfNotNull(
-        all.takeIf { tests }, overview, theory, situations.takeIf { kind.situations3D },
-        exam.takeIf { tests }, repeat.takeIf { tests }, saved.takeIf { tests }, random.takeIf { tests }, glossary,
+        theory, all.takeIf { tests }, exam.takeIf { tests }, situations.takeIf { kind.situations3D },
+        overview, repeat.takeIf { tests }, saved.takeIf { tests }, random.takeIf { tests }, glossary,
     )
 }
 
@@ -454,11 +482,11 @@ private fun homeTiles(state: HomeUiState.Ready): List<HomeTile> {
  * Rows of the grid as indexes into the tile list: a wide tile takes a row of its own, other
  * tiles go in pairs, and a tile left without a pair takes the whole row.
  */
-private fun packRows(tiles: List<HomeTile>): List<List<Int>> {
+private fun packRows(sizes: List<TileSize>): List<List<Int>> {
     val rows = mutableListOf<List<Int>>()
     var i = 0
-    while (i < tiles.size) {
-        if (tiles[i].wide || i + 1 >= tiles.size || tiles[i + 1].wide) {
+    while (i < sizes.size) {
+        if (sizes[i] == TileSize.WIDE || i + 1 >= sizes.size || sizes[i + 1] == TileSize.WIDE) {
             rows += listOf(i)
             i += 1
         } else {
@@ -468,6 +496,8 @@ private fun packRows(tiles: List<HomeTile>): List<List<Int>> {
     }
     return rows
 }
+
+private fun TileSize.next(): TileSize = TileSize.entries[(ordinal + 1) % TileSize.entries.size]
 
 /** Where a tile sits and the animation that glides it there after the order changes. */
 private class TileMotion {
@@ -483,13 +513,17 @@ private class TileMotion {
 @Composable
 private fun TileGrid(
     tiles: List<HomeTile>,
+    sizes: Map<String, TileSize>,
+    onSize: (String, TileSize) -> Unit,
     editing: Boolean,
     onStartEditing: () -> Unit,
     onSwap: (String, String) -> Unit,
     onDrop: () -> Unit,
     onOpen: (HomeTile) -> Unit,
+    onContinue: (HomeTile) -> Unit,
 ) {
-    val rows = packRows(tiles)
+    val tileSize = tiles.map { sizes[it.id] ?: it.size }
+    val rows = packRows(tileSize)
     val single = remember(rows) { rows.filter { it.size == 1 }.flatten().toSet() }
     val motions = remember { mutableMapOf<String, TileMotion>() }
     val scope = rememberCoroutineScope()
@@ -513,11 +547,15 @@ private fun TileGrid(
                     val m = motions.getOrPut(tile.id) { TileMotion() }
                     val dragged = dragId == tile.id
                     val lift by animateFloatAsState(if (dragged) 1.06f else 1f, label = "lift")
+                    val size = tileSize[index]
                     Tile(
                         tile = tile,
-                        wide = index in single,
-                        enabled = !editing,
-                        onClick = { onOpen(tile) },
+                        size = size,
+                        full = index in single,
+                        editing = editing,
+                        onClick = { if (editing) onSize(tile.id, size.next()) else onOpen(tile) },
+                        onContinue = { onContinue(tile) },
+                        onResize = { onSize(tile.id, size.next()) },
                         onMove = { by ->
                             val i = ids.indexOf(tile.id)
                             ids.getOrNull(i + by)?.let { other ->
@@ -546,7 +584,7 @@ private fun TileGrid(
                                 scaleY = lift
                                 rotationZ = if (dragged) 0f else jiggle?.let { sin(it.value + index * 1.7f) * 1.1f } ?: 0f
                                 shadowElevation = if (dragged) 14.dp.toPx() else 0f
-                                shape = RoundedCornerShape(20.dp)
+                                shape = RoundedCornerShape(32.dp)
                             }
                             .pointerInput(tile.id) {
                                 detectDragGesturesAfterLongPress(
@@ -716,23 +754,12 @@ private fun Hero(vehicle: VehicleLook, started: Boolean, surface: Color, onStart
 }
 
 
-/** Dark-theme tile gradients: each pastel gets a soft deep hue of its own (Огляд ТЗ is sky blue). */
-private val DarkTiles = mapOf(
-    Color(0xFFFFE2BF) to (Color(0xFF6E4C35) to Color(0xFF50392B)),
-    Color(0xFFCDEEEE) to (Color(0xFF2F5A78) to Color(0xFF22425A)),
-    Color(0xFFD3F0E1) to (Color(0xFF375A46) to Color(0xFF294334)),
-    Color(0xFFE6DDFA) to (Color(0xFF4D4475) to Color(0xFF393358)),
-    Color(0xFFFBEFC4) to (Color(0xFF615533) to Color(0xFF483F27)),
-    Color(0xFFFADCE7) to (Color(0xFF6C3E51) to Color(0xFF50303D)),
-    Color(0xFFF3DAF0) to (Color(0xFF5A4063) to Color(0xFF43304B)),
-    Color(0xFFE4F2CE) to (Color(0xFF2F5E5A) to Color(0xFF234644)),
-    Color(0xFFF1E5D5) to (Color(0xFF5C4A3E) to Color(0xFF45382F)),
-)
+/** The dark-theme base the tiles are dimmed toward («Сутінки»). */
+private val DuskBase = Color(0xFF2A2D33)
 
-private fun darkTileBrush(bg: Color): Brush {
-    val (from, to) = DarkTiles[bg] ?: (lerp(bg, Color(0xFF1A1B1E), 0.6f) to lerp(bg, Color(0xFF1A1B1E), 0.7f))
-    return Brush.linearGradient(listOf(from, to))
-}
+/** Fill and text/icon colour of a tile: the tonal pair as is in light, dimmed by 62% with light text in dark. */
+private fun tileColors(tile: HomeTile, dark: Boolean): Pair<Color, Color> =
+    if (dark) lerp(tile.bg, DuskBase, 0.62f) to lerp(tile.bg, Color.White, 0.35f) else tile.bg to tile.ink
 
 private val BannerBrush = Brush.linearGradient(listOf(Color(0xFFF2877A), Color(0xFFE393B0), Color(0xFFB898DE)))
 
@@ -808,46 +835,118 @@ private fun ReadinessRing(percent: Int, modifier: Modifier) {
 
 
 /**
- * A pastel section tile: light with dark text in the light theme, deep tinted with light text in the dark one. Titles that do not fit end with «…».
+ * A tonal section tile in one of three sizes: big (icon in a circle on top, title at the bottom), wide (the whole row) and a
+ * stadium pill. Theory as a big or wide tile shows «Продовжити» and its progress. In edit mode a tap switches the size.
  */
 @Composable
-private fun Tile(tile: HomeTile, wide: Boolean, enabled: Boolean, onClick: () -> Unit, onMove: (Int) -> Unit, modifier: Modifier) {
+private fun Tile(
+    tile: HomeTile,
+    size: TileSize,
+    full: Boolean,
+    editing: Boolean,
+    onClick: () -> Unit,
+    onContinue: () -> Unit,
+    onResize: () -> Unit,
+    onMove: (Int) -> Unit,
+    modifier: Modifier,
+) {
     val dark = ZnakyTheme.colors.isDark
-    val shape = RoundedCornerShape(20.dp)
-    // Dark theme: the same pastels, a little muted toward the dark base.
-    // Dark theme: a soft deep gradient of the tile's own hue, light text on it.
-    val fill = if (dark) darkTileBrush(tile.bg) else SolidColor(tile.bg)
-    val ink = if (dark) lerp(tile.ink, Color.White, 0.6f) else tile.ink
-    val iconBg = if (dark) Color(0x1FFFFFFF) else Color(0xBFFFFDFA)
-    val titleColor = if (dark) ZnakyTheme.colors.textPrimary else TileInk
-    val subColor = if (dark) Color.White.copy(alpha = 0.72f) else TileInk2
-    Row(
+    val (fill, ink) = tileColors(tile, dark)
+    val iconBg = Color.White.copy(alpha = if (dark) 0.30f else 0.55f)
+    val tall = size == TileSize.BIG || (size == TileSize.WIDE && tile.progress != null)
+    val shape = RoundedCornerShape(32.dp)
+    Box(
         modifier
-            .heightIn(min = if (wide) 76.dp else 92.dp)
+            .height(if (tall) 128.dp else 64.dp)
             .then(if (dark) Modifier else Modifier.shadow(3.dp, shape, ambientColor = Color(0x1F28405A), spotColor = Color(0x1F28405A)))
             .clip(shape)
             .background(fill)
-            .then(if (dark) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = 0.7f), shape))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button, onClickLabel = if (editing) "Змінити розмір" else null, onClick = onClick)
             .semantics {
                 customActions = listOf(
                     CustomAccessibilityAction("Перемістити раніше") { onMove(-1); true },
                     CustomAccessibilityAction("Перемістити далі") { onMove(1); true },
+                    CustomAccessibilityAction("Змінити розмір") { onResize(); true },
                 )
-            }
-            .padding(14.dp),
-        verticalAlignment = if (wide) Alignment.CenterVertically else Alignment.Top,
+            },
     ) {
-        Column(Modifier.weight(1f).padding(end = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(tile.title, style = ZnakyType.bodyStrong, color = titleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(tile.subtitle, style = ZnakyType.caption, color = subColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (tall) {
+            Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                Row(verticalAlignment = Alignment.Top) {
+                    IconCircle(tile.icon, ink, iconBg, 44.dp)
+                    Box(Modifier.weight(1f))
+                    if (tile.continueTopic != null && full && !editing) {
+                        Text(
+                            "Продовжити",
+                            style = ZnakyType.footnote.copy(fontSize = 15.sp, lineHeight = 20.sp),
+                            color = Color.White,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(tile.ink)
+                                .clickable(role = Role.Button, onClick = onContinue)
+                                .padding(horizontal = 18.dp, vertical = 10.dp),
+                        )
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        if (full) tile.longTitle ?: tile.title else tile.title,
+                        style = ZnakyType.headline,
+                        color = ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (tile.progress != null) {
+                        if (!full) Text("Розділ ${tile.continueTopic?.split(':')?.getOrNull(1)}", style = ZnakyType.caption, color = ink.copy(alpha = 0.78f), maxLines = 1)
+                        ProgressBar(tile.progress, tile.ink, Modifier.padding(top = 6.dp))
+                    } else {
+                        Text(tile.subtitle, style = ZnakyType.caption, color = ink.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        } else {
+            Row(
+                Modifier.fillMaxSize().padding(start = 11.dp, end = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                IconCircle(tile.icon, ink, iconBg, 40.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(tile.title, style = ZnakyType.bodyStrong, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(tile.subtitle, style = ZnakyType.caption, color = ink.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
-        Box(
-            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(iconBg),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(painterResource(tile.icon), contentDescription = null, tint = ink, modifier = Modifier.size(24.dp))
+        if (editing) {
+            Row(
+                Modifier
+                    .align(if (tall) Alignment.TopEnd else Alignment.CenterEnd)
+                    .padding(8.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.85f))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(painterResource(R.drawable.ph_arrows_out_simple), contentDescription = null, tint = TileInk, modifier = Modifier.size(14.dp))
+                Text(size.label, style = ZnakyType.caption, color = TileInk, maxLines = 1)
+            }
         }
+    }
+}
+
+@Composable
+private fun IconCircle(@DrawableRes icon: Int, tint: Color, bg: Color, size: androidx.compose.ui.unit.Dp) {
+    Box(Modifier.size(size).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.52f))
+    }
+}
+
+@Composable
+private fun ProgressBar(progress: Float, color: Color, modifier: Modifier = Modifier) {
+    Box(Modifier.then(modifier).fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.10f))) {
+        Box(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).height(6.dp).clip(CircleShape).background(color))
     }
 }
 
@@ -916,7 +1015,7 @@ private fun CloseButton(onClick: () -> Unit, label: String, background: Color, t
     }
 }
 
-private val DemoTiles = listOf(Color(0xFFFFE2BF), Color(0xFFCDEEEE), Color(0xFFD3F0E1), Color(0xFFE6DDFA))
+private val DemoTiles = listOf(Color(0xFFF2DDB0), Color(0xFFBFE3E6), Color(0xFFC4E5D2), Color(0xFFDCCFF5))
 
 /** 2×2 mini tiles: the orange one is pressed, lifts, moves right, and the teal one slides into its place. 2 s loop. */
 @Composable
@@ -934,7 +1033,7 @@ private fun ReorderDemo() {
     val alpha = minOf(cl(t / 0.12f), cl((2f - t) / 0.18f))
     val step = 46f
     Box(Modifier.size(88.dp, 68.dp).graphicsLayer { this.alpha = alpha }.semantics { contentDescription = "" }) {
-        val fills = DemoTiles.map { if (dark) darkTileBrush(it) else SolidColor(it) }
+        val fills = DemoTiles.map { SolidColor(if (dark) lerp(it, DuskBase, 0.62f) else it) }
         @Composable
         fun mini(i: Int, x: Float, y: Float, lift: Float = 0f) {
             Box(
