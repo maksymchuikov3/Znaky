@@ -31,7 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -114,6 +114,7 @@ internal fun ReaderScreen(
     LaunchedEffect(pager.currentPage) { prefs.rememberPage(key, pager.currentPage) }
     DisposableEffect(Unit) { onDispose { prefs.save() } }
     val page = pager.currentPage
+    val mark = "$key:$page"
     val minutes = ((points.drop(page).sumOf { p -> p.blocks.sumOf { it.length } }) / 900).coerceAtLeast(1)
 
     Box(Modifier.fillMaxSize().background(colors.bg)) {
@@ -159,6 +160,8 @@ internal fun ReaderScreen(
                 saved = prefs.marks.filter { it.startsWith("$key:") }.mapNotNull { it.substringAfterLast(':').toIntOrNull() }.filter { it in points.indices }.sorted(),
                 savedLabel = { i -> points[i].let { p -> if (p.note) "Сторінка ${i + 1}" else "п. ${p.label}" } },
                 onOpenSaved = { i -> panel = false; scope.launch { pager.animateScrollToPage(i) } },
+                pageSaved = mark in prefs.marks,
+                onToggleSave = { prefs.marks = if (mark in prefs.marks) prefs.marks - mark else prefs.marks + mark; prefs.save() },
                 onDismiss = { panel = false },
             )
         }
@@ -172,7 +175,6 @@ internal fun ReaderScreen(
             Row(Modifier.fillMaxWidth().background(colors.panel).statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 ReaderIcon(rememberVectorPainter(Icons.AutoMirrored.Rounded.ArrowBackIos), "Назад", colors.accent, onBack)
                 Text("Розділ ${book?.sectionNumber(s.n)} · ${s.title}", Modifier.weight(1f).padding(horizontal = 4.dp), style = TextStyle(fontSize = 13.sp), color = colors.muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                ReaderIcon(rememberVectorPainter(Icons.Rounded.TextFields), "Меню читання", colors.accent) { panel = true }
             }
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
@@ -180,7 +182,16 @@ internal fun ReaderScreen(
                 Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(colors.panel)) {
                     Box(Modifier.fillMaxWidth((page + 1f) / points.size).fillMaxHeight().background(colors.accent))
                 }
-                Text("стор. ${page + 1} з ${points.size} · ~$minutes хв до кінця", Modifier.padding(top = 6.dp), style = TextStyle(fontSize = 11.5.sp), color = colors.muted)
+                Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("стор. ${page + 1} з ${points.size} · ~$minutes хв до кінця", Modifier.weight(1f), style = TextStyle(fontSize = 11.5.sp), color = colors.muted)
+                    Row(
+                        Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClickLabel = "Меню читання") { panel = true }.padding(start = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("МЕНЮ", style = TextStyle(fontSize = 12.sp, letterSpacing = 0.6.sp), color = colors.muted)
+                        Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = null, tint = colors.muted, modifier = Modifier.size(18.dp))
+                    }
+                }
             }
         }
     }
@@ -207,6 +218,8 @@ private fun ReadingMenu(
     saved: List<Int>,
     savedLabel: (Int) -> String,
     onOpenSaved: (Int) -> Unit,
+    pageSaved: Boolean,
+    onToggleSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var showSaved by remember { mutableStateOf(false) }
@@ -249,6 +262,7 @@ private fun ReadingMenu(
                 MenuButton(if (listening) "Зупинити" else "Слухати", DsR.drawable.ph_headphones, colors, Modifier.weight(1f), onListen)
                 MenuButton("Збережені", DsR.drawable.ph_bookmark_simple, colors, Modifier.weight(1f)) { showSaved = !showSaved }
             }
+            MenuButton(if (pageSaved) "Прибрати зі збережених" else "Зберегти сторінку", DsR.drawable.ph_bookmark_simple, colors, Modifier.fillMaxWidth(), onToggleSave)
             if (showSaved) {
                 if (saved.isEmpty()) {
                     Text("Поки немає збережених сторінок", fontSize = 14.sp, color = colors.muted)
