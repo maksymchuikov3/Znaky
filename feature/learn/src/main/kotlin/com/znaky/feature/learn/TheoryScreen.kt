@@ -85,7 +85,6 @@ internal fun TheoryScreen(
     val c = ZnakyTheme.colors
     val isRead: (PdrSection) -> Boolean = { "${PdrText.PDR}-${it.n}" in read }
     val here = pdr.sections.firstOrNull { !isRead(it) }?.n
-    val readCount = pdr.sections.count(isRead)
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val showTop by remember { derivedStateOf { list.firstVisibleItemIndex > 3 } }
@@ -133,7 +132,7 @@ internal fun TheoryScreen(
                     }
                 }
             }
-            item(key = "sectionsHeader") { Header("Розділи ПДР по порядку · $readCount з ${pdr.sections.size}") }
+            item(key = "sectionsHeader") { Header("Розділи ПДР") }
             item(key = "search") { SectionSearch(query, onQuery = { query = it }) }
             pdrSections(pdr, q, isRead, here, tests, onOpen)
             item(key = "source") {
