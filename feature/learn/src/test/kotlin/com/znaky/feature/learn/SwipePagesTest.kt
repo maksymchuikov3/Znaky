@@ -1,0 +1,107 @@
+package com.znaky.feature.learn
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.click
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34])
+class SwipePagesTest {
+    @get:Rule val rule = createComposeRule()
+
+    private lateinit var pager: PagerState
+    private var taps = 0
+
+    /** Pages 0, 1, 3 are short; page 2 is long and must scroll before the pager moves. */
+    private fun setPages() = rule.setContent {
+        pager = rememberPagerState { 4 }
+        Box(Modifier.fillMaxSize()) {
+            SwipePages(pager, onMiddleTap = { taps++ }, modifier = Modifier.fillMaxSize()) { i ->
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    Text("п. $i")
+                    if (i == 2) Box(Modifier.fillMaxWidth().height(3000.dp))
+                }
+            }
+            // The bottom bar / top bar sit above the pager, like in the reader: they must not block swipes.
+            Box(Modifier.fillMaxWidth().height(80.dp))
+        }
+    }
+
+    private fun swipe(up: Boolean) {
+        rule.onNodeWithTag("reader-pager").performTouchInput { if (up) swipeUp() else swipeDown() }
+        rule.waitForIdle()
+    }
+
+    @Test fun shortPointSwipesUpAndDown() {
+        setPages()
+        swipe(up = true)
+        assertEquals(1, pager.currentPage)
+        swipe(up = false)
+        assertEquals(0, pager.currentPage)
+    }
+
+    @Test fun firstPointSwipeDownStays() {
+        setPages()
+        swipe(up = false)
+        assertEquals(0, pager.currentPage)
+    }
+
+    @Test fun longPointScrollsToItsEndFirst() {
+        setPages()
+        rule.runOnIdle { kotlinx.coroutines.runBlocking { pager.scrollToPage(2) } }
+        swipe(up = true)
+        assertEquals("one swipe only scrolls the long text", 2, pager.currentPage)
+        repeat(40) { if (pager.currentPage == 2) swipe(up = true) }
+        assertEquals(3, pager.currentPage)
+        swipe(up = true)
+        assertEquals("last point: nothing further", 3, pager.currentPage)
+    }
+
+    @Test fun tapsTurnPagesAtEdgesAndToggleChromeInMiddle() {
+        setPages()
+        rule.onNodeWithTag("reader-pager").performTouchInput { click(Offset(width - 10f, centerY)) }
+        rule.waitForIdle()
+        assertEquals(1, pager.currentPage)
+        rule.onNodeWithTag("reader-pager").performTouchInput { click(Offset(10f, centerY)) }
+        rule.waitForIdle()
+        assertEquals(0, pager.currentPage)
+        rule.onNodeWithTag("reader-pager").performTouchInput { click(center) }
+        rule.waitForIdle()
+        assertEquals(1, taps)
+    }
+
+    @Test fun swipeIsNotATap() {
+        setPages()
+        swipe(up = true)
+        assertTrue(taps == 0)
+    }
+
+    @Test fun tapZoneSplitsTheScreen() {
+        assertEquals(-1, tapZone(10f, 1000, 100f))
+        assertEquals(0, tapZone(500f, 1000, 100f))
+        assertEquals(1, tapZone(950f, 1000, 100f))
+    }
+}

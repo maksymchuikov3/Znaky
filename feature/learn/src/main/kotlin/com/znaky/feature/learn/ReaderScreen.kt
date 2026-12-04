@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,8 +20,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -116,7 +113,7 @@ internal fun ReaderScreen(
     val mark = "$key:$page"
 
     Box(Modifier.fillMaxSize().background(colors.bg)) {
-        VerticalPager(pager, Modifier.fillMaxSize()) { i ->
+        SwipePages(pager, onMiddleTap = { chrome = !chrome; if (!chrome) panel = false }, modifier = Modifier.fillMaxSize()) { i ->
             val p = points[i]
             Column(
                 Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
@@ -144,7 +141,6 @@ internal fun ReaderScreen(
                 if (bookKey == PdrText.PDR) PointPictures(p.n, colors == Night, colors.muted, Modifier.padding(top = 6.dp))
             }
         }
-        // Tap zones: edges turn pages, the middle shows or hides the menu.
         if (panel) {
             ReadingMenu(
                 prefs = prefs,
@@ -158,12 +154,6 @@ internal fun ReaderScreen(
                 onToggleSave = { prefs.marks = if (mark in prefs.marks) prefs.marks - mark else prefs.marks + mark; prefs.save() },
                 onDismiss = { panel = false },
             )
-        }
-        Row(Modifier.fillMaxSize()) {
-            val none = remember { MutableInteractionSource() }
-            Box(Modifier.width(72.dp).fillMaxHeight().clickable(none, null) { scope.launch { pager.animateScrollToPage((page - 1).coerceAtLeast(0)) } })
-            Box(Modifier.weight(1f).fillMaxHeight().clickable(none, null) { chrome = !chrome; if (!chrome) panel = false })
-            Box(Modifier.width(72.dp).fillMaxHeight().clickable(none, null) { scope.launch { pager.animateScrollToPage((page + 1).coerceAtMost(points.lastIndex)) } })
         }
         AnimatedVisibility(chrome, Modifier.align(Alignment.TopCenter), enter = fadeIn(), exit = fadeOut()) {
             Row(Modifier.fillMaxWidth().background(colors.panel).statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
