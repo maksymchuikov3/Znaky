@@ -124,3 +124,9 @@ object SignColors {
     val White = Color(0xFFFFFFFF)
     val Black = Color(0xFF111111)
 }
+
+/** Soft grey circle of the floating scroll arrows (up / down): ≥ 3:1 against the page and the cards, in both themes. */
+val ZnakyColors.scrollButton: Color get() = if (isDark) Color(0xFF6F737A) else Color(0xFF86898F)
+
+/** Arrow on [scrollButton]: ≥ 3:1 against the circle. */
+val ZnakyColors.onScrollButton: Color get() = Color.White
