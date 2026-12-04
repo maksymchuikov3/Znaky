@@ -95,7 +95,16 @@ internal data class SectionTest(val topics: String, val title: String, val count
 internal class RulesViewModel @Inject constructor(
     @ApplicationContext context: Context,
     private val questions: QuestionRepository,
+    private val progress: com.znaky.core.domain.repository.ProgressRepository,
 ) : ViewModel() {
+    /** Saved ids (questions, scenes and reader pages), for the reader's «Зберегти» button. */
+    val bookmarks: StateFlow<Set<String>> = progress.observeBookmarks().map { it.toSet() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    fun setBookmarked(id: String, on: Boolean) {
+        viewModelScope.launch { progress.setBookmarked(id, on) }
+    }
+
     private val appContext = context
     private val books = mutableMapOf<String, StateFlow<PdrBook?>>()
     private val prefs = context.getSharedPreferences("theory_read", Context.MODE_PRIVATE)
