@@ -42,9 +42,6 @@ internal data class PdrSection(
 ) {
     /** Real points (not group notes), for counters such as «16 пунктів». */
     val pointCount: Int get() = points.count { !it.note }
-
-    /** Rough reading time at ~900 characters a minute. */
-    val readMinutes: Int get() = ((intro.sumOf { it.length } + points.sumOf { p -> p.blocks.sumOf { it.length } }) / 900).coerceAtLeast(1)
 }
 
 @Serializable

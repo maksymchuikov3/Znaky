@@ -114,7 +114,6 @@ internal fun ReaderScreen(
     DisposableEffect(Unit) { onDispose { prefs.save() } }
     val page = pager.currentPage
     val mark = "$key:$page"
-    val minutes = ((points.drop(page).sumOf { p -> p.blocks.sumOf { it.length } }) / 900).coerceAtLeast(1)
 
     Box(Modifier.fillMaxSize().background(colors.bg)) {
         VerticalPager(pager, Modifier.fillMaxSize()) { i ->
@@ -177,7 +176,7 @@ internal fun ReaderScreen(
                     Box(Modifier.fillMaxWidth((page + 1f) / points.size).fillMaxHeight().background(colors.accent))
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("стор. ${page + 1} з ${points.size} · ~$minutes хв до кінця", Modifier.weight(1f), style = TextStyle(fontSize = 11.5.sp), color = colors.muted)
+                    Text("стор. ${page + 1} з ${points.size}", Modifier.weight(1f), style = TextStyle(fontSize = 11.5.sp), color = colors.muted)
                     Row(
                         Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClickLabel = "Меню читання") { panel = true }.padding(start = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
