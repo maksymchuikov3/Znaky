@@ -323,8 +323,8 @@ private fun SectionRow(number: String, s: PdrSection, read: Boolean, here: Boole
             Text(
                 when {
                     read -> "Прочитано$test"
-                    here -> "Ви тут · ${s.readMinutes} хв читання$test"
-                    else -> "${s.readMinutes} хв читання$test"
+                    here -> "Ви тут$test"
+                    else -> test.removePrefix(" · ")
                 },
                 style = ZnakyType.caption.copy(fontWeight = ZnakyType.subhead.fontWeight),
                 color = if (here) c.link else c.textTertiary,
