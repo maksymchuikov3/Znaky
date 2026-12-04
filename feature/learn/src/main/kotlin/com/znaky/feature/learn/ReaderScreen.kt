@@ -81,12 +81,15 @@ import kotlinx.coroutines.launch
 private class ReaderPrefs(context: Context) {
     private val p = context.getSharedPreferences("reader", Context.MODE_PRIVATE)
     var size by mutableFloatStateOf(p.getFloat("size", 1f))
-    /** 0 paper, 1 sepia, 2 night, -1 follow the system. */
-    var theme by mutableIntStateOf(p.getInt("theme", -1))
+    /**
+     * 0 paper, 1 sepia, 2 night, -1 follow the app theme (the default). Kept under a new key so a choice
+     * saved by older builds does not stick: the reader first opens in the app's own light or dark theme.
+     */
+    var theme by mutableIntStateOf(p.getInt("theme2", -1))
     var serif by mutableStateOf(p.getBoolean("serif", true))
     var marks by mutableStateOf(p.getStringSet("marks", emptySet()).orEmpty().toSet())
 
-    fun save() { p.edit().putFloat("size", size).putInt("theme", theme).putBoolean("serif", serif).putStringSet("marks", marks).apply() }
+    fun save() { p.edit().putFloat("size", size).putInt("theme2", theme).putBoolean("serif", serif).putStringSet("marks", marks).apply() }
     fun lastPage(key: String) = p.getInt("page:$key", 0)
     fun rememberPage(key: String, page: Int) { p.edit().putInt("page:$key", page).apply() }
 }
