@@ -310,7 +310,7 @@ internal fun RuleSectionScreen(
                         34 -> PointCard(p, moto = moto, onClick = if (p.note) null else onOpenMarkings)
                         else -> {
                             val n = perPoint[p.n] ?: 0
-                            PointCard(p, moto = moto, questions = n, onQuestions = { onTest(SectionTest(pointTopics.joinToString(",") { it.id }, "Тест · п. ${p.n}", null, "ref:${p.n}")) })
+                            PointCard(p, moto = moto, questions = n, pictures = bookKey == PdrText.PDR, onQuestions = { onTest(SectionTest(pointTopics.joinToString(",") { it.id }, "Тест · п. ${p.n}", null, "ref:${p.n}")) })
                         }
                     }
                 }
@@ -450,7 +450,7 @@ private fun NumberBadge(text: String) {
 }
 
 @Composable
-private fun PointCard(p: PdrPoint, signs: List<RoadSignInfo> = emptyList(), moto: Boolean = false, questions: Int = 0, onQuestions: () -> Unit = {}, onClick: (() -> Unit)? = null) {
+private fun PointCard(p: PdrPoint, signs: List<RoadSignInfo> = emptyList(), moto: Boolean = false, questions: Int = 0, onQuestions: () -> Unit = {}, pictures: Boolean = false, onClick: (() -> Unit)? = null) {
     val c = ZnakyTheme.colors
     ZCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp), radius = 18.dp, onClick = onClick) {
         if (signs.isNotEmpty()) {
@@ -495,6 +495,7 @@ private fun PointCard(p: PdrPoint, signs: List<RoadSignInfo> = emptyList(), moto
             }
         } else {
             Blocks(p.blocks)
+            if (pictures) PointPictures(p.n, c.isDark, c.textSecondary, Modifier.padding(top = 12.dp))
         }
         if (questions > 0 && !p.excluded) {
             Row(
