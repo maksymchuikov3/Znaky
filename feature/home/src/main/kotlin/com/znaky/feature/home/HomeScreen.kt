@@ -753,9 +753,14 @@ private fun Hero(vehicle: VehicleLook, started: Boolean, surface: Color, onStart
 /** The dark-theme base the tiles are dimmed toward («Сутінки»). */
 private val DuskBase = Color(0xFF2A2D33)
 
-/** Fill and text/icon colour of a tile: the tonal pair as is in light, dimmed by 62% with light text in dark. */
+/** One colour for every section tile (Maks, 2026-12-04): the soft periwinkle of «Усі питання». */
+private val TileFill = Color(0xFFC9D5F2)
+private val TileFillInk = Color(0xFF1E2B4A)
+
+/** Fill and text/icon colour of a tile: the shared periwinkle in light, dimmed by 62% with light text in dark. */
+@Suppress("UNUSED_PARAMETER")
 private fun tileColors(tile: HomeTile, dark: Boolean): Pair<Color, Color> =
-    if (dark) lerp(tile.bg, DuskBase, 0.62f) to lerp(tile.bg, Color.White, 0.35f) else tile.bg to tile.ink
+    if (dark) lerp(TileFill, DuskBase, 0.62f) to lerp(TileFill, Color.White, 0.35f) else TileFill to TileFillInk
 
 private val BannerBrush = Brush.linearGradient(listOf(Color(0xFFF2877A), Color(0xFFE393B0), Color(0xFFB898DE)))
 
@@ -879,7 +884,7 @@ private fun Tile(
                             maxLines = 1,
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(tile.ink)
+                                .background(TileFillInk)
                                 .clickable(role = Role.Button, onClick = onContinue)
                                 .padding(horizontal = 18.dp, vertical = 10.dp),
                         )
@@ -895,7 +900,7 @@ private fun Tile(
                     )
                     if (tile.progress != null) {
                         if (!full) Text("Розділ ${tile.continueTopic?.split(':')?.getOrNull(1)}", style = ZnakyType.caption, color = ink.copy(alpha = 0.78f), maxLines = 1)
-                        ProgressBar(tile.progress, tile.ink, Modifier.padding(top = 6.dp))
+                        ProgressBar(tile.progress, TileFillInk, Modifier.padding(top = 6.dp))
                     } else {
                         Text(tile.subtitle, style = ZnakyType.caption, color = ink.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -1011,7 +1016,7 @@ private fun CloseButton(onClick: () -> Unit, label: String, background: Color, t
     }
 }
 
-private val DemoTiles = listOf(Color(0xFFF2DDB0), Color(0xFFBFE3E6), Color(0xFFC4E5D2), Color(0xFFDCCFF5))
+private val DemoTiles = List(4) { Color(0xFFC9D5F2) }
 
 /** 2×2 mini tiles: the orange one is pressed, lifts, moves right, and the teal one slides into its place. 2 s loop. */
 @Composable
