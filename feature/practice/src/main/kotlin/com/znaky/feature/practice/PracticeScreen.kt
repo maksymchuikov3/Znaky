@@ -204,7 +204,7 @@ private fun QuestionPage(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val correct = state.selectedAnswerId == question.correctAnswerId
                     if (state.mode == PracticeMode.REVIEW) RepetitionResult(correct, state.cardAfter)
-                    ExplanationCard(question, state.rules, correct)
+                    if (question.hasExplanation) ExplanationCard(question, state.rules, correct)
                 }
             }
         }
@@ -258,10 +258,10 @@ internal fun ExplanationCard(question: Question, rules: Map<String, String>, cor
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         // Only official material is shown: the correct answer and, where the question cites it, the clause of the Rules word for word.
-        val answer = question.answers.first { it.id == question.correctAnswerId }.text.trimEnd('.')
         // Neutral grey: the test itself already shows whether the answer was right.
         Text("ПОЯСНЕННЯ", style = ZnakyType.caption, color = c.textTertiary)
-        Text(question.explanation ?: answer, style = ZnakyType.callout, color = c.textSecondary)
+        // Never repeat the answer here: the marked option already shows it.
+        question.meaningfulExplanation?.let { Text(it, style = ZnakyType.callout, color = c.textSecondary) }
         question.ruleRefs.forEach { point ->
             val clause = rules[point]
             Row(
