@@ -3,11 +3,13 @@ package com.znaky.feature.learn
 import kotlin.math.roundToInt
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -114,13 +116,29 @@ internal fun ReaderScreen(
     DisposableEffect(Unit) { onDispose { prefs.save() } }
     val page = pager.currentPage
     val mark = "$key:$page"
+    // Room for the top bar only while it is shown; otherwise the text starts right under the status bar.
+    val topGap by animateDpAsState(if (chrome) 56.dp else 16.dp, label = "topGap")
 
     Box(Modifier.fillMaxSize().background(colors.bg)) {
         VerticalPager(pager, Modifier.fillMaxSize()) { i ->
             val p = points[i]
+            // Taps are read inside the page (not by an overlay on top of it), so a long point such as
+            // 1.10 scrolls to its very end; edges turn pages, the middle shows or hides the menu.
             Column(
-                Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
-                    .padding(horizontal = 28.dp).padding(top = 72.dp, bottom = 96.dp),
+                Modifier.fillMaxSize()
+                    .pointerInput(Unit) {
+                        val edge = 72.dp.toPx()
+                        detectTapGestures { o ->
+                            val cur = pager.currentPage
+                            when {
+                                o.x < edge -> scope.launch { pager.animateScrollToPage((cur - 1).coerceAtLeast(0)) }
+                                o.x > size.width - edge -> scope.launch { pager.animateScrollToPage((cur + 1).coerceAtMost(points.lastIndex)) }
+                                else -> { chrome = !chrome; if (!chrome) panel = false }
+                            }
+                        }
+                    }
+                    .statusBarsPadding().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 28.dp).padding(top = topGap, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 if (i == 0) Text(s.title, style = TextStyle(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = (26 * prefs.size).sp, lineHeight = (32 * prefs.size).sp), color = colors.text)
@@ -144,7 +162,6 @@ internal fun ReaderScreen(
                 if (bookKey == PdrText.PDR) PointPictures(p.n, colors == Night, colors.muted, Modifier.padding(top = 6.dp))
             }
         }
-        // Tap zones: edges turn pages, the middle shows or hides the menu.
         if (panel) {
             ReadingMenu(
                 prefs = prefs,
@@ -158,12 +175,6 @@ internal fun ReaderScreen(
                 onToggleSave = { prefs.marks = if (mark in prefs.marks) prefs.marks - mark else prefs.marks + mark; prefs.save() },
                 onDismiss = { panel = false },
             )
-        }
-        Row(Modifier.fillMaxSize()) {
-            val none = remember { MutableInteractionSource() }
-            Box(Modifier.width(72.dp).fillMaxHeight().clickable(none, null) { scope.launch { pager.animateScrollToPage((page - 1).coerceAtLeast(0)) } })
-            Box(Modifier.weight(1f).fillMaxHeight().clickable(none, null) { chrome = !chrome; if (!chrome) panel = false })
-            Box(Modifier.width(72.dp).fillMaxHeight().clickable(none, null) { scope.launch { pager.animateScrollToPage((page + 1).coerceAtMost(points.lastIndex)) } })
         }
         AnimatedVisibility(chrome, Modifier.align(Alignment.TopCenter), enter = fadeIn(), exit = fadeOut()) {
             Row(Modifier.fillMaxWidth().background(colors.panel).statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
