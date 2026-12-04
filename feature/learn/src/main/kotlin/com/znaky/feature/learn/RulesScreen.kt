@@ -1,5 +1,7 @@
 package com.znaky.feature.learn
 
+import com.znaky.core.designsystem.theme.onScrollButton
+import com.znaky.core.designsystem.theme.scrollButton
 import androidx.compose.foundation.background
 import android.content.Context
 import androidx.compose.foundation.layout.Spacer
@@ -675,13 +677,13 @@ private fun ScrollArrows(state: androidx.compose.foundation.lazy.LazyListState, 
                 Triple(Icons.Rounded.KeyboardArrowDown, "У кінець розділу", canDown),
             ).forEach { (icon, label, enabled) ->
                 Box(
-                    Modifier.size(48.dp).clip(CircleShape).background(c.surface.copy(alpha = if (enabled) 0.92f else 0.5f))
+                    Modifier.size(48.dp).clip(CircleShape).background(c.scrollButton.copy(alpha = if (enabled) 1f else 0.4f))
                         .clickable(enabled = enabled, role = Role.Button, onClickLabel = label) {
                             scope.launch { if (icon == Icons.Rounded.KeyboardArrowUp) state.animateScrollToItem(0) else state.animateScrollToItem(state.layoutInfo.totalItemsCount - 1) }
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(icon, contentDescription = label, tint = if (enabled) c.textSecondary else c.textTertiary.copy(alpha = 0.5f), modifier = Modifier.size(26.dp))
+                    Icon(icon, contentDescription = label, tint = c.onScrollButton.copy(alpha = if (enabled) 1f else 0.7f), modifier = Modifier.size(26.dp))
                 }
             }
         }

@@ -1,5 +1,7 @@
 package com.znaky.feature.learn
 
+import com.znaky.core.designsystem.theme.onScrollButton
+import com.znaky.core.designsystem.theme.scrollButton
 import androidx.compose.foundation.background
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -15,7 +17,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.contentDescription
 import com.znaky.core.art.FirstAid
 import com.znaky.core.art.Markings
@@ -285,14 +286,13 @@ internal fun ScrollTopButton(onClick: () -> Unit) {
     Box(
         Modifier
             .size(52.dp)
-            .shadow(8.dp, CircleShape)
             .clip(CircleShape)
-            .background(c.surface)
+            .background(c.scrollButton)
             .clickable(role = Role.Button, onClickLabel = "Нагору", onClick = onClick)
             .semantics { contentDescription = "Нагору" },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = null, tint = c.primary, modifier = Modifier.size(30.dp))
+        Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = null, tint = c.onScrollButton, modifier = Modifier.size(30.dp))
     }
 }
 
