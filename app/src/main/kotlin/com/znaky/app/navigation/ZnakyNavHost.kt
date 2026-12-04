@@ -188,6 +188,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
             practiceScreens(
                 navController,
                 onOpenSituation = { id -> navController.navigate(SituationRoute(id)) },
+                onOpenPage = { book, section, page -> navController.navigate(com.znaky.feature.learn.ReaderRoute(section, book, page)) },
                 onBack = { navController.popBackStack() },
                 onOpenTopics = { navController.navigate(TopicsRoute) { launchSingleTop = true } },
             )

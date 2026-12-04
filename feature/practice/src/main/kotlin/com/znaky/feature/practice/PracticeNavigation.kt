@@ -56,6 +56,8 @@ fun NavGraphBuilder.practiceScreens(
     onOpenTopics: () -> Unit,
     /** Opens a saved «Ситуації в 3D» item by its situation id. */
     onOpenSituation: (String) -> Unit = {},
+    /** Opens a theory page saved in the reader: book, section, page. */
+    onOpenPage: (String, Int, Int) -> Unit = { _, _, _ -> },
 ) {
     composable<TopicsRoute> {
         TopicsScreen(onTopicClick = { navController.navigateToTopic(it) }, onBack = onBack)
@@ -76,6 +78,7 @@ fun NavGraphBuilder.practiceScreens(
         BookmarksScreen(
             onBack = onBack,
             onOpenSituation = onOpenSituation,
+            onOpenPage = onOpenPage,
             onStart = { filter -> navController.navigate(PracticeRoute(mode = PracticeMode.BOOKMARKS, filter = filter)) },
         )
     }

@@ -315,10 +315,10 @@ private fun StatCards(p: ProfileState, readiness: Int) {
     val c = ZnakyTheme.colors
     val base = if (p.totalQuestions == 0) 0 else p.answered * 100 / p.totalQuestions
     val cards = listOf(
-        StatCard("${p.accuracy}%", "точність", "${p.correct} з ${p.answered} правильно", c.success, c.successTint, p.accuracy / 100f),
-        StatCard("$base%", "бази пройдено", "${p.answered} з ${p.totalQuestions} питань", c.link, c.primaryTint, base / 100f),
+        StatCard("${p.accuracy}%", "точність", "правильних відповідей", c.success, c.successTint, p.accuracy / 100f),
+        StatCard("$base%", "бази пройдено", "${p.totalQuestions} питань у базі", c.link, c.primaryTint, base / 100f),
         StatCard("${p.streak}", "${daysWord(p.streak)} поспіль", "серія навчання без пропусків", c.onAccentTint, c.accentTint, (p.streak / 7f).coerceAtMost(1f)),
-        StatCard("${p.examsPassed}/${p.examsTaken}", "пробних складено", "щоб скласти: 18 з 20", c.purple, c.purpleTint, if (p.examsTaken == 0) 0f else p.examsPassed.toFloat() / p.examsTaken),
+        StatCard("${p.examsPassed}/${p.examsTaken}", "пробних складено", "щоб скласти: до 2 помилок", c.purple, c.purpleTint, if (p.examsTaken == 0) 0f else p.examsPassed.toFloat() / p.examsTaken),
         StatCard("$readiness%", "готовність", "іспити + покриття тем", c.red, c.redTint, readiness / 100f),
     )
     val cardsState = androidx.compose.foundation.lazy.rememberLazyListState()

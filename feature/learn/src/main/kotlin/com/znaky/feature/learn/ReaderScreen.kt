@@ -2,12 +2,20 @@ package com.znaky.feature.learn
 
 import kotlin.math.roundToInt
 import android.content.Context
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import androidx.compose.foundation.border
+import androidx.compose.ui.platform.LocalView
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,9 +28,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -62,18 +72,22 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.znaky.core.designsystem.R as DsR
 import com.znaky.core.designsystem.component.LoadingBox
+import com.znaky.core.model.SavedPage
 import kotlinx.coroutines.launch
 
 /** Reader look, kept on the phone: text size, theme and typeface. */
 private class ReaderPrefs(context: Context) {
     private val p = context.getSharedPreferences("reader", Context.MODE_PRIVATE)
     var size by mutableFloatStateOf(p.getFloat("size", 1f))
-    /** 0 paper, 1 sepia, 2 night, -1 follow the system. */
-    var theme by mutableIntStateOf(p.getInt("theme", -1))
+    /**
+     * 0 paper, 1 sepia, 2 night, -1 follow the app theme (the default). Kept under a new key so a choice
+     * saved by older builds does not stick: the reader first opens in the app's own light or dark theme.
+     */
+    var theme by mutableIntStateOf(p.getInt("theme2", -1))
     var serif by mutableStateOf(p.getBoolean("serif", true))
     var marks by mutableStateOf(p.getStringSet("marks", emptySet()).orEmpty().toSet())
 
-    fun save() { p.edit().putFloat("size", size).putInt("theme", theme).putBoolean("serif", serif).putStringSet("marks", marks).apply() }
+    fun save() { p.edit().putFloat("size", size).putInt("theme2", theme).putBoolean("serif", serif).putStringSet("marks", marks).apply() }
     fun lastPage(key: String) = p.getInt("page:$key", 0)
     fun rememberPage(key: String, page: Int) { p.edit().putInt("page:$key", page).apply() }
 }
@@ -88,11 +102,14 @@ private val Night = ReaderColors(Color(0xFF16140F), Color(0xFFCFC8BA), Color(0xF
  * «Читалка»: one point of the rules per page, a serif typeface, calm colours. Tap the middle for the
  * menu, the edges turn pages. Text is the rules word for word.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ReaderScreen(
     section: Int,
     bookKey: String,
     onBack: () -> Unit,
+    /** Page to open on (from «Збережене»); -1 resumes where the reader stopped. */
+    startPage: Int = -1,
     viewModel: RulesViewModel = hiltViewModel(),
 ) {
     val book by viewModel.book(bookKey).collectAsStateWithLifecycle()
@@ -103,9 +120,8 @@ internal fun ReaderScreen(
     val points = remember(s) { s.points.filter { !it.excluded && it.blocks.isNotEmpty() } }
     if (points.isEmpty()) return LoadingBox()
     val key = "$bookKey-${s.n}"
-    val pager = rememberPagerState(initialPage = prefs.lastPage(key).coerceIn(0, points.lastIndex)) { points.size }
+    val pager = rememberPagerState(initialPage = (if (startPage >= 0) startPage else prefs.lastPage(key)).coerceIn(0, points.lastIndex)) { points.size }
     val scope = rememberCoroutineScope()
-    var chrome by remember { mutableStateOf(true) }
     var panel by remember { mutableStateOf(false) }
     val dark = com.znaky.core.designsystem.theme.ZnakyTheme.colors.isDark
     val colors = when (if (prefs.theme == -1) (if (dark) 2 else 0) else prefs.theme) { 1 -> Sepia; 2 -> Night; else -> Paper }
@@ -113,25 +129,46 @@ internal fun ReaderScreen(
     LaunchedEffect(pager.currentPage) { prefs.rememberPage(key, pager.currentPage) }
     DisposableEffect(Unit) { onDispose { prefs.save() } }
     val page = pager.currentPage
-    val mark = "$key:$page"
+    val saved by viewModel.bookmarks.collectAsStateWithLifecycle()
+    val sectionNo = book?.sectionNumber(s.n)
+    fun pageTitle(i: Int) = points[i].let { p -> if (p.note) "Сторінка ${i + 1}" else "п. ${p.label}" }
+    val sectionTitle = "Розділ $sectionNo · ${s.title}".replace("|", " ")
+    val markPrefix = "${SavedPage.PREFIX}$bookKey:${s.n}:$page|"
+    val savedId = saved.firstOrNull { it.startsWith(markPrefix) }
+    // Pages saved before they moved to «Збережене» (kept only in the reader's own settings).
+    LaunchedEffect(key) {
+        val old = prefs.marks.filter { it.startsWith("$key:") }
+        old.forEach { m -> m.substringAfterLast(':').toIntOrNull()?.takeIf { it in points.indices }?.let { i -> viewModel.setBookmarked(SavedPage(bookKey, s.n, i, sectionTitle, pageTitle(i)).bookmarkId, true) } }
+        if (old.isNotEmpty()) { prefs.marks = prefs.marks - old.toSet(); prefs.save() }
+    }
+    val toast = com.znaky.core.designsystem.component.rememberSavedToastState()
 
+    HideStatusBar()
     Box(Modifier.fillMaxSize().background(colors.bg)) {
-        VerticalPager(pager, Modifier.fillMaxSize()) { i ->
+        SwipePages(pager, onMiddleTap = { panel = false }, modifier = Modifier.fillMaxSize()) { i ->
             val p = points[i]
+            // Taps are read by SwipePages on the pager itself (no overlay), so a long point such as
+            // 1.10 scrolls to its very end; edges turn pages, the middle closes the menu.
             Column(
-                Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
-                    .padding(horizontal = 28.dp).padding(top = 72.dp, bottom = 96.dp),
+                Modifier.fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).verticalScroll(rememberScrollState())
+                    .padding(horizontal = 28.dp).padding(top = 56.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 if (i == 0) Text(s.title, style = TextStyle(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = (26 * prefs.size).sp, lineHeight = (32 * prefs.size).sp), color = colors.text)
                 p.heading?.let { Text(it, style = TextStyle(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = (20 * prefs.size).sp), color = colors.text) }
                 if (!p.note) {
-                    Text(
-                        "п. ${p.label}",
-                        Modifier.clip(RoundedCornerShape(50)).background(colors.accent.copy(alpha = 0.13f)).padding(horizontal = 12.dp, vertical = 5.dp),
-                        style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.3.sp),
-                        color = colors.accent,
-                    )
+                    // Point number «§ 1.2» centred between two hairlines (variant D).
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        val line = colors.muted.copy(alpha = 0.3f)
+                        Box(Modifier.weight(1f).height(1.dp).background(line))
+                        Text(
+                            "§ ${p.label}",
+                            style = TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 17.sp, letterSpacing = 0.5.sp),
+                            color = colors.accent,
+                        )
+                        Box(Modifier.weight(1f).height(1.dp).background(line))
+                    }
                 }
                 p.blocks.forEach { b ->
                     val style = TextStyle(fontFamily = family, fontSize = (18 * prefs.size).sp, lineHeight = (30 * prefs.size).sp, color = colors.text)
@@ -144,29 +181,25 @@ internal fun ReaderScreen(
                 if (bookKey == PdrText.PDR) PointPictures(p.n, colors == Night, colors.muted, Modifier.padding(top = 6.dp))
             }
         }
-        // Tap zones: edges turn pages, the middle shows or hides the menu.
         if (panel) {
             ReadingMenu(
                 prefs = prefs,
                 colors = colors,
                 listening = narrator.playing && narrator.current == key,
                 onListen = { narrator.toggle(s.spokenLines(), key) },
-                saved = prefs.marks.filter { it.startsWith("$key:") }.mapNotNull { it.substringAfterLast(':').toIntOrNull() }.filter { it in points.indices }.sorted(),
-                savedLabel = { i -> points[i].let { p -> if (p.note) "Сторінка ${i + 1}" else "п. ${p.label}" } },
-                onOpenSaved = { i -> panel = false; scope.launch { pager.animateScrollToPage(i) } },
-                pageSaved = mark in prefs.marks,
-                onToggleSave = { prefs.marks = if (mark in prefs.marks) prefs.marks - mark else prefs.marks + mark; prefs.save() },
+                pageSaved = savedId != null,
+                onToggleSave = {
+                    val add = savedId == null
+                    viewModel.setBookmarked(savedId ?: SavedPage(bookKey, s.n, page, sectionTitle, pageTitle(page)).bookmarkId, add)
+                    panel = false
+                    toast.show(add)
+                },
                 onDismiss = { panel = false },
             )
         }
-        Row(Modifier.fillMaxSize()) {
-            val none = remember { MutableInteractionSource() }
-            Box(Modifier.width(72.dp).fillMaxHeight().clickable(none, null) { scope.launch { pager.animateScrollToPage((page - 1).coerceAtLeast(0)) } })
-            Box(Modifier.weight(1f).fillMaxHeight().clickable(none, null) { chrome = !chrome; if (!chrome) panel = false })
-            Box(Modifier.width(72.dp).fillMaxHeight().clickable(none, null) { scope.launch { pager.animateScrollToPage((page + 1).coerceAtMost(points.lastIndex)) } })
-        }
-        AnimatedVisibility(chrome, Modifier.align(Alignment.TopCenter), enter = fadeIn(), exit = fadeOut()) {
-            Row(Modifier.fillMaxWidth().background(colors.panel).statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        // The top bar is always shown (Maks), the text starts right under it.
+        Box(Modifier.align(Alignment.TopCenter)) {
+            Row(Modifier.fillMaxWidth().background(colors.panel).windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 ReaderIcon(rememberVectorPainter(Icons.AutoMirrored.Rounded.ArrowBackIos), "Назад", colors.accent, onBack)
                 Text("Розділ ${book?.sectionNumber(s.n)} · ${s.title}", Modifier.weight(1f).padding(horizontal = 4.dp), style = TextStyle(fontSize = 13.sp), color = colors.muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
@@ -177,6 +210,7 @@ internal fun ReaderScreen(
                     Box(Modifier.fillMaxWidth((page + 1f) / points.size).fillMaxHeight().background(colors.accent))
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ReaderClock(colors.muted)
                     Text("стор. ${page + 1} з ${points.size}", Modifier.weight(1f), style = TextStyle(fontSize = 11.5.sp), color = colors.muted)
                     Row(
                         Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClickLabel = "Меню читання") { panel = true }.padding(start = 8.dp),
@@ -188,6 +222,7 @@ internal fun ReaderScreen(
                 }
             }
         }
+        com.znaky.core.designsystem.component.SavedToastHost(toast, Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -200,8 +235,8 @@ private fun ReaderIcon(icon: androidx.compose.ui.graphics.painter.Painter, label
 
 
 /**
- * Menu «S2 · Нижня шторка» behind «Тт»: theme (Світла / Темна / Системна), font size, «Слухати» the whole section and
- * «Збережені» pages of this section.
+ * Menu «S2 · Нижня шторка» behind «МЕНЮ»: theme (Світла / Темна / Системна), font size, «Слухати» the whole section and
+ * «Зберегти» this page (tap again to remove it; the button shows «Збережено» with a filled bookmark).
  */
 @Composable
 private fun ReadingMenu(
@@ -209,22 +244,18 @@ private fun ReadingMenu(
     colors: ReaderColors,
     listening: Boolean,
     onListen: () -> Unit,
-    saved: List<Int>,
-    savedLabel: (Int) -> String,
-    onOpenSaved: (Int) -> Unit,
     pageSaved: Boolean,
     onToggleSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var showSaved by remember { mutableStateOf(false) }
     com.znaky.core.designsystem.component.ZSheet(onDismiss = onDismiss, containerColor = colors.bg) {
         Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Читання", Modifier.weight(1f), style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold), color = colors.text)
                 Box(
-                    Modifier.size(32.dp).clip(CircleShape).background(colors.panel).clickable(role = Role.Button, onClickLabel = "Закрити", onClick = onDismiss),
+                    Modifier.size(28.dp).clip(CircleShape).background(colors.panel).clickable(role = Role.Button, onClickLabel = "Закрити", onClick = onDismiss),
                     contentAlignment = Alignment.Center,
-                ) { Icon(painterResource(DsR.drawable.ph_x), contentDescription = "Закрити", tint = colors.muted, modifier = Modifier.size(16.dp)) }
+                ) { Icon(painterResource(DsR.drawable.ph_x), contentDescription = "Закрити", tint = colors.muted, modifier = Modifier.size(14.dp)) }
             }
             Text("Тема", style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = colors.muted)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -254,22 +285,11 @@ private fun ReadingMenu(
             }
             Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MenuButton(if (listening) "Зупинити" else "Слухати", DsR.drawable.ph_headphones, colors, Modifier.weight(1f), onListen)
-                MenuButton("Збережені", DsR.drawable.ph_bookmark_simple, colors, Modifier.weight(1f)) { showSaved = !showSaved }
-            }
-            MenuButton(if (pageSaved) "Прибрати зі збережених" else "Зберегти сторінку", DsR.drawable.ph_bookmark_simple, colors, Modifier.fillMaxWidth(), onToggleSave)
-            if (showSaved) {
-                if (saved.isEmpty()) {
-                    Text("Поки немає збережених сторінок", fontSize = 14.sp, color = colors.muted)
-                } else {
-                    saved.forEach { i ->
-                        Text(
-                            savedLabel(i),
-                            Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).clickable { onOpenSaved(i) }.padding(horizontal = 4.dp, vertical = 12.dp),
-                            fontSize = 15.sp,
-                            color = colors.accent,
-                        )
-                    }
-                }
+                MenuButton(
+                    if (pageSaved) "Збережено" else "Зберегти",
+                    if (pageSaved) DsR.drawable.ph_bookmark_simple_fill else DsR.drawable.ph_bookmark_simple,
+                    colors, Modifier.weight(1f), onToggleSave,
+                )
             }
         }
     }
@@ -284,5 +304,60 @@ private fun MenuButton(label: String, icon: Int, colors: ReaderColors, modifier:
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = colors.text, modifier = Modifier.size(20.dp))
         Text(label, Modifier.padding(start = 8.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
+    }
+}
+
+/** The system status bar is hidden while reading (it was unreadable on paper colours); a swipe from the top shows it for a moment. */
+@Composable
+private fun HideStatusBar() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        var c = view.context
+        while (c is ContextWrapper && c !is Activity) c = c.baseContext
+        val window = (c as? Activity)?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller?.hide(WindowInsetsCompat.Type.statusBars())
+        onDispose { controller?.show(WindowInsetsCompat.Type.statusBars()) }
+    }
+}
+
+/** Battery and time in the reader's bottom line, in the theme's muted colour (like an e-reader). */
+@Composable
+private fun ReaderClock(tint: Color) {
+    val context = LocalContext.current
+    var level by remember { mutableIntStateOf(-1) }
+    var time by remember { mutableStateOf("") }
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context, intent: Intent) {
+                val l = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                val sc = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+                if (l >= 0 && sc > 0) level = l * 100 / sc
+            }
+        }
+        ContextCompat.registerReceiver(context, receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+            ?.let { receiver.onReceive(context, it) }
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+    LaunchedEffect(Unit) {
+        val fmt = android.text.format.DateFormat.getTimeFormat(context)
+        while (true) {
+            time = fmt.format(java.util.Date())
+            kotlinx.coroutines.delay(60_000L - System.currentTimeMillis() % 60_000L)
+        }
+    }
+    val small = TextStyle(fontSize = 11.5.sp)
+    Row(Modifier.padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (level >= 0) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(width = 18.dp, height = 9.dp).border(1.dp, tint, RoundedCornerShape(2.dp)).padding(1.5.dp)) {
+                    Box(Modifier.fillMaxWidth(level / 100f).fillMaxHeight().clip(RoundedCornerShape(1.dp)).background(tint))
+                }
+                Box(Modifier.size(width = 1.5.dp, height = 4.dp).background(tint))
+            }
+            Text("$level%", Modifier.padding(start = 4.dp, end = 10.dp), style = small, color = tint)
+        }
+        Text(time, style = small, color = tint)
     }
 }
