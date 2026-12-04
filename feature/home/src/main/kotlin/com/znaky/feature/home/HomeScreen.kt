@@ -149,12 +149,9 @@ fun NavGraphBuilder.homeScreen(
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         val tileOrder by viewModel.tileOrder.collectAsStateWithLifecycle()
         val tipClosed by viewModel.reorderTipClosed.collectAsStateWithLifecycle()
-        val tileSizes by viewModel.tileSizes.collectAsStateWithLifecycle()
-        val theory by viewModel.theory.collectAsStateWithLifecycle()
         HomeScreen(
             state, tileOrder, onOpenSection, onOpenTopic, viewModel::setCategory, viewModel::markStarted, viewModel::closeBanner,
-            viewModel::setTileOrder, { viewModel.resetTileOrder(); viewModel.resetTileSizes() }, tipClosed, viewModel::closeReorderTip,
-            tileSizes, viewModel::setTileSize, theory,
+            viewModel::setTileOrder, viewModel::resetTileOrder, tipClosed, viewModel::closeReorderTip,
         )
     }
 }
@@ -239,9 +236,6 @@ internal fun HomeScreen(
     onResetTileOrder: () -> Unit,
     reorderTipClosed: Boolean = true,
     onCloseReorderTip: () -> Unit = {},
-    tileSizes: Map<String, TileSize> = emptyMap(),
-    onTileSize: (String, TileSize) -> Unit = { _, _ -> },
-    theory: TheoryProgress = TheoryProgress(1, 0),
 ) {
     val c = ZnakyTheme.colors
     when (state) {
@@ -252,7 +246,7 @@ internal fun HomeScreen(
         is HomeUiState.Ready -> {
             val vehicle = vehicleFor(state.category)
             val surface = HomeBackdrop.surface(c.isDark)
-            val defaults = homeTiles(state, theory)
+            val defaults = homeTiles(state)
             val byId = defaults.associateBy { it.id }
             val ids = defaults.map { it.id }
             var order by remember(tileOrder, ids) { mutableStateOf(arrange(tileOrder, ids)) }
@@ -291,8 +285,6 @@ internal fun HomeScreen(
                     item(key = "tiles") {
                         TileGrid(
                             tiles = order.mapNotNull { byId[it] },
-                            sizes = tileSizes,
-                            onSize = onTileSize,
                             editing = editing,
                             onStartEditing = { editing = true },
                             onSwap = { a, b ->
@@ -307,20 +299,13 @@ internal fun HomeScreen(
                                     t.section != null -> onOpenSection(t.section)
                                 }
                             },
-                            onContinue = { t ->
-                                onStarted()
-                                when {
-                                    t.continueTopic != null -> onOpenTopic(t.continueTopic)
-                                    t.section != null -> onOpenSection(t.section)
-                                }
-                            },
                         )
                     }
                 }
                 AnimatedVisibility(editing, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
                     EditBar(
                         surface = surface,
-                        canReset = order != ids || tileSizes.isNotEmpty(),
+                        canReset = order != ids,
                         onReset = {
                             order = ids
                             onResetTileOrder()
@@ -400,22 +385,19 @@ private class HomeTile(
     val ink: Color,
     val section: HomeSection? = null,
     val topic: String? = null,
-    val size: TileSize = TileSize.PILL,
-    /** Theory only: share of sections read, shown as a bar, and where «Продовжити» leads. */
-    val progress: Float? = null,
-    val continueTopic: String? = null,
-    /** Theory only: the title of the big tile, «Теорія ПДР · розділ 8». */
-    val longTitle: String? = null,
 )
 
-/** Every home tile in the default order («C4 · Теорія зверху»). Each one has a tonal colour of its own. */
-private fun homeTiles(state: HomeUiState.Ready, theoryProgress: TheoryProgress): List<HomeTile> {
+/**
+ * Every home tile in the default order (Maks, 2026-12-04): all of one size, two to a row. The theory has no tile here:
+ * «Почати вчитись» on the card above opens it.
+ */
+private fun homeTiles(state: HomeUiState.Ready): List<HomeTile> {
     val n = state.counts
     val kind = state.category.vehicle
     val water = !kind.roadRules
     val all = HomeTile(
         "all", "Усі питання", if (n.questions > 0) "${n.questions} ${questionsWord(n.questions)}" else "За темами",
-        R.drawable.ph_list_checks, Color(0xFFC9D5F2), Color(0xFF1E2B4A), HomeSection.TOPICS, size = TileSize.BIG,
+        R.drawable.ph_list_checks, Color(0xFFC9D5F2), Color(0xFF1E2B4A), HomeSection.TOPICS,
     )
     val overview = HomeTile(
         "overview",
@@ -434,24 +416,12 @@ private fun homeTiles(state: HomeUiState.Ready, theoryProgress: TheoryProgress):
             Vehicle.CAR -> HomeSection.CAR
         },
     )
-    val theory = if (water) {
-        HomeTile(
-            "theory", "Теорія судноводія", "Правила плавання, судно, безпека на воді",
-            R.drawable.ph_book_open_text, Color(0xFFC4E5D2), Color(0xFF173A29), HomeSection.LEARN, size = TileSize.WIDE,
-        )
-    } else {
-        HomeTile(
-            "theory", "Теорія ПДР", "Розділи 1–34, знаки, розмітка, регулювальник",
-            R.drawable.ph_book_open_text, Color(0xFFC4E5D2), Color(0xFF173A29), HomeSection.RULES, size = TileSize.WIDE,
-        )
-    }
     val situations = HomeTile(
         "situations", "Ситуації в 3D", "Перехрестя, кільце, обгін",
-        R.drawable.ph_path, Color(0xFFDCCFF5), Color(0xFF2E1F52), HomeSection.SITUATIONS, size = TileSize.WIDE,
+        R.drawable.ph_path, Color(0xFFDCCFF5), Color(0xFF2E1F52), HomeSection.SITUATIONS,
     )
     val exam = HomeTile(
         "exam", "Пробний іспит", "20 питань, 20 хвилин", R.drawable.ph_timer, Color(0xFFF2DDB0), Color(0xFF45310A), HomeSection.EXAM_INTRO,
-        size = TileSize.BIG,
     )
     val repeat = HomeTile(
         "repeat", "Повторення", if (n.due > 0) "${n.due} на повтор" else "Усе повторено",
@@ -464,36 +434,15 @@ private fun homeTiles(state: HomeUiState.Ready, theoryProgress: TheoryProgress):
     val random = HomeTile("random", "20 випадкових", "Швидка розминка", R.drawable.ph_dice_five, Color(0xFFD8E8BC), Color(0xFF29390F), HomeSection.RANDOM)
     val glossary = HomeTile(
         "glossary", if (water) "Словник" else "Словник водія", "Терміни простими словами",
-        R.drawable.ph_books, Color(0xFFE9D9C8), Color(0xFF3D2B19), HomeSection.GLOSSARY, size = TileSize.WIDE,
+        R.drawable.ph_books, Color(0xFFE9D9C8), Color(0xFF3D2B19), HomeSection.GLOSSARY,
     )
     // The boat course has no official questions: its tests, repetition and bookmarks do not show.
     val tests = !water || n.questions > 0
     return listOfNotNull(
-        theory, all.takeIf { tests }, exam.takeIf { tests }, situations.takeIf { kind.situations3D },
-        overview, repeat.takeIf { tests }, saved.takeIf { tests }, random.takeIf { tests }, glossary,
+        all.takeIf { tests }, exam.takeIf { tests }, random.takeIf { tests }, glossary,
+        saved.takeIf { tests }, repeat.takeIf { tests }, situations.takeIf { kind.situations3D }, overview,
     )
 }
-
-/**
- * Rows of the grid as indexes into the tile list: a wide tile takes a row of its own, other
- * tiles go in pairs, and a tile left without a pair takes the whole row.
- */
-private fun packRows(sizes: List<TileSize>): List<List<Int>> {
-    val rows = mutableListOf<List<Int>>()
-    var i = 0
-    while (i < sizes.size) {
-        if (sizes[i] == TileSize.WIDE || i + 1 >= sizes.size || sizes[i + 1] == TileSize.WIDE) {
-            rows += listOf(i)
-            i += 1
-        } else {
-            rows += listOf(i, i + 1)
-            i += 2
-        }
-    }
-    return rows
-}
-
-private fun TileSize.next(): TileSize = TileSize.entries[(ordinal + 1) % TileSize.entries.size]
 
 /** Where a tile sits and the animation that glides it there after the order changes. */
 private class TileMotion {
@@ -509,18 +458,14 @@ private class TileMotion {
 @Composable
 private fun TileGrid(
     tiles: List<HomeTile>,
-    sizes: Map<String, TileSize>,
-    onSize: (String, TileSize) -> Unit,
     editing: Boolean,
     onStartEditing: () -> Unit,
     onSwap: (String, String) -> Unit,
     onDrop: () -> Unit,
     onOpen: (HomeTile) -> Unit,
-    onContinue: (HomeTile) -> Unit,
 ) {
-    val tileSize = tiles.map { sizes[it.id] ?: it.size }
-    val rows = packRows(tileSize)
-    val single = remember(rows) { rows.filter { it.size == 1 }.flatten().toSet() }
+    // Two tiles to a row, all of one size; an odd last tile keeps the same half width.
+    val rows = tiles.indices.chunked(2)
     val motions = remember { mutableMapOf<String, TileMotion>() }
     val scope = rememberCoroutineScope()
     var dragId by remember { mutableStateOf<String?>(null) }
@@ -543,15 +488,10 @@ private fun TileGrid(
                     val m = motions.getOrPut(tile.id) { TileMotion() }
                     val dragged = dragId == tile.id
                     val lift by animateFloatAsState(if (dragged) 1.06f else 1f, label = "lift")
-                    val size = tileSize[index]
                     Tile(
                         tile = tile,
-                        size = size,
-                        full = index in single,
                         editing = editing,
-                        onClick = { if (editing) onSize(tile.id, size.next()) else onOpen(tile) },
-                        onContinue = { onContinue(tile) },
-                        onResize = { onSize(tile.id, size.next()) },
+                        onClick = { if (!editing) onOpen(tile) },
                         onMove = { by ->
                             val i = ids.indexOf(tile.id)
                             ids.getOrNull(i + by)?.let { other ->
@@ -630,10 +570,9 @@ private fun TileGrid(
         val positions = arrayOfNulls<IntOffset>(measurables.size)
         var y = 0
         rows.forEach { row ->
-            val cell = if (row.size == 1) width else half
-            val height = row.maxOf { measurables[it].maxIntrinsicHeight(cell) }
+            val height = row.maxOf { measurables[it].maxIntrinsicHeight(half) }
             row.forEachIndexed { k, i ->
-                placeables[i] = measurables[i].measure(Constraints.fixed(cell, height))
+                placeables[i] = measurables[i].measure(Constraints.fixed(half, height))
                 positions[i] = IntOffset(k * (half + gap), y)
             }
             y += height + rowGap
@@ -835,103 +774,38 @@ private fun ReadinessRing(percent: Int, modifier: Modifier) {
 }
 
 
-/**
- * A tonal section tile in one of three sizes: big (icon in a circle on top, title at the bottom), wide (the whole row) and a
- * stadium pill. Theory as a big or wide tile shows «Продовжити» and its progress. In edit mode a tap switches the size.
- */
+/** A tonal section tile, all of one size: icon in a circle on top, title and subtitle at the bottom. */
 @Composable
 private fun Tile(
     tile: HomeTile,
-    size: TileSize,
-    full: Boolean,
     editing: Boolean,
     onClick: () -> Unit,
-    onContinue: () -> Unit,
-    onResize: () -> Unit,
     onMove: (Int) -> Unit,
     modifier: Modifier,
 ) {
     val dark = ZnakyTheme.colors.isDark
     val (fill, ink) = tileColors(tile, dark)
     val iconBg = Color.White.copy(alpha = if (dark) 0.30f else 0.55f)
-    val tall = size == TileSize.BIG || (size == TileSize.WIDE && tile.progress != null)
     val shape = RoundedCornerShape(32.dp)
     Box(
         modifier
-            .height(if (tall) 128.dp else 64.dp)
+            .height(128.dp)
             .then(if (dark) Modifier else Modifier.shadow(3.dp, shape, ambientColor = Color(0x1F28405A), spotColor = Color(0x1F28405A)))
             .clip(shape)
             .background(fill)
-            .clickable(role = Role.Button, onClickLabel = if (editing) "Змінити розмір" else null, onClick = onClick)
+            .clickable(role = Role.Button, enabled = !editing, onClick = onClick)
             .semantics {
                 customActions = listOf(
                     CustomAccessibilityAction("Перемістити раніше") { onMove(-1); true },
                     CustomAccessibilityAction("Перемістити далі") { onMove(1); true },
-                    CustomAccessibilityAction("Змінити розмір") { onResize(); true },
                 )
             },
     ) {
-        if (tall) {
-            Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                Row(verticalAlignment = Alignment.Top) {
-                    IconCircle(tile.icon, ink, iconBg, 44.dp)
-                    Box(Modifier.weight(1f))
-                    if (tile.continueTopic != null && full && !editing) {
-                        Text(
-                            "Продовжити",
-                            style = ZnakyType.footnote.copy(fontSize = 15.sp, lineHeight = 20.sp),
-                            color = Color.White,
-                            maxLines = 1,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(TileFillInk)
-                                .clickable(role = Role.Button, onClick = onContinue)
-                                .padding(horizontal = 18.dp, vertical = 10.dp),
-                        )
-                    }
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        if (full) tile.longTitle ?: tile.title else tile.title,
-                        style = ZnakyType.headline,
-                        color = ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (tile.progress != null) {
-                        if (!full) Text("Розділ ${tile.continueTopic?.split(':')?.getOrNull(1)}", style = ZnakyType.caption, color = ink.copy(alpha = 0.78f), maxLines = 1)
-                        ProgressBar(tile.progress, TileFillInk, Modifier.padding(top = 6.dp))
-                    } else {
-                        Text(tile.subtitle, style = ZnakyType.caption, color = ink.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-        } else {
-            Row(
-                Modifier.fillMaxSize().padding(start = 11.dp, end = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                IconCircle(tile.icon, ink, iconBg, 40.dp)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text(tile.title, style = ZnakyType.bodyStrong, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(tile.subtitle, style = ZnakyType.caption, color = ink.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-        if (editing) {
-            Row(
-                Modifier
-                    .align(if (tall) Alignment.TopEnd else Alignment.CenterEnd)
-                    .padding(8.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.85f))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Icon(painterResource(R.drawable.ph_arrows_out_simple), contentDescription = null, tint = TileInk, modifier = Modifier.size(14.dp))
-                Text(size.label, style = ZnakyType.caption, color = TileInk, maxLines = 1)
+        Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            IconCircle(tile.icon, ink, iconBg, 44.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(tile.title, style = ZnakyType.headline, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tile.subtitle, style = ZnakyType.caption, color = ink.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -943,14 +817,6 @@ private fun IconCircle(@DrawableRes icon: Int, tint: Color, bg: Color, size: and
         Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.52f))
     }
 }
-
-@Composable
-private fun ProgressBar(progress: Float, color: Color, modifier: Modifier = Modifier) {
-    Box(Modifier.then(modifier).fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.10f))) {
-        Box(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).height(6.dp).clip(CircleShape).background(color))
-    }
-}
-
 
 internal fun ExamBlock.label() = when (this) {
     ExamBlock.TRAFFIC_RULES -> "Правила дорожнього руху"

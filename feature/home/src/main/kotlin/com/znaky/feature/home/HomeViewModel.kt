@@ -153,48 +153,6 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    /** Size of each tile chosen in edit mode, per vehicle; a tile missing here keeps its default size. */
-    private val sizes = MutableStateFlow(
-        Vehicle.entries.associateWith { v ->
-            prefs.getString(sizeKey(v), null).orEmpty().split(',').mapNotNull { e ->
-                val (id, name) = e.split(':').takeIf { it.size == 2 } ?: return@mapNotNull null
-                TileSize.entries.firstOrNull { it.name == name }?.let { id to it }
-            }.toMap()
-        },
-    )
-
-    val tileSizes: StateFlow<Map<String, TileSize>> = combine(sizes, settings.licenseCategory) { m, c -> m[c.vehicle].orEmpty() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
-
-    fun setTileSize(id: String, size: TileSize) {
-        viewModelScope.launch {
-            val v = settings.licenseCategory.first().vehicle
-            val next = sizes.value[v].orEmpty() + (id to size)
-            prefs.edit().putString(sizeKey(v), next.entries.joinToString(",") { "${it.key}:${it.value.name}" }).apply()
-            sizes.value = sizes.value + (v to next)
-        }
-    }
-
-    fun resetTileSizes() {
-        viewModelScope.launch {
-            val v = settings.licenseCategory.first().vehicle
-            prefs.edit().remove(sizeKey(v)).apply()
-            sizes.value = sizes.value + (v to emptyMap())
-        }
-    }
-
-    /** ПДР sections already read («pdr-12»), shared with the theory screens; drives «Теорія ПДР · розділ N». */
-    private val readPrefs = context.getSharedPreferences("theory_read", Context.MODE_PRIVATE)
-    private val readSections = MutableStateFlow(readPrefs.readSet())
-    private val readListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { p, _ -> readSections.value = p.readSet() }
-
-    val theory: StateFlow<TheoryProgress> = readSections.map { TheoryProgress.of(it) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TheoryProgress.of(readSections.value))
-
-    override fun onCleared() {
-        readPrefs.unregisterOnSharedPreferenceChangeListener(readListener)
-    }
-
     private val tipClosed = MutableStateFlow(prefs.getBoolean(KEY_REORDER_TIP_CLOSED, false))
 
     /** The «Головна, як тобі зручно» tip about rearranging tiles was closed with ×. */
@@ -214,7 +172,6 @@ class HomeViewModel @Inject constructor(
     private val today = LocalDate.now().toEpochDay()
 
     init {
-        readPrefs.registerOnSharedPreferenceChangeListener(readListener)
         viewModelScope.launch {
             contentState.value = runCatching { questions.ensureContentLoaded() }.isSuccess
         }
@@ -277,31 +234,5 @@ private const val KEY_STARTED = "started"
 private const val KEY_BANNER_CLOSED = "plan_banner_closed"
 private const val KEY_REORDER_TIP_CLOSED = "reorder_tip_closed"
 private const val KEY_TILE_ORDER = "tile_order"
-private fun sizeKey(v: Vehicle) = "tile_size_${v.name.lowercase()}"
-private fun android.content.SharedPreferences.readSet(): Set<String> = getStringSet("read", emptySet()).orEmpty().toSet()
-
-/** How a home tile is drawn; chosen per tile in edit mode. */
-enum class TileSize(val label: String) {
-    /** Half the width, tall: icon in a circle at the top, title at the bottom. */
-    BIG("Велика"),
-    /** The whole width. */
-    WIDE("Широка"),
-    /** Half the width, a low stadium pill. */
-    PILL("Пігулка"),
-}
-
-/** Where the reader is in the 34 ПДР sections: the first one not yet read, and how many are read. */
-@Immutable
-data class TheoryProgress(val next: Int, val read: Int) {
-    val share: Float get() = read / SECTIONS.toFloat()
-
-    companion object {
-        const val SECTIONS = 34
-        fun of(read: Set<String>): TheoryProgress {
-            val done = (1..SECTIONS).filter { "pdr-$it" in read }
-            return TheoryProgress((1..SECTIONS).firstOrNull { "pdr-$it" !in read } ?: 1, done.size)
-        }
-    }
-}
 
 private fun orderKey(v: Vehicle) = "tile_order_${v.name.lowercase()}"
