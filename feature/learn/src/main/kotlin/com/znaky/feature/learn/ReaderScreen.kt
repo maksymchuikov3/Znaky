@@ -30,8 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.Icon
@@ -116,7 +114,6 @@ internal fun ReaderScreen(
     LaunchedEffect(pager.currentPage) { prefs.rememberPage(key, pager.currentPage) }
     DisposableEffect(Unit) { onDispose { prefs.save() } }
     val page = pager.currentPage
-    val mark = "$key:$page"
     val minutes = ((points.drop(page).sumOf { p -> p.blocks.sumOf { it.length } }) / 900).coerceAtLeast(1)
 
     Box(Modifier.fillMaxSize().background(colors.bg)) {
@@ -175,10 +172,6 @@ internal fun ReaderScreen(
             Row(Modifier.fillMaxWidth().background(colors.panel).statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 ReaderIcon(rememberVectorPainter(Icons.AutoMirrored.Rounded.ArrowBackIos), "Назад", colors.accent, onBack)
                 Text("Розділ ${book?.sectionNumber(s.n)} · ${s.title}", Modifier.weight(1f).padding(horizontal = 4.dp), style = TextStyle(fontSize = 13.sp), color = colors.muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                val has = mark in prefs.marks
-                ReaderIcon(rememberVectorPainter(if (has) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder), if (has) "Прибрати закладку" else "Додати закладку", colors.accent) {
-                    prefs.marks = if (has) prefs.marks - mark else prefs.marks + mark; prefs.save()
-                }
                 ReaderIcon(rememberVectorPainter(Icons.Rounded.TextFields), "Меню читання", colors.accent) { panel = true }
             }
         }
@@ -258,7 +251,7 @@ private fun ReadingMenu(
             }
             if (showSaved) {
                 if (saved.isEmpty()) {
-                    Text("Тут з’являться сторінки, збережені закладкою вгорі", fontSize = 14.sp, color = colors.muted)
+                    Text("Поки немає збережених сторінок", fontSize = 14.sp, color = colors.muted)
                 } else {
                     saved.forEach { i ->
                         Text(
