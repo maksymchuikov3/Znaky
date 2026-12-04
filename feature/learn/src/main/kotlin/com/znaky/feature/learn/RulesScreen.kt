@@ -210,7 +210,7 @@ internal fun RulesScreen(
                 pdr.sections.forEachIndexed { i, s ->
                     ListRow(
                         title = s.title,
-                        subtitle = "${pointsLabel(s)} · ${s.readMinutes} хв читання",
+                        subtitle = pointsLabel(s),
                         showDivider = i > 0,
                         onClick = { onOpen(s.n) },
                         leading = { NumberBadge(pdr.sectionNumber(s.n)) },
