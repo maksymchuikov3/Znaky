@@ -22,6 +22,10 @@ import com.znaky.core.art.Markings
 import com.znaky.core.art.Officer
 import com.znaky.core.designsystem.art.ArtImage
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -360,8 +364,33 @@ private fun SectionRow(number: String, s: PdrSection, read: Boolean, here: Boole
         }
         if (icon != null) {
             // One periwinkle tile for every section, like the home tiles; the state shows in the border and the check.
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (c.isDark) PeriwinkleDark else Periwinkle), contentAlignment = Alignment.Center) {
-                Icon(painterResource(icon), contentDescription = "Розділ $number", tint = if (c.isDark) PeriwinkleInkDark else PeriwinkleInk, modifier = Modifier.size(24.dp))
+            // The section number sits on the tile's lower-right corner, cut out of it by a ring in the card colour,
+            // so the icon stays the hero and the number reads at a glance. Ink on light, light ink on dark: >= 7:1.
+            val ink = if (c.isDark) PeriwinkleInkDark else PeriwinkleInk
+            Box(Modifier.size(48.dp)) {
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (c.isDark) PeriwinkleDark else Periwinkle), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(icon), contentDescription = "Розділ $number", tint = ink, modifier = Modifier.size(24.dp))
+                }
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(c.surface)
+                        .padding(2.dp)
+                        .heightIn(min = 18.dp)
+                        .widthIn(min = 18.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(ink)
+                        .padding(horizontal = 4.dp)
+                        .clearAndSetSemantics {},
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        number,
+                        style = ZnakyType.caption.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"),
+                        color = if (c.isDark) PeriwinkleInk else Color.White,
+                    )
+                }
             }
         } else {
             Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(badgeBg), contentAlignment = Alignment.Center) {
