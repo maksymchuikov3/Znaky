@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -274,8 +277,10 @@ internal fun RuleSectionScreen(
             // This block can run again without the screen recomposing: count positions from the start each time.
             pointAt.clear()
             position = 2
-            item(key = "top") { TopBar(onBack = onBack, backLabel = "Розділ ${book?.sectionNumber(s.n)}") { com.znaky.core.designsystem.component.Pill("Читати", icon = Icons.AutoMirrored.Rounded.MenuBook, onClick = onRead) } }
-            item(key = "title") { LargeTitle(s.title, subtitle = "${pointsLabel(s)} · ${s.readMinutes} хв читання") }
+            item(key = "top") { TopBar(onBack = onBack, backLabel = "Розділ ${book?.sectionNumber(s.n)}") }
+            item(key = "title") { LargeTitle(s.title, subtitle = pointsLabel(s)) }
+            position++
+            item(key = "mode") { ReadModeSwitch(onBook = onRead, modifier = Modifier.padding(horizontal = 16.dp)) }
             val contents = s.points.withIndex().filter { !it.value.note && !it.value.excluded }
             if (contents.size in 3..40) {
                 position++
@@ -677,6 +682,52 @@ private fun ScrollArrows(state: androidx.compose.foundation.lazy.LazyListState, 
                 ) {
                     Icon(icon, contentDescription = label, tint = if (enabled) c.textSecondary else c.textTertiary.copy(alpha = 0.5f), modifier = Modifier.size(26.dp))
                 }
+            }
+        }
+    }
+}
+
+
+/** «Пункти | Як книга» under the section title: the page itself is «Пункти»; «Як книга» opens the reader. */
+@Composable
+private fun ReadModeSwitch(onBook: () -> Unit, modifier: Modifier = Modifier) {
+    val c = ZnakyTheme.colors
+    androidx.compose.foundation.layout.Row(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(c.surfaceMuted)
+            .padding(3.dp)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        listOf(
+            Triple("Пункти", com.znaky.core.designsystem.R.drawable.ph_list, true),
+            Triple("Як книга", com.znaky.core.designsystem.R.drawable.ph_book_open_text, false),
+        ).forEach { (label, icon, on) ->
+            androidx.compose.foundation.layout.Row(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(if (on) c.surface else Color.Transparent)
+                    .selectable(selected = on, role = Role.Tab) { if (!on) onBook() },
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                androidx.compose.material3.Icon(
+                    androidx.compose.ui.res.painterResource(icon),
+                    contentDescription = null,
+                    tint = if (on) c.textPrimary else c.textTertiary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    label,
+                    style = ZnakyType.bodyStrong,
+                    color = if (on) c.textPrimary else c.textTertiary,
+                    maxLines = 1,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
             }
         }
     }

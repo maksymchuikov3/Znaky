@@ -166,6 +166,10 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
             val openTopic: (String) -> Unit = { id ->
                 when {
                     // «course:moto:gear» opens a chapter of the moto or boat course from the home book.
+                    // «pdr:8:moto» is «Продовжити» on the theory tile: the first ПДР section not read yet.
+                    id.startsWith("pdr:") -> id.split(':').let { parts ->
+                        navController.navigate(RuleSectionRoute(parts[1].toInt(), moto = parts.getOrNull(2) == "moto"))
+                    }
                     id.startsWith("course:") -> id.split(':').let { (_, course, chapter) -> navController.navigate(CourseLessonRoute(course, chapter)) }
                     else -> navController.navigateToTopic(id)
                 }
