@@ -231,13 +231,13 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
 
 /**
  * One floating capsule with both tabs, no panel behind it: a filled icon and a short label,
- * the selected tab tinted. The capsule is a little see-through so the screen shows behind it.
+ * the selected tab tinted. The capsule is solid (opaque) so nothing shows through it.
  */
 @Composable
 private fun TabBar(current: Tab, onSelect: (Tab) -> Unit) {
     val dark = ZnakyTheme.colors.isDark
     val shape = RoundedCornerShape(36.dp)
-    val capsule = if (dark) Color(0xCC2A2C31) else Color(0xB8FFFFFF)
+    val capsule = if (dark) Color(0xFF2A2C31) else Color(0xFFFFFFFF)
     val active = if (dark) Color(0xFF9DB6E6) else Color(0xFF4F7ACE)
     val idle = if (dark) Color(0xFFA9ACB3) else Color(0xFF8C9098)
     Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 10.dp), contentAlignment = Alignment.Center) {
@@ -246,7 +246,7 @@ private fun TabBar(current: Tab, onSelect: (Tab) -> Unit) {
                 .shadow(if (dark) 14.dp else 10.dp, shape, ambientColor = Color(0x3328405A), spotColor = Color(0x3328405A))
                 .clip(shape)
                 .background(capsule)
-                .border(1.dp, if (dark) Color(0x0FFFFFFF) else Color(0x99FFFFFF), shape)
+                .border(1.dp, if (dark) Color(0x14FFFFFF) else Color(0xFFE7E9ED), shape)
                 .padding(6.dp)
                 .selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(20.dp),
