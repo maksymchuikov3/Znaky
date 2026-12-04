@@ -270,7 +270,10 @@ internal fun HomeScreen(
                     if (!state.bannerClosed) item(key = "plan") {
                         PlanBanner(state.plan, onOpen = { onOpenSection(HomeSection.PROGRESS) }, onClose = onCloseBanner)
                     }
-                    if (!reorderTipClosed) item(key = "reorderTip") { ReorderTip(onClose = onCloseReorderTip) }
+                    if (!reorderTipClosed) item(key = "reorderTip") {
+                        // Tapping the tip itself starts the tile jiggle and hides the tip for good.
+                        ReorderTip(onTap = { editing = true; onCloseReorderTip() }, onClose = onCloseReorderTip)
+                    }
                     item(key = "sectionsTitle") {
                         Text(
                             "РОЗДІЛИ",
@@ -860,10 +863,11 @@ internal fun ExamBlock.label() = when (this) {
 
 /**
  * A small tip under the plan banner: tiles can be rearranged with a long press. A tiny
- * looping demo shows a tile lifting and swapping places. Closed with × for good.
+ * looping demo shows a tile lifting and swapping places. A tap on the card starts reordering;
+ * either a tap or × hides it for good.
  */
 @Composable
-private fun ReorderTip(onClose: () -> Unit) {
+private fun ReorderTip(onTap: () -> Unit, onClose: () -> Unit) {
     val c = ZnakyTheme.colors
     val shape = RoundedCornerShape(20.dp)
     Box(
@@ -872,7 +876,8 @@ private fun ReorderTip(onClose: () -> Unit) {
             .then(if (c.isDark) Modifier else Modifier.shadow(3.dp, shape, ambientColor = Color(0x1F28405A), spotColor = Color(0x1F28405A)))
             .clip(shape)
             .background(HomeBackdrop.surface(c.isDark))
-            .then(if (c.isDark) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = 0.7f), shape)),
+            .then(if (c.isDark) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = 0.7f), shape))
+            .clickable(role = Role.Button, onClickLabel = "Змінити порядок плиток", onClick = onTap),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 40.dp),
