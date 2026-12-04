@@ -114,6 +114,7 @@ internal fun ReaderScreen(
     DisposableEffect(Unit) { onDispose { prefs.save() } }
     val page = pager.currentPage
     val mark = "$key:$page"
+    val toast = com.znaky.core.designsystem.component.rememberSavedToastState()
 
     Box(Modifier.fillMaxSize().background(colors.bg)) {
         VerticalPager(pager, Modifier.fillMaxSize()) { i ->
@@ -151,11 +152,14 @@ internal fun ReaderScreen(
                 colors = colors,
                 listening = narrator.playing && narrator.current == key,
                 onListen = { narrator.toggle(s.spokenLines(), key) },
-                saved = prefs.marks.filter { it.startsWith("$key:") }.mapNotNull { it.substringAfterLast(':').toIntOrNull() }.filter { it in points.indices }.sorted(),
-                savedLabel = { i -> points[i].let { p -> if (p.note) "Сторінка ${i + 1}" else "п. ${p.label}" } },
-                onOpenSaved = { i -> panel = false; scope.launch { pager.animateScrollToPage(i) } },
                 pageSaved = mark in prefs.marks,
-                onToggleSave = { prefs.marks = if (mark in prefs.marks) prefs.marks - mark else prefs.marks + mark; prefs.save() },
+                onToggleSave = {
+                    val add = mark !in prefs.marks
+                    prefs.marks = if (add) prefs.marks + mark else prefs.marks - mark
+                    prefs.save()
+                    panel = false
+                    toast.show(add)
+                },
                 onDismiss = { panel = false },
             )
         }
@@ -188,6 +192,7 @@ internal fun ReaderScreen(
                 }
             }
         }
+        com.znaky.core.designsystem.component.SavedToastHost(toast, Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -200,8 +205,8 @@ private fun ReaderIcon(icon: androidx.compose.ui.graphics.painter.Painter, label
 
 
 /**
- * Menu «S2 · Нижня шторка» behind «Тт»: theme (Світла / Темна / Системна), font size, «Слухати» the whole section and
- * «Збережені» pages of this section.
+ * Menu «S2 · Нижня шторка» behind «МЕНЮ»: theme (Світла / Темна / Системна), font size, «Слухати» the whole section and
+ * «Зберегти» this page (tap again to remove it; the button shows «Збережено» with a filled bookmark).
  */
 @Composable
 private fun ReadingMenu(
@@ -209,14 +214,10 @@ private fun ReadingMenu(
     colors: ReaderColors,
     listening: Boolean,
     onListen: () -> Unit,
-    saved: List<Int>,
-    savedLabel: (Int) -> String,
-    onOpenSaved: (Int) -> Unit,
     pageSaved: Boolean,
     onToggleSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var showSaved by remember { mutableStateOf(false) }
     com.znaky.core.designsystem.component.ZSheet(onDismiss = onDismiss, containerColor = colors.bg) {
         Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -254,22 +255,11 @@ private fun ReadingMenu(
             }
             Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MenuButton(if (listening) "Зупинити" else "Слухати", DsR.drawable.ph_headphones, colors, Modifier.weight(1f), onListen)
-                MenuButton("Збережені", DsR.drawable.ph_bookmark_simple, colors, Modifier.weight(1f)) { showSaved = !showSaved }
-            }
-            MenuButton(if (pageSaved) "Прибрати зі збережених" else "Зберегти сторінку", DsR.drawable.ph_bookmark_simple, colors, Modifier.fillMaxWidth(), onToggleSave)
-            if (showSaved) {
-                if (saved.isEmpty()) {
-                    Text("Поки немає збережених сторінок", fontSize = 14.sp, color = colors.muted)
-                } else {
-                    saved.forEach { i ->
-                        Text(
-                            savedLabel(i),
-                            Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).clickable { onOpenSaved(i) }.padding(horizontal = 4.dp, vertical = 12.dp),
-                            fontSize = 15.sp,
-                            color = colors.accent,
-                        )
-                    }
-                }
+                MenuButton(
+                    if (pageSaved) "Збережено" else "Зберегти",
+                    if (pageSaved) DsR.drawable.ph_bookmark_simple_fill else DsR.drawable.ph_bookmark_simple,
+                    colors, Modifier.weight(1f), onToggleSave,
+                )
             }
         }
     }
