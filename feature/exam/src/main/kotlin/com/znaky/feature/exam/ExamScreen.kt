@@ -241,7 +241,7 @@ private fun ExamResultContent(session: ExamSession, onExit: () -> Unit, onRetry:
                                 }
                                 if (st != null) AnswerOption(i, a.text, st, enabled = false, onClick = {})
                             }
-                            q.explanation?.let { Text(it, style = ZnakyType.subhead, color = c.textSecondary) }
+                            q.meaningfulExplanation?.let { Text(it, style = ZnakyType.subhead, color = c.textSecondary) }
                         }
                     }
                 }
