@@ -260,8 +260,10 @@ internal fun ExplanationCard(question: Question, rules: Map<String, String>, cor
         // Only official material is shown: the correct answer and, where the question cites it, the clause of the Rules word for word.
         // Neutral grey: the test itself already shows whether the answer was right.
         Text("ПОЯСНЕННЯ", style = ZnakyType.caption, color = c.textTertiary)
-        // Never repeat the answer here: the marked option already shows it.
-        question.meaningfulExplanation?.let { Text(it, style = ZnakyType.callout, color = c.textSecondary) }
+        // Shown only with a verbatim clause of the Rules (or a real official explanation):
+        // the correct answer on top, the quoted clause under it. Never the answer alone.
+        val answer = question.answers.first { it.id == question.correctAnswerId }.text.trimEnd('.')
+        Text(question.meaningfulExplanation ?: answer, style = ZnakyType.callout, color = c.textSecondary)
         question.ruleRefs.forEach { point ->
             val clause = rules[point]
             Row(

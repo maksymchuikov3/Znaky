@@ -44,8 +44,8 @@ data class Question(
             return e
         }
 
-    /** True when the explanation card has anything to say beyond the answer the test already marks. */
-    val hasExplanation: Boolean get() = ruleRefs.isNotEmpty() || meaningfulExplanation != null
+    /** The explanation card is shown only with a verbatim clause of the Rules to quote; never the answer alone. */
+    val hasExplanation: Boolean get() = ruleRefs.isNotEmpty()
 }
 
 /** Shorter explanations («Так», «Ні», «Відповідь 2») say nothing the marked answer does not. */

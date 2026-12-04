@@ -31,6 +31,7 @@ class ExplanationFilterTest {
     @Test fun realClauseStays() {
         val text = "Сигнали регулювальника мають перевагу перед сигналами світлофора і вимогами дорожніх знаків."
         assertEquals(text, q(text).meaningfulExplanation)
+        assertFalse(q(text).hasExplanation)
         assertTrue(q(null, listOf("8.8")).hasExplanation)
     }
 }
