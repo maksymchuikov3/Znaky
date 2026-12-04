@@ -439,7 +439,7 @@ private fun homeTiles(state: HomeUiState.Ready): List<HomeTile> {
     // The boat course has no official questions: its tests, repetition and bookmarks do not show.
     val tests = !water || n.questions > 0
     return listOfNotNull(
-        all.takeIf { tests }, exam.takeIf { tests }, random.takeIf { tests }, glossary,
+        exam.takeIf { tests }, all.takeIf { tests }, random.takeIf { tests }, glossary,
         saved.takeIf { tests }, repeat.takeIf { tests }, situations.takeIf { kind.situations3D }, overview,
     )
 }
