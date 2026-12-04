@@ -59,6 +59,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.znaky.core.designsystem.R as DsR
 import com.znaky.core.designsystem.component.LoadingBox
+import com.znaky.core.model.SavedPage
 import kotlinx.coroutines.launch
 
 /** Reader look, kept on the phone: text size, theme and typeface. */
@@ -90,6 +91,8 @@ internal fun ReaderScreen(
     section: Int,
     bookKey: String,
     onBack: () -> Unit,
+    /** Page to open on (from «Збережене»); -1 resumes where the reader stopped. */
+    startPage: Int = -1,
     viewModel: RulesViewModel = hiltViewModel(),
 ) {
     val book by viewModel.book(bookKey).collectAsStateWithLifecycle()
@@ -100,7 +103,7 @@ internal fun ReaderScreen(
     val points = remember(s) { s.points.filter { !it.excluded && it.blocks.isNotEmpty() } }
     if (points.isEmpty()) return LoadingBox()
     val key = "$bookKey-${s.n}"
-    val pager = rememberPagerState(initialPage = prefs.lastPage(key).coerceIn(0, points.lastIndex)) { points.size }
+    val pager = rememberPagerState(initialPage = (if (startPage >= 0) startPage else prefs.lastPage(key)).coerceIn(0, points.lastIndex)) { points.size }
     val scope = rememberCoroutineScope()
     var chrome by remember { mutableStateOf(true) }
     var panel by remember { mutableStateOf(false) }
@@ -110,7 +113,19 @@ internal fun ReaderScreen(
     LaunchedEffect(pager.currentPage) { prefs.rememberPage(key, pager.currentPage) }
     DisposableEffect(Unit) { onDispose { prefs.save() } }
     val page = pager.currentPage
-    val mark = "$key:$page"
+    val saved by viewModel.bookmarks.collectAsStateWithLifecycle()
+    val sectionNo = book?.sectionNumber(s.n)
+    fun pageTitle(i: Int) = points[i].let { p -> if (p.note) "Сторінка ${i + 1}" else "п. ${p.label}" }
+    val sectionTitle = "Розділ $sectionNo · ${s.title}".replace("|", " ")
+    val markPrefix = "${SavedPage.PREFIX}$bookKey:${s.n}:$page|"
+    val savedId = saved.firstOrNull { it.startsWith(markPrefix) }
+    // Pages saved before they moved to «Збережене» (kept only in the reader's own settings).
+    LaunchedEffect(key) {
+        val old = prefs.marks.filter { it.startsWith("$key:") }
+        old.forEach { m -> m.substringAfterLast(':').toIntOrNull()?.takeIf { it in points.indices }?.let { i -> viewModel.setBookmarked(SavedPage(bookKey, s.n, i, sectionTitle, pageTitle(i)).bookmarkId, true) } }
+        if (old.isNotEmpty()) { prefs.marks = prefs.marks - old.toSet(); prefs.save() }
+    }
+    val toast = com.znaky.core.designsystem.component.rememberSavedToastState()
 
     Box(Modifier.fillMaxSize().background(colors.bg)) {
         SwipePages(pager, onMiddleTap = { chrome = !chrome; if (!chrome) panel = false }, modifier = Modifier.fillMaxSize()) { i ->
@@ -152,11 +167,13 @@ internal fun ReaderScreen(
                 colors = colors,
                 listening = narrator.playing && narrator.current == key,
                 onListen = { narrator.toggle(s.spokenLines(), key) },
-                saved = prefs.marks.filter { it.startsWith("$key:") }.mapNotNull { it.substringAfterLast(':').toIntOrNull() }.filter { it in points.indices }.sorted(),
-                savedLabel = { i -> points[i].let { p -> if (p.note) "Сторінка ${i + 1}" else "п. ${p.label}" } },
-                onOpenSaved = { i -> panel = false; scope.launch { pager.animateScrollToPage(i) } },
-                pageSaved = mark in prefs.marks,
-                onToggleSave = { prefs.marks = if (mark in prefs.marks) prefs.marks - mark else prefs.marks + mark; prefs.save() },
+                pageSaved = savedId != null,
+                onToggleSave = {
+                    val add = savedId == null
+                    viewModel.setBookmarked(savedId ?: SavedPage(bookKey, s.n, page, sectionTitle, pageTitle(page)).bookmarkId, add)
+                    panel = false
+                    toast.show(add)
+                },
                 onDismiss = { panel = false },
             )
         }
@@ -183,6 +200,7 @@ internal fun ReaderScreen(
                 }
             }
         }
+        com.znaky.core.designsystem.component.SavedToastHost(toast, Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -195,8 +213,8 @@ private fun ReaderIcon(icon: androidx.compose.ui.graphics.painter.Painter, label
 
 
 /**
- * Menu «S2 · Нижня шторка» behind «Тт»: theme (Світла / Темна / Системна), font size, «Слухати» the whole section and
- * «Збережені» pages of this section.
+ * Menu «S2 · Нижня шторка» behind «МЕНЮ»: theme (Світла / Темна / Системна), font size, «Слухати» the whole section and
+ * «Зберегти» this page (tap again to remove it; the button shows «Збережено» with a filled bookmark).
  */
 @Composable
 private fun ReadingMenu(
@@ -204,14 +222,10 @@ private fun ReadingMenu(
     colors: ReaderColors,
     listening: Boolean,
     onListen: () -> Unit,
-    saved: List<Int>,
-    savedLabel: (Int) -> String,
-    onOpenSaved: (Int) -> Unit,
     pageSaved: Boolean,
     onToggleSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var showSaved by remember { mutableStateOf(false) }
     com.znaky.core.designsystem.component.ZSheet(onDismiss = onDismiss, containerColor = colors.bg) {
         Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -249,22 +263,11 @@ private fun ReadingMenu(
             }
             Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MenuButton(if (listening) "Зупинити" else "Слухати", DsR.drawable.ph_headphones, colors, Modifier.weight(1f), onListen)
-                MenuButton("Збережені", DsR.drawable.ph_bookmark_simple, colors, Modifier.weight(1f)) { showSaved = !showSaved }
-            }
-            MenuButton(if (pageSaved) "Прибрати зі збережених" else "Зберегти сторінку", DsR.drawable.ph_bookmark_simple, colors, Modifier.fillMaxWidth(), onToggleSave)
-            if (showSaved) {
-                if (saved.isEmpty()) {
-                    Text("Поки немає збережених сторінок", fontSize = 14.sp, color = colors.muted)
-                } else {
-                    saved.forEach { i ->
-                        Text(
-                            savedLabel(i),
-                            Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).clickable { onOpenSaved(i) }.padding(horizontal = 4.dp, vertical = 12.dp),
-                            fontSize = 15.sp,
-                            color = colors.accent,
-                        )
-                    }
-                }
+                MenuButton(
+                    if (pageSaved) "Збережено" else "Зберегти",
+                    if (pageSaved) DsR.drawable.ph_bookmark_simple_fill else DsR.drawable.ph_bookmark_simple,
+                    colors, Modifier.weight(1f), onToggleSave,
+                )
             }
         }
     }

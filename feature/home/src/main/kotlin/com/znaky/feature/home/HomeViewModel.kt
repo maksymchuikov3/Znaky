@@ -187,7 +187,8 @@ class HomeViewModel @Inject constructor(
     private val saved = progress.observeBookmarks().map { ids ->
         val set = ids.toSet()
         val scenes = set.count { Situations3D.fromBookmark(it) != null }
-        scenes + questions.getQuestions(set.filterNot { it.startsWith(Situations3D.BOOKMARK_PREFIX) }).size
+        val pages = set.count { com.znaky.core.model.SavedPage.fromBookmark(it) != null }
+        scenes + pages + questions.getQuestions(set.filterNot { it.startsWith(Situations3D.BOOKMARK_PREFIX) || it.startsWith(com.znaky.core.model.SavedPage.PREFIX) }).size
     }
 
     // 60 days back is enough to count a realistic streak.

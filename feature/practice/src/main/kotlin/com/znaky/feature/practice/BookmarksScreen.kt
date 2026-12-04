@@ -62,6 +62,7 @@ import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.domain.repository.ProgressRepository
 import com.znaky.core.domain.repository.QuestionRepository
 import com.znaky.core.model.Question
+import com.znaky.core.model.SavedPage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -92,6 +93,15 @@ class BookmarksViewModel @Inject constructor(
         .map { ids -> ids.mapNotNull { Situations3D.fromBookmark(it) }.map { SavedSituation(it.id, it.title, it.topic.title) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Theory pages saved in the reader, newest first. */
+    val pages: StateFlow<List<SavedPage>> = progress.observeBookmarks()
+        .map { ids -> ids.mapNotNull { SavedPage.fromBookmark(it) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun removePage(page: SavedPage) {
+        viewModelScope.launch { progress.setBookmarked(page.bookmarkId, false) }
+    }
+
     fun removeSituation(id: String) {
         viewModelScope.launch { progress.setBookmarked(Situations3D.BOOKMARK_PREFIX + id, false) }
     }
@@ -108,10 +118,13 @@ internal fun BookmarksScreen(
     onBack: () -> Unit,
     onStart: (String?) -> Unit,
     onOpenSituation: (String) -> Unit = {},
+    /** Opens a saved theory page in the reader: book, section, page. */
+    onOpenPage: (String, Int, Int) -> Unit = { _, _, _ -> },
     viewModel: BookmarksViewModel = hiltViewModel(),
 ) {
     val items by viewModel.items.collectAsStateWithLifecycle()
     val situations by viewModel.situations.collectAsStateWithLifecycle()
+    val pages by viewModel.pages.collectAsStateWithLifecycle()
     val all = items ?: return LoadingBox()
     val c = ZnakyTheme.colors
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -119,8 +132,9 @@ internal fun BookmarksScreen(
     // Questions the user ticked to practise; empty means «all of them».
     var picked by rememberSaveable { mutableStateOf(listOf<String>()) }
     val shown = all.filter { filter == null || blockFilter(filter, it.question.block) }
-    val total = all.size + situations.size
-    val counts = Filters.map { f -> all.count { f == null || blockFilter(f, it.question.block) } }.mapIndexed { i, n -> if (i == 0) n + situations.size else n }
+    val total = all.size + situations.size + pages.size
+    val counts = Filters.map { f -> all.count { f == null || blockFilter(f, it.question.block) } }
+        .mapIndexed { i, n -> when (i) { 0 -> n + situations.size + pages.size; 1 -> n + pages.size; else -> n } }
     val toast = rememberSavedToastState()
     Box(Modifier.fillMaxSize().background(c.background)) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -141,6 +155,19 @@ internal fun BookmarksScreen(
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
+            if (pages.isNotEmpty() && tab != 2) {
+                item(key = "pages") {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("ТЕОРІЯ", style = ZnakyType.footnote, color = c.textTertiary, modifier = Modifier.padding(horizontal = 6.dp))
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface)) {
+                            pages.forEachIndexed { i, p ->
+                                if (i > 0) HorizontalDivider(Modifier.padding(start = 64.dp), thickness = 1.dp, color = c.separator)
+                                PageRow(p, onOpen = { onOpenPage(p.book, p.section, p.page) }, onRemove = { viewModel.removePage(p); toast.show(false) })
+                            }
+                        }
+                    }
+                }
+            }
             if (situations.isNotEmpty() && tab != 2) {
                 item(key = "situations") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -154,7 +181,7 @@ internal fun BookmarksScreen(
                     }
                 }
             }
-            if (shown.isEmpty() && (situations.isEmpty() || tab == 2)) {
+            if (shown.isEmpty() && ((situations.isEmpty() && pages.isEmpty()) || tab == 2)) {
                 item(key = "empty") { EmptySaved(tab = tab, onBack = onBack) }
             } else if (shown.isNotEmpty()) {
                 item(key = "list") {
@@ -229,6 +256,27 @@ private fun EmptySaved(tab: Int, onBack: () -> Unit) {
             Text("Натисніть закладку вгорі під час тренування", style = ZnakyType.footnote, color = c.textSecondary)
         }
         ZButton("До тренування", onClick = onBack, kind = ButtonKind.Tinted, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+@Composable
+private fun PageRow(item: SavedPage, onOpen: () -> Unit, onRemove: () -> Unit) {
+    val c = ZnakyTheme.colors
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen).padding(start = 14.dp, top = 12.dp, bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(c.accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ph_bookmark_simple), contentDescription = null, tint = c.accent, modifier = Modifier.size(20.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(item.sectionTitle.uppercase(), style = ZnakyType.caption, color = c.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.title, style = ZnakyType.bodyStrong, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        IconButton(onClick = onRemove) {
+            Icon(Icons.Rounded.Bookmark, contentDescription = "Прибрати із закладок", tint = c.accent)
+        }
     }
 }
 
