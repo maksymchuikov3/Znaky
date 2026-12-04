@@ -1,0 +1,93 @@
+package com.znaky.feature.learn
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** One picture under a point of the Rules: our own drawing, in a light and a dark version. */
+@Serializable
+internal data class PointIllustration(val file: String, val caption: String)
+
+/**
+ * Pictures for the points of the Rules, from assets/pdr/ill. The text of the Rules is never changed: a picture only
+ * goes under its point, with the caption «Мал. N».
+ */
+internal object PointIllustrations {
+    private var index: Map<String, List<PointIllustration>>? = null
+    private val json = Json { ignoreUnknownKeys = true }
+
+    fun forPoint(context: Context, point: String): List<PointIllustration> {
+        val all = index ?: runCatching {
+            context.assets.open("pdr/ill/index.json").bufferedReader().use {
+                json.decodeFromString<Map<String, List<PointIllustration>>>(it.readText())
+            }
+        }.getOrDefault(emptyMap()).also { index = it }
+        return all[point].orEmpty()
+    }
+}
+
+/** The pictures of one point; [dark] picks the evening version. Shows nothing if the point has no picture. */
+@Composable
+internal fun PointPictures(point: String, dark: Boolean, captionColor: Color, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val list = remember(point) { PointIllustrations.forPoint(context, point) }
+    if (list.isEmpty()) return
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        list.forEach { ill ->
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                AssetPicture("pdr/ill/${ill.file}_${if (dark) "D" else "L"}.webp", ill.caption)
+                Text(ill.caption, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = captionColor)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AssetPicture(path: String, description: String) {
+    val context = LocalContext.current
+    var bitmap by remember(path) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(path) {
+        bitmap = withContext(Dispatchers.IO) {
+            runCatching { context.assets.open(path).use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull()
+        }
+    }
+    val shape = RoundedCornerShape(16.dp)
+    val box = Modifier.fillMaxWidth().aspectRatio(PICTURE_RATIO).clip(shape)
+    val b = bitmap
+    if (b == null) {
+        Box(box.background(Color(0x14808080)))
+    } else {
+        Image(b, contentDescription = description, modifier = box, contentScale = ContentScale.Crop)
+    }
+}
+
+private const val PICTURE_RATIO = 1140f / 660f

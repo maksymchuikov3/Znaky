@@ -141,6 +141,7 @@ internal fun ReaderScreen(
                         else -> Text(b.text, style = if (b.t == "note") style.copy(color = colors.muted) else style)
                     }
                 }
+                if (bookKey == PdrText.PDR) PointPictures(p.n, colors == Night, colors.muted, Modifier.padding(top = 6.dp))
             }
         }
         // Tap zones: edges turn pages, the middle shows or hides the menu.
