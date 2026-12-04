@@ -131,7 +131,7 @@ internal fun OverviewScreen(
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Вивчено", style = ZnakyType.footnote, color = c.textSecondary)
-                    Text("$learned з ${systems.size} систем", style = ZnakyType.title2, color = c.textPrimary)
+                    Text("${if (systems.isEmpty()) 0 else learned * 100 / systems.size}%", style = ZnakyType.title2, color = c.textPrimary)
                     Box(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(c.surface)) {
                         Box(Modifier.fillMaxWidth(if (systems.isEmpty()) 0f else learned / systems.size.toFloat()).height(7.dp).clip(CircleShape).background(c.success))
                     }

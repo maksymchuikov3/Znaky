@@ -306,7 +306,6 @@ private fun CourseHero(course: CourseData, doneCount: Int, next: CourseChapter?,
             Text(course.lead, style = ZnakyType.callout, color = c.textSecondary)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 LinearBar(doneCount / total.toFloat(), Modifier.weight(1f), height = 6.dp, color = accent)
-                Text("$doneCount з $total", style = ZnakyType.footnote, color = c.textSecondary)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ZButton(

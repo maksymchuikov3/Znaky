@@ -120,7 +120,7 @@ internal fun SituationsHubScreen(
             ZCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Розібрано $done з ${all.size}", style = ZnakyType.headline, color = c.textPrimary)
+                        Text("Розібрано ${if (all.isEmpty()) 0 else done * 100 / all.size}%", style = ZnakyType.headline, color = c.textPrimary)
                         val right = results.count { it.value }
                         Text(
                             if (done == 0) "Почніть з перехресть: там найбільше помилок" else "Правильно з першого разу: $right",
@@ -148,7 +148,7 @@ internal fun SituationsHubScreen(
                     val wrong = list.count { results[it.id] == false }
                     ListRow(
                         topic.title,
-                        subtitle = "Розібрано $d з ${list.size}" + if (wrong > 0) " · помилок $wrong" else "",
+                        subtitle = if (wrong > 0) "Помилок: $wrong" else null,
                         showDivider = i > 0,
                         onClick = { onOpenTopic(topic.name) },
                         leading = {
@@ -184,7 +184,7 @@ internal fun SituationsTopicScreen(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            LargeTitle(title, subtitle = "Розібрано $done з ${list.size}")
+            LargeTitle(title)
             ZButton(
                 if (done == 0) "Почати" else if (done < list.size) "Продовжити" else "Пройти ще раз",
                 onClick = { onOpen(next.id, set) },
@@ -347,8 +347,7 @@ internal fun SituationScreen(
                         }
                     }
                     Column(Modifier.weight(1f).padding(start = 14.dp), horizontalAlignment = Alignment.End) {
-                        Text("Відповіли ${items.count { it.id in results }} з ${items.size}", style = ZnakyType.footnote, color = c.textSecondary)
-                        LinearBar(items.count { it.id in results } / items.size.toFloat(), Modifier.padding(top = 6.dp), height = 5.dp, color = c.success)
+                        LinearBar(items.count { it.id in results } / items.size.toFloat(), Modifier.padding(top = 12.dp), height = 5.dp, color = c.success)
                     }
                 }
 

@@ -68,11 +68,9 @@ internal fun TopicsScreen(onTopicClick: (String) -> Unit, onBack: () -> Unit, vi
                 GroupedList(Modifier.padding(horizontal = 16.dp), header = block.title()) {
                     topics.forEachIndexed { i, item ->
                         val p = item.progress
-                        val total = p?.totalQuestions ?: item.topic.questionCount
-                        val done = p?.correctlyAnsweredQuestions ?: 0
                         ListRow(
                             title = item.topic.title,
-                            subtitle = "Розділ ${item.topic.number} · $done з $total",
+                            subtitle = "Розділ ${item.topic.number}",
                             showDivider = i > 0,
                             onClick = { onTopicClick(item.topic.id) },
                             leading = {
