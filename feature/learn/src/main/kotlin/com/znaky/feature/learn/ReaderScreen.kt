@@ -2,12 +2,8 @@ package com.znaky.feature.learn
 
 import kotlin.math.roundToInt
 import android.content.Context
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -107,7 +103,6 @@ internal fun ReaderScreen(
     val key = "$bookKey-${s.n}"
     val pager = rememberPagerState(initialPage = prefs.lastPage(key).coerceIn(0, points.lastIndex)) { points.size }
     val scope = rememberCoroutineScope()
-    var chrome by remember { mutableStateOf(true) }
     var panel by remember { mutableStateOf(false) }
     val dark = com.znaky.core.designsystem.theme.ZnakyTheme.colors.isDark
     val colors = when (if (prefs.theme == -1) (if (dark) 2 else 0) else prefs.theme) { 1 -> Sepia; 2 -> Night; else -> Paper }
@@ -116,14 +111,12 @@ internal fun ReaderScreen(
     DisposableEffect(Unit) { onDispose { prefs.save() } }
     val page = pager.currentPage
     val mark = "$key:$page"
-    // Room for the top bar only while it is shown; otherwise the text starts right under the status bar.
-    val topGap by animateDpAsState(if (chrome) 56.dp else 16.dp, label = "topGap")
 
     Box(Modifier.fillMaxSize().background(colors.bg)) {
         VerticalPager(pager, Modifier.fillMaxSize()) { i ->
             val p = points[i]
             // Taps are read inside the page (not by an overlay on top of it), so a long point such as
-            // 1.10 scrolls to its very end; edges turn pages, the middle shows or hides the menu.
+            // 1.10 scrolls to its very end; edges turn pages, the middle closes the menu.
             Column(
                 Modifier.fillMaxSize()
                     .pointerInput(Unit) {
@@ -133,12 +126,12 @@ internal fun ReaderScreen(
                             when {
                                 o.x < edge -> scope.launch { pager.animateScrollToPage((cur - 1).coerceAtLeast(0)) }
                                 o.x > size.width - edge -> scope.launch { pager.animateScrollToPage((cur + 1).coerceAtMost(points.lastIndex)) }
-                                else -> { chrome = !chrome; if (!chrome) panel = false }
+                                else -> panel = false
                             }
                         }
                     }
                     .statusBarsPadding().verticalScroll(rememberScrollState())
-                    .padding(horizontal = 28.dp).padding(top = topGap, bottom = 96.dp),
+                    .padding(horizontal = 28.dp).padding(top = 56.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 if (i == 0) Text(s.title, style = TextStyle(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = (26 * prefs.size).sp, lineHeight = (32 * prefs.size).sp), color = colors.text)
@@ -176,7 +169,8 @@ internal fun ReaderScreen(
                 onDismiss = { panel = false },
             )
         }
-        AnimatedVisibility(chrome, Modifier.align(Alignment.TopCenter), enter = fadeIn(), exit = fadeOut()) {
+        // The top bar is always shown (Maks), the text starts right under it.
+        Box(Modifier.align(Alignment.TopCenter)) {
             Row(Modifier.fillMaxWidth().background(colors.panel).statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 ReaderIcon(rememberVectorPainter(Icons.AutoMirrored.Rounded.ArrowBackIos), "Назад", colors.accent, onBack)
                 Text("Розділ ${book?.sectionNumber(s.n)} · ${s.title}", Modifier.weight(1f).padding(horizontal = 4.dp), style = TextStyle(fontSize = 13.sp), color = colors.muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
