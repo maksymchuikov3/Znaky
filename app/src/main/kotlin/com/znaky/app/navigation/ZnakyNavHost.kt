@@ -4,19 +4,10 @@ import android.Manifest
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.border
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import com.znaky.feature.car.CarHubRoute
 import com.znaky.feature.car.CourseRoute
 import com.znaky.feature.car.GlossaryRoute
 import com.znaky.feature.car.OverviewRoute
 import com.znaky.feature.learn.SignsRoute
-import com.znaky.feature.visual.SituationsTopicRoute
 import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -111,18 +102,8 @@ private enum class Tab(val label: String, @DrawableRes val icon: Int, val route:
 
 private fun NavDestination?.tab(): Tab? = this?.let { d -> Tab.entries.firstOrNull { it.matches(d) } }
 
-/**
- * Screens that show the tab bar: the tabs themselves and the lists and hubs opened from home.
- * Reading a ПДР section, answering questions, exams, 3D playback and onboarding stay full screen.
- */
-private fun NavDestination?.showsTabBar(): Boolean = this != null && (
-    tab() != null ||
-        hasRoute<LearnHubRoute>() || hasRoute<TrainingRoute>() || hasRoute<TopicsRoute>() ||
-        hasRoute<RepetitionRoute>() || hasRoute<BookmarksRoute>() || hasRoute<RulesRoute>() ||
-        hasRoute<SignsRoute>() || hasRoute<MarkingsRoute>() || hasRoute<SituationsRoute>() ||
-        hasRoute<SituationsTopicRoute>() || hasRoute<CarHubRoute>() || hasRoute<GlossaryRoute>() ||
-        hasRoute<OverviewRoute>() || hasRoute<CourseRoute>()
-    )
+/** Only the two tabs, Головна and Профіль, show the tab bar; every other screen is full screen. */
+private fun NavDestination?.showsTabBar(): Boolean = tab() != null
 
 /** Switches tabs the standard way: one copy of each tab, state kept when you come back. */
 private fun NavController.openTab(tab: Tab) = navigate(
@@ -150,19 +131,9 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
     val entry by navController.currentBackStackEntryAsState()
     val currentTab = entry?.destination.tab()
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    // The tab bar floats over the content: it slides away while scrolling down and comes back on scroll up.
-    var barShown by remember { mutableStateOf(true) }
     val destination = entry?.destination
-    LaunchedEffect(destination) { barShown = true }
-    val hideOnScroll = remember {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (available.y < -6f) barShown = false else if (available.y > 6f) barShown = true
-                return Offset.Zero
-            }
-        }
-    }
-    Box(Modifier.fillMaxSize().background(c.background).nestedScroll(hideOnScroll)) {
+    // The tab bar floats over the content and stays put while scrolling.
+    Box(Modifier.fillMaxSize().background(c.background)) {
         NavHost(navController = navController, startDestination = startRoute, modifier = Modifier.fillMaxSize()) {
             val openSection: (HomeSection) -> Unit = { section ->
                 when (section) {
@@ -244,12 +215,11 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
             )
         }
         AnimatedVisibility(
-            destination.showsTabBar() && barShown,
+            destination.showsTabBar(),
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            // Screens opened from home count as home.
             TabBar(currentTab ?: Tab.HOME) { navController.openTab(it) }
         }
     }
