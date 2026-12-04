@@ -305,10 +305,8 @@ private fun RefTile(label: String, modifier: Modifier, onClick: () -> Unit, art:
 private fun RuleRow(topic: PlanTopic, isHere: Boolean, onClick: () -> Unit, showSign: Boolean = true) {
     val c = ZnakyTheme.colors
     val learned = topic.completion >= LEARNED
-    val correct = (topic.completion * topic.questions).toInt()
     val status = when {
         learned -> "Вивчено · ${topic.questions} ${questionsWord(topic.questions)}"
-        correct > 0 -> "Правильно $correct з ${topic.questions}"
         isHere -> "Наступна тема · ${topic.questions} ${questionsWord(topic.questions)}"
         else -> "${topic.questions} ${questionsWord(topic.questions)}"
     }
