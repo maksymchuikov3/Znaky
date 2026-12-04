@@ -692,14 +692,17 @@ private fun Hero(vehicle: VehicleLook, started: Boolean, surface: Color, onStart
 /** The dark-theme base the tiles are dimmed toward («Сутінки»). */
 private val DuskBase = Color(0xFF2A2D33)
 
-/** One colour for every section tile (Maks, 2026-12-04): the soft periwinkle of «Усі питання». */
+/** One colour for every section tile (Maks, 2026-12-04). The dark theme dims the periwinkle of «Усі питання». */
 private val TileFill = Color(0xFFC9D5F2)
-private val TileFillInk = Color(0xFF1E2B4A)
+
+/** The light theme uses the soft latte of «Словник водія» for every tile (Maks, 2026-12-04). */
+private val TileFillLight = Color(0xFFE9D9C8)
+private val TileFillInk = Color(0xFF3D2B19)
 
 /** Fill and text/icon colour of a tile: the shared periwinkle in light, dimmed by 62% with light text in dark. */
 @Suppress("UNUSED_PARAMETER")
 private fun tileColors(tile: HomeTile, dark: Boolean): Pair<Color, Color> =
-    if (dark) lerp(TileFill, DuskBase, 0.62f) to lerp(TileFill, Color.White, 0.35f) else TileFill to TileFillInk
+    if (dark) lerp(TileFill, DuskBase, 0.62f) to lerp(TileFill, Color.White, 0.35f) else TileFillLight to TileFillInk
 
 private val BannerBrush = Brush.linearGradient(listOf(Color(0xFFF2877A), Color(0xFFE393B0), Color(0xFFB898DE)))
 
@@ -900,7 +903,7 @@ private fun ReorderDemo() {
     val alpha = minOf(cl(t / 0.12f), cl((2f - t) / 0.18f))
     val step = 46f
     Box(Modifier.size(88.dp, 68.dp).graphicsLayer { this.alpha = alpha }.semantics { contentDescription = "" }) {
-        val fills = DemoTiles.map { SolidColor(if (dark) lerp(it, DuskBase, 0.62f) else it) }
+        val fills = DemoTiles.map { SolidColor(if (dark) lerp(it, DuskBase, 0.62f) else TileFillLight) }
         @Composable
         fun mini(i: Int, x: Float, y: Float, lift: Float = 0f) {
             Box(
