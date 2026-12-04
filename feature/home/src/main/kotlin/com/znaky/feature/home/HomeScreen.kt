@@ -434,7 +434,6 @@ private fun homeTiles(state: HomeUiState.Ready, theoryProgress: TheoryProgress):
             Vehicle.CAR -> HomeSection.CAR
         },
     )
-    val next = theoryProgress.next
     val theory = if (water) {
         HomeTile(
             "theory", "Теорія судноводія", "Правила плавання, судно, безпека на воді",
@@ -442,11 +441,8 @@ private fun homeTiles(state: HomeUiState.Ready, theoryProgress: TheoryProgress):
         )
     } else {
         HomeTile(
-            "theory", "Теорія ПДР", "Розділ $next · прочитано ${theoryProgress.read} з ${TheoryProgress.SECTIONS}",
+            "theory", "Теорія ПДР", "Розділи 1–34, знаки, розмітка, регулювальник",
             R.drawable.ph_book_open_text, Color(0xFFC4E5D2), Color(0xFF173A29), HomeSection.RULES, size = TileSize.WIDE,
-            progress = theoryProgress.share,
-            continueTopic = "pdr:$next:${if (kind == Vehicle.MOTO) "moto" else "car"}",
-            longTitle = "Теорія ПДР · розділ $next",
         )
     }
     val situations = HomeTile(
