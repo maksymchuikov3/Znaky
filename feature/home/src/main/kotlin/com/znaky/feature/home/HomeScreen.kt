@@ -213,7 +213,6 @@ private val StartGreenDark = Color(0xFF3F8F6B)
 
 /** Text on the pastel tiles and chips: they stay light in the dark theme, so the text stays dark. */
 private val TileInk = Color(0xFF2B2622)
-private val TileInk2 = Color(0xFF655C54)
 
 private val ExamDay = java.time.format.DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("uk"))
 
@@ -304,7 +303,6 @@ internal fun HomeScreen(
                 }
                 AnimatedVisibility(editing, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
                     EditBar(
-                        surface = surface,
                         canReset = order != ids,
                         onReset = {
                             order = ids
@@ -324,38 +322,28 @@ private fun arrange(saved: List<String>, ids: List<String>): List<String> {
     return kept + ids.filter { it !in kept }
 }
 
-/** «Перетягни плитку» hint, «Скинути» and «Готово» shown over the top while rearranging. */
+/** «Скинути» and «Готово» over the top while rearranging; «Скинути» is opaque, so it reads in both themes. */
 @Composable
-private fun EditBar(surface: Color, canReset: Boolean, onReset: () -> Unit, onDone: () -> Unit) {
+private fun EditBar(canReset: Boolean, onReset: () -> Unit, onDone: () -> Unit) {
+    val dark = ZnakyTheme.colors.isDark
     Row(
         Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(
-            "Перетягни плитку або торкнись, щоб змінити розмір",
-            style = ZnakyType.caption,
-            color = TileInk2,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .shadow(2.dp, CircleShape)
-                .clip(CircleShape)
-                .background(Color(0xF2FFFDF7))
-                .padding(horizontal = 12.dp, vertical = 9.dp),
-        )
         Box(Modifier.weight(1f))
         if (canReset) {
             Text(
                 "Скинути",
                 style = ZnakyType.footnote,
-                color = TileInk,
+                color = if (dark) Color.White else TileInk,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
+                    .then(if (dark) Modifier else Modifier.shadow(2.dp, CircleShape))
                     .clip(CircleShape)
-                    .background(surface)
+                    .background(if (dark) Color(0xFF3B3F47) else Color.White)
+                    .border(1.dp, if (dark) Color.White.copy(alpha = 0.35f) else TileInk.copy(alpha = 0.18f), CircleShape)
                     .clickable(role = Role.Button, onClick = onReset)
                     .padding(horizontal = 14.dp, vertical = 8.dp),
             )
