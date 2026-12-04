@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -30,7 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
-import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
@@ -118,7 +117,7 @@ internal fun ReaderScreen(
     val minutes = ((points.drop(page).sumOf { p -> p.blocks.sumOf { it.length } }) / 900).coerceAtLeast(1)
 
     Box(Modifier.fillMaxSize().background(colors.bg)) {
-        HorizontalPager(pager, Modifier.fillMaxSize()) { i ->
+        VerticalPager(pager, Modifier.fillMaxSize()) { i ->
             val p = points[i]
             Column(
                 Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
@@ -127,18 +126,13 @@ internal fun ReaderScreen(
             ) {
                 if (i == 0) Text(s.title, style = TextStyle(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = (26 * prefs.size).sp, lineHeight = (32 * prefs.size).sp), color = colors.text)
                 p.heading?.let { Text(it, style = TextStyle(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = (20 * prefs.size).sp), color = colors.text) }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!p.note) Text("п. ${p.label}", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 12.sp), color = colors.accent)
-                    val on = narrator.playing && narrator.current == p.label
-                    Box(
-                        Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = if (on) "Зупинити озвучення" else "Слухати пункт") { narrator.toggle(p.spokenLines(), p.label) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            if (on) rememberVectorPainter(Icons.Rounded.Stop) else painterResource(DsR.drawable.ph_speaker_high),
-                            contentDescription = null, tint = if (on) colors.accent else colors.muted, modifier = Modifier.size(20.dp),
-                        )
-                    }
+                if (!p.note) {
+                    Text(
+                        "п. ${p.label}",
+                        Modifier.clip(RoundedCornerShape(50)).background(colors.accent.copy(alpha = 0.13f)).padding(horizontal = 12.dp, vertical = 5.dp),
+                        style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.3.sp),
+                        color = colors.accent,
+                    )
                 }
                 p.blocks.forEach { b ->
                     val style = TextStyle(fontFamily = family, fontSize = (18 * prefs.size).sp, lineHeight = (30 * prefs.size).sp, color = colors.text)
