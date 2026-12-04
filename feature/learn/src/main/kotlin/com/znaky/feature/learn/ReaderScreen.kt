@@ -222,9 +222,9 @@ private fun ReadingMenu(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Читання", Modifier.weight(1f), style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold), color = colors.text)
                 Box(
-                    Modifier.size(32.dp).clip(CircleShape).background(colors.panel).clickable(role = Role.Button, onClickLabel = "Закрити", onClick = onDismiss),
+                    Modifier.size(28.dp).clip(CircleShape).background(colors.panel).clickable(role = Role.Button, onClickLabel = "Закрити", onClick = onDismiss),
                     contentAlignment = Alignment.Center,
-                ) { Icon(painterResource(DsR.drawable.ph_x), contentDescription = "Закрити", tint = colors.muted, modifier = Modifier.size(16.dp)) }
+                ) { Icon(painterResource(DsR.drawable.ph_x), contentDescription = "Закрити", tint = colors.muted, modifier = Modifier.size(14.dp)) }
             }
             Text("Тема", style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = colors.muted)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -104,8 +104,6 @@ import com.znaky.core.model.LicenseCategory
 import com.znaky.core.model.Vehicle
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import java.time.LocalDate
-import java.util.Locale
 import kotlin.math.sin
 
 @Serializable
@@ -217,8 +215,6 @@ private val StartGreenDark = Color(0xFF3F8F6B)
 /** Text on the pastel tiles and chips: they stay light in the dark theme, so the text stays dark. */
 private val TileInk = Color(0xFF2B2622)
 private val TileInk2 = Color(0xFF655C54)
-
-private val ExamDay = java.time.format.DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("uk"))
 
 
 /**
@@ -764,73 +760,102 @@ private fun tileColors(tile: HomeTile, dark: Boolean): Pair<Color, Color> =
 
 private val BannerBrush = Brush.linearGradient(listOf(Color(0xFFF2877A), Color(0xFFE393B0), Color(0xFFB898DE)))
 
-/** The same banner muted for the dark theme, so it does not glare at night. */
-private val BannerBrushDark = Brush.linearGradient(listOf(Color(0xFF6E4446), Color(0xFF664A5E), Color(0xFF544C6E)))
+/** Gauge arc of the dark theme: the same coral → pink, a little lighter so it reads on «Сутінки». */
+private val GaugeBrushDark = Brush.linearGradient(listOf(Color(0xFFE88A86), Color(0xFFEFA3BF)))
 
+/**
+ * The slim exam strip «G · Спідометр» (Maks, 2026-12-04): a small speedometer whose arc and needle grow with
+ * readiness, the days left as the title, readiness and today's questions below. 60 dp high, × in the corner.
+ */
 @Composable
 private fun PlanBanner(plan: HomePlan, onOpen: () -> Unit, onClose: () -> Unit) {
+    val c = ZnakyTheme.colors
     val daysLeft = plan.daysLeft
     val headline = when {
         daysLeft == null -> "Вибери дату іспиту"
-        daysLeft > 0 -> "$daysLeft ${daysWord(daysLeft)} до іспиту"
+        daysLeft > 0 -> "До іспиту $daysLeft ${daysWord(daysLeft)}"
         daysLeft == 0 -> "Іспит сьогодні"
         else -> "Іспит минув"
     }
-    val kicker = plan.examDate?.let { "Іспит у ТСЦ · " + LocalDate.ofEpochDay(it).format(ExamDay) } ?: "План до іспиту"
+    val sub = buildString {
+        append("Готовність ${plan.readiness}%")
+        if (plan.todayTarget > 0) append(" · сьогодні ${plan.answeredToday.coerceAtMost(plan.todayTarget)} з ${plan.todayTarget}")
+    }
+    val shape = RoundedCornerShape(20.dp)
+    val edge = if (c.isDark) Color(0x33E88A86) else Color(0x29F2877A)
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(if (ZnakyTheme.colors.isDark) BannerBrushDark else BannerBrush)
-            .clickable(role = Role.Button, onClick = onOpen),
+            .height(60.dp)
+            .then(if (c.isDark) Modifier else Modifier.shadow(3.dp, shape, ambientColor = Color(0x1F28405A), spotColor = Color(0x1F28405A)))
+            .clip(shape)
+            .background(HomeBackdrop.surface(c.isDark))
+            .border(1.dp, edge, shape)
+            .clickable(role = Role.Button, onClickLabel = "Відкрити план", onClick = onOpen),
     ) {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(kicker, style = ZnakyType.caption, color = Color.White.copy(alpha = 0.9f), maxLines = 1)
-                Text(headline, style = ZnakyType.title2, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (plan.todayTarget > 0) {
-                    val done = plan.answeredToday.coerceAtMost(plan.todayTarget)
-                    Text("Сьогодні: $done з ${plan.todayTarget} питань", style = ZnakyType.footnote, color = Color.White, maxLines = 1)
-                    TodayBar(done / plan.todayTarget.toFloat(), Modifier.padding(top = 4.dp, end = 12.dp).fillMaxWidth().height(5.dp))
-                }
+        Row(
+            Modifier.fillMaxSize().padding(start = 12.dp, end = 44.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Speedometer(plan.readiness)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(headline, style = ZnakyType.bodyStrong, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(sub, style = ZnakyType.caption, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            ReadinessRing(plan.readiness, Modifier.padding(end = 18.dp))
         }
         CloseButton(
             onClick = onClose,
             label = "Закрити план",
-            background = Color.White.copy(alpha = 0.22f),
-            tint = Color.White,
-            modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
+            background = c.surfaceMuted,
+            tint = c.textSecondary,
+            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
         )
     }
 }
 
+/** A half-circle gauge: grey track with ticks, a coral arc and a needle at [percent], the number under the hub. */
 @Composable
-private fun TodayBar(progress: Float, modifier: Modifier) {
-    val p by animateFloatAsState(progress.coerceIn(0f, 1f), label = "today")
-    Canvas(modifier) {
-        val r = size.height / 2
-        drawRoundRect(Color.White.copy(alpha = 0.3f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r))
-        if (p > 0f) drawRoundRect(Color.White, size = Size(size.width * p, size.height), cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r))
-    }
-}
-
-@Composable
-private fun ReadinessRing(percent: Int, modifier: Modifier) {
-    val p by animateFloatAsState(percent.coerceIn(0, 100) / 100f, label = "ready")
-    Box(modifier.size(54.dp).clearAndSetSemantics { contentDescription = "Готовність $percent%" }, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(54.dp)) {
-            val w = 5.dp.toPx()
-            val d = size.minDimension - w
-            val tl = Offset(w / 2, w / 2)
-            drawArc(Color.White.copy(alpha = 0.3f), 0f, 360f, false, tl, Size(d, d), style = Stroke(w))
-            drawArc(Color.White, -90f, 360f * p, false, tl, Size(d, d), style = Stroke(w, cap = StrokeCap.Round))
+private fun Speedometer(percent: Int) {
+    val c = ZnakyTheme.colors
+    val p by animateFloatAsState(percent.coerceIn(0, 100) / 100f, label = "gauge")
+    val track = if (c.isDark) Color(0xFF3A3E46) else Color(0xFFE3E5EA)
+    val hub = if (c.isDark) Color.White else Color(0xFF1F2430)
+    val needle = if (c.isDark) Color(0xFFEFA3BF) else Color(0xFFE0605A)
+    val arc = if (c.isDark) GaugeBrushDark else BannerBrush
+    Box(Modifier.size(width = 52.dp, height = 44.dp).clearAndSetSemantics { contentDescription = "Готовність $percent%" }) {
+        Canvas(Modifier.size(width = 52.dp, height = 32.dp)) {
+            val w = 4.5f.dp.toPx()
+            val r = size.width / 2 - w / 2
+            val center = Offset(size.width / 2, size.height - 3.dp.toPx())
+            val tl = Offset(center.x - r, center.y - r)
+            drawArc(track, 180f, 180f, false, tl, Size(r * 2, r * 2), style = Stroke(w, cap = StrokeCap.Round))
+            for (i in 1..4) {
+                val a = Math.toRadians(180.0 + 36.0 * i)
+                val r1 = r - w * 1.3f
+                val r2 = r1 - 3.dp.toPx()
+                drawLine(
+                    track.copy(alpha = 1f), Offset(center.x + r1 * kotlin.math.cos(a).toFloat(), center.y + r1 * kotlin.math.sin(a).toFloat()),
+                    Offset(center.x + r2 * kotlin.math.cos(a).toFloat(), center.y + r2 * kotlin.math.sin(a).toFloat()),
+                    strokeWidth = 1.5f.dp.toPx(), cap = StrokeCap.Round,
+                )
+            }
+            if (p > 0f) drawArc(arc, 180f, 180f * p, false, tl, Size(r * 2, r * 2), style = Stroke(w, cap = StrokeCap.Round))
+            val a = Math.toRadians(180.0 + 180.0 * p)
+            val len = r - w * 1.6f
+            drawLine(
+                needle, center, Offset(center.x + len * kotlin.math.cos(a).toFloat(), center.y + len * kotlin.math.sin(a).toFloat()),
+                strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,
+            )
+            drawCircle(hub, 3.5f.dp.toPx(), center)
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("$percent%", style = ZnakyType.footnote, color = Color.White, maxLines = 1)
-            Text("готовність", style = ZnakyType.caption.copy(fontSize = 7.sp, lineHeight = 8.sp), color = Color.White, maxLines = 1)
-        }
+        Text(
+            "$percent%",
+            Modifier.align(Alignment.BottomCenter),
+            style = ZnakyType.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 11.sp, lineHeight = 12.sp),
+            color = c.textPrimary,
+            maxLines = 1,
+        )
     }
 }
 
@@ -995,24 +1020,24 @@ private fun ReorderTip(onTap: () -> Unit, onClose: () -> Unit) {
             label = "Закрити підказку",
             background = c.surfaceMuted,
             tint = c.textSecondary,
-            modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
+            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
         )
     }
 }
 
-/** The one close button of the app: a 32 dp circle with a 16 dp ×, 4 dp from the corner. */
+/** The one close button of the app's cards: a 28 dp circle with a 14 dp ×, 8 dp from the top and right edge. */
 @Composable
 private fun CloseButton(onClick: () -> Unit, label: String, background: Color, tint: Color, modifier: Modifier = Modifier) {
     Box(
         modifier
-            .size(32.dp)
+            .size(28.dp)
             .clip(CircleShape)
             .background(background)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(R.drawable.ph_x), contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+        Icon(painterResource(R.drawable.ph_x), contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
     }
 }
 
