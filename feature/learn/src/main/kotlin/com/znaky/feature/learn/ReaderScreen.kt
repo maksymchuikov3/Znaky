@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -30,10 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.BookmarkBorder
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -119,7 +116,7 @@ internal fun ReaderScreen(
     val mark = "$key:$page"
 
     Box(Modifier.fillMaxSize().background(colors.bg)) {
-        HorizontalPager(pager, Modifier.fillMaxSize()) { i ->
+        VerticalPager(pager, Modifier.fillMaxSize()) { i ->
             val p = points[i]
             Column(
                 Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState())
@@ -128,18 +125,13 @@ internal fun ReaderScreen(
             ) {
                 if (i == 0) Text(s.title, style = TextStyle(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = (26 * prefs.size).sp, lineHeight = (32 * prefs.size).sp), color = colors.text)
                 p.heading?.let { Text(it, style = TextStyle(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = (20 * prefs.size).sp), color = colors.text) }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!p.note) Text("п. ${p.label}", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 12.sp), color = colors.accent)
-                    val on = narrator.playing && narrator.current == p.label
-                    Box(
-                        Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = if (on) "Зупинити озвучення" else "Слухати пункт") { narrator.toggle(p.spokenLines(), p.label) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            if (on) rememberVectorPainter(Icons.Rounded.Stop) else painterResource(DsR.drawable.ph_speaker_high),
-                            contentDescription = null, tint = if (on) colors.accent else colors.muted, modifier = Modifier.size(20.dp),
-                        )
-                    }
+                if (!p.note) {
+                    Text(
+                        "п. ${p.label}",
+                        Modifier.clip(RoundedCornerShape(50)).background(colors.accent.copy(alpha = 0.13f)).padding(horizontal = 12.dp, vertical = 5.dp),
+                        style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.3.sp),
+                        color = colors.accent,
+                    )
                 }
                 p.blocks.forEach { b ->
                     val style = TextStyle(fontFamily = family, fontSize = (18 * prefs.size).sp, lineHeight = (30 * prefs.size).sp, color = colors.text)
@@ -161,6 +153,8 @@ internal fun ReaderScreen(
                 saved = prefs.marks.filter { it.startsWith("$key:") }.mapNotNull { it.substringAfterLast(':').toIntOrNull() }.filter { it in points.indices }.sorted(),
                 savedLabel = { i -> points[i].let { p -> if (p.note) "Сторінка ${i + 1}" else "п. ${p.label}" } },
                 onOpenSaved = { i -> panel = false; scope.launch { pager.animateScrollToPage(i) } },
+                pageSaved = mark in prefs.marks,
+                onToggleSave = { prefs.marks = if (mark in prefs.marks) prefs.marks - mark else prefs.marks + mark; prefs.save() },
                 onDismiss = { panel = false },
             )
         }
@@ -174,11 +168,6 @@ internal fun ReaderScreen(
             Row(Modifier.fillMaxWidth().background(colors.panel).statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 ReaderIcon(rememberVectorPainter(Icons.AutoMirrored.Rounded.ArrowBackIos), "Назад", colors.accent, onBack)
                 Text("Розділ ${book?.sectionNumber(s.n)} · ${s.title}", Modifier.weight(1f).padding(horizontal = 4.dp), style = TextStyle(fontSize = 13.sp), color = colors.muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                val has = mark in prefs.marks
-                ReaderIcon(rememberVectorPainter(if (has) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder), if (has) "Прибрати закладку" else "Додати закладку", colors.accent) {
-                    prefs.marks = if (has) prefs.marks - mark else prefs.marks + mark; prefs.save()
-                }
-                ReaderIcon(rememberVectorPainter(Icons.Rounded.TextFields), "Меню читання", colors.accent) { panel = true }
             }
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
@@ -186,7 +175,16 @@ internal fun ReaderScreen(
                 Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(colors.panel)) {
                     Box(Modifier.fillMaxWidth((page + 1f) / points.size).fillMaxHeight().background(colors.accent))
                 }
-                Text("стор. ${page + 1} з ${points.size}", Modifier.padding(top = 6.dp), style = TextStyle(fontSize = 11.5.sp), color = colors.muted)
+                Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("стор. ${page + 1} з ${points.size}", Modifier.weight(1f), style = TextStyle(fontSize = 11.5.sp), color = colors.muted)
+                    Row(
+                        Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClickLabel = "Меню читання") { panel = true }.padding(start = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("МЕНЮ", style = TextStyle(fontSize = 12.sp, letterSpacing = 0.6.sp), color = colors.muted)
+                        Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = null, tint = colors.muted, modifier = Modifier.size(18.dp))
+                    }
+                }
             }
         }
     }
@@ -213,6 +211,8 @@ private fun ReadingMenu(
     saved: List<Int>,
     savedLabel: (Int) -> String,
     onOpenSaved: (Int) -> Unit,
+    pageSaved: Boolean,
+    onToggleSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var showSaved by remember { mutableStateOf(false) }
@@ -255,9 +255,10 @@ private fun ReadingMenu(
                 MenuButton(if (listening) "Зупинити" else "Слухати", DsR.drawable.ph_headphones, colors, Modifier.weight(1f), onListen)
                 MenuButton("Збережені", DsR.drawable.ph_bookmark_simple, colors, Modifier.weight(1f)) { showSaved = !showSaved }
             }
+            MenuButton(if (pageSaved) "Прибрати зі збережених" else "Зберегти сторінку", DsR.drawable.ph_bookmark_simple, colors, Modifier.fillMaxWidth(), onToggleSave)
             if (showSaved) {
                 if (saved.isEmpty()) {
-                    Text("Тут з’являться сторінки, збережені закладкою вгорі", fontSize = 14.sp, color = colors.muted)
+                    Text("Поки немає збережених сторінок", fontSize = 14.sp, color = colors.muted)
                 } else {
                     saved.forEach { i ->
                         Text(
