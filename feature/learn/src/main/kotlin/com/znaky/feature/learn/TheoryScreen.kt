@@ -171,7 +171,7 @@ internal fun LazyListScope.pdrSections(
         }
     } else if (q.isNotEmpty()) {
         items(found, key = { "f${it.n}" }) { s ->
-            SectionRow(pdr.sectionNumber(s.n), s, isRead(s), s.n == here, tests[s.n] ?: 0) { onOpen(s.n) }
+            SectionRow(pdr.sectionNumber(s.n), s, isRead(s), s.n == here, tests[s.n] ?: 0, icon = if (pdr.romanSections) null else SectionIcons.getOrNull(s.n - 1)) { onOpen(s.n) }
         }
     } else {
         SectionGroups.forEach { g ->
@@ -184,11 +184,55 @@ internal fun LazyListScope.pdrSections(
                 }
             }
             items(inGroup, key = { "s${it.n}" }) { s ->
-                SectionRow(pdr.sectionNumber(s.n), s, isRead(s), s.n == here, tests[s.n] ?: 0) { onOpen(s.n) }
+                SectionRow(pdr.sectionNumber(s.n), s, isRead(s), s.n == here, tests[s.n] ?: 0, icon = if (pdr.romanSections) null else SectionIcons.getOrNull(s.n - 1)) { onOpen(s.n) }
             }
         }
     }
 }
+
+/** Material Symbols Rounded (filled) icon for each ПДР section 1–34, in order. */
+private val SectionIcons = listOf(
+    DsR.drawable.ms_menu_book, // 1
+    DsR.drawable.ms_search_hands_free, // 2
+    DsR.drawable.ms_siren, // 3
+    DsR.drawable.ms_directions_walk, // 4
+    DsR.drawable.ms_groups, // 5
+    DsR.drawable.ms_pedal_bike, // 6
+    DsR.drawable.ms_chess_knight, // 7
+    DsR.drawable.ms_traffic, // 8
+    DsR.drawable.ms_campaign, // 9
+    DsR.drawable.ms_turn_right, // 10
+    DsR.drawable.ms_road, // 11
+    DsR.drawable.ms_speed, // 12
+    DsR.drawable.ms_social_distance, // 13
+    DsR.drawable.ms_keyboard_double_arrow_up, // 14
+    DsR.drawable.ms_local_parking, // 15
+    DsR.drawable.ms_fork_right, // 16
+    DsR.drawable.ms_directions_bus, // 17
+    DsR.drawable.ms_transfer_within_a_station, // 18
+    DsR.drawable.ms_flashlight_on, // 19
+    DsR.drawable.ms_railway_alert, // 20
+    DsR.drawable.ms_airline_seat_recline_normal, // 21
+    DsR.drawable.ms_local_shipping, // 22
+    DsR.drawable.ms_rv_hookup, // 23
+    DsR.drawable.ms_school, // 24
+    DsR.drawable.ms_commute, // 25
+    DsR.drawable.ms_holiday_village, // 26
+    DsR.drawable.ms_add_road, // 27
+    DsR.drawable.ms_landscape, // 28
+    DsR.drawable.ms_public, // 29
+    DsR.drawable.ms_pin, // 30
+    DsR.drawable.ms_build, // 31
+    DsR.drawable.ms_handshake, // 32
+    DsR.drawable.ms_signpost, // 33
+    DsR.drawable.ms_edit_road, // 34
+)
+
+private val Periwinkle = Color(0xFFC9D5F2)
+private val PeriwinkleInk = Color(0xFF2C4280)
+/** The light tile mixed 62% toward the dark surface, as on the home screen. */
+private val PeriwinkleDark = Color(0xFF666D7C)
+private val PeriwinkleInkDark = Color(0xFFE6ECFB)
 
 /** Our own grouping of the 34 sections by what they are about; the order stays the official one. */
 private class SectionGroup(val range: IntRange, val title: String, val subtitle: String)
@@ -292,7 +336,7 @@ private fun Chevron() {
 }
 
 @Composable
-private fun SectionRow(number: String, s: PdrSection, read: Boolean, here: Boolean, questions: Int, onClick: () -> Unit) {
+private fun SectionRow(number: String, s: PdrSection, read: Boolean, here: Boolean, questions: Int, icon: Int? = null, onClick: () -> Unit) {
     val c = ZnakyTheme.colors
     val shape = RoundedCornerShape(18.dp)
     Row(
@@ -314,8 +358,15 @@ private fun SectionRow(number: String, s: PdrSection, read: Boolean, here: Boole
             read -> c.successTint to c.success
             else -> c.surfaceMuted to c.textTertiary
         }
-        Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(badgeBg), contentAlignment = Alignment.Center) {
-            Text(number, style = ZnakyType.footnote, color = badgeFg)
+        if (icon != null) {
+            // One periwinkle tile for every section, like the home tiles; the state shows in the border and the check.
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (c.isDark) PeriwinkleDark else Periwinkle), contentAlignment = Alignment.Center) {
+                Icon(painterResource(icon), contentDescription = "Розділ $number", tint = if (c.isDark) PeriwinkleInkDark else PeriwinkleInk, modifier = Modifier.size(24.dp))
+            }
+        } else {
+            Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(badgeBg), contentAlignment = Alignment.Center) {
+                Text(number, style = ZnakyType.footnote, color = badgeFg)
+            }
         }
         Column(Modifier.weight(1f)) {
             Text(s.title, style = ZnakyType.bodyStrong, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
