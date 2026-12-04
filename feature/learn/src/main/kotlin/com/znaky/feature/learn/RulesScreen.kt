@@ -1,6 +1,15 @@
 package com.znaky.feature.learn
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import android.content.Context
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -67,8 +76,6 @@ import com.znaky.core.designsystem.component.LargeTitle
 import com.znaky.core.designsystem.component.ListRow
 import com.znaky.core.designsystem.component.LoadingBox
 import com.znaky.core.designsystem.component.TopBar
-import com.znaky.core.designsystem.component.ButtonKind
-import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.component.ZCard
 import com.znaky.core.designsystem.theme.SignColors
 import com.znaky.core.designsystem.theme.ZnakyTheme
@@ -319,17 +326,25 @@ internal fun RuleSectionScreen(
             val sections = book?.sections.orEmpty()
             val here = sections.indexOfFirst { it.n == s.n }
             val next = sections.getOrNull(here + 1)
-            val prev = sections.getOrNull(here - 1)
-            if (questionCount > 0) {
-                item(key = "train") {
-                    TestCard(s.n, questionCount, onShort = { onTest(SectionTest(testTopics, testTitle, SHORT_TEST)) }, onAll = { onTest(SectionTest(testTopics, testTitle, null)) })
-                }
+            item(key = "done") {
+                SectionDoneCard(
+                    number = book?.sectionNumber(s.n) ?: s.n.toString(),
+                    questions = questionCount,
+                    onShort = { onTest(SectionTest(testTopics, testTitle, SHORT_TEST)) },
+                    onAll = { onTest(SectionTest(testTopics, testTitle, null)) },
+                )
             }
             item(key = "nav") {
-                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (next != null) ZButton("Далі: розділ ${book?.sectionNumber(next.n)} · ${next.title}", onClick = { onOpenSection(next.n) }, modifier = Modifier.fillMaxWidth())
-                    if (prev != null) ZButton("Назад: розділ ${book?.sectionNumber(prev.n)} · ${prev.title}", onClick = { onOpenSection(prev.n) }, kind = ButtonKind.Tinted, modifier = Modifier.fillMaxWidth())
-                    ZButton("До всіх розділів", onClick = onBack, kind = ButtonKind.Tinted, modifier = Modifier.fillMaxWidth())
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (next != null) NextSectionCard(book?.sectionNumber(next.n) ?: next.n.toString(), next.title, onClick = { onOpenSection(next.n) })
+                    Row(
+                        Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onBack).padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(Icons.Rounded.GridView, contentDescription = null, tint = ZnakyTheme.colors.link, modifier = Modifier.size(18.dp))
+                        Text("До всіх розділів", style = ZnakyType.subhead.copy(fontWeight = FontWeight.SemiBold), color = ZnakyTheme.colors.link)
+                    }
                 }
             }
         }
@@ -384,35 +399,85 @@ private fun SectionContents(points: List<PdrPoint>, onJump: (Int) -> Unit) {
 private const val SHORT_TEST = 10
 
 /**
- * «Тест за розділом»: official questions of this section only. It closes the section, after the last point.
+ * End of a section (variant A «Картка завершення»): a ring with the section number, «Розділ прочитано»,
+ * then the section test as two pills (10 питань / Усі N). Mistakes still go to «Повторення».
  */
 @Composable
-private fun TestCard(section: Int, questions: Int, onShort: () -> Unit, onAll: () -> Unit) {
+private fun SectionDoneCard(number: String, questions: Int, onShort: () -> Unit, onAll: () -> Unit) {
     val c = ZnakyTheme.colors
-    ZCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), radius = 20.dp) {
+    ZCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), radius = 22.dp) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(76.dp).semantics { contentDescription = "Розділ $number прочитано" }, contentAlignment = Alignment.Center) {
+                val track = c.primaryTint
+                val ring = c.primary
+                Canvas(Modifier.fillMaxSize()) {
+                    val w = 6.dp.toPx()
+                    val inset = w / 2
+                    val arc = Size(size.width - w, size.height - w)
+                    drawArc(track, 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(w))
+                    drawArc(ring, -90f, 360f, false, Offset(inset, inset), arc, style = Stroke(w, cap = StrokeCap.Round))
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(number, style = ZnakyType.title2, color = c.textPrimary)
+                    Text("розділ", style = ZnakyType.caption, color = c.textTertiary)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Text("Розділ прочитано", style = ZnakyType.headline, color = c.textPrimary)
+            if (questions > 0) {
+                Text(
+                    "Закріпи: $questions питань лише з цього розділу",
+                    style = ZnakyType.footnote,
+                    color = c.textSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (questions > SHORT_TEST) {
+                        RoundPill("$SHORT_TEST питань", primary = true, onClick = onShort, modifier = Modifier.weight(1f))
+                    }
+                    RoundPill("Усі $questions", primary = questions <= SHORT_TEST, onClick = onAll, modifier = Modifier.weight(1f))
+                }
+                Row(
+                    Modifier.padding(top = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(Icons.Rounded.Sync, contentDescription = null, tint = c.textTertiary, modifier = Modifier.size(14.dp))
+                    Text("Помилки потраплять у «Повторення»", style = ZnakyType.footnote, color = c.textTertiary)
+                }
+            }
+        }
+    }
+}
+
+/** A fully rounded 52 dp pill: the section test choices. */
+@Composable
+private fun RoundPill(text: String, primary: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val c = ZnakyTheme.colors
+    Box(
+        modifier.heightIn(min = 52.dp).clip(CircleShape).background(if (primary) c.primary else c.primaryTint)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, style = ZnakyType.button, color = if (primary) c.onPrimary else c.onPrimaryTint, textAlign = TextAlign.Center)
+    }
+}
+
+/** «Далі · розділ N»: the next section as a card with its title and a round arrow. */
+@Composable
+private fun NextSectionCard(number: String, title: String, onClick: () -> Unit) {
+    val c = ZnakyTheme.colors
+    ZCard(Modifier.fillMaxWidth(), radius = 22.dp, onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(c.primaryTint), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Quiz, contentDescription = null, tint = c.primary, modifier = Modifier.size(22.dp))
-            }
             Column(Modifier.weight(1f)) {
-                Text("Тест за розділом $section", style = ZnakyType.headline, color = c.textPrimary)
-                Text("$questions питань лише з цього розділу", style = ZnakyType.subhead, color = c.textSecondary)
+                Text("Далі · розділ $number", style = ZnakyType.footnote, color = c.textSecondary)
+                Text(title, style = ZnakyType.subhead.copy(fontWeight = FontWeight.SemiBold), color = c.textPrimary)
             }
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (questions > SHORT_TEST) {
-                ZButton("$SHORT_TEST питань", onClick = onShort, modifier = Modifier.weight(1f))
+            Box(Modifier.size(52.dp).clip(CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = c.onPrimary, modifier = Modifier.size(22.dp))
             }
-            ZButton("Усі $questions", onClick = onAll, modifier = Modifier.weight(1f), kind = if (questions > SHORT_TEST) ButtonKind.Tinted else ButtonKind.Primary)
-        }
-        run {
-            Text(
-                "Помилки потраплять у «Повторення».",
-                style = ZnakyType.footnote.copy(fontWeight = ZnakyType.subhead.fontWeight),
-                color = c.textTertiary,
-                modifier = Modifier.padding(top = 8.dp),
-            )
         }
     }
 }
