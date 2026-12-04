@@ -123,12 +123,17 @@ internal fun ReaderScreen(
                 if (i == 0) Text(s.title, style = TextStyle(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = (26 * prefs.size).sp, lineHeight = (32 * prefs.size).sp), color = colors.text)
                 p.heading?.let { Text(it, style = TextStyle(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = (20 * prefs.size).sp), color = colors.text) }
                 if (!p.note) {
-                    Text(
-                        "п. ${p.label}",
-                        Modifier.clip(RoundedCornerShape(50)).background(colors.accent.copy(alpha = 0.13f)).padding(horizontal = 12.dp, vertical = 5.dp),
-                        style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.3.sp),
-                        color = colors.accent,
-                    )
+                    // Point number «§ 1.2» centred between two hairlines (variant D).
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        val line = colors.muted.copy(alpha = 0.3f)
+                        Box(Modifier.weight(1f).height(1.dp).background(line))
+                        Text(
+                            "§ ${p.label}",
+                            style = TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 17.sp, letterSpacing = 0.5.sp),
+                            color = colors.accent,
+                        )
+                        Box(Modifier.weight(1f).height(1.dp).background(line))
+                    }
                 }
                 p.blocks.forEach { b ->
                     val style = TextStyle(fontFamily = family, fontSize = (18 * prefs.size).sp, lineHeight = (30 * prefs.size).sp, color = colors.text)
