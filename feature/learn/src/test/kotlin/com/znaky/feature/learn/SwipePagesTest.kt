@@ -18,6 +18,7 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.click
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
@@ -115,6 +116,54 @@ class SwipePagesTest {
         rule.onNodeWithTag("reader-pager").performTouchInput { swipeRight() }
         rule.waitForIdle()
         assertEquals(0, pager.currentPage)
+    }
+
+    /** A slow, short drag (a quarter of the page, no fling) must turn the page: the old half-page threshold felt «too hard». */
+    private fun shortSlowSwipe(dx: Float, dy: Float) {
+        rule.onNodeWithTag("reader-pager").performTouchInput {
+            val from = center
+            swipe(from, Offset(from.x + width * dx, from.y + height * dy), durationMillis = 900)
+        }
+        rule.waitForIdle()
+    }
+
+    @Test fun shortSlowVerticalSwipeTurnsThePage() {
+        setPages()
+        shortSlowSwipe(0f, -0.25f)
+        assertEquals(1, pager.currentPage)
+        shortSlowSwipe(0f, 0.25f)
+        assertEquals(0, pager.currentPage)
+    }
+
+    @Test fun shortSlowHorizontalSwipeTurnsThePage() {
+        setPages(horizontal = true)
+        shortSlowSwipe(-0.25f, 0f)
+        assertEquals(1, pager.currentPage)
+        shortSlowSwipe(0.25f, 0f)
+        assertEquals(0, pager.currentPage)
+    }
+
+    @Test fun tinyDragDoesNotTurnThePage() {
+        setPages()
+        shortSlowSwipe(0f, -0.05f)
+        assertEquals(0, pager.currentPage)
+    }
+
+    @Test fun fastFlickTurnsOnlyOnePage() {
+        setPages(horizontal = true)
+        rule.onNodeWithTag("reader-pager").performTouchInput { swipeLeft(durationMillis = 60) }
+        rule.waitForIdle()
+        assertEquals(1, pager.currentPage)
+    }
+
+    @Test fun defaultModeIsHorizontal() {
+        rule.setContent {
+            pager = rememberPagerState { 4 }
+            SwipePages(pager, onMiddleTap = {}, modifier = Modifier.fillMaxSize()) { i -> Text("п. $i") }
+        }
+        rule.onNodeWithTag("reader-pager").performTouchInput { swipeLeft() }
+        rule.waitForIdle()
+        assertEquals(1, pager.currentPage)
     }
 
     @Test fun horizontalModeIgnoresVerticalSwipe() {
