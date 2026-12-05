@@ -178,7 +178,9 @@ internal fun ReaderScreen(
                         else -> Text(b.text, style = if (b.t == "note") style.copy(color = colors.muted) else style)
                     }
                 }
-                if (bookKey == PdrText.PDR) PointPictures(p.n, colors == Night, colors.muted, Modifier.padding(top = 6.dp))
+                // Sections 33–34 reuse sign and marking numbers (4.1, 5.38.1…), so the point pictures of sections 1–32 must not show there.
+                if (bookKey == PdrText.PDR && s.n < 33) PointPictures(p.n, colors == Night, colors.muted, Modifier.padding(top = 6.dp))
+                if (bookKey == PdrText.PDR && s.n >= 33) SignMarkingPicture(s.n, p, colors == Night, colors.muted, Modifier.padding(top = 6.dp))
             }
         }
         if (panel) {
