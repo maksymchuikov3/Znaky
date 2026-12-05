@@ -15,6 +15,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.click
 import androidx.compose.ui.geometry.Offset
@@ -36,10 +38,10 @@ class SwipePagesTest {
     private var taps = 0
 
     /** Pages 0, 1, 3 are short; page 2 is long and must scroll before the pager moves. */
-    private fun setPages() = rule.setContent {
+    private fun setPages(horizontal: Boolean = false) = rule.setContent {
         pager = rememberPagerState { 4 }
         Box(Modifier.fillMaxSize()) {
-            SwipePages(pager, onMiddleTap = { taps++ }, modifier = Modifier.fillMaxSize()) { i ->
+            SwipePages(pager, onMiddleTap = { taps++ }, modifier = Modifier.fillMaxSize(), horizontal = horizontal) { i ->
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     Text("п. $i")
                     if (i == 2) Box(Modifier.fillMaxWidth().height(3000.dp))
@@ -103,5 +105,21 @@ class SwipePagesTest {
         assertEquals(-1, tapZone(10f, 1000, 100f))
         assertEquals(0, tapZone(500f, 1000, 100f))
         assertEquals(1, tapZone(950f, 1000, 100f))
+    }
+
+    @Test fun horizontalModeSwipesLeftAndRight() {
+        setPages(horizontal = true)
+        rule.onNodeWithTag("reader-pager").performTouchInput { swipeLeft() }
+        rule.waitForIdle()
+        assertEquals(1, pager.currentPage)
+        rule.onNodeWithTag("reader-pager").performTouchInput { swipeRight() }
+        rule.waitForIdle()
+        assertEquals(0, pager.currentPage)
+    }
+
+    @Test fun horizontalModeIgnoresVerticalSwipe() {
+        setPages(horizontal = true)
+        swipe(up = true)
+        assertEquals(0, pager.currentPage)
     }
 }

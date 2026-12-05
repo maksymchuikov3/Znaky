@@ -86,8 +86,10 @@ private class ReaderPrefs(context: Context) {
     var theme by mutableIntStateOf(p.getInt("theme2", -1))
     var serif by mutableStateOf(p.getBoolean("serif", true))
     var marks by mutableStateOf(p.getStringSet("marks", emptySet()).orEmpty().toSet())
+    /** «Режим читання»: false = vertical (swipe up / down, the default), true = horizontal (swipe left / right). */
+    var horizontal by mutableStateOf(p.getBoolean("horizontal", false))
 
-    fun save() { p.edit().putFloat("size", size).putInt("theme2", theme).putBoolean("serif", serif).putStringSet("marks", marks).apply() }
+    fun save() { p.edit().putFloat("size", size).putInt("theme2", theme).putBoolean("serif", serif).putStringSet("marks", marks).putBoolean("horizontal", horizontal).apply() }
     fun lastPage(key: String) = p.getInt("page:$key", 0)
     fun rememberPage(key: String, page: Int) { p.edit().putInt("page:$key", page).apply() }
 }
@@ -145,7 +147,7 @@ internal fun ReaderScreen(
 
     HideStatusBar()
     Box(Modifier.fillMaxSize().background(colors.bg)) {
-        SwipePages(pager, onMiddleTap = { panel = false }, modifier = Modifier.fillMaxSize()) { i ->
+        SwipePages(pager, onMiddleTap = { panel = false }, modifier = Modifier.fillMaxSize(), horizontal = prefs.horizontal) { i ->
             val p = points[i]
             // Taps are read by SwipePages on the pager itself (no overlay), so a long point such as
             // 1.10 scrolls to its very end; edges turn pages, the middle closes the menu.
@@ -235,7 +237,7 @@ private fun ReaderIcon(icon: androidx.compose.ui.graphics.painter.Painter, label
 
 
 /**
- * Menu «S2 · Нижня шторка» behind «МЕНЮ»: theme (Світла / Темна / Системна), font size, «Слухати» the whole section and
+ * Menu «S2 · Нижня шторка» behind «МЕНЮ»: «Режим читання» (two cards, Горизонтальний / Вертикальний), theme (Світла / Темна / Системна), font size, «Слухати» the whole section and
  * «Зберегти» this page (tap again to remove it; the button shows «Збережено» with a filled bookmark).
  */
 @Composable
@@ -257,7 +259,12 @@ private fun ReadingMenu(
                     contentAlignment = Alignment.Center,
                 ) { Icon(painterResource(DsR.drawable.ph_x), contentDescription = "Закрити", tint = colors.muted, modifier = Modifier.size(14.dp)) }
             }
-            Text("Тема", style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = colors.muted)
+            Text("Режим читання", style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = colors.muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ModeCard(true, prefs.horizontal, colors, Modifier.weight(1f)) { prefs.horizontal = true; prefs.save() }
+                ModeCard(false, !prefs.horizontal, colors, Modifier.weight(1f)) { prefs.horizontal = false; prefs.save() }
+            }
+            Text("Тема", Modifier.padding(top = 4.dp), style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = colors.muted)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(Triple("Світла", 0, DsR.drawable.ph_sun), Triple("Темна", 2, DsR.drawable.ph_moon), Triple("Системна", -1, DsR.drawable.ph_device_mobile)).forEach { (name, id, icon) ->
                     val on = prefs.theme == id
@@ -294,6 +301,38 @@ private fun ReadingMenu(
         }
     }
 }
+
+/**
+ * One «Режим читання» card (variant B): a small drawing of two pages side by side (horizontal) or one above the other
+ * (vertical) with an arrow, the mode name and which swipe turns the page.
+ */
+@Composable
+private fun ModeCard(horizontal: Boolean, on: Boolean, colors: ReaderColors, modifier: Modifier, onClick: () -> Unit) {
+    val tint = if (on) colors.accent else colors.muted
+    val name = if (horizontal) "Горизонтальний" else "Вертикальний"
+    Column(
+        modifier.clip(RoundedCornerShape(18.dp)).background(if (on) colors.accent.copy(alpha = 0.12f) else colors.panel)
+            .then(if (on) Modifier.border(1.5.dp, colors.accent, RoundedCornerShape(18.dp)) else Modifier)
+            .clickable(role = Role.RadioButton, onClickLabel = name, onClick = onClick)
+            .padding(vertical = 12.dp, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.height(56.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            if (horizontal) {
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) { ModePage(26, 40, colors.bg, tint); ModePage(26, 40, colors.bg, tint.copy(alpha = 0.4f)) }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { ModePage(42, 24, colors.bg, tint); ModePage(42, 24, colors.bg, tint.copy(alpha = 0.4f)) }
+            }
+            Text(if (horizontal) "↔" else "↕", Modifier.align(Alignment.TopEnd).padding(end = 6.dp), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = tint)
+        }
+        Text(name, Modifier.padding(top = 6.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (on) colors.accent else colors.text)
+        Text(if (horizontal) "свайп вліво / вправо" else "свайп вгору / вниз", fontSize = 11.5.sp, color = colors.muted)
+    }
+}
+
+@Composable
+private fun ModePage(w: Int, h: Int, fill: Color, line: Color) =
+    Box(Modifier.size(w.dp, h.dp).clip(RoundedCornerShape(5.dp)).background(fill).border(1.5.dp, line, RoundedCornerShape(5.dp)))
 
 @Composable
 private fun MenuButton(label: String, icon: Int, colors: ReaderColors, modifier: Modifier, onClick: () -> Unit) {
