@@ -2,6 +2,8 @@ package com.znaky.feature.learn
 
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerSnapDistance
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.runtime.Composable
@@ -21,8 +23,15 @@ internal fun tapZone(x: Float, width: Int, edge: Float): Int = when {
 }
 
 /**
- * Reader pages that change with a swipe on the whole screen. Vertical mode (default): up = next point, down = previous.
- * Horizontal mode ([horizontal], «Режим читання» in the menu): left = next point, right = previous.
+ * Share of the page a slow drag must cover to turn the page (the pager default is half the screen, which
+ * felt like «дуже сильно треба гортати»). A quick flick turns the page whatever its length.
+ */
+internal const val PAGE_TURN_THRESHOLD = 0.15f
+
+/**
+ * Reader pages that change with a swipe on the whole screen, like a book. Horizontal mode (default):
+ * left = next point, right = previous. Vertical mode («Режим читання» in the menu): up = next, down = previous.
+ * An ordinary short swipe turns the page ([PAGE_TURN_THRESHOLD], one page at a time).
  * A page whose content scrolls first scrolls to its end (nested scroll), then the swipe moves the pager.
  * Taps are read on the pager itself (not by an overlay above it, which used to swallow every drag):
  * the left / right edge turns a page, the middle calls [onMiddleTap].
@@ -32,7 +41,7 @@ internal fun SwipePages(
     pager: PagerState,
     onMiddleTap: () -> Unit,
     modifier: Modifier = Modifier,
-    horizontal: Boolean = false,
+    horizontal: Boolean = true,
     content: @Composable (Int) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -46,9 +55,14 @@ internal fun SwipePages(
             }
         }
     }
+    val fling = PagerDefaults.flingBehavior(
+        state = pager,
+        pagerSnapDistance = PagerSnapDistance.atMost(1),
+        snapPositionalThreshold = PAGE_TURN_THRESHOLD,
+    )
     if (horizontal) {
-        HorizontalPager(state = pager, modifier = tapModifier, beyondViewportPageCount = 1) { i -> content(i) }
+        HorizontalPager(state = pager, modifier = tapModifier, beyondViewportPageCount = 1, flingBehavior = fling) { i -> content(i) }
     } else {
-        VerticalPager(state = pager, modifier = tapModifier, beyondViewportPageCount = 1) { i -> content(i) }
+        VerticalPager(state = pager, modifier = tapModifier, beyondViewportPageCount = 1, flingBehavior = fling) { i -> content(i) }
     }
 }
