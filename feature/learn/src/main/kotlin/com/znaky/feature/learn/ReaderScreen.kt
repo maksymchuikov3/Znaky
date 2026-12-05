@@ -86,10 +86,14 @@ private class ReaderPrefs(context: Context) {
     var theme by mutableIntStateOf(p.getInt("theme2", -1))
     var serif by mutableStateOf(p.getBoolean("serif", true))
     var marks by mutableStateOf(p.getStringSet("marks", emptySet()).orEmpty().toSet())
-    /** «Режим читання»: false = vertical (swipe up / down, the default), true = horizontal (swipe left / right). */
-    var horizontal by mutableStateOf(p.getBoolean("horizontal", false))
+    /**
+     * «Режим читання»: true = horizontal (swipe left / right, the default, like a book), false = vertical.
+     * Kept under a new key «dir» so the old saved «horizontal = false» (written by every save, even without a
+     * choice) does not stick: everyone starts in horizontal, and a choice made from now on is kept.
+     */
+    var horizontal by mutableStateOf(p.getBoolean("dir", true))
 
-    fun save() { p.edit().putFloat("size", size).putInt("theme2", theme).putBoolean("serif", serif).putStringSet("marks", marks).putBoolean("horizontal", horizontal).apply() }
+    fun save() { p.edit().putFloat("size", size).putInt("theme2", theme).putBoolean("serif", serif).putStringSet("marks", marks).putBoolean("dir", horizontal).apply() }
     fun lastPage(key: String) = p.getInt("page:$key", 0)
     fun rememberPage(key: String, page: Int) { p.edit().putInt("page:$key", page).apply() }
     fun rememberSection(bookKey: String, section: Int) { p.edit().putInt("last:$bookKey", section).apply() }

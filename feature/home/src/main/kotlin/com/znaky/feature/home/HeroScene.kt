@@ -65,9 +65,11 @@ private class HeroSpec(
     val vehicleAt: Offset,
     /** First row of the near layer: everything above it is the far landscape. */
     val horizon: Float,
+    /** Night picture of the vehicle (e.g. with headlights on), if it differs from the day one. */
+    @DrawableRes val vehicleNight: Int = vehicle,
 )
 
-private val CarSpec = HeroSpec(HeroKind.CAR, R.drawable.hero_bg_car_day, R.drawable.hero_bg_car_night, R.drawable.hero_veh_car, Offset(438f, 270f), 348f)
+private val CarSpec = HeroSpec(HeroKind.CAR, R.drawable.hero_bg_car_day, R.drawable.hero_bg_car_night, R.drawable.hero_veh_car, Offset(453f, 313f), 348f, R.drawable.hero_veh_car_night)
 private val MotoSpec = HeroSpec(HeroKind.MOTO, R.drawable.hero_bg_moto_day, R.drawable.hero_bg_moto_night, R.drawable.hero_veh_moto, Offset(446f, 252f), 348f)
 private val BoatSpec = HeroSpec(HeroKind.BOAT, R.drawable.hero_bg_boat_day, R.drawable.hero_bg_boat_night, R.drawable.hero_veh_boat, Offset(293f, 219f), 352f)
 
@@ -86,7 +88,8 @@ private class HeroInk(dark: Boolean) {
 }
 
 private val Tyre = Color(0xFF2B2F3A)
-private val CarRim = Color(0xFFD8DCE3)
+private val CarRim = Color(0xFF2F3542)
+private val CarSpoke = Color(0xFFC9D0DB)
 private val MotoRim = Color(0xFFC9CED6)
 
 /** Wave crests of the original boat scene, in SVG units (half the scene pixels). */
@@ -103,7 +106,7 @@ private val Waves = listOf(
 internal fun HeroScene(category: LicenseCategory, dark: Boolean, description: String, modifier: Modifier = Modifier) {
     val spec = heroSpec(category)
     val background = ImageBitmap.imageResource(if (dark) spec.night else spec.day)
-    val vehicle = ImageBitmap.imageResource(spec.vehicle)
+    val vehicle = ImageBitmap.imageResource(if (dark) spec.vehicleNight else spec.vehicle)
     val ink = remember(dark) { HeroInk(dark) }
     val context = LocalContext.current
     val still = remember {
@@ -204,17 +207,17 @@ private fun DrawScope.drawClouds(color: Color, t: Float) {
     cloud(wrap(480f + t * span), 45f, 0.8f)
 }
 
-/** Car wheel: tyre, light rim and five bolts, so the turning is visible. */
+/** Crossover wheel (Maks, 2026-12-05, variant F): tyre, dark alloy rim and five light spokes. */
 private fun DrawScope.drawCarWheel(c: Offset, degrees: Float) {
-    drawCircle(Tyre, 30.2f, c)
-    drawCircle(CarRim, 14f, c)
+    drawCircle(Tyre, 28.3f, c)
+    drawCircle(CarRim, 16.4f, c)
     rotate(degrees, pivot = c) {
         for (i in 0 until 5) {
             val a = i * 2f * PI.toFloat() / 5f
-            drawCircle(Tyre.copy(alpha = 0.55f), 2.2f, Offset(c.x + cos(a) * 9f, c.y + sin(a) * 9f))
+            drawLine(CarSpoke, c, Offset(c.x + cos(a) * 15.6f, c.y + sin(a) * 15.6f), 5.7f, StrokeCap.Round)
         }
     }
-    drawCircle(Tyre, 5.4f, c)
+    drawCircle(CarSpoke, 4.5f, c)
 }
 
 /** Motorcycle wheel: tyre, rim ring and spokes. */
