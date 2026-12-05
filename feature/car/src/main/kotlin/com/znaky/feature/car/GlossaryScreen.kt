@@ -390,7 +390,10 @@ private fun OfficialQuote(term: GlossaryTerm) {
     val blue = Color(0xFF5B7BC0)
     val text = if (term.category == TermCategory.PDR) {
         androidx.compose.ui.text.buildAnnotatedString {
-            withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold)) { append(term.synonyms?.substringAfterLast(", ")?.takeIf { term.term.lowercase() != it && it.first().isLowerCase() } ?: term.term.lowercase()) }
+            val head = term.synonyms?.substringAfterLast(", ")?.takeIf { term.term.lowercase() != it && it.first().isLowerCase() } ?: term.term.lowercase()
+            pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold))
+            append(head)
+            pop()
             append(" — ")
             append(term.text)
         }
