@@ -15,8 +15,11 @@ class GlossaryTest {
 
     @Test
     fun chapterOneHasAllRulesTerms() {
-        // ПДР п. 1.10 defines 79 terms; chapter 1 retells each of them.
-        assertEquals(79, GlossaryTerms.count { it.category == TermCategory.PDR })
+        // ПДР п. 1.10 (edition of 07.10.2026) defines 92 terms; chapter 1 quotes each word for word.
+        assertEquals(92, GlossaryTerms.count { it.category == TermCategory.PDR })
+        assertTrue(GlossaryTerms.first { it.term == "Узбіччя" }.text.startsWith("виділений конструктивно або суцільною лінією"))
+        assertTrue(GlossaryTerms.filter { it.official }.all { it.source.startsWith("ПДР") })
+        assertTrue(GlossaryTerms.filterNot { it.official }.all { it.source.startsWith("Довідка Rushai") })
     }
 
     @Test
@@ -42,6 +45,21 @@ class GlossaryTest {
         assertEquals("3 терміни", termsCount(3))
         assertEquals("11 термінів", termsCount(11))
         assertEquals("415 термінів", termsCount(415))
+    }
+
+    @Test
+    fun picturesAreNumberedAndWordOfTheDayHasOne() {
+        val withPictures = GlossaryTerms.filter { it.picture != null }
+        assertTrue(withPictures.size >= 40)
+        assertEquals((1..withPictures.size).toList(), withPictures.map { GlossaryPictureNumbers.getValue(it.term) })
+        (0L..60L).forEach { assertTrue(wordOfTheDay(it).picture != null) }
+        assertEquals(wordOfTheDay(-3), wordOfTheDay(-3L + withPictures.size))
+    }
+
+    @Test
+    fun searchFindsAbbreviations() {
+        assertTrue(filterGlossary(GlossaryTerms, null, "GDI").any { it.term == "Безпосереднє впорскування" })
+        assertTrue(filterGlossary(GlossaryTerms, null, "акселератор").any { it.term == "Педаль газу" })
     }
 
     @Test

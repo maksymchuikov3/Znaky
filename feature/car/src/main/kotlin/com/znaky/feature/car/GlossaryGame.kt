@@ -110,7 +110,7 @@ internal fun maskTerm(text: String, term: String): String {
 
 /** Builds a game: terms with clear clues, three wrong options from the same chapter where possible. */
 internal fun buildQuiz(chapter: TermCategory?, rounds: Int = QUIZ_ROUNDS, random: Random = Random): List<QuizRound> {
-    val pool = GlossaryTerms.filter { (chapter == null || it.category == chapter) && it.text.length >= 30 }
+    val pool = GlossaryTerms.filter { (chapter == null || it.category == chapter) && it.text.length >= 30 && it.text.length <= 600 && it.category != TermCategory.RULES }
     return pool.shuffled(random).take(rounds).map { answer ->
         val sameChapter = GlossaryTerms.filter { it.category == answer.category && it.term != answer.term }.map { it.term }
         val others = GlossaryTerms.filter { it.category != answer.category }.map { it.term }
