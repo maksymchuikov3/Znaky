@@ -1,5 +1,14 @@
 package com.znaky.feature.home
 
+import android.content.Context
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.znaky.core.designsystem.R
+import org.json.JSONObject
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Canvas
@@ -163,7 +172,7 @@ private val SectionSigns = mapOf("12" to "3.29", "14" to "3.25", "15" to "3.34",
 @Composable
 private fun LearnHubScreen(state: LearnState?, onOpenSection: (HomeSection) -> Unit, onOpenTopic: (String) -> Unit) {
     val s = state ?: return LoadingBox()
-    if (s.category.isWater) return BoatLearnHub(s, onOpenSection, onOpenTopic)
+    if (s.category.isWater) return BoatLearnHub(onOpenSection, onOpenTopic)
     val c = ZnakyTheme.colors
     val rules = s.route.filter { it.block == ExamBlock.TRAFFIC_RULES && !it.id.startsWith(MOTO_TOPIC_PREFIX) }
     val here = rules.indexOfFirst { it.completion < LEARNED }
@@ -233,10 +242,59 @@ private fun LearnHubScreen(state: LearnState?, onOpenSection: (HomeSection) -> U
     }
 }
 
-/** «Вчити» for the boat course: the course card, its topics and the glossary. */
+/** One section of the boat rules (assets/pdr/boat.json, shipped by feature:learn): number, title, points. */
+private class BoatSection(val n: Int, val title: String, val points: Int)
+
+private val Roman = listOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X")
+
+private fun loadBoatSections(context: Context): List<BoatSection> = runCatching {
+    val root = JSONObject(context.assets.open("pdr/boat.json").bufferedReader().use { it.readText() })
+    val sections = root.getJSONArray("sections")
+    (0 until sections.length()).map { i ->
+        val o = sections.getJSONObject(i)
+        val points = o.getJSONArray("points")
+        val count = (0 until points.length()).count { j ->
+            val p = points.getJSONObject(j)
+            !p.optBoolean("excluded") && (p.optJSONArray("blocks")?.length() ?: 0) > 0
+        }
+        BoatSection(o.getInt("n"), o.getString("title"), count)
+    }
+}.getOrDefault(emptyList())
+
+/** Where the learner is in the boat rules: sections read to the end, last page of each, last section opened. */
+private class BoatReading(val read: Set<Int>, val page: Map<Int, Int>, val last: Int?)
+
+private fun boatReading(context: Context, sections: List<BoatSection>): BoatReading {
+    val read = context.getSharedPreferences("theory_read", Context.MODE_PRIVATE).getStringSet("read", emptySet()).orEmpty()
+    val reader = context.getSharedPreferences("reader", Context.MODE_PRIVATE)
+    return BoatReading(
+        read = sections.map { it.n }.filter { "boat-$it" in read }.toSet(),
+        page = sections.associate { it.n to reader.getInt("page:boat-${it.n}", -1) },
+        last = reader.getInt("last:boat", -1).takeIf { it > 0 },
+    )
+}
+
+/**
+ * «Вчити» for the boat course, laid out like the car one: «Продовжити читання», reference tiles and the
+ * official rules for small vessels by section with reading progress. There is no official open question
+ * bank for skippers, so there are no tests here; the retold course stays at the bottom, labelled as such.
+ */
 @Composable
-private fun BoatLearnHub(s: LearnState, onOpenSection: (HomeSection) -> Unit, onOpenTopic: (String) -> Unit) {
+private fun BoatLearnHub(onOpenSection: (HomeSection) -> Unit, onOpenTopic: (String) -> Unit) {
     val c = ZnakyTheme.colors
+    val context = LocalContext.current
+    val sections = remember { loadBoatSections(context) }
+    var reading by remember { mutableStateOf(boatReading(context, sections)) }
+    LifecycleResumeEffect(sections) {
+        reading = boatReading(context, sections)
+        onPauseOrDispose { }
+    }
+    val withText = sections.filter { it.points > 0 }
+    fun progress(sec: BoatSection): Float = when {
+        sec.n in reading.read -> 1f
+        else -> ((reading.page[sec.n] ?: -1) + 1).toFloat() / sec.points
+    }
+    val current = withText.firstOrNull { it.n == reading.last && it.n !in reading.read } ?: withText.firstOrNull { it.n !in reading.read }
     LazyColumn(
         Modifier.fillMaxSize().background(c.background).statusBarsPadding(),
         contentPadding = PaddingValues(bottom = 24.dp),
@@ -245,16 +303,133 @@ private fun BoatLearnHub(s: LearnState, onOpenSection: (HomeSection) -> Unit, on
         item(key = "title") {
             LargeTitle("Вчити", Modifier.padding(top = 16.dp), subtitle = "Судноводій малого судна і гідроцикла")
         }
-        item(key = "course") { CourseCard(ExtraCourse.BOAT, onOpenSection, Modifier.padding(horizontal = 16.dp)) }
+        item(key = "continue") {
+            ContinueReading(
+                current = current,
+                page = current?.let { (reading.page[it.n] ?: -1).coerceAtLeast(0) } ?: 0,
+                progress = current?.let(::progress) ?: 1f,
+                modifier = Modifier.padding(horizontal = 16.dp),
+                onRead = { onOpenTopic(if (current != null) "boatread:${current.n}" else "boat:all") },
+            )
+        }
         item(key = "tiles") {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                RefTile("Катер у 3D", Modifier.weight(1f), { onOpenSection(HomeSection.ANATOMY_BOAT) }) {
+                    Icon(painterResource(R.drawable.ph_boat), contentDescription = null, tint = Color(0xFFE5793D), modifier = Modifier.size(30.dp))
+                }
                 RefTile("Словник", Modifier.weight(1f), { onOpenSection(HomeSection.GLOSSARY) }) {
                     Text("Aa", style = ZnakyType.title.copy(fontSize = 26.sp), color = c.link)
                 }
+                RefTile("Збережене", Modifier.weight(1f), { onOpenSection(HomeSection.BOOKMARKS) }) {
+                    Icon(painterResource(R.drawable.ph_bookmark_simple), contentDescription = null, tint = c.teal, modifier = Modifier.size(30.dp))
+                }
+            }
+        }
+        item(key = "rulesTitle") {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("ПРАВИЛА ПЛАВАННЯ · ${withText.size} ${plural(withText.size, "РОЗДІЛ", "РОЗДІЛИ", "РОЗДІЛІВ")}", style = ZnakyType.footnote, color = c.textTertiary, modifier = Modifier.weight(1f).semantics { heading() })
+                Text("Усі ›", style = ZnakyType.footnote, color = c.link, modifier = Modifier.clickable(role = Role.Button) { onOpenTopic("boat:all") })
+            }
+        }
+        item(key = "rules") {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.surface)) {
+                sections.forEachIndexed { i, sec ->
+                    if (i > 0) HorizontalDivider(Modifier.padding(start = 14.dp), thickness = 1.dp, color = c.separator)
+                    BoatSectionRow(sec, progress(sec), sec.n in reading.read, isHere = sec.n == current?.n) { onOpenTopic("boat:${sec.n}") }
+                }
+            }
+        }
+        item(key = "note") {
+            Text(
+                "Тестів за розділами і пробного іспиту для судноводіїв немає: відкритої офіційної бази питань не існує. Текст правил: типова форма, наказ Мінінфраструктури № 493.",
+                style = ZnakyType.footnote,
+                color = c.textTertiary,
+                modifier = Modifier.padding(horizontal = 22.dp),
+            )
+        }
+        item(key = "course") {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.surface)
+                    .clickable(role = Role.Button) { onOpenSection(HomeSection.BOAT_COURSE) }
+                    .heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(painterResource(R.drawable.ph_path), contentDescription = null, tint = c.purple, modifier = Modifier.size(26.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Курс судноводія · 8 уроків", style = ZnakyType.bodyStrong, color = c.textPrimary)
+                    Text("Переказ правил своїми словами, не офіційний текст", style = ZnakyType.footnote, color = c.onAccentTint)
+                }
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = c.textTertiary, modifier = Modifier.size(22.dp))
             }
         }
     }
 }
+
+@Composable
+private fun ContinueReading(current: BoatSection?, page: Int, progress: Float, modifier: Modifier, onRead: () -> Unit) {
+    val c = ZnakyTheme.colors
+    Column(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(if (current == null) "ПРАВИЛА ПРОЧИТАНО" else "ПРОДОВЖИТИ ЧИТАННЯ", style = ZnakyType.caption, color = c.textSecondary)
+        if (current != null) {
+            Text("${Roman.getOrElse(current.n - 1) { "${current.n}" }}. ${current.title}", style = ZnakyType.headline, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("Пункт ${page + 1} з ${current.points} · офіційний текст", style = ZnakyType.footnote, color = c.success)
+            LinearBar(progress, Modifier.fillMaxWidth().padding(top = 4.dp))
+        } else {
+            Text("Усі розділи прочитано до кінця. Можна перечитати будь-який.", style = ZnakyType.subhead, color = c.textPrimary)
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(14.dp)).background(c.primary)
+                .clickable(role = Role.Button, onClick = onRead).padding(vertical = 12.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(R.drawable.ph_book_open_text), contentDescription = null, tint = c.onPrimary, modifier = Modifier.size(18.dp))
+            Text(if (current == null) "  Усі розділи" else "  Читати далі", style = ZnakyType.button, color = c.onPrimary)
+        }
+    }
+}
+
+@Composable
+private fun BoatSectionRow(sec: BoatSection, progress: Float, read: Boolean, isHere: Boolean, onClick: () -> Unit) {
+    val c = ZnakyTheme.colors
+    val roman = Roman.getOrElse(sec.n - 1) { "${sec.n}" }
+    if (sec.points == 0) {
+        // VII «Особливі умови плавання у вашій області»: each region writes its own; the model form leaves it empty.
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            TopicRing(roman, 0f, learned = false, isHere = false)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(sec.title, style = ZnakyType.bodyStrong, color = c.textTertiary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text("Текст складає область, у типовій формі порожній", style = ZnakyType.footnote, color = c.textTertiary, maxLines = 2)
+            }
+        }
+        return
+    }
+    val status = when {
+        read -> "Прочитано · ${sec.points} ${pointsWord(sec.points)}"
+        isHere -> "Читаєте зараз · ${sec.points} ${pointsWord(sec.points)}"
+        else -> "${sec.points} ${pointsWord(sec.points)}"
+    }
+    Row(
+        Modifier.fillMaxWidth().background(if (isHere) c.accentTint else Color.Transparent)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        TopicRing(roman, progress, learned = read, isHere = isHere)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(sec.title, style = ZnakyType.bodyStrong, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(status, style = ZnakyType.footnote, color = if (read) c.success else if (isHere) c.onAccentTint else c.textSecondary, maxLines = 1)
+        }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = c.textTertiary, modifier = Modifier.size(22.dp))
+    }
+}
+
+private fun pointsWord(n: Int) = plural(n, "пункт", "пункти", "пунктів")
 
 @Composable
 private fun BlockCard(block: ExamBlock, completion: Float, modifier: Modifier, onClick: () -> Unit) {

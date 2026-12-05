@@ -72,6 +72,7 @@ import com.znaky.feature.home.homeScreen
 import com.znaky.feature.home.hubScreens
 import com.znaky.feature.home.onboardingScreen
 import com.znaky.feature.learn.MarkingsRoute
+import com.znaky.feature.learn.ReaderRoute
 import com.znaky.feature.learn.RuleSectionRoute
 import com.znaky.feature.learn.RulesRoute
 import com.znaky.feature.learn.SignSprintRoute
@@ -171,6 +172,10 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                     id.startsWith("pdr:") -> id.split(':').let { parts ->
                         navController.navigate(RuleSectionRoute(parts[1].toInt(), moto = parts.getOrNull(2) == "moto"))
                     }
+                    // Boat rules from the boat «Вчити»: «boat:all» the contents, «boat:2» a section, «boatread:2» the reader.
+                    id == "boat:all" -> navController.navigate(RulesRoute(book = "boat"))
+                    id.startsWith("boat:") -> navController.navigate(RuleSectionRoute(id.substringAfter(':').toInt(), book = "boat"))
+                    id.startsWith("boatread:") -> navController.navigate(ReaderRoute(id.substringAfter(':').toInt(), book = "boat"))
                     id.startsWith("course:") -> id.split(':').let { (_, course, chapter) -> navController.navigate(CourseLessonRoute(course, chapter)) }
                     else -> navController.navigateToTopic(id)
                 }

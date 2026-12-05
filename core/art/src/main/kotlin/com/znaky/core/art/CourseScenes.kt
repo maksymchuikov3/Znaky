@@ -96,7 +96,8 @@ object CourseScenes {
     }
 
     private fun ArtCanvas.label(s: String, cx: Float, cy: Float, bg: Long, fg: Long = WHITE, size: Float = 9f) {
-        val w = s.length * size * 0.7f + 18f
+        // Text is bold at size / 0.72 (see ComposeArtCanvas.text): capitals take about 0.95 × size, other letters 0.72 × size.
+        val w = s.sumOf { ch -> if (ch.isUpperCase()) 0.95 else 0.72 }.toFloat() * size + 18f
         rect(cx - w / 2, cy - size, cx + w / 2, cy + size, fill(bg), radius = size)
         text(s, cx, cy, size, fg)
     }

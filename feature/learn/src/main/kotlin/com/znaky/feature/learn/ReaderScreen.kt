@@ -96,6 +96,7 @@ private class ReaderPrefs(context: Context) {
     fun save() { p.edit().putFloat("size", size).putInt("theme2", theme).putBoolean("serif", serif).putStringSet("marks", marks).putBoolean("dir", horizontal).apply() }
     fun lastPage(key: String) = p.getInt("page:$key", 0)
     fun rememberPage(key: String, page: Int) { p.edit().putInt("page:$key", page).apply() }
+    fun rememberSection(bookKey: String, section: Int) { p.edit().putInt("last:$bookKey", section).apply() }
 }
 
 private class ReaderColors(val bg: Color, val text: Color, val muted: Color, val accent: Color, val panel: Color, val mark: Color)
@@ -132,7 +133,12 @@ internal fun ReaderScreen(
     val dark = com.znaky.core.designsystem.theme.ZnakyTheme.colors.isDark
     val colors = when (if (prefs.theme == -1) (if (dark) 2 else 0) else prefs.theme) { 1 -> Sepia; 2 -> Night; else -> Paper }
     val family = if (prefs.serif) FontFamily.Serif else FontFamily.SansSerif
-    LaunchedEffect(pager.currentPage) { prefs.rememberPage(key, pager.currentPage) }
+    LaunchedEffect(pager.currentPage) {
+        prefs.rememberPage(key, pager.currentPage)
+        // The boat «Вчити» screen resumes from the last section opened and marks a section read at its last point.
+        prefs.rememberSection(bookKey, s.n)
+        if (pager.currentPage == points.lastIndex) viewModel.markRead(bookKey, s.n)
+    }
     DisposableEffect(Unit) { onDispose { prefs.save() } }
     val page = pager.currentPage
     val saved by viewModel.bookmarks.collectAsStateWithLifecycle()
