@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -369,6 +370,20 @@ private class HomeTile(
     val ink: Color,
     val section: HomeSection? = null,
     val topic: String? = null,
+) {
+    /** Own soft-3D illustration in place of the icon circle («D», Maks 2026-12-05); light and dark renders. */
+    val art: Pair<Int, Int>? get() = TileArt[id]
+}
+
+private val TileArt = mapOf(
+    "exam" to (R.drawable.tile_ill_exam to R.drawable.tile_ill_exam_dark),
+    "all" to (R.drawable.tile_ill_list to R.drawable.tile_ill_list_dark),
+    "random" to (R.drawable.tile_ill_dice to R.drawable.tile_ill_dice_dark),
+    "glossary" to (R.drawable.tile_ill_dict to R.drawable.tile_ill_dict_dark),
+    "saved" to (R.drawable.tile_ill_saved to R.drawable.tile_ill_saved_dark),
+    "repeat" to (R.drawable.tile_ill_rep to R.drawable.tile_ill_rep_dark),
+    "situations" to (R.drawable.tile_ill_sit to R.drawable.tile_ill_sit_dark),
+    "overview" to (R.drawable.tile_ill_car to R.drawable.tile_ill_car_dark),
 )
 
 /**
@@ -790,7 +805,7 @@ private fun Speedometer(percent: Int) {
 }
 
 
-/** A tonal section tile, all of one size: icon in a circle on top, title and subtitle at the bottom. */
+/** A tonal section tile, all of one size: illustration (or icon circle) on top, title and subtitle at the bottom. */
 @Composable
 private fun Tile(
     tile: HomeTile,
@@ -818,7 +833,17 @@ private fun Tile(
             },
     ) {
         Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            IconCircle(tile.icon, ink, iconBg, 44.dp)
+            val art = tile.art
+            if (art != null) {
+                // 58 dp art drawn 6 dp up and left, so its visual weight sits where the 44 dp circle was.
+                Image(
+                    painterResource(if (dark) art.second else art.first),
+                    contentDescription = null,
+                    modifier = Modifier.size(58.dp).offset((-6).dp, (-6).dp),
+                )
+            } else {
+                IconCircle(tile.icon, ink, iconBg, 44.dp)
+            }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(tile.title, style = ZnakyType.headline, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(tile.subtitle, style = ZnakyType.caption, color = ink.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
