@@ -17,6 +17,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -60,7 +65,23 @@ internal data class GlossaryTerm(
     val source: String,
     val see: String? = null,
     val synonyms: String? = null,
-)
+    /** Own illustration in assets/glossary/<picture>_L.webp and _D.webp, or null. */
+    val picture: String? = null,
+) {
+    /** Chapters 1–2 quote the Rules word for word; everything else is Rushai's own reference text. */
+    val official: Boolean get() = category == TermCategory.PDR || category == TermCategory.RULES
+}
+
+/** «Мал. N»: pictures are numbered in book order. */
+internal val GlossaryPictureNumbers: Map<String, Int> by lazy {
+    GlossaryTerms.filter { it.picture != null }.mapIndexed { i, t -> t.term to i + 1 }.toMap()
+}
+
+/** «Слово дня»: one illustrated term per calendar day, the same for everyone. */
+internal fun wordOfTheDay(dayOfEpoch: Long): GlossaryTerm {
+    val pool = GlossaryTerms.filter { it.picture != null }
+    return pool[Math.floorMod(dayOfEpoch, pool.size.toLong()).toInt()]
+}
 
 private fun String.norm() = lowercase(Locale.ROOT).replace("’", "").replace("'", "").replace("ʼ", "")
 
@@ -104,13 +125,14 @@ internal fun GlossaryScreen(onBack: () -> Unit, onQuiz: (chapter: String?) -> Un
     }
     val context = LocalContext.current
     val best = remember { GlossaryScores.best(context) }
+    val wod = remember { wordOfTheDay(java.time.LocalDate.now().toEpochDay()) }
 
     LazyColumn(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
         item(key = "top") { TopBar(onBack = onBack) }
         item(key = "title") {
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Словник водія", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.semantics { heading() })
-                Text("${termsCount(GlossaryTerms.size)} простими словами: ПДР, будова авто, мото і човни", style = ZnakyType.callout, color = c.textSecondary)
+                Text("${termsCount(GlossaryTerms.size)} · ${GlossaryTerms.count { it.official }} з ПДР дослівно", style = ZnakyType.callout, color = c.textSecondary)
             }
         }
         item(key = "games") {
@@ -134,9 +156,12 @@ internal fun GlossaryScreen(onBack: () -> Unit, onQuiz: (chapter: String?) -> Un
             }
         }
         item(key = "search") {
-            SearchField(query, { query = it }, "Пошук: кліренс, ABS, транець…", Modifier.padding(top = 16.dp))
+            SearchField(query, { query = it }, "Пошук: ABS, кліренс, узбіччя…", Modifier.padding(top = 16.dp))
         }
         item(key = "chips") { ChapterChips(chapter) { chapterName = it?.name } }
+        if (chapter == null && query.isBlank()) {
+            item(key = "wod") { WordOfTheDay(wod) { openedTerm = wod.term } }
+        }
         if (chapter != null && query.isBlank()) {
             item(key = "intro:${chapter.name}") {
                 Text(chapter.intro, style = ZnakyType.subhead, color = c.textSecondary, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp))
@@ -165,7 +190,7 @@ internal fun GlossaryScreen(onBack: () -> Unit, onQuiz: (chapter: String?) -> Un
         }
         item(key = "note") {
             Text(
-                "Визначення з ПДР (п. 1.10) переказані своїми словами. Офіційне формулювання дивіться в тексті Правил дорожнього руху України.",
+                "Терміни Правил і поняття з інших розділів ПДР наведені дослівно з чинної редакції Правил дорожнього руху України. Решта — довідка Rushai своїми словами, вона не є текстом ПДР. Малюнки власні.",
                 style = ZnakyType.footnote,
                 color = c.textTertiary,
                 modifier = Modifier.padding(20.dp).navigationBarsPadding(),
@@ -285,6 +310,10 @@ private fun TermRow(t: GlossaryTerm, showChapter: Boolean, onClick: () -> Unit) 
             Text(t.term, style = ZnakyType.headline, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(t.text, style = ZnakyType.subhead, color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
+        if (t.official) Badge("ПДР", Color(0xFF5B7BC0))
+        if (t.picture != null) {
+            Icon(painterResource(DsR.drawable.ph_image), contentDescription = "Є малюнок", tint = c.textTertiary, modifier = Modifier.size(18.dp))
+        }
         Icon(painterResource(DsR.drawable.ph_caret_right), contentDescription = null, tint = c.textTertiary, modifier = Modifier.size(18.dp))
     }
 }
@@ -309,10 +338,30 @@ private fun TermSheet(term: GlossaryTerm, onPrevious: (() -> Unit)?, onNext: (()
             Text(term.category.title, style = ZnakyType.footnote, color = s.ink(c.isDark))
         }
         Text(term.term, style = ZnakyType.title, color = c.textPrimary, modifier = Modifier.semantics { heading() })
-        Text(term.text, style = ZnakyType.body, color = c.textPrimary)
+        if (term.picture != null) {
+            GlossaryPicture(term.picture, c.isDark, term.term)
+            Text(
+                "Мал. ${GlossaryPictureNumbers[term.term]}",
+                style = ZnakyType.footnote.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
+                color = c.textTertiary,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            )
+        }
+        if (term.official) {
+            OfficialQuote(term)
+        } else {
+            Text(term.text, style = ZnakyType.body, color = c.textPrimary)
+            Text(
+                "Довідка Rushai, не текст ПДР",
+                style = ZnakyType.footnote,
+                color = c.textSecondary,
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(c.surfaceMuted).padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        }
         if (term.synonyms != null) InfoLine("Також кажуть", term.synonyms)
         if (term.see != null) InfoLine("Дивись також", term.see)
-        InfoLine("Джерело", term.source)
+        if (!term.official) InfoLine("Розділ", term.source.removePrefix("Довідка Rushai · "))
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SheetButton("Попередній", DsR.drawable.ph_caret_left, onPrevious, Modifier.weight(1f))
             SheetButton("Наступний", DsR.drawable.ph_caret_right, onNext, Modifier.weight(1f), iconAfter = true)
@@ -333,6 +382,83 @@ private fun TermSheet(term: GlossaryTerm, onPrevious: (() -> Unit)?, onNext: (()
         }
     }
 }
+
+/** Verbatim text of the Rules: a quote block with its point number. */
+@Composable
+private fun OfficialQuote(term: GlossaryTerm) {
+    val c = ZnakyTheme.colors
+    val blue = Color(0xFF5B7BC0)
+    val text = if (term.category == TermCategory.PDR) {
+        androidx.compose.ui.text.buildAnnotatedString {
+            withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold)) { append(term.synonyms?.substringAfterLast(", ")?.takeIf { term.term.lowercase() != it && it.first().isLowerCase() } ?: term.term.lowercase()) }
+            append(" — ")
+            append(term.text)
+        }
+    } else {
+        androidx.compose.ui.text.AnnotatedString(term.text)
+    }
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp, topStart = 6.dp, bottomStart = 6.dp)).background(if (c.isDark) Color(0xFF1F2635) else Color(0xFFF2F5FB))) {
+        Box(Modifier.width(3.dp).fillMaxHeight().background(blue))
+        Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("${term.source.uppercase()} · ДОСЛІВНО", style = ZnakyType.caption.copy(fontWeight = FontWeight.Bold), color = blue)
+            Text(text, style = ZnakyType.body.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Serif), color = c.textPrimary)
+        }
+    }
+}
+
+@Composable
+private fun Badge(text: String, hue: Color) {
+    Text(
+        text,
+        style = ZnakyType.caption.copy(fontWeight = FontWeight.Bold),
+        color = hue,
+        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(hue.copy(alpha = 0.14f)).padding(horizontal = 7.dp, vertical = 3.dp),
+    )
+}
+
+@Composable
+private fun WordOfTheDay(term: GlossaryTerm, onClick: () -> Unit) {
+    val c = ZnakyTheme.colors
+    Row(
+        Modifier
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(c.primaryTint)
+            .clickable(role = Role.Button, onClickLabel = "Відкрити слово дня", onClick = onClick)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("СЛОВО ДНЯ", style = ZnakyType.caption.copy(fontWeight = FontWeight.Bold), color = c.onPrimaryTint)
+            Text(term.term, style = ZnakyType.headline, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(term.category.title, style = ZnakyType.footnote, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        GlossaryPicture(term.picture!!, c.isDark, term.term, Modifier.width(120.dp), corner = 12)
+    }
+}
+
+@Composable
+internal fun GlossaryPicture(id: String, dark: Boolean, description: String, modifier: Modifier = Modifier.fillMaxWidth(), corner: Int = 16) {
+    val context = LocalContext.current
+    val path = "glossary/${id}_${if (dark) "D" else "L"}.webp"
+    var bitmap by remember(path) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    androidx.compose.runtime.LaunchedEffect(path) {
+        bitmap = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { context.assets.open(path).use { android.graphics.BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull()
+        }
+    }
+    val box = modifier.aspectRatio(GLOSSARY_PICTURE_RATIO).clip(RoundedCornerShape(corner.dp))
+    val b = bitmap
+    if (b == null) {
+        Box(box.background(Color(0x14808080)))
+    } else {
+        androidx.compose.foundation.Image(b, contentDescription = description, modifier = box, contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+    }
+}
+
+private const val GLOSSARY_PICTURE_RATIO = 312f / 170f
 
 @Composable
 private fun InfoLine(label: String, value: String) {
