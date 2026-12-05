@@ -1,4 +1,7 @@
-"""Будує «Словник водія» (книга з 7 розділів) у feature/car/.../GlossaryTerms.kt і terms.json.
+"""Будує «Словник водія» у feature/car/.../GlossaryTerms.kt і terms.json.
+
+Розділ «Терміни Правил» береться ДОСЛІВНО з п. 1.10 ПДР (feature/learn assets pdr/pdr.json),
+розділ «Поняття з інших розділів ПДР» — дослівні пункти Правил. Решта — довідка Rushai своїми словами.
 
 Запуск: python3 tools/content/build_glossary.py [шлях_до_terms.json]
 """
@@ -8,13 +11,74 @@ from glossary_pdr import PDR_OFFICIAL, PDR_OTHER
 from glossary_more import ELECTRIC, MOTO, WATER
 from glossary_texts import EXPANDED, EXTRA
 from glossary_car import BODY, ENGINE, TRANSMISSION, CHASSIS, BRAKES, SAFETY, ELECTRICS, SPECS, SERVICE
+from glossary_new import NEW
+from glossary_pictures import PICTURES
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "feature/car/src/main/kotlin/com/znaky/feature/car/GlossaryTerms.kt"
+PDR_JSON = ROOT / "feature/learn/src/main/assets/pdr/pdr.json"
+
+_pdr = json.loads(PDR_JSON.read_text())
+_points = {p["n"]: p for sec in _pdr["sections"] for p in sec["points"] if p["n"].split(".")[0] == str(sec["n"])}
+
+
+def _p110():
+    """All terms of п. 1.10 with their verbatim text (sub-items kept on their own lines)."""
+    blocks = _points["1.10"]["blocks"]
+    out, cur = [], None
+    for b in blocks[1:]:
+        t = b["text"]
+        m = re.match(r"^([а-яіїєґ'’ ,()«»\-]+?) [-–—] (.+)$", t)
+        if m and len(m[1]) < 70 and not re.match(r"^[а-яґєії]\)", t):
+            cur = [m[1].strip(), m[2].strip()]
+            out.append(cur)
+        else:
+            cur[1] += "\n" + t
+    return out
+
+
+def _official_pdr():
+    """Chapter 1: verbatim п. 1.10; display names, «see» and synonyms reuse our old entries."""
+    old = {t.lower(): (t, see, syn) for t, _, see, syn in PDR_OFFICIAL}
+    rows = []
+    for head, text in _p110():
+        hit = next((v for k, v in old.items() if head == k or head.startswith(k + " (") or head.startswith(k + ",")), None)
+        if hit is None and head.startswith("залишення місця"):
+            hit = old["залишення місця дтп"]
+        name = hit[0] if hit else head[0].upper() + head[1:]
+        syn = hit[2] if hit else None
+        if head.lower() != name.lower():
+            syn = head if syn is None else syn + ", " + head
+        rows.append((name, text, hit[1] if hit else None, syn))
+    return rows
+
+
+# Other ПДР notions: the text is the whole verbatim point of the Rules named next to it.
+RULES_POINTS = [
+    ("Перестроювання", ["10.1", "10.3"], "Смуга руху", None),
+    ("Поворот", ["10.4"], "Перехрестя", None),
+    ("Розворот", ["10.7"], "Маневрування", None),
+    ("Покажчики повороту", ["9.2"], "Перестроювання", "поворотники"),
+    ("Аварійна світлова сигналізація", ["9.9"], "Знак аварійної зупинки", "аварійка"),
+    ("Знак аварійної зупинки", ["9.10"], "Аварійна світлова сигналізація", "аварійний трикутник"),
+    ("Навчальна їзда", ["24.5"], None, None),
+    ("Гужовий віз", ["7.2"], None, "гужовий транспорт"),
+    ("Сигнали світлофора", ["8.7.3"], None, "світлофор"),
+    ("Шлагбаум", ["20.5"], "Залізничний переїзд", None),
+    ("Перевезення пасажирів", ["21.1"], "Пасажир", None),
+]
+
+
+def _rules():
+    rows = []
+    for name, pts, see, syn in RULES_POINTS:
+        text = "\n\n".join((n + ". " if len(pts) > 1 else "") + "\n".join(b["text"] for b in _points[n]["blocks"]) for n in pts)
+        rows.append((name, text, see, syn, "ПДР п. " + ", ".join(pts)))
+    return rows
 
 CHAPTERS = [
-    ("PDR", "Терміни Правил", "Усі терміни з пункту 1.10 Правил дорожнього руху, переказані простими словами.", "ПДР п. 1.10", PDR_OFFICIAL),
-    ("RULES", "Поняття з інших розділів ПДР", "Слова, які трапляються в Правилах та на іспиті, хоч і не мають окремого визначення в п. 1.10.", "ПДР", PDR_OTHER),
+    ("PDR", "Терміни Правил", "Усі терміни з пункту 1.10 Правил дорожнього руху — дослівно, як у Правилах.", "ПДР п. 1.10", _official_pdr()),
+    ("RULES", "Поняття з інших розділів ПДР", "Слова, яких немає в п. 1.10, з дослівним текстом пункту Правил, де про них сказано.", "ПДР", _rules()),
     ("BODY", "Кузов і типи кузовів", "Геометрія авто, силові елементи кузова і чим седан відрізняється від ліфтбека.", "Будова авто", BODY),
     ("ENGINE", "Двигун, паливо й вихлоп", "Як працює двигун, наддув, впорскування, охолодження і системи очищення вихлопу.", "Будова авто", ENGINE),
     ("TRANSMISSION", "Трансмісія і привід", "Зчеплення, коробки передач, диференціали і види приводу.", "Будова авто", TRANSMISSION),
@@ -28,25 +92,35 @@ CHAPTERS = [
 ]
 
 def kstr(s):
-    return "null" if s is None else '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$") + '"'
+    return "null" if s is None else '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$").replace("\n", "\\n") + '"'
 
 seen = set()
 rows, js = [], []
+used_pics = set()
 for cid, title, intro, default_src, items in CHAPTERS:
-    for term, text, see, syn in list(items) + EXTRA.get(cid, []):
+    for item in list(items) + EXTRA.get(cid, []) + NEW.get(cid, []):
+        term, text, see, syn = item[:4]
         key = (term, cid)
         if any(t == term for t, _ in seen) and (term, text, see, syn) in EXTRA.get(cid, []):
             print('skip duplicate', term); continue
         assert key not in seen, key
-        text = EXPANDED.get(term, text)
+        official = cid in ("PDR", "RULES")
+        if not official:
+            text = EXPANDED.get(term, text)
+            assert text.endswith((".", "»", ")")), term
+        assert not any(t.lower() == term.lower() for t, _ in seen), term
         seen.add(key)
-        assert text.endswith((".", "»", ")")), term
-        src = default_src if cid != "PDR" else "ПДР п. 1.10"
+        src = item[4] if len(item) > 4 else default_src
+        if not official:
+            src = "Довідка Rushai · " + src
         if cid in ("PDR", "RULES") and see and see.split()[0] in ("Розділ", "Розділи", "П.", "Знак", "Знаки"):
             # «Розділ 27» here means a section of the Rules, not a chapter of this book.
             see = "ПДР, " + see[0].lower() + see[1:]
-        rows.append(f"    GlossaryTerm({kstr(term)}, TermCategory.{cid}, {kstr(text)}, {kstr(src)}, {kstr(see)}, {kstr(syn)}),")
-        js.append({"term": term, "chapter": cid, "chapterTitle": title, "text": text, "source": src, "see": see, "synonyms": syn})
+        pic = PICTURES.get(term)
+        if pic:
+            used_pics.add(term)
+        rows.append(f"    GlossaryTerm({kstr(term)}, TermCategory.{cid}, {kstr(text)}, {kstr(src)}, {kstr(see)}, {kstr(syn)}, {kstr(pic)}),")
+        js.append({"term": term, "chapter": cid, "chapterTitle": title, "text": text, "source": src, "see": see, "synonyms": syn, "picture": pic})
 
 chapters_kt = "\n".join(
     f"    {cid}({kstr(title)}, {kstr(intro)}, {i + 1}),"
@@ -56,7 +130,7 @@ chapters_kt = "\n".join(
 OUT.write_text(f"""package com.znaky.feature.car
 
 // Generated by tools/content/build_glossary.py — edit the data there, not here.
-// Chapter 1 retells every term of ПДР п. 1.10 in plain words; the official wording is in the Rules.
+// Chapters PDR and RULES quote the Rules verbatim (from pdr.json); the rest is Rushai reference text.
 
 /** Chapters of the «Словник водія» book, in reading order. */
 internal enum class TermCategory(val title: String, val intro: String, val number: Int) {{
@@ -67,6 +141,7 @@ internal val GlossaryTerms: List<GlossaryTerm> = listOf(
 {chr(10).join(rows)}
 )
 """)
+assert used_pics == set(PICTURES), set(PICTURES) - used_pics
 print(len(rows), "terms;", {c[0]: len(c[4]) for c in CHAPTERS})
 if len(sys.argv) > 1:
     pathlib.Path(sys.argv[1]).write_text(json.dumps(js, ensure_ascii=False, indent=1))
