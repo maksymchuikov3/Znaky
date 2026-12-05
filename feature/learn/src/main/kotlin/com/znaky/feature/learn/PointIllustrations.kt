@@ -6,6 +6,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +31,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.znaky.core.art.Markings
+import com.znaky.core.designsystem.art.ArtImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -66,6 +71,36 @@ internal fun PointPictures(point: String, dark: Boolean, captionColor: Color, mo
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 AssetPicture("pdr/ill/${ill.file}_${if (dark) "D" else "L"}.webp", ill.caption)
                 Text(ill.caption, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = captionColor)
+            }
+        }
+    }
+}
+
+/**
+ * Sections 33–34 of the Rules: the picture of a point is the sign itself (33) or the marking itself (34),
+ * drawn from our own art in core:art, with the caption «Мал. N». Shows nothing if there is no drawing.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SignMarkingPicture(section: Int, p: PdrPoint, dark: Boolean, captionColor: Color, modifier: Modifier = Modifier) {
+    if (p.note || p.excluded) return
+    val caption = "Мал. ${p.n}"
+    when (section) {
+        33 -> {
+            val signs = remember(p.n) { p.linkedSigns() }
+            if (signs.isEmpty()) return
+            Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    signs.forEach { RoadSign(it.code, "${it.code} ${it.name}", Modifier.size(if (signs.size > 4) 64.dp else 88.dp)) }
+                }
+                Text(caption, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = captionColor)
+            }
+        }
+        34 -> {
+            if (!Markings.has(p.n)) return
+            Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                ArtImage("Розмітка ${p.n}", Modifier.fillMaxWidth().aspectRatio(160f / 96f).clip(RoundedCornerShape(16.dp))) { Markings.draw(this, p.n, dark) }
+                Text(caption, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = captionColor)
             }
         }
     }
