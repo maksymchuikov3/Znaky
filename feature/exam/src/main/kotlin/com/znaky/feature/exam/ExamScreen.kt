@@ -1,6 +1,14 @@
 package com.znaky.feature.exam
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,7 +59,6 @@ import com.znaky.core.designsystem.component.AnswerOption
 import com.znaky.core.designsystem.component.AnswerState
 import com.znaky.core.designsystem.component.ButtonKind
 import com.znaky.core.designsystem.component.LoadingBox
-import com.znaky.core.designsystem.component.ProgressRing
 import com.znaky.core.designsystem.component.QuestionContent
 import com.znaky.core.designsystem.component.TopBar
 import com.znaky.core.designsystem.component.ZButton
@@ -107,10 +114,16 @@ private fun RunningExam(
     var selected by rememberSaveable(question.id) { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize()) {
         TopBar(onBack = { confirmExit = true }, close = true) {
-            Text("Питання ${session.currentIndex + 1} з ${session.questions.size}", style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f))
-            MistakeDots(session.mistakes, session.rules.maxMistakes)
-            TimerPill(remainingSeconds)
+            Row(
+                Modifier.weight(1f).padding(start = 4.dp).clip(RoundedCornerShape(14.dp)).background(c.surface)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Питання ${session.currentIndex + 1} / ${session.questions.size}", style = ZnakyType.footnote, color = c.textPrimary, modifier = Modifier.weight(1f))
+                TimerText(remainingSeconds)
+            }
         }
+        MistakeCounter(session.mistakes, session.rules.maxMistakes)
         QuestionStrip(session, onGoTo)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
@@ -134,32 +147,31 @@ private fun nextIndex(session: ExamSession): Int {
     return session.currentIndex
 }
 
+/** «Помилки: ▢▢▢» — free slots outlined, used ones filled; the last square is the exam-ending one. */
 @Composable
-private fun MistakeDots(mistakes: Int, max: Int) {
+private fun MistakeCounter(mistakes: Int, max: Int) {
     val c = ZnakyTheme.colors
     Row(
-        Modifier.semantics { contentDescription = "Помилок $mistakes з $max дозволених" },
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 8.dp)
+            .semantics(mergeDescendants = true) { contentDescription = "Помилок $mistakes з $max дозволених" },
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        repeat(max) { i ->
-            Box(Modifier.size(10.dp).clip(CircleShape).background(if (i < mistakes) c.error else c.surfaceMuted))
-        }
+        Text("Помилки:", style = ZnakyType.footnote, color = c.textSecondary, modifier = Modifier.padding(end = 2.dp))
+        repeat(max + 1) { i -> MistakeSquare(used = i < mistakes) }
     }
 }
 
 @Composable
-private fun TimerPill(seconds: Int) {
+private fun TimerText(seconds: Int) {
     val c = ZnakyTheme.colors
     val low = seconds < 5 * 60
-    Row(
-        Modifier.clip(CircleShape).background(if (low) c.errorTint else c.surface).padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Rounded.Timer, contentDescription = null, tint = if (low) c.error else c.link, modifier = Modifier.size(16.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Timer, contentDescription = null, tint = if (low) c.error else c.accent, modifier = Modifier.size(16.dp))
         Text(
             "%d:%02d".format(seconds / 60, seconds % 60),
             style = ZnakyType.footnote.copy(fontFeatureSettings = "tnum"),
-            color = if (low) c.error else c.textPrimary,
+            color = if (low) c.error else c.accent,
             modifier = Modifier.padding(start = 4.dp).semantics { contentDescription = "Залишилось ${seconds / 60} хв" },
         )
     }
@@ -190,48 +202,59 @@ private fun QuestionStrip(session: ExamSession, onGoTo: (Int) -> Unit) {
     }
 }
 
+/** Concept A result: the same ticket, now with the 20-answer strip and a «Склав / Не склав» stamp. */
 @Composable
 private fun ExamResultContent(session: ExamSession, onExit: () -> Unit, onRetry: () -> Unit) {
     val c = ZnakyTheme.colors
     val passed = session.isPassed
-    val total = session.questions.size
-    val wrong = session.questions.filter { q -> session.answers[q.id]?.let { !q.isCorrect(it) } == true }
+    val wrong = session.questions.withIndex().filter { (_, q) -> session.answers[q.id]?.let { !q.isCorrect(it) } == true }
     val minutes = (((session.finishedAtMillis ?: session.startedAtMillis) - session.startedAtMillis) / 60_000).toInt()
+    val stamp = remember { Animatable(1.8f) }
+    LaunchedEffect(Unit) { stamp.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 500f)) }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "ring") {
-            Column(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ProgressRing(session.correctAnswers.toFloat() / total, size = 168.dp, stroke = 14.dp, color = if (passed) c.success else c.error) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("${session.correctAnswers}/$total", style = ZnakyType.largeTitle, color = c.textPrimary)
-                        Text("правильно", style = ZnakyType.footnote, color = c.textTertiary)
+        item(key = "ticket") {
+            Box(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(24.dp)).background(c.surface)) {
+                Column(Modifier.padding(18.dp)) {
+                    Text("КВИТОК · ПРОБНИЙ ІСПИТ", style = ZnakyType.caption.copy(letterSpacing = 1.4.sp), color = c.textTertiary)
+                    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        Stat("${session.correctAnswers}", "правильно", c.success)
+                        Stat("${session.mistakes}", "помилки", c.error)
+                        Stat("$minutes хв", "час", c.textPrimary)
                     }
+                    AnswerStrip(session, Modifier.padding(top = 16.dp))
+                    Text(
+                        reasonText(session),
+                        style = ZnakyType.subhead,
+                        color = c.textSecondary,
+                        modifier = Modifier.padding(top = 10.dp, end = 96.dp),
+                    )
                 }
                 Text(
-                    if (passed) "Складено" else "Не складено",
-                    style = ZnakyType.headline,
+                    if (passed) "СКЛАВ" else "НЕ\nСКЛАВ",
+                    style = ZnakyType.headline.copy(fontWeight = FontWeight.Black, letterSpacing = 1.sp, lineHeight = 19.sp),
                     color = if (passed) c.success else c.error,
-                    modifier = Modifier.clip(CircleShape).background(if (passed) c.successTint else c.errorTint).padding(horizontal = 16.dp, vertical = 6.dp),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(14.dp)
+                        .graphicsLayer { rotationZ = -12f; scaleX = stamp.value; scaleY = stamp.value; alpha = (2f - stamp.value).coerceIn(0f, 1f) }
+                        .border(3.dp, if (passed) c.success else c.error, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                        .semantics { contentDescription = if (passed) "Складено" else "Не складено" },
                 )
-                Text(reasonText(session), style = ZnakyType.callout, color = c.textSecondary, textAlign = TextAlign.Center)
-            }
-        }
-        item(key = "stats") {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Stat("Правильно", "${session.correctAnswers}", Modifier.weight(1f))
-                Stat("Помилки", "${session.mistakes}", Modifier.weight(1f))
-                Stat("Час", "$minutes хв", Modifier.weight(1f))
             }
         }
         if (wrong.isNotEmpty()) {
-            item(key = "mistakesTitle") { Text("Помилки", style = ZnakyType.title2, color = c.textPrimary, modifier = Modifier.padding(top = 6.dp)) }
-            wrong.forEach { q ->
+            item(key = "mistakesTitle") {
+                Text("Розбір помилок · ${wrong.size}", style = ZnakyType.title2, color = c.textPrimary, modifier = Modifier.padding(top = 6.dp))
+            }
+            wrong.forEach { (index, q) ->
                 item(key = q.id) {
                     ZCard(Modifier.fillMaxWidth()) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("ПИТАННЯ ${index + 1}", style = ZnakyType.caption.copy(letterSpacing = 1.sp), color = c.textTertiary)
                             Text(q.text, style = ZnakyType.bodyStrong, color = c.textPrimary)
                             q.answers.forEachIndexed { i, a ->
                                 val st = when (a.id) {
@@ -250,8 +273,30 @@ private fun ExamResultContent(session: ExamSession, onExit: () -> Unit, onRetry:
         item(key = "buttons") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Spacer(Modifier.height(4.dp))
-                ZButton("Новий іспит", onClick = onRetry, modifier = Modifier.fillMaxWidth())
+                ZButton("Новий квиток", onClick = onRetry, modifier = Modifier.fillMaxWidth())
                 ZButton("На головну", onClick = onExit, kind = ButtonKind.Tinted, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+/** 20 squares in question order: green correct, red wrong, muted not answered. */
+@Composable
+private fun AnswerStrip(session: ExamSession, modifier: Modifier = Modifier) {
+    val c = ZnakyTheme.colors
+    Column(modifier.clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        session.questions.chunked(10).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                row.forEach { q ->
+                    val a = session.answers[q.id]
+                    val color = when {
+                        a == null -> c.surfaceMuted
+                        q.isCorrect(a) -> c.success
+                        else -> c.error
+                    }
+                    Box(Modifier.weight(1f).height(16.dp).clip(RoundedCornerShape(5.dp)).background(color))
+                }
+                repeat(10 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -260,16 +305,17 @@ private fun ExamResultContent(session: ExamSession, onExit: () -> Unit, onRetry:
 private fun reasonText(session: ExamSession) = when (session.finishReason) {
     ExamSession.FinishReason.ALL_ANSWERED ->
         if (session.isPassed) "Ви відповіли на всі питання в межах дозволених помилок." else "Забагато помилок."
-    ExamSession.FinishReason.TOO_MANY_MISTAKES -> "Допущено більше ${session.rules.maxMistakes} помилок."
+    ExamSession.FinishReason.TOO_MANY_MISTAKES ->
+        "Іспит завершено на ${session.answers.size}-му питанні: допущено більше ${session.rules.maxMistakes} помилок."
     ExamSession.FinishReason.TIME_OUT -> "Час вичерпано."
     ExamSession.FinishReason.ABANDONED, null -> "Іспит завершено достроково."
 }
 
 @Composable
-private fun Stat(label: String, value: String, modifier: Modifier) {
+private fun Stat(value: String, label: String, tint: Color) {
     val c = ZnakyTheme.colors
-    ZCard(modifier, radius = 18.dp, contentPadding = PaddingValues(12.dp)) {
-        Text(value, style = ZnakyType.title2, color = c.textPrimary)
-        Text(label, style = ZnakyType.footnote, color = c.textTertiary)
+    Column {
+        Text(value, style = ZnakyType.title, color = tint)
+        Text(label, style = ZnakyType.footnote, color = c.textSecondary)
     }
 }
