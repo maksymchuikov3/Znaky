@@ -17,3 +17,10 @@ python3 day_layers.py            # day repaint (needs day.py next to it)
 ```
 
 and crop / convert the PNGs to WebP as described in `HeroScene.kt` (vehicle offsets are listed there).
+
+## Car (variant F, 2026-12-05)
+
+The car body is drawn in `car/cars2.js` (own SVG, variant F «Кросовер LED»). `node car/layer.js` in
+`car/` renders it without wheels at scene scale into `veh_d.png` (day) and `veh_n.png` (night, headlight
+beam on); crop each to its bounding box (453, 313) and save as `hero_veh_car.webp` /
+`hero_veh_car_night.webp`. The wheels are drawn in code (`drawCarWheel`).
