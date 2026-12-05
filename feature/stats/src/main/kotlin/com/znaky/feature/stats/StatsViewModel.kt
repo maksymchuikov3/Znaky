@@ -13,6 +13,8 @@ import com.znaky.core.domain.repository.ProgressRepository
 import com.znaky.core.domain.repository.QuestionRepository
 import com.znaky.core.domain.repository.SettingsRepository
 import com.znaky.core.domain.repository.ThemeMode
+import com.znaky.core.domain.reminder.ReminderScheduler
+import com.znaky.core.model.LicenseCategory
 import com.znaky.core.model.ExamResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -79,6 +81,18 @@ data class ProfileState(
     val mistakes: Int,
 )
 
+/** What the «Налаштування» tab of the profile shows: reminders and the licence category. */
+@Immutable
+data class ProfileSettings(
+    /** Daily reminder hour, null = off. */
+    val reminderHour: Int?,
+    /** Bit d (0 = Monday) set = remind on that weekday. */
+    val reminderDays: Int,
+    val examAlert: Boolean,
+    val eveningReview: Boolean,
+    val category: LicenseCategory,
+)
+
 private val dayLabels = listOf("П", "В", "С", "Ч", "П", "С", "Н")
 
 private data class PlanInputs(val examDate: Long?, val plan: StudyPlan, val answeredToday: Int, val due: Int)
@@ -89,7 +103,48 @@ class StatsViewModel @Inject constructor(
     questions: QuestionRepository,
     calculator: ReadinessCalculator,
     private val settings: SettingsRepository,
+    private val reminders: ReminderScheduler,
 ) : ViewModel() {
+    val profileSettings: StateFlow<ProfileSettings?> = combine(
+        settings.reminderHour,
+        settings.reminderDays,
+        settings.examAlert,
+        settings.eveningReview,
+        settings.licenseCategory,
+    ) { hour, days, alert, evening, category -> ProfileSettings(hour, days, alert, evening, category) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Turns the daily reminder on at [hour]:00, or off with null. */
+    fun setReminderHour(hour: Int?) {
+        viewModelScope.launch {
+            settings.setReminderHour(hour)
+            reminders.schedule(hour)
+        }
+    }
+
+    /** Toggles one weekday (0 = Monday); at least one day stays on, otherwise the reminder never fires. */
+    fun toggleReminderDay(day: Int) {
+        val mask = profileSettings.value?.reminderDays ?: return
+        val next = mask xor (1 shl day)
+        if (next == 0) return
+        viewModelScope.launch { settings.setReminderDays(next) }
+    }
+
+    fun setExamAlert(on: Boolean) {
+        viewModelScope.launch { settings.setExamAlert(on) }
+    }
+
+    fun setEveningReview(on: Boolean) {
+        viewModelScope.launch {
+            settings.setEveningReview(on)
+            reminders.scheduleEvening(on)
+        }
+    }
+
+    fun setCategory(category: LicenseCategory) {
+        viewModelScope.launch { settings.setLicenseCategory(category) }
+    }
+
     val themeMode: StateFlow<ThemeMode> = settings.themeMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ThemeMode.LIGHT)
 

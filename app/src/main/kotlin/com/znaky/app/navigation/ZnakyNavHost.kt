@@ -88,6 +88,7 @@ import com.znaky.feature.practice.navigateToTopic
 import com.znaky.feature.practice.practiceScreens
 import com.znaky.feature.stats.StatsRoute
 import com.znaky.feature.stats.PlanSettingsRoute
+import com.znaky.feature.stats.PlanRoute
 import com.znaky.feature.stats.statsScreen
 import com.znaky.feature.visual.ExplainRoute
 import com.znaky.feature.visual.SituationRoute
@@ -204,6 +205,8 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 onBack = { navController.popBackStack() },
                 onOpenSaved = { navController.navigate(BookmarksRoute) { launchSingleTop = true } },
                 onOpenRepetition = { navController.navigate(RepetitionRoute) { launchSingleTop = true } },
+                onOpenPlanOverview = { navController.navigate(PlanRoute) { launchSingleTop = true } },
+                onOpenTopics = { navController.navigate(TopicsRoute) { launchSingleTop = true } },
             )
             learnScreens(navController, onPractice = { topics, title, count, filter ->
                 navController.navigate(PracticeRoute(mode = PracticeMode.TOPIC, topicId = topics, filter = filter, count = count, title = title))

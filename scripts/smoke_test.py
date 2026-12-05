@@ -120,7 +120,7 @@ DEFAULT_STEPS = [
     # «Словник водія»: the «Вгадай термін» game and the flashcards, then back home.
     "Словник водія", "Вгадай термін", "BACK", "Картки", "BACK", "BACK",
     "Огляд ТЗ", "Двигун", "BACK", "Акумулятор", "BACK", "BACK",
-    "TAB:Профіль", "Налаштувати", "BACK",
+    "TAB:Профіль", "План до іспиту", "Налаштувати", "BACK", "BACK", "Налаштування", "Прогрес",
     "TAB:Головна",
 ]
 for step in sys.argv[3:] or DEFAULT_STEPS:

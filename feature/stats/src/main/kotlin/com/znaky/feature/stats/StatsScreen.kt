@@ -67,6 +67,10 @@ data object StatsRoute
 
 fun NavController.navigateToStats(navOptions: NavOptions? = null) = navigate(StatsRoute, navOptions)
 
+/** «План до іспиту»: the plan calendar, today's plan and detailed statistics. */
+@Serializable
+data object PlanRoute
+
 /** «Мій план»: exam date and study plan settings. */
 @Serializable
 data object PlanSettingsRoute
@@ -77,8 +81,19 @@ fun NavGraphBuilder.statsScreen(
     onBack: () -> Unit = {},
     onOpenSaved: () -> Unit = {},
     onOpenRepetition: () -> Unit = {},
+    onOpenPlanOverview: () -> Unit = {},
+    onOpenTopics: () -> Unit = {},
 ) {
-    composable<StatsRoute> { ProfileScreen(onTrainTopic, onOpenPlan, onOpenSaved, onOpenRepetition) }
+    composable<StatsRoute> {
+        ProfileScreen(
+            onTrainTopic = onTrainTopic,
+            onOpenPlan = onOpenPlan,
+            onOpenPlanOverview = onOpenPlanOverview,
+            onOpenRepetition = onOpenRepetition,
+            onOpenTopics = onOpenTopics,
+        )
+    }
+    composable<PlanRoute> { PlanScreen(onBack, onTrainTopic, onOpenPlan, onOpenSaved, onOpenRepetition) }
     composable<PlanSettingsRoute> { PlanSettingsScreen(onBack) }
 }
 
