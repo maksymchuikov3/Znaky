@@ -232,11 +232,12 @@ private fun ReadinessCard(p: ProfileState, score: Int, onOpenPlan: () -> Unit) {
 private fun NextStep(p: ProfileState, onTrainTopic: (String) -> Unit, onOpenPlanOverview: () -> Unit, onOpenRepetition: () -> Unit) {
     val c = ZnakyTheme.colors
     val next = p.notStarted.firstOrNull() ?: p.weak.firstOrNull() ?: p.learning.firstOrNull()
-    val (subtitle, action): Pair<String, () -> Unit> = when {
+    val step: Pair<String, () -> Unit> = when {
         p.dueToday > 0 -> "${p.dueToday} на повтор · ~${p.plan.minutesPerDay} хв" to onOpenRepetition
         next != null -> "Розділ ${next.number} · ${next.title}" to { onTrainTopic(next.id) }
         else -> "Усі розділи пройдено. Час для пробних іспитів" to onOpenPlanOverview
     }
+    val (subtitle, action) = step
     Row(
         Modifier
             .fillMaxWidth()
