@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -55,6 +56,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.znaky.core.designsystem.R as DsR
 import com.znaky.core.designsystem.component.LoadingBox
+import com.znaky.core.designsystem.component.TopBar
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.domain.plan.PlanDayKind
@@ -77,9 +79,10 @@ internal fun daysWord(n: Int): String = when {
     else -> "днів"
 }
 
-/** «Мій профіль», variant F «Календар плану»: countdown banner, plan calendar, today, stat cards, sections. */
+/** «План до іспиту», the detailed variant F «Календар плану»: countdown banner, plan calendar, today, stat cards, sections. */
 @Composable
-internal fun ProfileScreen(
+internal fun PlanScreen(
+    onBack: () -> Unit,
     onTrainTopic: (String) -> Unit,
     onOpenPlan: () -> Unit,
     onOpenSaved: () -> Unit,
@@ -88,27 +91,19 @@ internal fun ProfileScreen(
 ) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val stats by viewModel.state.collectAsStateWithLifecycle()
-    val theme by viewModel.themeMode.collectAsStateWithLifecycle()
     val p = profile ?: return LoadingBox()
     val readiness = stats?.readiness?.score ?: 0
     val c = ZnakyTheme.colors
     Box(Modifier.fillMaxSize()) {
     HomeBackdrop.Draw(Modifier.matchParentSize())
     LazyColumn(
-        Modifier.fillMaxSize().statusBarsPadding(),
-        contentPadding = PaddingValues(bottom = 112.dp),
+        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
+        contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item(key = "bar") { TopBar(onBack = onBack, backLabel = "Профіль") }
         item(key = "title") {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Мій профіль", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.weight(1f).semantics { heading() })
-                Box(
-                    Modifier.size(44.dp).clip(CircleShape).background(c.surface).clickable(role = Role.Button, onClickLabel = "Налаштувати план", onClick = onOpenPlan),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(painterResource(DsR.drawable.ph_gear_six), contentDescription = "Налаштувати план", tint = c.textSecondary, modifier = Modifier.size(24.dp))
-                }
-            }
+            Text("План до іспиту", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() })
         }
         item(key = "banner") { Banner(p, readiness, onOpenPlan) }
         item(key = "calendar") { CalendarCard(p, onOpenPlan) }
@@ -128,8 +123,6 @@ internal fun ProfileScreen(
                 SavedTile(p.dueToday, "на повтор", DsR.drawable.ph_arrows_clockwise, c.sand, c.sandTint, Modifier.weight(1f), onOpenRepetition)
             }
         }
-        item(key = "themeTitle") { Header("Вигляд") }
-        item(key = "theme") { ThemePicker(theme, viewModel::setThemeMode) }
     }
     }
 }
