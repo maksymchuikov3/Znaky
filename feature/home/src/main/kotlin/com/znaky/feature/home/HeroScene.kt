@@ -166,7 +166,7 @@ private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle
             }
             val bump = sin(wave * 16f) * 1.2f + sin(wave * 23f) * 0.5f
             if (spec.kind == HeroKind.CAR) {
-                // The onboarding sedan with a Christmas tree on the roof (Maks, 2026-12-06).
+                // The onboarding sedan (Maks, 2026-12-06).
                 // Eight wheel turns per loop roll it at the road's speed.
                 translate(spec.vehicleAt.x, spec.vehicleAt.y + bump) {
                     sideCar(
@@ -174,7 +174,6 @@ private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle
                         wheelAngle = t * 360f * 8f,
                         groundOffset = -bump,
                         beam = dark,
-                        tree = TreeLook(dark, twinkle = wave * 6f),
                     )
                 }
             } else {
