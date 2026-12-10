@@ -22,7 +22,7 @@ Run from the repository root:
 then python3 tools/content/build_pack.py for the extra courses (moto, boat, officer).
 
 Topics and questions of the road programme are replaced; the «mo-», «bt-» and «of-» ones are kept.
-Pictures are converted to WebP (max 640 px wide) into core/data/src/main/assets/content/img/.
+Pictures are copied unchanged (the original JPEG/PNG from the official file) into core/data/src/main/assets/content/img/.
 """
 import argparse
 import collections
@@ -121,25 +121,26 @@ def load_checks(paths):
 
 
 def picture(bank: pathlib.Path, files, qid: str) -> str:
-    """Converts the question's picture(s) to one WebP; two pictures are placed side by side."""
+    """Copies the question's official picture byte for byte (no resizing, denoising or re-encoding,
+    so it looks exactly as in the ГСЦ file); two pictures are placed side by side in a lossless PNG."""
+    stem = re.sub(r"[^0-9a-z]+", "_", qid.lower()).strip("_")
+    if len(files) == 1:
+        src = bank / files[0]
+        name = stem + src.suffix.lower()
+        (IMG / name).write_bytes(src.read_bytes())
+        return f"content/img/{name}"
     ims = []
     for f in files:
         im = Image.open(bank / f)
         ims.append(im.convert("RGBA") if im.mode in ("RGBA", "LA", "P") else im.convert("RGB"))
-    if len(ims) > 1:
-        h = max(i.height for i in ims)
-        sheet = Image.new("RGB", (sum(i.width for i in ims) + 24 * (len(ims) - 1), h), "white")
-        x = 0
-        for i in ims:
-            sheet.paste(i, (x, (h - i.height) // 2), i if i.mode == "RGBA" else None)
-            x += i.width + 24
-        im = sheet
-    else:
-        im = ims[0]
-    if im.width > 640:
-        im = im.resize((640, round(im.height * 640 / im.width)), Image.LANCZOS)
-    name = re.sub(r"[^0-9a-z]+", "_", qid.lower()).strip("_") + ".webp"
-    im.save(IMG / name, "WEBP", quality=70, method=6)
+    h = max(i.height for i in ims)
+    sheet = Image.new("RGB", (sum(i.width for i in ims) + 24 * (len(ims) - 1), h), "white")
+    x = 0
+    for i in ims:
+        sheet.paste(i, (x, (h - i.height) // 2), i if i.mode == "RGBA" else None)
+        x += i.width + 24
+    name = stem + ".png"
+    sheet.save(IMG / name, "PNG", optimize=True)
     return f"content/img/{name}"
 
 
@@ -153,7 +154,7 @@ def main():
     checks = load_checks(args.check)
 
     IMG.mkdir(parents=True, exist_ok=True)
-    for old in IMG.glob("*.webp"):
+    for old in [*IMG.glob("*.webp"), *IMG.glob("*.jpeg"), *IMG.glob("*.png")]:
         old.unlink()
 
     topics, questions, problems = {}, [], []
