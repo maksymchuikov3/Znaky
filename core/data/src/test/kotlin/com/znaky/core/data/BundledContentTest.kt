@@ -29,6 +29,15 @@ class BundledContentTest {
     }
 
     @Test
+    fun `quotes are closed as in the official text`() {
+        // Dropping the final full stop must not take the closing » with it («Головна дорога» → «Головна дорога).
+        val bad = pack.questions.filter { q ->
+            (listOf(q.text) + q.answers.map { it.text }).any { t -> t.count { it == '«' } != t.count { it == '»' } }
+        }.map { it.id }
+        assertEquals(emptyList<String>(), bad)
+    }
+
+    @Test
     fun `category B has enough questions for a full ticket`() {
         val forB = pack.questions.count { "B" in it.categories }
         assertTrue("Only $forB questions for B", forB >= ExamRules.Default.questionCount)
