@@ -1,5 +1,6 @@
 package com.znaky.core.designsystem.component
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -40,8 +41,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -218,15 +221,32 @@ private fun AssetImage(path: String) {
                 Image(bitmap = it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.height(140.dp))
             }
         } else {
+            // Enlarge the original once to the real on-screen width with a sharp filter instead of letting the GPU
+            // stretch it bilinearly; the shown picture then maps 1:1 to screen pixels.
+            var widthPx by remember { mutableStateOf(0) }
+            val sharp by produceState<ImageBitmap?>(null, it, widthPx) {
+                value = null
+                value = if (widthPx == 0) null else withContext(Dispatchers.Default) { runCatching { sharpen(it, widthPx) }.getOrNull() }
+            }
             Image(
-                bitmap = it,
+                bitmap = sharp ?: it,
                 contentDescription = null,
                 contentScale = ContentScale.FillWidth,
                 filterQuality = FilterQuality.High,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable { zoomed = true },
+                modifier = Modifier.fillMaxWidth().onSizeChanged { s -> widthPx = s.width }.clip(RoundedCornerShape(18.dp)).clickable { zoomed = true },
             )
         }
     }
+}
+
+/** The picture enlarged with [SharpUpscale] to [widthPx], or the original when it is already wide enough. */
+private fun sharpen(image: ImageBitmap, widthPx: Int): ImageBitmap {
+    val src = image.asAndroidBitmap()
+    val (dw, dh) = SharpUpscale.targetSize(src.width, src.height, widthPx) ?: return image
+    val pixels = IntArray(src.width * src.height)
+    src.getPixels(pixels, 0, src.width, 0, 0, src.width, src.height)
+    val out = SharpUpscale.upscale(pixels, src.width, src.height, dw, dh)
+    return Bitmap.createBitmap(out, dw, dh, Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
 /** Full-screen view of a picture: pinch to zoom, drag to move, tap outside to close. */
