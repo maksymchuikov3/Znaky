@@ -211,10 +211,19 @@ private fun AssetImage(path: String) {
             }.getOrNull()
         }
     }
+    // A redrawn copy (vector traced 1:1 from the official picture) exists only for flat graphics: signs, plates, icons.
+    val redrawn by produceState<ImageBitmap?>(null, path) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val name = path.substringAfterLast('/').substringBeforeLast('.')
+                context.assets.open("content/img-hd/$name.webp").use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
+            }.getOrNull()
+        }
+    }
     val c = ZnakyTheme.colors
     var zoomed by remember { mutableStateOf(false) }
-    if (zoomed) bitmap?.let { ZoomDialog(it) { zoomed = false } }
-    bitmap?.let {
+    if (zoomed) bitmap?.let { ZoomDialog(redrawn ?: it, original = if (redrawn != null) it else null) { zoomed = false } }
+    (redrawn ?: bitmap)?.let {
         if (path.substringAfterLast('/').startsWith("sm_")) {
             // Official pictures of a single sign are small: show them at a readable size on a card, not stretched.
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).clickable { zoomed = true }.padding(16.dp), contentAlignment = Alignment.Center) {
@@ -251,7 +260,8 @@ private fun sharpen(image: ImageBitmap, widthPx: Int): ImageBitmap {
 
 /** Full-screen view of a picture: pinch to zoom, drag to move, tap outside to close. */
 @Composable
-private fun ZoomDialog(bitmap: ImageBitmap, onClose: () -> Unit) {
+private fun ZoomDialog(bitmap: ImageBitmap, original: ImageBitmap? = null, onClose: () -> Unit) {
+    var showOriginal by remember { mutableStateOf(false) }
     var scale by remember { mutableStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -260,7 +270,7 @@ private fun ZoomDialog(bitmap: ImageBitmap, onClose: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             Image(
-                bitmap = bitmap,
+                bitmap = if (showOriginal && original != null) original else bitmap,
                 contentDescription = "Збільшене зображення",
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
@@ -273,6 +283,21 @@ private fun ZoomDialog(bitmap: ImageBitmap, onClose: () -> Unit) {
                     }
                     .graphicsLayer(scaleX = scale, scaleY = scale, translationX = offset.x, translationY = offset.y),
             )
+            if (original != null) {
+                // The official picture stays one tap away: the redrawn copy is only a sharper version of it.
+                Text(
+                    if (showOriginal) "Чітка версія" else "Оригінал ГСЦ",
+                    style = ZnakyType.callout,
+                    color = Color.White,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 48.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.16f))
+                        .clickable { showOriginal = !showOriginal }
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                )
+            }
         }
     }
 }
