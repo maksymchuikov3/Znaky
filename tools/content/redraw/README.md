@@ -10,3 +10,7 @@ the untouched original one tap away (zoom → «Оригінал ГСЦ»).
     node render.js                                  # → /tmp/hd/png (Playwright)
     python3 qa.py                                   # mean difference vs the original
 Every picture in accepted.txt was compared with its original by eye before it was added.
+
+Small signs (<150 px): `match.py` finds the same official drawing in a larger ГСЦ picture (template match),
+and the redrawn copy is that region of the larger picture's vector. Each match was checked by eye
+(similar-looking but different signs were rejected).
