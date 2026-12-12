@@ -155,7 +155,7 @@ internal fun SignSprintScreen(onBack: () -> Unit) {
         }
         Text(
             when {
-                picked == null -> "Встигніть назвати, поки знак не зник"
+                picked == null -> "Назвати знак, поки він не зник"
                 picked == round.sign.name -> "Так! ${round.sign.code}"
                 else -> "Це ${round.sign.code} «${round.sign.name}»"
             },

@@ -103,8 +103,8 @@ internal fun PracticeScreen(onBack: () -> Unit, viewModel: PracticeViewModel = h
 private fun emptyText(mode: String) = when (mode) {
     PracticeMode.REVIEW -> "На сьогодні все повторено. Нові питання з’являться завтра."
     PracticeMode.MISTAKES -> "Помилок немає. Так тримати!"
-    PracticeMode.BOOKMARKS -> "Збережених питань поки немає. Збережіть питання значком угорі."
-    else -> "Тут поки немає питань. Поверніться пізніше!"
+    PracticeMode.BOOKMARKS -> "Збережених питань поки немає. Зберегти питання можна значком угорі"
+    else -> "Тут поки немає питань"
 }
 
 @Composable

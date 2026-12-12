@@ -173,7 +173,7 @@ internal fun OnboardingScreen(onDone: () -> Unit, onRequestNotifications: () -> 
                     button = "Далі",
                     onButton = viewModel::next,
                 ) {
-                    SheetTitle("Що будеш водити?", "Покажемо теорію і питання саме для тебе")
+                    SheetTitle("Яка категорія?", "Теорія і питання саме для обраної категорії")
                     CategoryStep(state.category, viewModel::selectCategory)
                 }
                 2 -> SheetPage(
@@ -184,7 +184,7 @@ internal fun OnboardingScreen(onDone: () -> Unit, onRequestNotifications: () -> 
                     button = "Далі",
                     onButton = viewModel::next,
                 ) {
-                    SheetTitle("Коли іспит?", "Складемо план так, щоб ти встиг усе")
+                    SheetTitle("Коли іспит?", "План складається так, щоб устигнути все вчасно")
                     DateStep(state.horizon, viewModel::selectHorizon)
                 }
                 else -> SheetPage(
@@ -293,7 +293,7 @@ private fun PolicyLine(onOpen: () -> Unit) {
     val p = onbPalette()
     val link = TextLinkStyles(SpanStyle(color = p.coral, fontWeight = FontWeight.ExtraBold))
     val text = buildAnnotatedString {
-        append("Продовжуючи, ви погоджуєтесь з ")
+        append("Продовження означає згоду з ")
         withLink(LinkAnnotation.Clickable("privacy", link) { onOpen() }) { append("Політикою конфіденційності") }
         append(" та ")
         withLink(LinkAnnotation.Clickable("terms", link) { onOpen() }) { append("Умовами користування") }
@@ -313,11 +313,11 @@ private fun PolicySheet(onDismiss: () -> Unit) {
         ) {
             Text("Політика конфіденційності", fontSize = 22.sp, fontWeight = FontWeight.Black, color = p.ink, modifier = Modifier.semantics { heading() })
             PolicyText("Rushai працює без облікового запису і без реклами.")
-            PolicyText("Що зберігається: твій прогрес, відповіді, закладки, дата іспиту і налаштування нагадувань. Усе це лежить лише на твоєму телефоні.")
-            PolicyText("Що ми не збираємо: ім'я, телефон, пошту, геолокацію, контакти. Застосунок не надсилає твої дані на сервери.")
+            PolicyText("Що зберігається: прогрес, відповіді, закладки, дата іспиту і налаштування нагадувань. Усе це зберігається лише на телефоні.")
+            PolicyText("Що ми не збираємо: ім'я, телефон, пошту, геолокацію, контакти. Застосунок не надсилає дані на сервери.")
             PolicyText("Нагадування: це звичайні сповіщення на телефоні. Їх можна вимкнути в налаштуваннях застосунку або телефона.")
             PolicyText("Резервна копія: якщо в телефоні ввімкнене резервне копіювання Google, Android може зберегти туди й дані застосунку.")
-            PolicyText("Видалення: видали застосунок або очисти його дані в налаштуваннях телефона, і все зникне.")
+            PolicyText("Видалення: після видалення застосунку або очищення його даних у налаштуваннях телефона все зникне.")
             Text("Умови користування", fontSize = 22.sp, fontWeight = FontWeight.Black, color = p.ink, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
             PolicyText("Rushai допомагає готуватися до теоретичного іспиту, але не замінює автошколу, офіційний текст ПДР і рішення сервісного центру МВС.")
             PolicyText("Питання і пояснення ми звіряємо з чинними Правилами. Якщо щось розходиться, правильним є офіційне джерело.")
@@ -432,7 +432,7 @@ private fun DateStep(horizon: ExamHorizon, onSelect: (ExamHorizon) -> Unit) {
         }
     }
     val (minutes, days) = horizon.plan()
-    Text("Твій план: $minutes хв на день · $days днів на тиждень", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = p.ink2, textAlign = TextAlign.Center)
+    Text("План: $minutes хв на день · $days днів на тиждень", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = p.ink2, textAlign = TextAlign.Center)
 }
 
 private val ReminderHours = listOf(7, 9, 12, 18, 19, 21)

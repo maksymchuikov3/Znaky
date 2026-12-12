@@ -16,7 +16,7 @@ import org.junit.Test
 
 /** The solver against textbook answers from the exam tickets. */
 class CrossroadsTest {
-    private val me = Who(Kind.CAR, Colors.ME, "Ви", "ви", "вас", "вам", "вас")
+    private val me = Who(Kind.CAR, Colors.ME, "Червоний", "червоний", "червоний", "червоному", "червоного")
     private val car = Who(Kind.CAR, Colors.CAR, "Легковий", "легковий", "легковий", "легковому", "легкового")
     private val bus = Who(Kind.BUS, Colors.BUS, "Автобус", "автобус", "автобус", "автобусу", "автобуса")
     private val tram = Who(Kind.TRAM, Colors.TRAM, "Трамвай", "трамвай", "трамвай", "трамваю", "трамвая")
@@ -26,37 +26,37 @@ class CrossroadsTest {
     private val equal = Control.Signs(null)
 
     @Test fun rightHandRule() {
-        assertEquals("Легковий, потім ви", order(case(equal, Mover(me, Arm.S, Move.STRAIGHT), Mover(car, Arm.E, Move.STRAIGHT))))
-        assertEquals("Ви, потім легковий", order(case(equal, Mover(me, Arm.S, Move.STRAIGHT), Mover(car, Arm.W, Move.STRAIGHT))))
+        assertEquals("Легковий, потім червоний", order(case(equal, Mover(me, Arm.S, Move.STRAIGHT), Mover(car, Arm.E, Move.STRAIGHT))))
+        assertEquals("Червоний, потім легковий", order(case(equal, Mover(me, Arm.S, Move.STRAIGHT), Mover(car, Arm.W, Move.STRAIGHT))))
     }
 
     @Test fun leftTurnGivesWayToOncoming() {
-        assertEquals("Легковий, потім ви", order(case(equal, Mover(me, Arm.S, Move.LEFT), Mover(car, Arm.N, Move.STRAIGHT))))
-        assertEquals("Легковий, потім ви", order(case(equal, Mover(me, Arm.S, Move.LEFT), Mover(car, Arm.N, Move.RIGHT))))
+        assertEquals("Легковий, потім червоний", order(case(equal, Mover(me, Arm.S, Move.LEFT), Mover(car, Arm.N, Move.STRAIGHT))))
+        assertEquals("Легковий, потім червоний", order(case(equal, Mover(me, Arm.S, Move.LEFT), Mover(car, Arm.N, Move.RIGHT))))
         // Two left turns towards each other don't meet.
         assertFalse(Crossroads.conflict(Mover(me, Arm.S, Move.LEFT), Mover(car, Arm.N, Move.LEFT)))
     }
 
     @Test fun secondaryGivesWayWhateverTheDirection() {
         val signs = Control.Signs(setOf(Arm.E, Arm.W))
-        assertEquals("Легковий, потім ви", order(case(signs, Mover(me, Arm.S, Move.STRAIGHT), Mover(car, Arm.W, Move.STRAIGHT))))
-        assertEquals("Легковий, потім ви", order(case(signs, Mover(me, Arm.S, Move.RIGHT), Mover(car, Arm.W, Move.STRAIGHT))))
+        assertEquals("Легковий, потім червоний", order(case(signs, Mover(me, Arm.S, Move.STRAIGHT), Mover(car, Arm.W, Move.STRAIGHT))))
+        assertEquals("Легковий, потім червоний", order(case(signs, Mover(me, Arm.S, Move.RIGHT), Mover(car, Arm.W, Move.STRAIGHT))))
     }
 
     @Test fun mainRoadChangesDirection() {
         // Main road from you to the left: you turn left along it, the oncoming car is on a secondary road.
         val bend = Control.Signs(setOf(Arm.S, Arm.W))
-        assertEquals("Ви, потім легковий", order(case(bend, Mover(me, Arm.S, Move.LEFT), Mover(car, Arm.N, Move.STRAIGHT))))
+        assertEquals("Червоний, потім легковий", order(case(bend, Mover(me, Arm.S, Move.LEFT), Mover(car, Arm.N, Move.STRAIGHT))))
         // You on a secondary road: first the main road (left → north), then the secondary on your right, then you.
         val bend2 = Control.Signs(setOf(Arm.W, Arm.N))
         assertEquals(
-            "Легковий, потім автобус, потім ви",
+            "Легковий, потім автобус, потім червоний",
             order(case(bend2, Mover(me, Arm.S, Move.STRAIGHT), Mover(car, Arm.W, Move.LEFT), Mover(bus, Arm.E, Move.STRAIGHT))),
         )
     }
 
     @Test fun tramFirstOnEqualRoads() {
-        assertEquals("Трамвай, потім ви", order(case(equal, Mover(me, Arm.S, Move.STRAIGHT), Mover(tram, Arm.W, Move.STRAIGHT))))
+        assertEquals("Трамвай, потім червоний", order(case(equal, Mover(me, Arm.S, Move.STRAIGHT), Mover(tram, Arm.W, Move.STRAIGHT))))
     }
 
     @Test fun fourCarsStraightOnEqualRoadsLock() {
@@ -80,12 +80,12 @@ class CrossroadsTest {
 
     @Test fun greenArrowGivesWayToGreen() {
         val lights = Control.Lights(setOf(Arm.E, Arm.W), arrow = setOf(Arm.S))
-        assertEquals("Легковий, потім ви", order(case(lights, Mover(me, Arm.S, Move.RIGHT), Mover(car, Arm.W, Move.STRAIGHT))))
+        assertEquals("Легковий, потім червоний", order(case(lights, Mover(me, Arm.S, Move.RIGHT), Mover(car, Arm.W, Move.STRAIGHT))))
     }
 
     @Test fun leftOnGreenGivesWayToOncoming() {
         val lights = Control.Lights(setOf(Arm.N, Arm.S))
-        assertEquals("Легковий, потім ви", order(case(lights, Mover(me, Arm.S, Move.LEFT), Mover(car, Arm.N, Move.STRAIGHT))))
+        assertEquals("Легковий, потім червоний", order(case(lights, Mover(me, Arm.S, Move.LEFT), Mover(car, Arm.N, Move.STRAIGHT))))
     }
 
     @Test fun generatedSituationsAreConsistent() {

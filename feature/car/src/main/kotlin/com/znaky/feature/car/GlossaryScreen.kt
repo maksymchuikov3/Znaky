@@ -138,8 +138,8 @@ internal fun GlossaryScreen(onBack: () -> Unit, onQuiz: (chapter: String?) -> Un
         item(key = "games") {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 GameTile(
-                    title = "Вгадай термін",
-                    subtitle = if (best > 0) "Рекорд: $best з $QUIZ_ROUNDS" else "Читаєш пояснення, обираєш слово",
+                    title = "Вгадати термін",
+                    subtitle = if (best > 0) "Рекорд: $best з $QUIZ_ROUNDS" else "Пояснення і вибір слова",
                     icon = DsR.drawable.ph_seal_question,
                     hue = Color(0xFFE0707E),
                     onClick = { onQuiz(chapterName) },
@@ -147,7 +147,7 @@ internal fun GlossaryScreen(onBack: () -> Unit, onQuiz: (chapter: String?) -> Un
                 )
                 GameTile(
                     title = "Картки",
-                    subtitle = "Гортай і перевіряй, що пам'ятаєш",
+                    subtitle = "Гортання і перевірка знань",
                     icon = DsR.drawable.ph_cards,
                     hue = GlossaryAccent,
                     onClick = { onCards(chapterName) },
@@ -169,7 +169,7 @@ internal fun GlossaryScreen(onBack: () -> Unit, onQuiz: (chapter: String?) -> Un
         }
         item(key = "count") {
             Text(
-                if (results.isEmpty()) "Нічого не знайдено. Спробуйте інше слово." else termsCount(results.size).uppercase(),
+                if (results.isEmpty()) "Нічого не знайдено. Варто спробувати інше слово" else termsCount(results.size).uppercase(),
                 style = if (results.isEmpty()) ZnakyType.callout else ZnakyType.caption,
                 color = c.textTertiary,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -360,7 +360,7 @@ private fun TermSheet(term: GlossaryTerm, onPrevious: (() -> Unit)?, onNext: (()
             )
         }
         if (term.synonyms != null) InfoLine("Також кажуть", term.synonyms)
-        if (term.see != null) InfoLine("Дивись також", term.see)
+        if (term.see != null) InfoLine("Див. також", term.see)
         if (!term.official) InfoLine("Розділ", term.source.removePrefix("Довідка Rushai · "))
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SheetButton("Попередній", DsR.drawable.ph_caret_left, onPrevious, Modifier.weight(1f))

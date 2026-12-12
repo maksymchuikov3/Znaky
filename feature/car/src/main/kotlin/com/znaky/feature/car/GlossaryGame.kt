@@ -286,7 +286,7 @@ private fun QuizResult(score: Int, total: Int, record: Boolean, missed: List<Glo
                 when {
                     record -> "Новий рекорд!"
                     score == total -> "Без жодної помилки"
-                    score >= total * 7 / 10 -> "Добре знаєш терміни"
+                    score >= total * 7 / 10 -> "Терміни засвоєно добре"
                     else -> "Варто ще погортати словник"
                 },
                 style = ZnakyType.headline,
@@ -382,7 +382,7 @@ internal fun GlossaryCardsScreen(chapterName: String?, onBack: () -> Unit) {
                         }
                         Text(s.short.uppercase(Locale.ROOT), style = ZnakyType.caption, color = s.ink(c.isDark))
                         Text(term.term, style = ZnakyType.title, color = c.textPrimary, textAlign = TextAlign.Center)
-                        Text("Торкнись, щоб побачити пояснення", style = ZnakyType.footnote, color = c.textTertiary, textAlign = TextAlign.Center)
+                        Text("Дотик відкриває пояснення", style = ZnakyType.footnote, color = c.textTertiary, textAlign = TextAlign.Center)
                     }
                 } else {
                     // The back side is drawn mirrored back so it reads normally after the turn.
