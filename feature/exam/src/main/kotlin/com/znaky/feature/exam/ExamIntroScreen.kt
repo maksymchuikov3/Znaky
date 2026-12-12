@@ -34,14 +34,14 @@ import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 
-/** Variant 2 «Спокійний чек-лист»: the exam rules as a calm checked list, then a tip and the start button. */
+/** Variant 2 «Спокійний чек-лист»: the exam rules as a calm checked list, then the start button. */
 @Composable
 internal fun ExamIntroScreen(onStart: () -> Unit, onBack: () -> Unit) {
     val c = ZnakyTheme.colors
     Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
         TopBar(onBack = onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            LargeTitle("Пробний іспит", subtitle = "Усе як у сервісному центрі МВС.")
+            LargeTitle("Пробний іспит", subtitle = "Все як у сервісному центрі МВС")
             SectionLabel("Правила іспиту")
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.surface),
@@ -51,15 +51,6 @@ internal fun ExamIntroScreen(onStart: () -> Unit, onBack: () -> Unit) {
                     RuleRow(title, note)
                 }
             }
-            SectionLabel("Порада")
-            Text(
-                "Проходь без пауз, як справжній іспит.",
-                style = ZnakyType.subhead,
-                color = c.textSecondary,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-                    .clip(RoundedCornerShape(18.dp)).background(c.surface)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-            )
         }
         Box(Modifier.navigationBarsPadding()) {
             ZButton(
