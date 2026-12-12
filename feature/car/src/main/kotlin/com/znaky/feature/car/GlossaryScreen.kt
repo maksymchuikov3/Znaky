@@ -108,7 +108,7 @@ internal fun filterGlossary(terms: List<GlossaryTerm>, category: TermCategory?, 
 }
 
 /**
- * «Словник водія»: two game tiles on top («Вгадай термін» and «Картки»), search, chapter chips and
+ * «Словник водія»: two game tiles on top («Вгадати термін» and «Картки»), search, chapter chips and
  * a list of short term rows. Tapping a term raises its full explanation from the bottom.
  */
 @OptIn(ExperimentalMaterial3Api::class)

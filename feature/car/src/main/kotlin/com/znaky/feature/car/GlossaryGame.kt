@@ -70,14 +70,14 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.random.Random
 
-/** Rounds in one game of «Вгадай термін». */
+/** Rounds in one game of «Вгадати термін». */
 internal const val QUIZ_ROUNDS = 10
 
 private val Rose = Color(0xFFE0707E)
 private val Good = Color(0xFF3FA36B)
 private val Bad = Color(0xFFE0566A)
 
-/** Best score of «Вгадай термін», kept on the phone. */
+/** Best score of «Вгадати термін», kept on the phone. */
 internal object GlossaryScores {
     private const val FILE = "glossary_game"
     private const val KEY_BEST = "best"
@@ -119,7 +119,7 @@ internal fun buildQuiz(chapter: TermCategory?, rounds: Int = QUIZ_ROUNDS, random
     }
 }
 
-/** «Вгадай термін»: an explanation with the word hidden and four terms to choose from. */
+/** «Вгадати термін»: an explanation with the word hidden and four terms to choose from. */
 @Composable
 internal fun GlossaryQuizScreen(chapterName: String?, onBack: () -> Unit) {
     val c = ZnakyTheme.colors
