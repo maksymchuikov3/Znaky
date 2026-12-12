@@ -109,7 +109,7 @@ internal fun StatsScreen(onTrainTopic: (String) -> Unit, viewModel: StatsViewMod
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item(key = "title") {
-            LargeTitle("Прогрес", Modifier.padding(top = 16.dp), subtitle = "Наскільки ти готовий до іспиту")
+            LargeTitle("Прогрес", Modifier.padding(top = 16.dp), subtitle = "Готовність до іспиту")
         }
         item(key = "readiness") { ReadinessCard(s) }
         item(key = "week") { WeekCard(s) }
@@ -125,7 +125,7 @@ internal fun StatsScreen(onTrainTopic: (String) -> Unit, viewModel: StatsViewMod
         item(key = "topics") {
             if (s.weakTopics.isEmpty()) {
                 Text(
-                    "Слабких тем поки немає. Відповідай на питання розділів, і тут з'являться теми, де найбільше помилок.",
+                    "Слабких тем поки немає. Теми з найбільшою кількістю помилок з'являться тут після відповідей на питання розділів",
                     style = ZnakyType.subhead,
                     color = c.textSecondary,
                     modifier = Modifier.padding(horizontal = 22.dp),
@@ -226,9 +226,9 @@ private fun ReadinessCard(s: StatsUiState) {
                 Text("Готовність до ТСЦ", style = ZnakyType.headline, color = c.textPrimary)
                 Text(
                     when {
-                        s.lastExamsCount == 0 -> "Пройдіть пробний іспит: 3 поспіль без >2 помилок — і ти готовий."
-                        left == 0 -> "Пробні: ${s.passedOfLast5} з останніх ${s.lastExamsCount} складено. Ти готовий до ТСЦ!"
-                        else -> "Пробні: ${s.passedOfLast5} з останніх ${s.lastExamsCount} складено. Ще $left поспіль без >2 помилок — і ти готовий."
+                        s.lastExamsCount == 0 -> "Пробний іспит: 3 поспіль без >2 помилок — і готовність підтверджено"
+                        left == 0 -> "Пробні: ${s.passedOfLast5} з останніх ${s.lastExamsCount} складено. Готовність до ТСЦ підтверджено"
+                        else -> "Пробні: ${s.passedOfLast5} з останніх ${s.lastExamsCount} складено. Ще $left поспіль без >2 помилок — і готовність підтверджено"
                     },
                     style = ZnakyType.footnote.copy(fontWeight = FontWeight.Normal),
                     color = c.textSecondary,
@@ -277,7 +277,7 @@ private fun ExamsChart(exams: List<ExamResult>) {
         Text("прохідний 18/20", style = ZnakyType.caption, color = c.textTertiary)
     }
     if (exams.isEmpty()) {
-        Text("Ви ще не проходили пробний іспит.", style = ZnakyType.subhead, color = c.textSecondary, modifier = Modifier.padding(top = 8.dp))
+        Text("Пробних іспитів ще не було", style = ZnakyType.subhead, color = c.textSecondary, modifier = Modifier.padding(top = 8.dp))
         return
     }
     val success = c.success

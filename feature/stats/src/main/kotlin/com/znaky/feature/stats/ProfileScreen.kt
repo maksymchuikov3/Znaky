@@ -166,7 +166,7 @@ private fun Banner(p: ProfileState, readiness: Int, onOpenPlan: () -> Unit) {
                     modifier = Modifier.weight(1f),
                 )
             } else {
-                Text("Обери дату, і план розкладе питання по днях", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.weight(1f))
+                Text("Після вибору дати план розподілить питання по днях", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.weight(1f))
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text("$readiness%", fontSize = 26.sp, fontWeight = FontWeight.Black, color = Color.White)
@@ -270,7 +270,7 @@ private fun TodayCard(p: ProfileState, onOpenRepetition: () -> Unit) {
         val what = when (p.todayKind) {
             PlanDayKind.MISTAKES -> "Сьогодні за планом: повтор помилок"
             PlanDayKind.MOCK -> "Сьогодні за планом: пробні іспити"
-            PlanDayKind.REST -> "Сьогодні вихідний. Можна відпочити"
+            PlanDayKind.REST -> "Сьогодні вихідний, день для відпочинку"
             PlanDayKind.EXAM -> "Сьогодні іспит. Успіху!"
             else -> "Сьогодні за планом: нові питання"
         }

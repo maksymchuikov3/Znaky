@@ -184,8 +184,8 @@ internal fun MarkingsScreen(onBack: () -> Unit, onTest: () -> Unit, viewModel: R
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Pill(g.name, background = g.color.copy(alpha = 0.16f), contentColor = g.color)
                     when (m.cross) {
-                        true -> Pill("Перетинати можна", background = c.successTint, contentColor = c.success)
-                        false -> Pill("Перетинати не можна", background = c.redTint, contentColor = c.red)
+                        true -> Pill("Перетинати дозволено", background = c.successTint, contentColor = c.success)
+                        false -> Pill("Перетинати заборонено", background = c.redTint, contentColor = c.red)
                         null -> {}
                     }
                 }

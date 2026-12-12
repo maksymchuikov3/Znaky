@@ -106,7 +106,7 @@ internal fun TheoryScreen(
             item(key = "title") {
                 Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Теорія ПДР", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.semantics { heading() })
-                    Text("Правила дорожнього руху від першого пункту до останнього. Прочитав розділ — перевір себе тестом і впевнено йди до іспиту.", style = ZnakyType.callout, color = c.textSecondary)
+                    Text("Правила дорожнього руху від першого пункту до останнього. Після кожного розділу — перевірка тестом і впевнений крок до іспиту", style = ZnakyType.callout, color = c.textSecondary)
                 }
             }
             item(key = "refsHeader") { Header("Довідники") }
@@ -172,7 +172,7 @@ internal fun LazyListScope.pdrSections(
     val found = pdr.sections.filter { q.isEmpty() || it.title.lowercase().contains(q) || pdr.sectionNumber(it.n) == q }
     if (found.isEmpty()) {
         item(key = "none") {
-            Text("Нічого не знайдено. Спробуйте слово з назви розділу або його номер.", style = ZnakyType.callout, color = ZnakyTheme.colors.textTertiary, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+            Text("Нічого не знайдено. Варто спробувати слово з назви розділу або його номер", style = ZnakyType.callout, color = ZnakyTheme.colors.textTertiary, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
         }
     } else if (q.isNotEmpty()) {
         items(found, key = { "f${it.n}" }) { s ->

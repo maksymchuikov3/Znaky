@@ -145,7 +145,7 @@ internal fun BookmarksScreen(
         ) {
             item(key = "back") { TopBar(onBack = onBack, backLabel = "Тренування") }
             item(key = "title") {
-                LargeTitle("Збережене", subtitle = if (total == 0) "Закладки для питань і ситуацій, до яких хочеться повернутись" else "Збережено: $total. Тут те, до чого ти хотів повернутись")
+                LargeTitle("Збережене", subtitle = if (total == 0) "Закладки для питань і ситуацій, до яких хочеться повернутись" else "Збережено: $total. Усе, до чого варто повернутися")
             }
             item(key = "segments") {
                 SegmentedControl(
@@ -200,7 +200,7 @@ internal fun BookmarksScreen(
                 }
                 item(key = "hint") {
                     Text(
-                        "Торкніться питань, щоб вибрати, що пройти. Значок закладки прибирає питання",
+                        "Дотик до питання додає його до вибору. Значок закладки прибирає питання",
                         style = ZnakyType.footnote,
                         color = c.textTertiary,
                         textAlign = TextAlign.Center,
@@ -231,9 +231,9 @@ private fun EmptySaved(tab: Int, onBack: () -> Unit) {
     val tint = if (dark) Color(0xFF6C86B8) else Color(0xFF3A68C6)
     val ring = if (dark) Color(0x336C86B8) else Color(0xFFE8EFFC)
     val (title, text) = when (tab) {
-        1 -> "Серед правил поки нічого" to "Збережіть питання з правил, щоб швидко повернутись до складних місць."
-        2 -> "З будови авто поки нічого" to "Зберігайте питання про будову, які хочеться повторити."
-        else -> "Тут житимуть ваші закладки" to "Збережіть складне питання або ситуацію в 3D, і вони з’являться тут."
+        1 -> "Серед правил поки нічого" to "Збережені питання з правил допомагають швидко повернутися до складних місць"
+        2 -> "З будови авто поки нічого" to "Тут зберігаються питання про будову, які варто повторити"
+        else -> "Тут з’являться закладки" to "Збережені складні питання й ситуації в 3D з’являються тут"
     }
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 28.dp),
@@ -253,7 +253,7 @@ private fun EmptySaved(tab: Int, onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Rounded.Bookmark, contentDescription = null, tint = c.accent, modifier = Modifier.size(20.dp))
-            Text("Натисніть закладку вгорі під час тренування", style = ZnakyType.footnote, color = c.textSecondary)
+            Text("Закладка — значок угорі під час тренування", style = ZnakyType.footnote, color = c.textSecondary)
         }
         ZButton("До тренування", onClick = onBack, kind = ButtonKind.Tinted, modifier = Modifier.padding(top = 6.dp))
     }

@@ -304,7 +304,7 @@ private fun AnswerStrip(session: ExamSession, modifier: Modifier = Modifier) {
 
 private fun reasonText(session: ExamSession) = when (session.finishReason) {
     ExamSession.FinishReason.ALL_ANSWERED ->
-        if (session.isPassed) "Ви відповіли на всі питання в межах дозволених помилок." else "Забагато помилок."
+        if (session.isPassed) "Усі питання пройдено в межах дозволених помилок." else "Забагато помилок."
     ExamSession.FinishReason.TOO_MANY_MISTAKES ->
         "Іспит завершено на ${session.answers.size}-му питанні: допущено більше ${session.rules.maxMistakes} помилок."
     ExamSession.FinishReason.TIME_OUT -> "Час вичерпано."

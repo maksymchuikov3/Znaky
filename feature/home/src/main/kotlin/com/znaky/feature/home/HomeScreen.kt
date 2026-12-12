@@ -237,7 +237,7 @@ internal fun HomeScreen(
     when (state) {
         HomeUiState.Loading -> LoadingBox()
         HomeUiState.ContentError -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-            Text("Не вдалося завантажити питання. Перезапустіть застосунок.", style = ZnakyType.body, color = c.textSecondary, textAlign = TextAlign.Center)
+            Text("Не вдалося завантажити питання. Потрібно перезапустити застосунок", style = ZnakyType.body, color = c.textSecondary, textAlign = TextAlign.Center)
         }
         is HomeUiState.Ready -> {
             val vehicle = vehicleFor(state.category)
@@ -717,7 +717,7 @@ private fun PlanBanner(plan: HomePlan, onOpen: () -> Unit, onClose: () -> Unit) 
     val c = ZnakyTheme.colors
     val daysLeft = plan.daysLeft
     val headline = when {
-        daysLeft == null -> "Вибери дату іспиту"
+        daysLeft == null -> "Дата іспиту"
         daysLeft > 0 -> "До іспиту $daysLeft ${daysWord(daysLeft)}"
         daysLeft == 0 -> "Іспит сьогодні"
         else -> "Іспит минув"
@@ -893,8 +893,8 @@ private fun ReorderTip(onTap: () -> Unit, onClose: () -> Unit) {
         ) {
             ReorderDemo()
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Головна, як тобі зручно", style = ZnakyType.bodyStrong, color = c.textPrimary)
-                Text("Утримуй плитку, щоб змінити порядок", style = ZnakyType.caption, color = c.textSecondary)
+                Text("Головна на свій смак", style = ZnakyType.bodyStrong, color = c.textPrimary)
+                Text("Утримання плитки змінює порядок", style = ZnakyType.caption, color = c.textSecondary)
             }
         }
         CloseButton(
