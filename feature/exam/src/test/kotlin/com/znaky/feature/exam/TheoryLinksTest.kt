@@ -48,6 +48,15 @@ class TheoryLinksTest {
         assertEquals("Знак 5.16", ruleQuotes(q("tr-33-5", listOf("5.16")), rules).single().label)
     }
 
+    @Test fun prefixedSignAndMarkingKeys() {
+        val r = mapOf("Знак 5.16" to "5.16 «Напрямки руху по смугах».", "Розмітка 1.12" to "1.12 (стоп-лінія) - позначає місце.")
+        assertEquals(TheoryLink("Знак 5.16", 33, "5.16"), theoryLinks(q("tr-33-5", listOf("Знак 5.16")), emptyMap()).single())
+        assertEquals(TheoryLink("Розмітка 1.12", 34, "1.12"), theoryLinks(q("tr-34", listOf("Розмітка 1.12")), emptyMap()).single())
+        assertEquals("Знак 5.16", ruleQuotes(q("cat-c-48", listOf("Знак 5.16")), r).single().label)
+        // A definition of point 1.10 keyed by its term.
+        assertEquals(TheoryLink("ПДР п. 1.10 «мопед»", 1, "1.10"), theoryLinks(q("tr-01", listOf("1.10 «мопед»")), emptyMap()).single())
+    }
+
     @Test fun clauseOfTheWrongKindIsNotQuoted() {
         // ПДР 3.2 question must not quote sign 3.2, and a sign question must not quote ПДР 1.10.
         assertTrue(ruleQuotes(q("tr-03", listOf("3.2")), rules).isEmpty())
