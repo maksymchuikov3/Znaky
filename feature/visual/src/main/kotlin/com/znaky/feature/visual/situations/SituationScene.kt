@@ -68,6 +68,7 @@ internal fun SituationScene(
     badge: String,
     showPaths: Boolean,
     modifier: Modifier = Modifier,
+    switchModifier: Modifier = Modifier,
 ) {
     val c = ZnakyTheme.colors
     val dark = c.isDark
@@ -123,7 +124,7 @@ internal fun SituationScene(
         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.Top) {
             Chip(badge, Coral, Modifier.padding(top = 4.dp))
             Box(Modifier.weight(1f))
-            ViewSwitch(view, onView)
+            ViewSwitch(view, onView, switchModifier)
         }
         FlowRow(
             Modifier.align(Alignment.BottomStart).padding(10.dp),
@@ -153,10 +154,10 @@ internal fun Chip(text: String, dot: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ViewSwitch(selected: Int, onSelect: (Int) -> Unit) {
+private fun ViewSwitch(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val c = ZnakyTheme.colors
     Row(
-        Modifier
+        modifier
             .shadow(3.dp, CircleShape)
             .clip(CircleShape)
             .background(c.surface)
