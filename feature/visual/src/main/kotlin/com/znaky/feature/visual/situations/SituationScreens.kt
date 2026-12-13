@@ -314,6 +314,15 @@ internal fun SituationScreen(
                     }
                 }
                 RoundButton(
+                    if (sound) R.drawable.ph_speaker_high else R.drawable.ph_speaker_slash,
+                    if (sound) "Вимкнути голос" else "Увімкнути голос",
+                    c.primaryTint, c.link,
+                ) {
+                    viewModel.setSound(!sound)
+                    if (sound) narrator.stop()
+                }
+                Spacer(Modifier.width(8.dp))
+                RoundButton(
                     R.drawable.ph_bookmark_simple, if (isSaved) "Прибрати зі збереженого" else "Зберегти",
                     if (isSaved) c.accentTint else c.surface, c.accent, filled = isSaved,
                 ) {
@@ -330,26 +339,26 @@ internal fun SituationScreen(
                 view = view,
                 showPaths = answered,
                 progress = if (answered && duration > 0f) { { (time.floatValue / duration).coerceIn(0f, 1f) } } else null,
+                // Smaller on short phones so the breakdown text keeps room.
+                height = minOf(236.dp, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.32f),
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp),
             )
-            Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            // On narrow phones the view switch moves to its own line instead of being cut off.
+            FlowRow(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 if (answered) {
                     MiniPlayer(
                         playing = playing,
                         time = time.floatValue,
                         duration = duration,
-                        sound = sound,
                         onToggle = { if (playing) { playing = false; narrator.stop() } else { syncCue(); playing = true } },
                         onReplay = { narrator.stop(); time.floatValue = 0f; cue = 0; playing = true },
-                        onSound = { viewModel.setSound(!sound); if (sound) narrator.stop() },
                     )
                 }
-                Spacer(Modifier.weight(1f))
-                ViewSwitch(view) { view = it }
+                ViewSwitch(view, Modifier.align(Alignment.CenterVertically)) { view = it }
             }
             if (answered) {
                 Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -598,16 +607,14 @@ internal fun bestParagraph(paragraphs: List<String>, context: String): Int {
     return paragraphs.indices.maxByOrNull { i -> stems(paragraphs[i]).count { it in ctx } * 100 - i } ?: 0
 }
 
-/** Play/pause, start again and the voice switch, in one small row. The voiced text is not shown. */
+/** Play/pause and start again, in one small row. The voiced text is not shown. */
 @Composable
 private fun MiniPlayer(
     playing: Boolean,
     time: Float,
     duration: Float,
-    sound: Boolean,
     onToggle: () -> Unit,
     onReplay: () -> Unit,
-    onSound: () -> Unit,
 ) {
     val c = ZnakyTheme.colors
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -624,11 +631,6 @@ private fun MiniPlayer(
         }
         Text("${clock(time)} / ${clock(duration)}", style = ZnakyType.footnote, color = c.textSecondary, maxLines = 1)
         SmallIcon(R.drawable.ph_arrow_counter_clockwise, "Спочатку", c.textSecondary, onReplay)
-        SmallIcon(
-            if (sound) R.drawable.ph_speaker_high else R.drawable.ph_speaker_slash,
-            if (sound) "Вимкнути голос" else "Увімкнути голос",
-            if (sound) c.link else c.textTertiary, onSound,
-        )
     }
 }
 
@@ -656,10 +658,10 @@ private fun VersionChip(label: String, on: Boolean, onClick: () -> Unit) {
 
 /** «Білет | Місто | Схема», under the scene so it never covers the picture. */
 @Composable
-private fun ViewSwitch(selected: Int, onSelect: (Int) -> Unit) {
+private fun ViewSwitch(selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     val c = ZnakyTheme.colors
     Row(
-        Modifier.clip(RoundedCornerShape(14.dp)).background(c.surfaceMuted).padding(3.dp),
+        modifier.clip(RoundedCornerShape(14.dp)).background(c.surfaceMuted).padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Views.forEachIndexed { i, (_, label) ->
@@ -671,7 +673,7 @@ private fun ViewSwitch(selected: Int, onSelect: (Int) -> Unit) {
                     .clip(RoundedCornerShape(11.dp))
                     .background(if (on) c.surface else Color.Transparent)
                     .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) })
-                    .padding(horizontal = 10.dp),
+                    .padding(horizontal = 9.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(label, style = ZnakyType.footnote.copy(fontWeight = FontWeight.SemiBold), color = if (on) c.textPrimary else c.textTertiary, maxLines = 1)

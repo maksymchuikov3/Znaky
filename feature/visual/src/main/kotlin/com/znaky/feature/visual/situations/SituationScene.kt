@@ -69,6 +69,7 @@ internal fun SituationScene(
     showPaths: Boolean,
     /** Playback position 0..1, shown as a thin line on the bottom edge; null hides it. */
     progress: (() -> Float)? = null,
+    height: androidx.compose.ui.unit.Dp = 236.dp,
     modifier: Modifier = Modifier,
 ) {
     val c = ZnakyTheme.colors
@@ -97,7 +98,7 @@ internal fun SituationScene(
     Box(
         modifier
             .fillMaxWidth()
-            .height(236.dp)
+            .height(height)
             .clip(RoundedCornerShape(26.dp))
             .semantics { contentDescription = "3D-сцена: ${situation.title}. ${situation.question}" },
     ) {

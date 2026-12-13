@@ -10,16 +10,14 @@ PY
 APK=$(find app/build/outputs/apk -name '*release*.apk' | head -1)
 python3 scripts/smoke_test.py "$APK" com.znaky.app "Далі" "Далі" "Далі" "Не зараз" "Ситуації в 3D" "Почати" "Ви, бо їдете прямо" || true
 sleep 4
+read W H < <(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | tr 'x' ' ')
 adb exec-out screencap -p > shots/light-1.png
-adb shell input swipe 540 1900 540 1100 500; sleep 2
+adb shell input swipe $((W/2)) $((H*80/100)) $((W/2)) $((H*45/100)) 600; sleep 2
 adb exec-out screencap -p > shots/light-2.png
-tap "Схема"
-sleep 3
+adb shell input swipe $((W/2)) $((H*80/100)) $((W/2)) $((H*45/100)) 600; sleep 2
 adb exec-out screencap -p > shots/light-3.png
-adb shell cmd uimode night yes; sleep 5
-adb exec-out screencap -p > shots/dark-1.png
-adb shell input swipe 540 1100 540 1900 500; sleep 2
-tap "Місто"
-sleep 3
-adb exec-out screencap -p > shots/dark-2.png
+tap "Схема"; sleep 3
+adb exec-out screencap -p > shots/light-4.png
+tap "Місто"; sleep 3
+adb exec-out screencap -p > shots/light-5.png
 true
