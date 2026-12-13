@@ -2,6 +2,8 @@ name: Temp screenshots
 on:
   push:
     branches: ['claude/project-thread-3kaxx8']
+permissions:
+  contents: write
 jobs:
   shots:
     runs-on: ubuntu-latest
@@ -25,5 +27,8 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash scripts/tmp_shots.sh
-      - uses: actions/upload-artifact@v4
-        with: { name: shots, path: shots/ }
+      - name: Push shots
+        run: |
+          git config user.name ci && git config user.email ci@users.noreply.github.com
+          git fetch origin tmp-shots-3kaxx8 || true
+          git checkout --orphan tmp-shots-out && git rm -rqf --cached . && git add -f shots && git commit -qm shots && git push -f origin HEAD:refs/heads/claude/project-thread-3kaxx8-shots
