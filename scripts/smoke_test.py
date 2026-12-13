@@ -124,11 +124,14 @@ DEFAULT_STEPS = [
     "Огляд ТЗ", "Двигун", "BACK", "Акумулятор", "BACK", "BACK",
     # «Огляд ТЗ» 3D: x-ray, taken apart, one group in focus; screenshots in light and dark.
     "Огляд ТЗ", "WAIT:5", "SHOT:overview-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-light-2", "LOG:Rushai3D",
-    "Трансмісія", "WAIT:3", "SHOT:overview-light-3", "SCROLL", "SHOT:overview-light-4",
-    " Мото", "WAIT:5", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-light", " Човен", "WAIT:5", "Розібрати на вузли", "WAIT:3",
-    "SHOT:overview-boat-light", " Авто", "LOG:Rushai3D", "BACK",
+    " Мото", "WAIT:5", "SHOT:overview-moto-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-light-2",
+    " Човен", "WAIT:5", "SHOT:overview-boat-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-boat-light-2",
+    " Електро", "WAIT:5", "Розібрати на вузли", "WAIT:3", "SHOT:overview-ev-light-2", " Авто", "WAIT:5",
+    "Трансмісія", "WAIT:3", "SHOT:overview-light-3", "SCROLL", "SHOT:overview-light-4", "LOG:Rushai3D", "BACK",
     "NIGHT:yes", "Огляд ТЗ", "WAIT:5", "SHOT:overview-dark-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-dark-2",
-    "Трансмісія", "WAIT:3", "SHOT:overview-dark-3", "SCROLL", "SHOT:overview-dark-4", "BACK", "NIGHT:no",
+    "Трансмісія", "WAIT:3", "SHOT:overview-dark-3", "SCROLL", "SHOT:overview-dark-4",
+    "BACK", "Огляд ТЗ", " Мото", "WAIT:5", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-dark-2",
+    " Човен", "WAIT:5", "Розібрати на вузли", "WAIT:3", "SHOT:overview-boat-dark-2", " Авто", "BACK", "NIGHT:no",
     "TAB:Профіль", "План до іспиту", "Налаштувати", "BACK", "BACK", "Налаштування", "Прогрес",
     "TAB:Головна",
     # «Словник водія» screenshots for review (light and dark), saved to shots/ and uploaded by CI.
