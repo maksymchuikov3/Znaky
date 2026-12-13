@@ -122,6 +122,10 @@ DEFAULT_STEPS = [
     "Огляд ТЗ", "Двигун", "BACK", "Акумулятор", "BACK", "BACK",
     "TAB:Профіль", "План до іспиту", "Налаштувати", "BACK", "BACK", "Налаштування", "Прогрес",
     "TAB:Головна",
+    # «Словник водія» screenshots for review (light and dark), saved to shots/ and uploaded by CI.
+    "Словник водія", "SHOT:1-slovnyk-light", "ABS", "SHOT:2-abs-light", "BACK",
+    "ПДР 1.10", "Автобус", "SHOT:3-avtobus-light", "NIGHT:yes", "SHOT:4-avtobus-dark", "BACK",
+    "SHOT:5-slovnyk-pdr-dark", "NIGHT:no", "BACK",
 ]
 for step in sys.argv[3:] or DEFAULT_STEPS:
     if step == "BACK":
@@ -131,6 +135,15 @@ for step in sys.argv[3:] or DEFAULT_STEPS:
         w, h = screen_size()
         adb("shell", "input", "swipe", str(w // 2), str(h * 3 // 4), str(w // 2), str(h // 3), "400")
         time.sleep(2)
+    elif step.startswith("SHOT:"):
+        import os
+        os.makedirs("shots", exist_ok=True)
+        time.sleep(2)
+        with open(f"shots/{step[5:]}.png", "wb") as f:
+            f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+    elif step.startswith("NIGHT:"):
+        adb("shell", "cmd", "uimode", "night", step[6:], check=False)
+        time.sleep(4)
     elif step.startswith("TAB:"):
         tap_text(step[4:], last=True)
     else:

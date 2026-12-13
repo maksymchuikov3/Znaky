@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,63 +54,12 @@ import com.znaky.core.designsystem.component.TopBar
 import com.znaky.core.designsystem.component.ZSheet
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
-import java.text.Collator
 import java.util.Locale
 
-internal data class GlossaryTerm(
-    val term: String,
-    val category: TermCategory,
-    val text: String,
-    val source: String,
-    val see: String? = null,
-    val synonyms: String? = null,
-    /** Own illustration in assets/glossary/<picture>_L.webp and _D.webp, or null. */
-    val picture: String? = null,
-) {
-    /** Chapters 1–2 quote the Rules word for word; everything else is Rushai's own reference text. */
-    val official: Boolean get() = category == TermCategory.PDR || category == TermCategory.RULES
-}
-
-/** «Мал. N»: pictures are numbered in book order. */
-internal val GlossaryPictureNumbers: Map<String, Int> by lazy {
-    GlossaryTerms.filter { it.picture != null }.mapIndexed { i, t -> t.term to i + 1 }.toMap()
-}
-
-/** «Слово дня»: one illustrated term per calendar day, the same for everyone. */
-internal fun wordOfTheDay(dayOfEpoch: Long): GlossaryTerm {
-    val pool = GlossaryTerms.filter { it.picture != null }
-    return pool[Math.floorMod(dayOfEpoch, pool.size.toLong()).toInt()]
-}
-
-private fun String.norm() = lowercase(Locale.ROOT).replace("’", "").replace("'", "").replace("ʼ", "")
-
-private val ukCollator: Collator = Collator.getInstance(Locale.forLanguageTag("uk"))
-
-/** Filters by chapter and query; name matches come first, then matches in the explanation. */
-internal fun filterGlossary(terms: List<GlossaryTerm>, category: TermCategory?, query: String): List<GlossaryTerm> {
-    val q = query.trim().norm()
-    return terms
-        .filter { category == null || it.category == category }
-        .filter { q.isEmpty() || it.term.norm().contains(q) || it.text.norm().contains(q) || it.synonyms?.norm()?.contains(q) == true }
-        .sortedWith(
-            compareBy<GlossaryTerm> {
-                val n = it.term.norm()
-                when {
-                    q.isEmpty() -> 0
-                    n.startsWith(q) -> 0
-                    n.contains(q) -> 1
-                    it.synonyms?.norm()?.contains(q) == true -> 1
-                    else -> 2
-                }
-            }.thenComparator { a, b -> ukCollator.compare(a.term, b.term) },
-        )
-}
-
 /**
- * «Словник водія»: two game tiles on top («Вгадай термін» and «Картки»), search, chapter chips and
- * a list of short term rows. Tapping a term raises its full explanation from the bottom.
+ * «Словник водія» (variant A, 2026-12-13): search first, chapter chips, both games in one row and a plain
+ * list with a picture or the chapter icon. A term opens as a sheet: name, definition, picture, related terms.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun GlossaryScreen(onBack: () -> Unit, onQuiz: (chapter: String?) -> Unit, onCards: (chapter: String?) -> Unit) {
     val c = ZnakyTheme.colors
@@ -123,9 +71,6 @@ internal fun GlossaryScreen(onBack: () -> Unit, onQuiz: (chapter: String?) -> Un
     val grouped = remember(results, query) {
         if (query.isBlank()) results.groupBy { it.term.first().uppercaseChar().toString() } else mapOf("" to results)
     }
-    val context = LocalContext.current
-    val best = remember { GlossaryScores.best(context) }
-    val wod = remember { wordOfTheDay(java.time.LocalDate.now().toEpochDay()) }
 
     LazyColumn(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
         item(key = "top") { TopBar(onBack = onBack) }
@@ -135,62 +80,49 @@ internal fun GlossaryScreen(onBack: () -> Unit, onQuiz: (chapter: String?) -> Un
                 Text("${termsCount(GlossaryTerms.size)} · ${GlossaryTerms.count { it.official }} з ПДР дослівно", style = ZnakyType.callout, color = c.textSecondary)
             }
         }
-        item(key = "games") {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GameTile(
-                    title = "Вгадай термін",
-                    subtitle = if (best > 0) "Рекорд: $best з $QUIZ_ROUNDS" else "Читаєш пояснення, обираєш слово",
-                    icon = DsR.drawable.ph_seal_question,
-                    hue = Color(0xFFE0707E),
-                    onClick = { onQuiz(chapterName) },
-                    modifier = Modifier.weight(1f),
-                )
-                GameTile(
-                    title = "Картки",
-                    subtitle = "Гортай і перевіряй, що пам'ятаєш",
-                    icon = DsR.drawable.ph_cards,
-                    hue = GlossaryAccent,
-                    onClick = { onCards(chapterName) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
         item(key = "search") {
-            SearchField(query, { query = it }, "Пошук: ABS, кліренс, узбіччя…", Modifier.padding(top = 16.dp))
+            SearchField(query, { query = it }, "Термін, скорочення або синонім", Modifier.padding(top = 14.dp))
         }
         item(key = "chips") { ChapterChips(chapter) { chapterName = it?.name } }
-        if (chapter == null && query.isBlank()) {
-            item(key = "wod") { WordOfTheDay(wod) { openedTerm = wod.term } }
+        if (query.isBlank()) {
+            item(key = "games") {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GameButton("Вгадай термін", DsR.drawable.ph_seal_question, Modifier.weight(1f)) { onQuiz(chapterName) }
+                    GameButton("Картки", DsR.drawable.ph_cards, Modifier.weight(1f)) { onCards(chapterName) }
+                }
+            }
         }
         if (chapter != null && query.isBlank()) {
             item(key = "intro:${chapter.name}") {
-                Text(chapter.intro, style = ZnakyType.subhead, color = c.textSecondary, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp))
+                Text(chapter.intro, style = ZnakyType.subhead, color = c.textSecondary, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp))
             }
         }
-        item(key = "count") {
-            Text(
-                if (results.isEmpty()) "Нічого не знайдено. Спробуйте інше слово." else termsCount(results.size).uppercase(),
-                style = if (results.isEmpty()) ZnakyType.callout else ZnakyType.caption,
-                color = c.textTertiary,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            )
+        if (query.isNotBlank()) {
+            item(key = "count") {
+                Text(
+                    if (results.isEmpty()) "Нічого не знайдено. Пошук розуміє скорочення (ABS, ESP), синоніми й помилку в одну літеру." else termsCount(results.size),
+                    style = ZnakyType.footnote,
+                    color = c.textTertiary,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
+                )
+            }
         }
         grouped.forEach { (letter, terms) ->
             if (letter.isNotEmpty()) {
                 item(key = "L-$letter") {
                     Text(
                         letter,
-                        style = ZnakyType.headline,
+                        style = ZnakyType.caption.copy(fontWeight = FontWeight.Bold),
                         color = c.textTertiary,
-                        modifier = Modifier.padding(start = 22.dp, top = 12.dp, bottom = 4.dp).semantics { heading() },
+                        modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 2.dp).semantics { heading() },
                     )
                 }
             }
-            items(terms, key = { "T-${it.term}" }) { t -> TermRow(t, showChapter = chapter == null) { openedTerm = t.term } }
+            items(terms, key = { "T-${it.term}" }) { t -> TermRow(t, query) { openedTerm = t.term } }
         }
         item(key = "note") {
             Text(
-                "Терміни Правил і поняття з інших розділів ПДР наведені дослівно з чинної редакції Правил дорожнього руху України. Решта — довідка Rushai своїми словами, вона не є текстом ПДР. Малюнки власні.",
+                "Терміни Правил і поняття з інших розділів ПДР наведені дослівно з чинної редакції Правил дорожнього руху України. Решта — довідка Rushai, вона не є текстом ПДР. Малюнки власні.",
                 style = ZnakyType.footnote,
                 color = c.textTertiary,
                 modifier = Modifier.padding(20.dp).navigationBarsPadding(),
@@ -204,8 +136,11 @@ internal fun GlossaryScreen(onBack: () -> Unit, onQuiz: (chapter: String?) -> Un
         ZSheet(onDismiss = { openedTerm = null }) {
             TermSheet(
                 term = opened,
-                onPrevious = results.getOrNull(index - 1)?.let { prev -> { openedTerm = prev.term } },
-                onNext = results.getOrNull(index + 1)?.let { next -> { openedTerm = next.term } },
+                position = if (index >= 0) index + 1 to results.size else null,
+                onPrevious = results.getOrNull(index - 1)?.takeIf { index > 0 }?.let { prev -> { openedTerm = prev.term } },
+                onNext = results.getOrNull(index + 1)?.takeIf { index >= 0 }?.let { next -> { openedTerm = next.term } },
+                onOpen = { name -> openedTerm = name },
+                onClose = { openedTerm = null },
                 onQuiz = {
                     openedTerm = null
                     onQuiz(opened.category.name)
@@ -216,170 +151,247 @@ internal fun GlossaryScreen(onBack: () -> Unit, onQuiz: (chapter: String?) -> Un
 }
 
 @Composable
-private fun GameTile(title: String, subtitle: String, icon: Int, hue: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun GameButton(title: String, icon: Int, modifier: Modifier, onClick: () -> Unit) {
     val c = ZnakyTheme.colors
-    Column(
+    Row(
         modifier
-            .clip(RoundedCornerShape(22.dp))
-            .background(softOf(hue, c.isDark))
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(c.primaryTint)
             .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 118.dp)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(42.dp).clip(CircleShape).background(if (c.isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.7f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(painterResource(icon), contentDescription = null, tint = inkOf(hue, c.isDark), modifier = Modifier.size(24.dp))
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(title, style = ZnakyType.headline, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(subtitle, style = ZnakyType.footnote, color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Icon(painterResource(icon), contentDescription = null, tint = c.onPrimaryTint, modifier = Modifier.size(18.dp))
+        Text(title, style = ZnakyType.subhead.copy(fontWeight = FontWeight.SemiBold), color = c.onPrimaryTint, modifier = Modifier.padding(start = 6.dp), maxLines = 1)
     }
 }
 
 @Composable
 private fun ChapterChips(selected: TermCategory?, onSelect: (TermCategory?) -> Unit) {
-    val c = ZnakyTheme.colors
-    val stripState = androidx.compose.foundation.lazy.rememberLazyListState()
-    androidx.compose.foundation.layout.Column {
     LazyRow(
-        Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 0.dp),
-        state = stripState,
+        Modifier.fillMaxWidth().padding(top = 12.dp),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        item(key = "all") {
-            Chip("Усі · ${GlossaryTerms.size}", null, GlossaryAccent, selected == null) { onSelect(null) }
-        }
+        item(key = "all") { Chip("Усі", GlossaryAccent, selected == null) { onSelect(null) } }
         items(TermCategory.entries, key = { it.name }) { ch ->
-            val s = ch.style
             val on = ch == selected
-            Chip("${s.short} · ${GlossaryTerms.count { it.category == ch }}", s.icon, s.hue, on) { onSelect(if (on) null else ch) }
+            Chip(ch.style.short, ch.style.hue, on) { onSelect(if (on) null else ch) }
         }
-    }
-    com.znaky.core.designsystem.component.ScrollTrack(stripState)
     }
 }
 
 @Composable
-private fun Chip(label: String, icon: Int?, hue: Color, on: Boolean, onClick: () -> Unit) {
+private fun Chip(label: String, hue: Color, on: Boolean, onClick: () -> Unit) {
     val c = ZnakyTheme.colors
-    val bg by animateColorAsState(if (on) softOf(hue, c.isDark) else c.surface, label = "chip")
-    Row(
+    val bg by animateColorAsState(if (on) inkOf(hue, c.isDark) else c.surfaceMuted, label = "chip")
+    Box(
         Modifier
             .clip(CircleShape)
             .background(bg)
-            .border(if (on) 1.5.dp else 0.dp, if (on) inkOf(hue, c.isDark) else Color.Transparent, CircleShape)
             .clickable(role = Role.Tab, onClick = onClick)
             .semantics { selected = on }
-            .heightIn(min = 40.dp)
-            .padding(start = if (icon != null) 10.dp else 14.dp, end = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .heightIn(min = 36.dp)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = inkOf(hue, c.isDark), modifier = Modifier.size(18.dp))
-        Text(label, style = ZnakyType.footnote, color = if (on) c.textPrimary else c.textSecondary, maxLines = 1)
+        Text(label, style = ZnakyType.footnote.copy(fontWeight = FontWeight.SemiBold), color = if (on) (if (c.isDark) Color(0xFF16171A) else Color.White) else c.textSecondary, maxLines = 1)
+    }
+}
+
+/** Highlights [query] inside [text] (case and apostrophes ignored). */
+@Composable
+private fun highlighted(text: String, query: String): androidx.compose.ui.text.AnnotatedString {
+    val c = ZnakyTheme.colors
+    val q = query.trim()
+    val at = if (q.isEmpty()) -1 else text.lowercase(Locale.ROOT).indexOf(q.lowercase(Locale.ROOT))
+    return androidx.compose.ui.text.buildAnnotatedString {
+        append(text)
+        if (at >= 0) addStyle(androidx.compose.ui.text.SpanStyle(background = if (c.isDark) Color(0xFF7A6420) else Color(0xFFF3D98A)), at, at + q.length)
     }
 }
 
 @Composable
-private fun TermRow(t: GlossaryTerm, showChapter: Boolean, onClick: () -> Unit) {
+private fun TermRow(t: GlossaryTerm, query: String, onClick: () -> Unit) {
     val c = ZnakyTheme.colors
-    val s = t.category.style
+    val bySynonym = matchedBySynonym(t, query)
     Row(
         Modifier
-            .padding(horizontal = 16.dp, vertical = 4.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(c.surface)
             .clickable(role = Role.Button, onClickLabel = "Відкрити пояснення", onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(40.dp).clip(CircleShape).background(s.soft(c.isDark)), contentAlignment = Alignment.Center) {
-            if (showChapter) {
-                Icon(painterResource(s.icon), contentDescription = null, tint = s.ink(c.isDark), modifier = Modifier.size(22.dp))
+        TermThumb(t)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(highlighted(t.term, query), style = ZnakyType.headline, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (t.official) Badge("ПДР", Color(0xFF5B7BC0))
+            }
+            if (bySynonym) {
+                Text(highlighted("також: ${t.synonyms}", query), style = ZnakyType.footnote, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else {
-                Text(t.term.first().uppercase(), style = ZnakyType.headline, color = s.ink(c.isDark))
+                Text(t.text.replace('\n', ' '), style = ZnakyType.footnote, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(t.term, style = ZnakyType.headline, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(t.text, style = ZnakyType.subhead, color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-        if (t.official) Badge("ПДР", Color(0xFF5B7BC0))
-        if (t.picture != null) {
-            Icon(painterResource(DsR.drawable.ph_image), contentDescription = "Є малюнок", tint = c.textTertiary, modifier = Modifier.size(18.dp))
-        }
-        Icon(painterResource(DsR.drawable.ph_caret_right), contentDescription = null, tint = c.textTertiary, modifier = Modifier.size(18.dp))
     }
 }
 
-/** The term's full card inside the bottom sheet. */
+/** 48 dp square: the term's own picture, or the chapter icon on its pastel. */
 @Composable
-private fun TermSheet(term: GlossaryTerm, onPrevious: (() -> Unit)?, onNext: (() -> Unit)?, onQuiz: () -> Unit) {
+private fun TermThumb(t: GlossaryTerm) {
+    val c = ZnakyTheme.colors
+    val s = t.category.style
+    if (t.picture != null) {
+        GlossaryPicture(t.picture, c.isDark, t.term, Modifier.size(48.dp), corner = 12, ratio = null, sample = 4)
+    } else {
+        Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(s.soft(c.isDark)), contentAlignment = Alignment.Center) {
+            Icon(painterResource(s.icon), contentDescription = null, tint = s.ink(c.isDark), modifier = Modifier.size(22.dp))
+        }
+    }
+}
+
+/** The term's card in the bottom sheet: name → definition → picture → related. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun TermSheet(
+    term: GlossaryTerm,
+    position: Pair<Int, Int>?,
+    onPrevious: (() -> Unit)?,
+    onNext: (() -> Unit)?,
+    onOpen: (String) -> Unit,
+    onClose: () -> Unit,
+    onQuiz: () -> Unit,
+) {
     val c = ZnakyTheme.colors
     val s = term.category.style
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.clip(CircleShape).background(s.soft(c.isDark)).padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(painterResource(s.icon), contentDescription = null, tint = s.ink(c.isDark), modifier = Modifier.size(16.dp))
+                    Text(s.short, style = ZnakyType.footnote.copy(fontWeight = FontWeight.SemiBold), color = s.ink(c.isDark))
+                }
+                Spacer(Modifier.weight(1f))
+                Box(
+                    Modifier.size(28.dp).clip(CircleShape).background(c.surfaceMuted).clickable(role = Role.Button, onClickLabel = "Закрити", onClick = onClose),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(painterResource(DsR.drawable.ph_x), contentDescription = "Закрити", tint = c.textSecondary, modifier = Modifier.size(14.dp))
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(term.term, style = ZnakyType.title, color = c.textPrimary, modifier = Modifier.semantics { heading() })
+                if (term.synonyms != null && !term.official) Text("також: ${term.synonyms}", style = ZnakyType.subhead, color = c.textSecondary)
+            }
+            if (term.official) OfficialQuote(term) else Definition(term.text)
+            if (term.picture != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    GlossaryPicture(term.picture, c.isDark, term.term)
+                    Text(
+                        "Мал. ${GlossaryPictureNumbers[term.term]}",
+                        style = ZnakyType.footnote.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
+                        color = c.textTertiary,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
+            }
+            if (!term.official) Text("Довідка Rushai, не текст ПДР", style = ZnakyType.footnote, color = c.textTertiary)
+            val related = relatedItems(term.see)
+            if (related.isNotEmpty()) {
+                Text("ПОВ’ЯЗАНІ", style = ZnakyType.caption.copy(fontWeight = FontWeight.Bold), color = c.textTertiary, modifier = Modifier.padding(top = 4.dp))
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    related.forEach { name ->
+                        val target = GlossaryTerms.firstOrNull { it.term.equals(name, ignoreCase = true) }
+                        RelatedChip(name, target?.let { t -> { onOpen(t.term) } })
+                    }
+                }
+            }
+        }
+        Box(Modifier.padding(top = 16.dp).fillMaxWidth().height(1.dp).background(c.separator))
         Row(
-            Modifier.clip(CircleShape).background(s.soft(c.isDark)).padding(start = 8.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(painterResource(s.icon), contentDescription = null, tint = s.ink(c.isDark), modifier = Modifier.size(18.dp))
-            Text(term.category.title, style = ZnakyType.footnote, color = s.ink(c.isDark))
+            NavCircle(DsR.drawable.ph_caret_left, "Попередній термін", onPrevious)
+            if (position != null) {
+                Text("${position.first} / ${position.second}", style = ZnakyType.footnote.copy(fontWeight = FontWeight.SemiBold), color = c.textSecondary, modifier = Modifier.padding(horizontal = 2.dp))
+            }
+            NavCircle(DsR.drawable.ph_caret_right, "Наступний термін", onNext)
+            Spacer(Modifier.weight(1f))
+            Row(
+                Modifier
+                    .heightIn(min = 40.dp)
+                    .clip(CircleShape)
+                    .border(1.5.dp, c.onPrimaryTint, CircleShape)
+                    .clickable(role = Role.Button, onClick = onQuiz)
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(painterResource(DsR.drawable.ph_seal_question), contentDescription = null, tint = c.onPrimaryTint, modifier = Modifier.size(16.dp))
+                Text("Перевірити себе", style = ZnakyType.subhead.copy(fontWeight = FontWeight.SemiBold), color = c.onPrimaryTint, maxLines = 1)
+            }
         }
-        Text(term.term, style = ZnakyType.title, color = c.textPrimary, modifier = Modifier.semantics { heading() })
-        if (term.picture != null) {
-            GlossaryPicture(term.picture, c.isDark, term.term)
-            Text(
-                "Мал. ${GlossaryPictureNumbers[term.term]}",
-                style = ZnakyType.footnote.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
-                color = c.textTertiary,
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = androidx.compose.ui.text.style.TextAlign.End,
-            )
+    }
+}
+
+/** Rushai's own text; «1) … 2) …» meanings become a numbered list. */
+@Composable
+private fun Definition(text: String) {
+    val c = ZnakyTheme.colors
+    val (lead, meanings) = splitMeanings(text)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(lead, style = ZnakyType.body, color = c.textPrimary)
+        meanings.forEachIndexed { i, m ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${i + 1}.", style = ZnakyType.body.copy(fontWeight = FontWeight.SemiBold), color = c.textSecondary)
+                Text(m, style = ZnakyType.body, color = c.textPrimary)
+            }
         }
-        if (term.official) {
-            OfficialQuote(term)
-        } else {
-            Text(term.text, style = ZnakyType.body, color = c.textPrimary)
-            Text(
-                "Довідка Rushai, не текст ПДР",
-                style = ZnakyType.footnote,
-                color = c.textSecondary,
-                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(c.surfaceMuted).padding(horizontal = 12.dp, vertical = 8.dp),
-            )
-        }
-        if (term.synonyms != null) InfoLine("Також кажуть", term.synonyms)
-        if (term.see != null) InfoLine("Дивись також", term.see)
-        if (!term.official) InfoLine("Розділ", term.source.removePrefix("Довідка Rushai · "))
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SheetButton("Попередній", DsR.drawable.ph_caret_left, onPrevious, Modifier.weight(1f))
-            SheetButton("Наступний", DsR.drawable.ph_caret_right, onNext, Modifier.weight(1f), iconAfter = true)
-        }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 52.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(Color(0xFFE0707E))
-                .clickable(role = Role.Button, onClick = onQuiz)
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(painterResource(DsR.drawable.ph_seal_question), contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-            Text("Перевірити себе: «${s.short}»", style = ZnakyType.headline, color = Color.White, modifier = Modifier.padding(start = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+    }
+}
+
+@Composable
+private fun RelatedChip(name: String, onClick: (() -> Unit)?) {
+    val c = ZnakyTheme.colors
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (onClick != null) c.primaryTint else c.surfaceMuted)
+            .clickable(enabled = onClick != null, role = Role.Button) { onClick?.invoke() }
+            .heightIn(min = 34.dp)
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (onClick == null) Icon(painterResource(DsR.drawable.ph_book_open_text), contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(14.dp))
+        Text(name, style = ZnakyType.footnote.copy(fontWeight = FontWeight.SemiBold), color = if (onClick != null) c.onPrimaryTint else c.textSecondary)
+        if (onClick != null) Icon(painterResource(DsR.drawable.ph_caret_right), contentDescription = null, tint = c.onPrimaryTint, modifier = Modifier.size(12.dp))
+    }
+}
+
+@Composable
+private fun NavCircle(icon: Int, description: String, onClick: (() -> Unit)?) {
+    val c = ZnakyTheme.colors
+    Box(
+        Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(c.surfaceMuted)
+            .clickable(enabled = onClick != null, role = Role.Button, onClickLabel = description) { onClick?.invoke() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), contentDescription = description, tint = if (onClick != null) c.textSecondary else c.textTertiary.copy(alpha = 0.4f), modifier = Modifier.size(18.dp))
     }
 }
 
@@ -400,59 +412,55 @@ private fun OfficialQuote(term: GlossaryTerm) {
     } else {
         androidx.compose.ui.text.AnnotatedString(term.text)
     }
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp, topStart = 6.dp, bottomStart = 6.dp)).background(if (c.isDark) Color(0xFF1F2635) else Color(0xFFF2F5FB))) {
-        Box(Modifier.width(3.dp).fillMaxHeight().background(blue))
-        Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("${term.source.uppercase()} · ДОСЛІВНО", style = ZnakyType.caption.copy(fontWeight = FontWeight.Bold), color = blue)
-            Text(text, style = ZnakyType.body.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Serif), color = c.textPrimary)
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(blue))
+        Column(Modifier.padding(start = 12.dp, top = 2.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Icon(painterResource(DsR.drawable.ph_book_open_text), contentDescription = null, tint = if (c.isDark) Color(0xFFA9BCEA) else blue, modifier = Modifier.size(14.dp))
+                Text("${term.source.uppercase()} · ДОСЛІВНО", style = ZnakyType.caption.copy(fontWeight = FontWeight.Bold), color = if (c.isDark) Color(0xFFA9BCEA) else blue)
+            }
+            Text(text, style = ZnakyType.body, color = c.textPrimary)
         }
     }
 }
 
 @Composable
 private fun Badge(text: String, hue: Color) {
+    val c = ZnakyTheme.colors
     Text(
         text,
         style = ZnakyType.caption.copy(fontWeight = FontWeight.Bold),
-        color = hue,
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(hue.copy(alpha = 0.14f)).padding(horizontal = 7.dp, vertical = 3.dp),
+        color = if (c.isDark) Color(0xFFA9BCEA) else hue,
+        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(hue.copy(alpha = if (c.isDark) 0.25f else 0.14f)).padding(horizontal = 6.dp, vertical = 2.dp),
     )
 }
 
+/**
+ * Own illustration from assets glossary/<id>_L|D.webp. [ratio] null fills [modifier]'s box (thumbnails);
+ * [sample] decodes a smaller bitmap (4 → a quarter of each side) for list rows.
+ */
 @Composable
-private fun WordOfTheDay(term: GlossaryTerm, onClick: () -> Unit) {
-    val c = ZnakyTheme.colors
-    Row(
-        Modifier
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(c.primaryTint)
-            .clickable(role = Role.Button, onClickLabel = "Відкрити слово дня", onClick = onClick)
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("СЛОВО ДНЯ", style = ZnakyType.caption.copy(fontWeight = FontWeight.Bold), color = c.onPrimaryTint)
-            Text(term.term, style = ZnakyType.headline, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(term.category.title, style = ZnakyType.footnote, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        GlossaryPicture(term.picture!!, c.isDark, term.term, Modifier.width(120.dp), corner = 12)
-    }
-}
-
-@Composable
-internal fun GlossaryPicture(id: String, dark: Boolean, description: String, modifier: Modifier = Modifier.fillMaxWidth(), corner: Int = 16) {
+internal fun GlossaryPicture(
+    id: String,
+    dark: Boolean,
+    description: String,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    corner: Int = 16,
+    ratio: Float? = GLOSSARY_PICTURE_RATIO,
+    sample: Int = 1,
+) {
     val context = LocalContext.current
     val path = "glossary/${id}_${if (dark) "D" else "L"}.webp"
-    var bitmap by remember(path) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
-    androidx.compose.runtime.LaunchedEffect(path) {
+    var bitmap by remember(path, sample) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    androidx.compose.runtime.LaunchedEffect(path, sample) {
         bitmap = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { context.assets.open(path).use { android.graphics.BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull()
+            runCatching {
+                val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+                context.assets.open(path).use { android.graphics.BitmapFactory.decodeStream(it, null, opts)?.asImageBitmap() }
+            }.getOrNull()
         }
     }
-    val box = modifier.aspectRatio(GLOSSARY_PICTURE_RATIO).clip(RoundedCornerShape(corner.dp))
+    val box = (if (ratio != null) modifier.aspectRatio(ratio) else modifier).clip(RoundedCornerShape(corner.dp))
     val b = bitmap
     if (b == null) {
         Box(box.background(Color(0x14808080)))
@@ -462,46 +470,3 @@ internal fun GlossaryPicture(id: String, dark: Boolean, description: String, mod
 }
 
 private const val GLOSSARY_PICTURE_RATIO = 312f / 170f
-
-@Composable
-private fun InfoLine(label: String, value: String) {
-    val c = ZnakyTheme.colors
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surfaceMuted).padding(horizontal = 12.dp, vertical = 9.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(label.uppercase(), style = ZnakyType.caption, color = c.textTertiary)
-        Text(value, style = ZnakyType.subhead.copy(fontWeight = FontWeight.SemiBold), color = c.textSecondary)
-    }
-}
-
-@Composable
-private fun SheetButton(text: String, icon: Int, onClick: (() -> Unit)?, modifier: Modifier, iconAfter: Boolean = false) {
-    val c = ZnakyTheme.colors
-    val enabled = onClick != null
-    val tint = if (enabled) c.onPrimaryTint else c.textTertiary.copy(alpha = 0.5f)
-    Row(
-        modifier
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (enabled) c.primaryTint else c.surfaceMuted)
-            .clickable(enabled = enabled, role = Role.Button) { onClick?.invoke() },
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (!iconAfter) Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
-        Text(text, style = ZnakyType.bodyStrong, color = tint, modifier = Modifier.padding(horizontal = 6.dp))
-        if (iconAfter) Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
-    }
-}
-
-internal fun termsCount(n: Int): String {
-    val f = n % 10
-    val h = n % 100
-    val word = when {
-        f == 1 && h != 11 -> "термін"
-        f in 2..4 && h !in 12..14 -> "терміни"
-        else -> "термінів"
-    }
-    return "$n $word"
-}
