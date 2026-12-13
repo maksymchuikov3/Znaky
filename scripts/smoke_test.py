@@ -123,7 +123,7 @@ DEFAULT_STEPS = [
     "TAB:Профіль", "План до іспиту", "Налаштувати", "BACK", "BACK", "Налаштування", "Прогрес",
     "TAB:Головна",
     # «Словник водія» screenshots for review (light and dark), saved to shots/ and uploaded by CI.
-    "Словник водія", "SHOT:1-slovnyk-light", "ABS", "SHOT:2-abs-light", "BACK",
+    "Словник водія", "SHOT:1-slovnyk-light", "Абсорбер", "SHOT:2-absorber-light", "BACK",
     "ПДР 1.10", "Автобус", "SHOT:3-avtobus-light", "NIGHT:yes", "SHOT:4-avtobus-dark", "BACK",
     "SHOT:5-slovnyk-pdr-dark", "NIGHT:no", "BACK",
 ]
