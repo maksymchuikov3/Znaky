@@ -103,12 +103,8 @@ jobs:
           name: screenshots
           path: shots/
           if-no-files-found: ignore
-<<<<<<< HEAD
-          retention-days: 7
-=======
           retention-days: 14
 
       - name: Print screenshots (base64, for review from environments without artifact access)
         if: always()
         run: for f in shots/*.png; do [ -f "$f" ] && { echo "SHOT $f"; base64 -w0 "$f"; echo; }; done
->>>>>>> origin/main
