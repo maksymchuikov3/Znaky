@@ -4,6 +4,8 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,8 +32,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,7 +51,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -384,7 +388,7 @@ internal fun SituationScreen(
                         onSpeed = { speedIndex = (speedIndex + 1) % Speeds.size },
                         onReplay = { narrator.stop(); time.floatValue = 0f; cue = 0; playing = true },
                     )
-                    VoiceLine(caption, showMissingVoice = sound && !narrator.available)
+                    if (sound && !narrator.available) MissingVoiceLine(caption)
                 }
 
                 Text("${s.topic.title.uppercase()} · ${s.title.substringBefore(" · ").uppercase()}", style = ZnakyType.caption, color = c.textTertiary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
@@ -512,6 +516,7 @@ private fun VersionTabs(selected: Int, onSelect: (Int) -> Unit) {
     }
 }
 
+/** Compact voice player: one low row — small play, thin seekable bar, time, speed, replay. */
 @Composable
 private fun Player(
     playing: Boolean,
@@ -524,64 +529,77 @@ private fun Player(
     onReplay: () -> Unit,
 ) {
     val c = ZnakyTheme.colors
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val progress = if (duration > 0f) (time / duration).coerceIn(0f, 1f) else 0f
+    val seek by rememberUpdatedState(onSeek)
+    Row(
+        Modifier.fillMaxWidth().height(32.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Box(
             Modifier
-                .size(56.dp)
-                .shadow(4.dp, CircleShape)
+                .size(28.dp)
                 .clip(CircleShape)
                 .background(Coral)
                 .clickable(role = Role.Button, onClick = onToggle)
                 .semantics { contentDescription = if (playing) "Пауза" else "Відтворити" },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(painterResource(if (playing) R.drawable.ph_pause else R.drawable.ph_play), contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+            Icon(painterResource(if (playing) R.drawable.ph_pause else R.drawable.ph_play), contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
         }
-        Slider(
-            value = if (duration > 0f) (time / duration).coerceIn(0f, 1f) else 0f,
-            onValueChange = onSeek,
-            modifier = Modifier.weight(1f),
-            colors = SliderDefaults.colors(thumbColor = Coral, activeTrackColor = Coral, inactiveTrackColor = c.surfaceMuted),
-        )
-        Text("${clock(time)} / ${clock(duration)}", style = ZnakyType.footnote, color = c.textSecondary)
+        Box(
+            Modifier
+                .weight(1f)
+                .height(24.dp)
+                .pointerInput(Unit) {
+                    detectTapGestures { o -> seek((o.x / size.width).coerceIn(0f, 1f)) }
+                }
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures { ch, _ -> seek((ch.position.x / size.width).coerceIn(0f, 1f)) }
+                }
+                .semantics {
+                    contentDescription = "Перемотування"
+                    progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
+                    setProgress { v -> seek(v.coerceIn(0f, 1f)); true }
+                },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(c.surfaceMuted))
+            Box(Modifier.fillMaxWidth(progress).height(3.dp).clip(CircleShape).background(Coral))
+        }
+        Text("${clock(time)} / ${clock(duration)}", style = ZnakyType.caption, color = c.textSecondary, maxLines = 1)
         Text(
             if (speed == 1f) "1×" else if (speed == 1.5f) "1,5×" else "0,75×",
-            style = ZnakyType.footnote, color = c.textPrimary,
-            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onSpeed).padding(6.dp)
+            style = ZnakyType.caption, color = c.textPrimary, maxLines = 1,
+            modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button, onClick = onSpeed).padding(horizontal = 4.dp, vertical = 6.dp)
                 .semantics { contentDescription = "Швидкість" },
         )
         Box(
             Modifier
-                .size(44.dp)
-                .shadow(1.dp, RoundedCornerShape(14.dp))
-                .clip(RoundedCornerShape(14.dp))
-                .background(c.surface)
+                .size(28.dp)
+                .clip(CircleShape)
                 .clickable(role = Role.Button, onClick = onReplay)
                 .semantics { contentDescription = "Спочатку" },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(painterResource(R.drawable.ph_arrow_counter_clockwise), contentDescription = null, tint = c.textPrimary, modifier = Modifier.size(22.dp))
+            Icon(painterResource(R.drawable.ph_arrow_counter_clockwise), contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(16.dp))
         }
     }
 }
 
+/** Shown only when the phone has no Ukrainian voice: the spoken line as text, so nothing is lost. */
 @Composable
-private fun VoiceLine(text: String, showMissingVoice: Boolean) {
+private fun MissingVoiceLine(text: String) {
     val c = ZnakyTheme.colors
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.primaryTint).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.primaryTint).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(painterResource(R.drawable.ph_speaker_high), contentDescription = null, tint = c.link, modifier = Modifier.size(20.dp).padding(top = 1.dp))
-            Text("«$text»", style = ZnakyType.callout.copy(fontWeight = FontWeight.SemiBold), color = c.textPrimary)
-        }
-        if (showMissingVoice) {
-            Text(
-                "На телефоні немає українського голосу, тому показуємо текст. Голос можна додати в налаштуваннях «Синтез мовлення».",
-                style = ZnakyType.caption.copy(fontWeight = FontWeight.Normal), color = c.textTertiary,
-            )
-        }
+        Text("«$text»", style = ZnakyType.callout.copy(fontWeight = FontWeight.SemiBold), color = c.textPrimary)
+        Text(
+            "На телефоні немає українського голосу, тому показуємо текст. Голос можна додати в налаштуваннях «Синтез мовлення».",
+            style = ZnakyType.caption.copy(fontWeight = FontWeight.Normal), color = c.textTertiary,
+        )
     }
 }
 
