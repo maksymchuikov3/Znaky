@@ -43,20 +43,19 @@ object Crossroads {
         val vertical: Boolean get() = this == N || this == S
     }
 
-    enum class Move(val you: String, val other: String, val short: String) {
-        STRAIGHT("їдете прямо", "їде прямо", "прямо"),
-        LEFT("повертаєте ліворуч", "повертає ліворуч", "ліворуч"),
-        RIGHT("повертаєте праворуч", "повертає праворуч", "праворуч");
+    enum class Move(val verb: String, val short: String) {
+        STRAIGHT("їде прямо", "прямо"),
+        LEFT("повертає ліворуч", "ліворуч"),
+        RIGHT("повертає праворуч", "праворуч");
 
         fun target(from: Arm): Arm = when (this) { STRAIGHT -> from.cw(2); LEFT -> from.cw(1); RIGHT -> from.cw(3) }
     }
 
     /** Names in the cases the breakdown needs. */
-    class Who(val kind: Kind, val color: Long, val label: String, val nom: String, val acc: String, val dat: String, val gen: String) {
-        val you: Boolean get() = nom == "ви"
-    }
+    class Who(val kind: Kind, val color: Long, val label: String, val nom: String, val acc: String, val dat: String, val gen: String)
 
-    private val ME = Who(Kind.CAR, Colors.ME, "Ви", "ви", "вас", "вам", "вас")
+    /** The learner's car: named by its colour, as the official exam questions do. */
+    private val ME = Who(Kind.CAR, Colors.ME, "Червоний", "червоний", "червоний", "червоному", "червоного")
     private val CAR = Who(Kind.CAR, Colors.CAR, "Легковий", "легковий", "легковий", "легковому", "легкового")
     private val BUS = Who(Kind.BUS, Colors.BUS, "Автобус", "автобус", "автобус", "автобусу", "автобуса")
     private val TRUCK = Who(Kind.TRUCK, Colors.TRUCK, "Вантажівка", "вантажівка", "вантажівку", "вантажівці", "вантажівки")
@@ -209,8 +208,6 @@ object Crossroads {
     // ---------------------------------------------------------------- words
 
     private fun cap(s: String) = s.replaceFirstChar { it.uppercase() }
-    private fun verb(w: Who, you: String, other: String) = if (w.you) you else other
-    private fun moveWord(m: Mover) = if (m.who.you) m.move.you else m.move.other
 
     private fun names(c: Case, idx: List<Int>): String {
         val parts = idx.map { c.movers[it].who.nom }
@@ -224,7 +221,7 @@ object Crossroads {
 
     fun orderText(c: Case, order: List<List<Int>>): String = cap(order.joinToString(", потім ") { names(c, it) })
 
-    private fun armName(a: Arm) = when (a) { Arm.S -> "ваша"; Arm.N -> "зустрічна"; Arm.W -> "ліва"; Arm.E -> "права" }
+    private fun armName(a: Arm) = when (a) { Arm.S -> "та, якою їде червоний,"; Arm.N -> "зустрічна"; Arm.W -> "ліва"; Arm.E -> "права" }
 
     private fun mainText(main: Set<Arm>): String {
         val l = Arm.entries.filter { it in main }.sortedBy { listOf(Arm.S, Arm.W, Arm.N, Arm.E).indexOf(it) }
@@ -233,13 +230,13 @@ object Crossroads {
 
     private fun reason(c: Case, e: Edge): String {
         val v = c.movers[e.v]; val u = c.movers[e.u]
-        val pass = verb(v.who, "пропускаєте", "пропускає")
+        val pass = "пропускає"
         return when (e.rule) {
             Rule.MAIN -> "${cap(v.who.nom)} на другорядній, тож $pass ${u.who.acc} на головній."
             Rule.TRAM -> "${cap(v.who.nom)} $pass трамвай: він має перевагу незалежно від напрямку руху."
-            Rule.LEFT -> "${cap(v.who.nom)} ${moveWord(v)}, тож $pass ${u.who.acc}, бо ${if (u.who.you) "ви їдете" else "${u.who.nom} їде"} назустріч ${if (u.move == Move.STRAIGHT) "прямо" else "і повертає праворуч"}."
+            Rule.LEFT -> "${cap(v.who.nom)} ${v.move.verb}, тож $pass ${u.who.acc}, бо ${u.who.nom} їде назустріч ${if (u.move == Move.STRAIGHT) "прямо" else "і повертає праворуч"}."
             Rule.RIGHT_HAND -> "${cap(u.who.nom)} праворуч від ${v.who.gen}, тож ${v.who.nom} $pass ${u.who.acc}."
-            Rule.ARROW -> "${cap(v.who.nom)} ${verb(v.who, "їдете", "їде")} на додаткову стрілку при червоному, тож $pass ${u.who.acc}, ${if (u.who.you) "у вас" else "у нього"} основний зелений."
+            Rule.ARROW -> "${cap(v.who.nom)} їде на додаткову стрілку при червоному, тож $pass ${u.who.acc}: у того основний зелений."
         }
     }
 
@@ -386,7 +383,7 @@ object Crossroads {
         val correct: Int
         val hash = abs(id.hashCode())
         if (officer != null) {
-            q = "Регулювальник стоїть до вас ${officerSide(officer, Arm.S)} і ${poseText(officer.pose)}. Куди вам можна їхати?"
+            q = "Регулювальник стоїть до червоного ${officerSide(officer, Arm.S)} і ${poseText(officer.pose)}. У якому напрямку дозволено рух червоному?"
             val all = listOf("Рух заборонено", "Тільки праворуч", "Прямо і праворуч", "У будь-якому напрямку")
             val right = allowedText(allowedMoves(officer, Arm.S))
             answers = all; correct = all.indexOf(right)
@@ -396,10 +393,10 @@ object Crossroads {
                 val first = order.firstOrNull() ?: return null
                 if (first.size != 1) return null
                 q = "Хто проїде перехрестя першим?"
-                answers = listOf("Ви", others[0].who.label, "Той, хто під'їхав раніше")
+                answers = listOf(ME.label, others[0].who.label, "Той, хто під'їхав раніше")
                 correct = if (first[0] == 0) 0 else 1
             } else {
-                q = "Кому ви повинні дати дорогу?"
+                q = "Кому має дати дорогу червоний?"
                 val right = myEdges.map { it.u }.sorted()
                 fun text(set: List<Int>) = when (set.size) { 0 -> "Нікому"; 1 -> "Тільки ${c.movers[set[0]].who.dat}"; else -> cap(datNames(c, set)) }
                 val pool = buildList {
@@ -436,10 +433,10 @@ object Crossroads {
             .take(4)
             .joinToString(" ") { reason(c, it) }
         val waiting = (0 until n).filter { !sol.allowed[it] }
-        val waitText = if (waiting.isEmpty()) "" else " ${cap(names(c, waiting))} ${if (waiting.contains(0) && waiting.size == 1) "чекаєте" else if (waiting.size == 1) "чекає" else "чекають"}: ${if (officer != null) "регулювальник не дозволяє" else "горить червоний"}."
+        val waitText = if (waiting.isEmpty()) "" else " ${cap(names(c, waiting))} ${if (waiting.size == 1) "чекає" else "чекають"}: ${if (officer != null) "регулювальник не дозволяє" else "горить червоний"}."
         val outcome = when {
-            officer != null -> " Отже, вам: **${allowedText(allowedMoves(officer, Arm.S)).lowercase()}**."
-            q.startsWith("Кому") -> " Тож ви даєте дорогу: **${if (myEdges.isEmpty()) "нікому" else datNames(c, myEdges.map { it.u })}**."
+            officer != null -> " Отже, для червоного: **${allowedText(allowedMoves(officer, Arm.S)).lowercase()}**."
+            q.startsWith("Кому") -> " Тож червоний дає дорогу: **${if (myEdges.isEmpty()) "нікому" else datNames(c, myEdges.map { it.u })}**."
             else -> " Черговість: **${orderText(c, order).replaceFirstChar { it.lowercase() }}**."
         }
         val explanation = "$status $because$waitText$outcome".replace("  ", " ").trim()
@@ -452,15 +449,15 @@ object Crossroads {
             cues += Cue(
                 if (w == 0) 1.6f else t,
                 when {
-                    group == listOf(0) && w > 0 -> "Тепер ваша черга."
-                    w == 0 -> "Першим ${if (group.size > 1) "рушають" else if (group == listOf(0)) "рушаєте" else "рушає"} ${who}."
+                    group == listOf(0) && w > 0 -> "Тепер черга червоного."
+                    w == 0 -> "Першим ${if (group.size > 1) "рушають" else "рушає"} ${who}."
                     else -> "Далі ${who}."
                 },
             )
         }
-        if (!meOk) cues += Cue(FIRST + GAP, "Вам рух заборонено, ви стоїте.")
+        if (!meOk) cues += Cue(FIRST + GAP, "Червоному рух заборонено, він стоїть.")
         val crashCues = listOf(
-            Cue(0f, if (ci == 0) (if (!meOk) "Якщо поїхати, коли рух заборонено," else "Якщо не пропустити ${victim.who.acc},") else "Якщо ${culprit.who.nom} не пропустить вас,"),
+            Cue(0f, if (ci == 0) (if (!meOk) "Якщо поїхати, коли рух заборонено," else "Якщо не пропустити ${victim.who.acc},") else "Якщо ${culprit.who.nom} не пропустить червоний,"),
             Cue(2f, "буде зіткнення посеред перехрестя."),
         )
 
@@ -489,20 +486,20 @@ object Crossroads {
                 k.main == null && c.tee -> "Знаків пріоритету немає: Т-подібне перехрестя **рівнозначне**, хоч одна з доріг і закінчується."
                 k.main == null -> "Знаків пріоритету немає: перехрестя **рівнозначне**."
                 k.main.toList().let { (a, b) -> a.cw(2) == b } ->
-                    "Головна дорога: ${mainText(k.main)}. Ви на **${if (Arm.S in k.main) "головній" else "другорядній"}**${if (k.stop) ", а знак 2.2 вимагає зупинитися перед стоп-лінією" else ""}."
+                    "Головна дорога: ${mainText(k.main)}. Червоний на **${if (Arm.S in k.main) "головній" else "другорядній"}**${if (k.stop) ", а знак 2.2 вимагає зупинитися перед стоп-лінією" else ""}."
                 else ->
-                    "Головна дорога **змінює напрямок** (табличка 7.8): це ${mainText(k.main)}. Ви на **${if (Arm.S in k.main) "головній" else "другорядній"}**. " +
+                    "Головна дорога **змінює напрямок** (табличка 7.8): це ${mainText(k.main)}. Червоний на **${if (Arm.S in k.main) "головній" else "другорядній"}**. " +
                         "Ті, хто на головній, роз'їжджаються між собою як на рівнозначному перехресті, і ті, хто на другорядних, так само."
             }
         }
         is Control.Lights -> {
             val mine = Arm.S in k.green
-            (if (mine) "Вам і зустрічним горить **зелений**." else "Вам горить **червоний**, зелений у тих, хто ліворуч і праворуч.") +
+            (if (mine) "Червоному і зустрічним горить **зелений**." else "Червоному горить **червоний** сигнал, зелений у тих, хто ліворуч і праворуч.") +
                 (if (Arm.S in k.arrow) " Але ввімкнена **додаткова стрілка** праворуч." else "")
         }
-        is Control.Officer -> "Регулювальник стоїть до вас **${officerSide(k, Arm.S)}** і ${poseText(k.pose)}. " + when (k.pose) {
-            Kind.OFFICER_SIDES -> "З лівого і правого боку від нього можна **прямо і праворуч**, з боку грудей і спини рух **заборонено**."
-            Kind.OFFICER_FORWARD -> "З лівого боку від нього можна **в будь-якому напрямку**, з боку грудей **тільки праворуч**, з правого боку і спини рух **заборонено**."
+        is Control.Officer -> "Регулювальник стоїть до червоного **${officerSide(k, Arm.S)}** і ${poseText(k.pose)}. " + when (k.pose) {
+            Kind.OFFICER_SIDES -> "З лівого і правого боку від нього дозволено рух **прямо і праворуч**, з боку грудей і спини рух **заборонено**."
+            Kind.OFFICER_FORWARD -> "З лівого боку від нього дозволено рух **у будь-якому напрямку**, з боку грудей **тільки праворуч**, з правого боку і спини рух **заборонено**."
             else -> "Це забороняє рух **усім**, як жовтий сигнал."
         }
     }
@@ -511,11 +508,11 @@ object Crossroads {
     private fun statusVoice(c: Case): String = when (val k = c.control) {
         is Control.Signs -> when {
             k.main == null -> if (c.tee) "Т-подібне перехрестя без знаків: воно рівнозначне." else "Знаків немає: перехрестя рівнозначне."
-            k.main.toList().let { (a, b) -> a.cw(2) != b } -> "Головна змінює напрямок. Ви на ${if (Arm.S in k.main) "головній" else "другорядній"}."
-            else -> (if (k.flashing) "Жовтий миготливий: діють знаки. " else "") + "Ви на ${if (Arm.S in k.main) "головній" else "другорядній"}."
+            k.main.toList().let { (a, b) -> a.cw(2) != b } -> "Головна змінює напрямок. Червоний на ${if (Arm.S in k.main) "головній" else "другорядній"}."
+            else -> (if (k.flashing) "Жовтий миготливий: діють знаки. " else "") + "Червоний на ${if (Arm.S in k.main) "головній" else "другорядній"}."
         }
-        is Control.Lights -> if (Arm.S in k.arrow) "У вас червоний, але горить додаткова стрілка." else if (Arm.S in k.green) "У вас зелений." else "У вас червоний."
-        is Control.Officer -> "Регулювальник стоїть до вас ${officerSide(k, Arm.S)} і ${poseText(k.pose)}."
+        is Control.Lights -> if (Arm.S in k.arrow) "Червоному горить червоний, але ввімкнена додаткова стрілка." else if (Arm.S in k.green) "Червоному горить зелений." else "Червоному горить червоний."
+        is Control.Officer -> "Регулювальник стоїть до червоного ${officerSide(k, Arm.S)} і ${poseText(k.pose)}."
     }
 
     private fun pointOf(c: Case, s: Solution): String {
@@ -546,7 +543,7 @@ object Crossroads {
     }
 
     private fun titleOf(c: Case): String {
-        val me = when (c.me.move) { Move.STRAIGHT -> "ви прямо"; Move.LEFT -> "ви ліворуч"; Move.RIGHT -> "ви праворуч" }
+        val me = when (c.me.move) { Move.STRAIGHT -> "червоний прямо"; Move.LEFT -> "червоний ліворуч"; Move.RIGHT -> "червоний праворуч" }
         val head = when (val k = c.control) {
             is Control.Officer -> if (k.pose == Kind.OFFICER_UP) "Регулювальник, рука вгору" else "Регулювальник ${officerSide(k, Arm.S)}"
             is Control.Lights -> if (Arm.S in k.arrow) "Додаткова стрілка" else if (Arm.S in k.green) "Зелений" else "Червоний"
@@ -554,10 +551,10 @@ object Crossroads {
                 k.flashing -> "Жовтий миготливий"
                 k.main == null && c.tee -> "Т-подібне"
                 k.main == null -> "Рівнозначне"
-                k.main.toList().let { (a, b) -> a.cw(2) != b } -> if (Arm.S in k.main) "Головна повертає, ви на ній" else "Головна повертає, ви на другорядній"
-                Arm.S in k.main -> "Ви на головній"
+                k.main.toList().let { (a, b) -> a.cw(2) != b } -> if (Arm.S in k.main) "Головна повертає, червоний на ній" else "Головна повертає, червоний на другорядній"
+                Arm.S in k.main -> "Червоний на головній"
                 k.stop -> "Знак «Стоп»"
-                else -> "Ви на другорядній"
+                else -> "Червоний на другорядній"
             }
         }
         val rest = c.movers.drop(1).joinToString(", ") { it.who.nom }

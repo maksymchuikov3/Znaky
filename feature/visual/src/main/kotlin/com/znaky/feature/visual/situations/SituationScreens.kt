@@ -115,7 +115,7 @@ internal fun SituationsHubScreen(
         ) {
             LargeTitle(
                 "Ситуації в 3D",
-                subtitle = "${all.size} дорожніх ситуацій як 3D-сцени. Дивіться з трьох боків, відповідайте, а потім розбір з анімацією й голосом.",
+                subtitle = "${all.size} дорожніх ситуацій як 3D-сцени: огляд з трьох боків, відповідь, а потім розбір з анімацією й голосом.",
             )
             ZCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -123,7 +123,7 @@ internal fun SituationsHubScreen(
                         Text("Розібрано ${if (all.isEmpty()) 0 else done * 100 / all.size}%", style = ZnakyType.headline, color = c.textPrimary)
                         val right = results.count { it.value }
                         Text(
-                            if (done == 0) "Почніть з перехресть: там найбільше помилок" else "Правильно з першого разу: $right",
+                            if (done == 0) "Почати варто з перехресть: там найбільше помилок" else "Правильно з першого разу: $right",
                             style = ZnakyType.footnote, color = c.textTertiary,
                         )
                     }
@@ -363,7 +363,7 @@ internal fun SituationScreen(
 
                 if (!answered) {
                     Text(
-                        if (view == 1) "Пунктир показує, хто куди їде" else "Оберіть відповідь, а потім подивимось розбір",
+                        if (view == 1) "Пунктир показує, хто куди їде" else "Спершу відповідь, потім розбір",
                         style = ZnakyType.footnote, color = c.textTertiary,
                         modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
@@ -440,7 +440,7 @@ internal fun SituationScreen(
                 Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Ситуації", style = ZnakyType.title2, color = c.textPrimary)
                     Text(
-                        "Зелені відповіді вірні, червоні помилкові. Торкніться номера, щоб перейти.",
+                        "Зелені відповіді правильні, червоні — помилкові. Дотик до номера відкриває питання.",
                         style = ZnakyType.subhead, color = c.textSecondary,
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

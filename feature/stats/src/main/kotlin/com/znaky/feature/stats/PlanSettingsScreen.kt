@@ -150,15 +150,15 @@ internal fun PlanSettingsScreen(onBack: () -> Unit, viewModel: StatsViewModel = 
                     }
                     Text(
                         when {
-                            date == null -> "Обери дату іспиту, і план порахує, скільки нових питань брати щодня."
+                            date == null -> "Після вибору дати іспиту план розрахує, скільки нових питань проходити щодня"
                             remaining == 0 -> "Усі питання вже пройдені. До іспиту лишаються помилки і пробні іспити."
-                            else -> "Щодня $perDay нових питань і повторення помилок кожен третій день навчання. Усі $remaining питань пройдеш за $newDays ${daysWord(newDays)}, потім ${ExamPlanner.MOCK_DAYS} дні пробних іспитів."
+                            else -> "Щодня $perDay нових питань і повторення помилок кожен третій день навчання. Усі $remaining питань буде пройдено за $newDays ${daysWord(newDays)}, потім ${ExamPlanner.MOCK_DAYS} дні пробних іспитів."
                         },
                         style = ZnakyType.body,
                         color = c.textPrimary,
                     )
                     if (date != null && remaining > 0 && perDay * 1.2f > minutes) {
-                        Text("Це більше, ніж ~$minutes хв на день. Додай днів або хвилин.", style = ZnakyType.subhead, color = c.red)
+                        Text("Це більше, ніж ~$minutes хв на день. Варто додати днів або хвилин", style = ZnakyType.subhead, color = c.red)
                     }
                 }
             }

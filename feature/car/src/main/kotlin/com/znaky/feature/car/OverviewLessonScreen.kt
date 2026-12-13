@@ -486,7 +486,7 @@ private fun QuizCard(quiz: Quiz, alreadyDone: Boolean, onPassed: () -> Unit) {
                 }
                 when {
                     picked == quiz.answer -> Text(if (quiz.quote != null) quiz.explain else "Так! Систему вивчено.", style = ZnakyType.subhead, color = c.success)
-                    picked != null -> Text("Не зовсім. Спробуй ще раз.", style = ZnakyType.subhead, color = c.error)
+                    picked != null -> Text("Не зовсім. Ще одна спроба", style = ZnakyType.subhead, color = c.error)
                 }
             }
         }

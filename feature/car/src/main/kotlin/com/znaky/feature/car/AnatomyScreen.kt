@@ -222,7 +222,7 @@ private fun ModelView(kind: Anatomy3D.Kind, ids: List<String>, parts: Map<String
             .height(230.dp)
             .clip(RoundedCornerShape(26.dp))
             .background(Brush.verticalGradient(sky))
-            .semantics { contentDescription = "Тривимірна модель з пронумерованими частинами. Торкніться номера, щоб прочитати про частину." }
+            .semantics { contentDescription = "Тривимірна модель з пронумерованими частинами. Дотик до номера відкриває опис частини." }
             .pointerInput(kind) {
                 detectDragGestures(
                     onDragStart = { dragging = true },
@@ -276,7 +276,7 @@ private fun ModelView(kind: Anatomy3D.Kind, ids: List<String>, parts: Map<String
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Icon(Icons.Rounded.TouchApp, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(14.dp))
-            Text("Крутіть і торкайтесь номерів", style = ZnakyType.caption, color = c.textSecondary)
+            Text("Модель обертається, номери відкривають опис", style = ZnakyType.caption, color = c.textSecondary)
         }
     }
 }

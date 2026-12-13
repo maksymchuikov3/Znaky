@@ -90,7 +90,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 val examDate = settings.examDate.first()
                 val examSoon = !evening && settings.examAlert.first() && examDate != null && examDate - today.toEpochDay() == 3L
                 val (title, text) = when {
-                    examSoon -> "Іспит у ТСЦ через 3 дні 🏁" to "Час для пробних іспитів. Ти майже готовий!"
+                    examSoon -> "Іспит у ТСЦ через 3 дні 🏁" to "Час для пробних іспитів. До іспиту залишилося небагато"
                     evening -> "Вечірній повтор помилок 🌙" to "П'ять хвилин на питання, де були помилки."
                     else -> "Зелене світло для 10 хвилин 🚦" to "Кілька питань чекають на повтор. Поїхали?"
                 }
