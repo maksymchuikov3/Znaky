@@ -67,8 +67,8 @@ class ReaderShotsTest {
             val measurer = rememberTextMeasurer()
             val context = LocalContext.current
             // Same room as the reader: 56 dp under the top bar, 96 dp above the bottom, 28 dp side margins.
-            val w = constraints.maxWidth - with(density) { 56.dp.roundToPx() }
-            val h = constraints.maxHeight - with(density) { (56 + 96 + 4).dp.roundToPx() }
+            val w = (constraints.maxWidth - with(density) { 56.dp.roundToPx() }).coerceAtLeast(1)
+            val h = (constraints.maxHeight - with(density) { (56 + 96 + 4).dp.roundToPx() }).coerceAtLeast(1)
             val m = remember(w, h) { PageMetrics(w, h, density, measurer, ReaderStyles(1f, FontFamily.Serif)) }
             metrics = m
             pages = remember(s, m) { buildReaderPages(context, PdrText.PDR, s, points(s), m) }

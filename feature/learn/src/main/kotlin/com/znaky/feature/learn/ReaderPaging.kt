@@ -77,7 +77,7 @@ internal class PageMetrics(
         measurer.measure(AnnotatedString(text), styles.of(kind), constraints = Constraints(maxWidth = width.coerceAtLeast(1)))
 
     /** Picture height: full width, but never taller than one page (then it is drawn narrower). */
-    val pictureHeight: Int get() = minOf((width / PICTURE_RATIO).roundToInt(), pageHeight - picTop - capGap - captionHeight)
+    val pictureHeight: Int get() = minOf((width / PICTURE_RATIO).roundToInt(), pageHeight - picTop - capGap - captionHeight).coerceAtLeast(1)
 
     fun signSize(point: PdrPoint): Int = if (point.linkedSigns().size > 4) 64 else 88
 

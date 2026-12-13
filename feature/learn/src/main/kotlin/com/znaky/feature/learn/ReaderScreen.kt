@@ -18,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
@@ -157,8 +158,8 @@ internal fun ReaderScreen(
         val measurer = rememberTextMeasurer(cacheSize = 64)
         val top = WindowInsets.statusBarsIgnoringVisibility.getTop(density) + with(density) { 56.dp.roundToPx() }
         val bottom = maxOf(with(density) { 96.dp.roundToPx() }, WindowInsets.navigationBars.getBottom(density) + with(density) { 80.dp.roundToPx() })
-        val widthPx = constraints.maxWidth - with(density) { 56.dp.roundToPx() }
-        val heightPx = constraints.maxHeight - top - bottom - with(density) { 4.dp.roundToPx() }
+        val widthPx = (constraints.maxWidth - with(density) { 56.dp.roundToPx() }).coerceAtLeast(1)
+        val heightPx = (constraints.maxHeight - top - bottom - with(density) { 4.dp.roundToPx() }).coerceAtLeast(1)
         val styles = remember(prefs.size, family) { ReaderStyles(prefs.size, family) }
         val metrics = remember(widthPx, heightPx, styles, density) { PageMetrics(widthPx, heightPx, density, measurer, styles) }
         val pages = remember(metrics, points) { buildReaderPages(context, bookKey, s, points, metrics) }
@@ -253,7 +254,11 @@ internal fun ReaderScreen(
     }
 }
 
-/** One piece of a reader page, drawn with the same styles and sizes it was measured with ([PageMetrics]). */
+/**
+ * One piece of a reader page, drawn with the same styles and sizes it was measured with ([PageMetrics]).
+ * BasicText, not Text: Text mixes in the theme's text style (letter spacing, line height), and the page would no
+ * longer match its measurement.
+ */
 @Composable
 internal fun ReaderPiece(piece: Piece, metrics: PageMetrics, colors: ReaderColors) {
     val dark = colors == Night
@@ -263,16 +268,16 @@ internal fun ReaderPiece(piece: Piece, metrics: PageMetrics, colors: ReaderColor
             TextKind.Rule -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val line = colors.muted.copy(alpha = 0.3f)
                 Box(Modifier.weight(1f).height(1.dp).background(line))
-                Text(piece.text, style = metrics.styles.of(TextKind.Rule), color = colors.accent)
+                BasicText(piece.text, style = metrics.styles.of(TextKind.Rule).copy(color = colors.accent))
                 Box(Modifier.weight(1f).height(1.dp).background(line))
             }
-            TextKind.Note -> Text(piece.text, style = metrics.styles.of(piece.kind), color = colors.muted)
-            else -> Text(piece.text, style = metrics.styles.of(piece.kind), color = colors.text)
+            TextKind.Note -> BasicText(piece.text, style = metrics.styles.of(piece.kind).copy(color = colors.muted))
+            else -> BasicText(piece.text, style = metrics.styles.of(piece.kind).copy(color = colors.text))
         }
         is Piece.Pic -> Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val h = with(LocalDensity.current) { metrics.pictureHeight.toDp() }
             AssetPicture("pdr/ill/${piece.ill.file}_${if (dark) "D" else "L"}.webp", piece.ill.caption, Modifier.align(Alignment.CenterHorizontally).height(h).aspectRatio(PICTURE_RATIO))
-            Text(piece.ill.caption, style = metrics.styles.caption, color = colors.muted, maxLines = 1)
+            BasicText(piece.ill.caption, style = metrics.styles.caption.copy(color = colors.muted), maxLines = 1)
         }
         is Piece.Signs -> SignMarkingPicture(33, piece.point, dark, colors.muted, Modifier.padding(top = 6.dp))
         is Piece.Marking -> SignMarkingPicture(34, piece.point, dark, colors.muted, Modifier.padding(top = 6.dp))
