@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
@@ -110,15 +113,20 @@ internal fun OverviewScreen(
                 viewModel.book.vehicles.forEach { v ->
                     val on = v.id == vehicle.id
                     val bg by animateColorAsState(if (on) c.slate else Color.Transparent, label = "tab")
-                    Row(
+                    BoxWithConstraints(
                         Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(14.dp)).background(bg)
                             .selectable(on, role = Role.Tab) { vehicleId = v.id },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
+                        contentAlignment = Alignment.Center,
                     ) {
                         val fg = if (on) c.surface else c.textSecondary
-                        Icon(painterResource(vehicleIcon(v.id)), contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
-                        Text(" ${v.name}", style = ZnakyType.footnote, color = fg, maxLines = 1)
+                        // On narrow phones the icon gives way, so the name («Електро») is never cut off.
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (maxWidth >= 78.dp) {
+                                Icon(painterResource(vehicleIcon(v.id)), contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                            }
+                            Text(v.name, style = ZnakyType.footnote, color = fg, maxLines = 1, softWrap = false)
+                        }
                     }
                 }
             }
