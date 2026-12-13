@@ -32,7 +32,7 @@ internal const val PAGE_TURN_THRESHOLD = 0.15f
  * Reader pages that change with a swipe on the whole screen, like a book. Horizontal mode (default):
  * left = next point, right = previous. Vertical mode («Режим читання» in the menu): up = next, down = previous.
  * An ordinary short swipe turns the page ([PAGE_TURN_THRESHOLD], one page at a time).
- * A page whose content scrolls first scrolls to its end (nested scroll), then the swipe moves the pager.
+ * Reader pages never scroll (see [paginate]): a long point is laid out on several pages.
  * Taps are read on the pager itself (not by an overlay above it, which used to swallow every drag):
  * the left / right edge turns a page, the middle calls [onMiddleTap].
  */

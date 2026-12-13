@@ -40,6 +40,15 @@ jobs:
           path: app/build/outputs/apk/**/*.apk
           retention-days: 14
 
+      - name: Upload reader screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reader-shots
+          path: feature/learn/build/reader-shots/
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Upload reports
         if: failure()
         uses: actions/upload-artifact@v4
