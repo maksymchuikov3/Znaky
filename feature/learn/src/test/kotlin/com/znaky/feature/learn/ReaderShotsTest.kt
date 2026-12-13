@@ -18,13 +18,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.activity.ComponentActivity
+import android.graphics.Canvas
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -49,7 +48,7 @@ import java.io.File
 @Config(sdk = [34], qualifiers = "w393dp-h851dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ReaderShotsTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private val book = runBlocking { PdrText.load(ApplicationProvider.getApplicationContext()) }
 
@@ -118,7 +117,10 @@ class ReaderShotsTest {
                     pageNo = pg
                     // Pictures are decoded off the main thread: give them a moment.
                     repeat(4) { Thread.sleep(150); rule.waitForIdle() }
-                    val bmp = rule.onNodeWithTag("shot").captureToImage().asAndroidBitmap()
+                    // captureToImage() hangs under Robolectric: draw the window into a bitmap instead.
+                    val view = rule.activity.window.decorView
+                    val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+                    rule.runOnUiThread { view.draw(Canvas(bmp)) }
                     File(out, "$name-$label-${pg + 1}.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 }
             }
