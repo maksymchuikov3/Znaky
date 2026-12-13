@@ -52,11 +52,19 @@ internal class SituationsViewModel @Inject constructor(
         _sound.value = on
     }
 
+    /** The guided tour over the question screen has not been shown yet (or was asked for again from the hub). */
+    val tourPending: Boolean get() = !prefs.getBoolean(KEY_TOUR, false)
+
+    fun setTourSeen(seen: Boolean = true) {
+        prefs.edit().putBoolean(KEY_TOUR, seen).apply()
+    }
+
     fun setSaved(id: String, saved: Boolean) {
         viewModelScope.launch { progress.setBookmarked(Situations3D.BOOKMARK_PREFIX + id, saved) }
     }
 
     private companion object {
         const val KEY_SOUND = "__sound"
+        const val KEY_TOUR = "__tour_seen"
     }
 }

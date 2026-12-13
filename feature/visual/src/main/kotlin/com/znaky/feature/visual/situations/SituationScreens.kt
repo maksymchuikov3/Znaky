@@ -38,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,6 +48,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -81,6 +85,7 @@ import com.znaky.core.designsystem.component.rememberSavedToastState
 import com.znaky.core.designsystem.component.ZCard
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val all get() = Situations3D.all
@@ -117,6 +122,20 @@ internal fun SituationsHubScreen(
                 "Ситуації в 3D",
                 subtitle = "${all.size} дорожніх ситуацій як 3D-сцени: огляд з трьох боків, відповідь, а потім розбір з анімацією й голосом.",
             )
+            // Opens the voiced tour again, over the next situation.
+            Row(
+                Modifier
+                    .padding(horizontal = 20.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(c.primaryTint)
+                    .clickable(role = Role.Button) { viewModel.setTourSeen(false); onOpen(next.id, "") }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(painterResource(R.drawable.ph_speaker_high), contentDescription = null, tint = c.onPrimaryTint, modifier = Modifier.size(16.dp))
+                Text("Як це працює", style = ZnakyType.footnote, color = c.onPrimaryTint)
+            }
             ZCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -229,7 +248,7 @@ private fun StatusDot(color: Color, icon: androidx.compose.ui.graphics.vector.Im
 private val Speeds = floatArrayOf(1f, 1.5f, 0.75f)
 
 /** One situation: the scene, the question and, after the answer, the animated breakdown with voice. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun SituationScreen(
     startId: String,
@@ -266,6 +285,25 @@ internal fun SituationScreen(
     val scroll = rememberScrollState()
 
     val soundOn by rememberUpdatedState(sound)
+
+    // Voiced tour on the first visit (or when asked for again from the hub).
+    var tourStep by rememberSaveable { mutableIntStateOf(if (viewModel.tourPending) 0 else -1) }
+    val tour = remember { tourSteps(all.size) }
+    val targets = remember { mutableStateMapOf<TourTarget, Rect>() }
+    val answersInView = remember { BringIntoViewRequester() }
+    fun endTour() { narrator.stop(); tourStep = -1; viewModel.setTourSeen() }
+    LaunchedEffect(tourStep) {
+        when (tour.getOrNull(tourStep)?.target) {
+            TourTarget.ANSWERS -> answersInView.bringIntoView()
+            TourTarget.SCENE, TourTarget.SOUND -> scroll.animateScrollTo(0)
+            TourTarget.VIEWS -> {
+                scroll.animateScrollTo(0)
+                // Fly the camera over the three views while the step is read.
+                for (v in listOf(1, 2, 0)) { delay(1700); view = v }
+            }
+            null -> Unit
+        }
+    }
 
     fun syncCue() { cue = version.cues.indexOfFirst { it.t > time.floatValue + 0.01f }.let { if (it < 0) version.cues.size else it } }
 
@@ -311,6 +349,7 @@ internal fun SituationScreen(
                     if (sound) R.drawable.ph_speaker_high else R.drawable.ph_speaker_slash,
                     if (sound) "Вимкнути звук" else "Увімкнути звук",
                     c.primaryTint, c.link,
+                    Modifier.tourTarget(TourTarget.SOUND, targets),
                 ) {
                     viewModel.setSound(!sound)
                     if (sound) narrator.stop()
@@ -359,6 +398,8 @@ internal fun SituationScreen(
                     onView = { view = it },
                     badge = if (answered) "РОЗБІР" else "3D",
                     showPaths = answered,
+                    modifier = Modifier.tourTarget(TourTarget.SCENE, targets),
+                    switchModifier = Modifier.tourTarget(TourTarget.VIEWS, targets),
                 )
 
                 if (!answered) {
@@ -388,23 +429,28 @@ internal fun SituationScreen(
                 }
 
                 Text("${s.topic.title.uppercase()} · ${s.title.substringBefore(" · ").uppercase()}", style = ZnakyType.caption, color = c.textTertiary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
-                Text(s.question, style = ZnakyType.title2, color = c.textPrimary)
-                s.answers.forEachIndexed { i, a ->
-                    val state = when {
-                        !answered -> AnswerState.NEUTRAL
-                        i == s.correct -> AnswerState.CORRECT
-                        i == selected -> AnswerState.WRONG
-                        else -> AnswerState.NEUTRAL
+                Column(
+                    Modifier.tourTarget(TourTarget.ANSWERS, targets).bringIntoViewRequester(answersInView),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(s.question, style = ZnakyType.title2, color = c.textPrimary)
+                    s.answers.forEachIndexed { i, a ->
+                        val state = when {
+                            !answered -> AnswerState.NEUTRAL
+                            i == s.correct -> AnswerState.CORRECT
+                            i == selected -> AnswerState.WRONG
+                            else -> AnswerState.NEUTRAL
+                        }
+                        AnswerOption(i, a, state, enabled = !answered, onClick = {
+                            selected = i
+                            viewModel.record(s.id, i == s.correct)
+                            // The breakdown starts right away with the right way through.
+                            tab = 1
+                            time.floatValue = 0f
+                            cue = 0
+                            playing = true
+                        })
                     }
-                    AnswerOption(i, a, state, enabled = !answered, onClick = {
-                        selected = i
-                        viewModel.record(s.id, i == s.correct)
-                        // The breakdown starts right away with the right way through.
-                        tab = 1
-                        time.floatValue = 0f
-                        cue = 0
-                        playing = true
-                    })
                 }
                 if (answered) {
                     ZCard(Modifier.fillMaxWidth()) {
@@ -467,13 +513,24 @@ internal fun SituationScreen(
             }
         }
         SavedToastHost(toast, Modifier.align(Alignment.BottomCenter))
+        if (tourStep in tour.indices) {
+            SituationsTour(
+                step = tourStep,
+                steps = tour,
+                targets = targets,
+                narrator = narrator,
+                soundOn = sound,
+                onNext = { if (tourStep < tour.lastIndex) tourStep++ else endTour() },
+                onSkip = ::endTour,
+            )
+        }
     }
 }
 
 @Composable
-private fun RoundButton(@DrawableRes icon: Int, label: String, background: Color, tint: Color, filled: Boolean = false, onClick: () -> Unit) {
+private fun RoundButton(@DrawableRes icon: Int, label: String, background: Color, tint: Color, modifier: Modifier = Modifier, filled: Boolean = false, onClick: () -> Unit) {
     Box(
-        Modifier
+        modifier
             .size(48.dp)
             .shadow(1.dp, RoundedCornerShape(16.dp))
             .clip(RoundedCornerShape(16.dp))
