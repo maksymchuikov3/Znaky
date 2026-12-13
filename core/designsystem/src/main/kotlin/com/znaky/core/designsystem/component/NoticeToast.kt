@@ -46,7 +46,7 @@ import kotlinx.coroutines.delay
 class NoticeToastState {
     internal var visible by mutableStateOf(false)
     internal var text by mutableStateOf("")
-    @DrawableRes internal var icon by mutableIntStateOf(0)
+    internal var icon by mutableIntStateOf(0)
     internal var stamp by mutableIntStateOf(0)
 
     fun show(text: String, @DrawableRes icon: Int) {
