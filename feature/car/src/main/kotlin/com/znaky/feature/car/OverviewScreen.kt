@@ -120,8 +120,9 @@ internal fun OverviewScreen(
                     ) {
                         val fg = if (on) c.surface else c.textSecondary
                         // On narrow phones the icon gives way, so the name («Електро») is never cut off.
+                        val wide = maxWidth >= 78.dp
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (maxWidth >= 78.dp) {
+                            if (wide) {
                                 Icon(painterResource(vehicleIcon(v.id)), contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                             }
