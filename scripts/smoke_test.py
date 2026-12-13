@@ -123,10 +123,10 @@ DEFAULT_STEPS = [
     "Словник водія", "Вгадати термін", "BACK", "Картки", "BACK", "BACK",
     "Огляд ТЗ", "Двигун", "BACK", "Акумулятор", "BACK", "BACK",
     # «Огляд ТЗ» 3D: x-ray, taken apart, one group in focus; screenshots in light and dark.
-    "Огляд ТЗ", "WAIT:5", "SHOT:overview-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-light-2",
+    "Огляд ТЗ", "WAIT:5", "SHOT:overview-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-light-2", "LOG:Rushai3D",
     "Трансмісія", "WAIT:3", "SHOT:overview-light-3", "SCROLL", "SHOT:overview-light-4",
-    "Мото", "WAIT:5", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-light", "Човен", "WAIT:5", "Розібрати на вузли", "WAIT:3",
-    "SHOT:overview-boat-light", "Авто", "BACK",
+    " Мото", "WAIT:5", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-light", " Човен", "WAIT:5", "Розібрати на вузли", "WAIT:3",
+    "SHOT:overview-boat-light", " Авто", "LOG:Rushai3D", "BACK",
     "NIGHT:yes", "Огляд ТЗ", "WAIT:5", "SHOT:overview-dark-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-dark-2",
     "Трансмісія", "WAIT:3", "SHOT:overview-dark-3", "SCROLL", "SHOT:overview-dark-4", "BACK", "NIGHT:no",
     "TAB:Профіль", "План до іспиту", "Налаштувати", "BACK", "BACK", "Налаштування", "Прогрес",
@@ -144,6 +144,9 @@ for step in sys.argv[3:] or DEFAULT_STEPS:
         w, h = screen_size()
         adb("shell", "input", "swipe", str(w // 2), str(h * 3 // 4), str(w // 2), str(h // 3), "400")
         time.sleep(2)
+    elif step.startswith("LOG:"):
+        # Prints the app's log lines with this tag (diagnostics of WebView screens).
+        print(adb("logcat", "-d", "-s", f"{step[4:]}:*", check=False)[-4000:])
     elif step.startswith("WAIT:"):
         time.sleep(int(step[5:]))
     elif step.startswith("SHOT:"):

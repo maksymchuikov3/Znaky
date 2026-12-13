@@ -89,7 +89,11 @@ let raf=0;function kick(){if(!raf)raf=requestAnimationFrame(frame)}
 function frame(now){raf=0;let moving=false;
  if(from){const k=Math.min(1,(now-t0)/dur),q=ease(k);for(const key in goal)cur[key]=from[key]+(goal[key]-from[key])*q;if(k<1)moving=true;else from=null}
  if(cur.focusAmt<0.01&&goal.focusAmt===0&&!from)focus=null;
- applyLook();renderer.render(scene,camera);labels(moving?0:1);if(moving)kick()}
+ applyLook();renderer.render(scene,camera);labels(moving?0:1);if(moving)kick();
+ if(!logged&&window.Android&&Android.log){logged=true;const gl=renderer.getContext(),r=canvas.getBoundingClientRect();
+  Android.log(`first frame ${KIND}: canvas ${canvas.width}x${canvas.height}, box ${Math.round(r.width)}x${Math.round(r.height)}, dpr ${devicePixelRatio}, gl ${gl.getParameter(gl.VERSION)} / ${gl.getParameter(gl.RENDERER)}`)}}
+let logged=false;
+window.addEventListener('error',e=>{if(window.Android&&Android.log)Android.log('error: '+e.message+' @'+e.lineno)});
 function go(next,ms=600){from={...cur};goal={...cur,...next};t0=performance.now();dur=reduceMotion?1:ms;kick()}
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 

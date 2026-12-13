@@ -3,8 +3,11 @@ package com.znaky.feature.car
 import android.annotation.SuppressLint
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.MotionEvent
+import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
 import android.webkit.WebView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -65,6 +68,8 @@ internal fun groupPastel(hue: String, dark: Boolean): Color = when (hue) {
     else -> if (dark) Color(0xFF78C196) else Color(0xFF84CDA2)
 }
 
+private const val TAG = "Rushai3D"
+
 /** Calls from the page; they arrive on a background thread and are passed to the main one. */
 private class Bridge(private val ready: () -> Unit, private val pick: (String) -> Unit) {
     private val main = Handler(Looper.getMainLooper())
@@ -72,6 +77,12 @@ private class Bridge(private val ready: () -> Unit, private val pick: (String) -
     @JavascriptInterface
     fun onReady() {
         main.post(ready)
+    }
+
+    /** Diagnostics from the page (first frame size, WebGL renderer, errors) go to logcat. */
+    @JavascriptInterface
+    fun log(message: String) {
+        Log.i(TAG, message)
     }
 
     @JavascriptInterface
@@ -142,6 +153,12 @@ private fun ExplodedStage(vehicle: OverviewVehicle, onOpenSystem: (String) -> Un
                     WebView(ctx).apply {
                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
                         settings.javaScriptEnabled = true
+                        webChromeClient = object : WebChromeClient() {
+                            override fun onConsoleMessage(m: ConsoleMessage): Boolean {
+                                Log.i(TAG, "${m.message()} (${m.sourceId().substringAfterLast('/')}:${m.lineNumber()})")
+                                return true
+                            }
+                        }
                         isVerticalScrollBarEnabled = false
                         isHorizontalScrollBarEnabled = false
                         addJavascriptInterface(Bridge(ready = { scene.ready = true }, pick = { setFocus(it.ifEmpty { null }) }), "Android")
