@@ -124,7 +124,9 @@ DEFAULT_STEPS = [
     "Огляд ТЗ", "Двигун", "BACK", "Акумулятор", "BACK", "BACK",
     # «Огляд ТЗ» 3D: x-ray, taken apart, one group in focus; screenshots in light and dark.
     "Огляд ТЗ", "WAIT:5", "SHOT:overview-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-light-2",
-    "Трансмісія", "WAIT:3", "SHOT:overview-light-3", "SCROLL", "SHOT:overview-light-4", "BACK",
+    "Трансмісія", "WAIT:3", "SHOT:overview-light-3", "SCROLL", "SHOT:overview-light-4",
+    "Мото", "WAIT:5", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-light", "Човен", "WAIT:5", "Розібрати на вузли", "WAIT:3",
+    "SHOT:overview-boat-light", "Авто", "BACK",
     "NIGHT:yes", "Огляд ТЗ", "WAIT:5", "SHOT:overview-dark-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-dark-2",
     "Трансмісія", "WAIT:3", "SHOT:overview-dark-3", "SCROLL", "SHOT:overview-dark-4", "BACK", "NIGHT:no",
     "TAB:Профіль", "План до іспиту", "Налаштувати", "BACK", "BACK", "Налаштування", "Прогрес",
