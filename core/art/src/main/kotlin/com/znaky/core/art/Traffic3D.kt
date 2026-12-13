@@ -915,11 +915,7 @@ object Traffic3D {
         }
 
         // Vehicle shadows on the road.
-        val pos = FloatArray(4)
-        val states = play.actors.map { a ->
-            a.drive.route.at(a.drive.distance(t), pos)
-            floatArrayOf(pos[0], pos[1], pos[2], pos[3])
-        }
+        val states = vehicleStates(play, t)
         play.actors.forEachIndexed { i, a ->
             if (t < a.appearAt) return@forEachIndexed
             val st = states[i]
@@ -1137,50 +1133,120 @@ object Traffic3D {
             }
         }
 
-        // Labels above the vehicles: kept inside the picture, clear of the buttons on top and of each other.
+        // Labels next to the vehicles: each pill takes the free spot nearest to its own vehicle, clear of
+        // every vehicle in the picture and of the labels already placed. A pill moved away gets a leader line.
         if (labels) {
-            val size = c.width * 0.028f
-            val h = size * 2.1f
-            val margin = c.width * 0.02f
-            val top = c.height * 0.25f          // the badge and the view switch live above this line
-            val bottom = c.height * 0.72f       // and the legend below it
-            val placed = ArrayList<FloatArray>() // l, t, r, b
-            play.actors.forEachIndexed { i, a ->
-                if (!a.labelled || t < a.appearAt) return@forEachIndexed
-                val st = states[i]
-                val mdl = model(a.kind, a.color)
-                val y = mdl.height + 1.1f
-                val d = pr.depth(st[0], y, st[1])
-                if (d < NEAR || !pr.project(st[0], y, st[1], xs, ys, 0)) return@forEachIndexed
-                val w = labelWidth(a.label, size)
-                val cx = xs[0].coerceIn(margin + w / 2, c.width - margin - w / 2)
-                var cy = ys[0].coerceIn(top + h, bottom)
-                // Move down while it overlaps a label that is already placed.
-                var tries = 0
-                while (tries < 4 && placed.any { r -> cx - w / 2 < r[2] && cx + w / 2 > r[0] && cy - h < r[3] && cy > r[1] }) {
-                    cy += h + 3f; tries++
-                }
-                if (cy > bottom) cy = bottom
-                placed += floatArrayOf(cx - w / 2, cy - h, cx + w / 2, cy)
-                label(c, a.label, cx, cy, a.color, p)
+            val size = labelSize(c)
+            for (l in layoutLabels(pr, play, t, states, c.width, c.height, xs, ys)) {
+                val a = play.actors[l.actor]
+                label(c, a.label, l.rect, l.box, a.color, a.id == "me", p)
             }
         }
     }
 
-    private fun labelWidth(text: String, size: Float) = text.length * size * 0.66f + size * 2.4f
+    /** A placed label: the pill [rect] for actor number [actor], whose vehicle covers [box] on screen. */
+    internal class PlacedLabel(val actor: Int, val rect: FloatArray, val box: FloatArray)
 
-    /** Small pill with a coloured dot, like the labels in the mockup. */
-    fun label(c: ArtCanvas, text: String, cx: Float, cy: Float, dot: Long, dark: Boolean) = label(c, text, cx, cy, dot, Palette(dark))
+    /** Vehicle boxes on screen and the labels placed for them, as [draw] would show them (for tests). */
+    internal fun labelLayout(play: Play, t: Float, cam: Camera, width: Float, height: Float): Pair<List<FloatArray>, List<PlacedLabel>> {
+        val pr = Proj().apply { set(cam, width, height) }
+        val xs = FloatArray(4); val ys = FloatArray(4)
+        val states = vehicleStates(play, t)
+        val boxes = play.actors.indices.mapNotNull { i -> if (t < play.actors[i].appearAt) null else screenBox(pr, states[i], play.actors[i], xs, ys, width, height) }
+        return boxes to layoutLabels(pr, play, t, states, width, height, xs, ys)
+    }
 
-    private fun label(c: ArtCanvas, text: String, cx: Float, cy: Float, dot: Long, p: Palette) {
-        val size = c.width * 0.028f
-        val w = labelWidth(text, size)
-        val h = size * 2.1f
-        val l = cx - w / 2; val t = cy - h
-        c.rect(l + 1f, t + 2f, l + w + 1f, t + h + 2f, fill(0xFF000000, 0.12f), radius = h / 2)
-        c.rect(l, t, l + w, t + h, fill(p.labelBg), radius = h / 2)
-        c.circle(l + size * 1.0f, t + h / 2, size * 0.36f, fill(if (dot == Colors.AMBULANCE) 0xFFE15B5B else dot))
-        c.text(text, l + size * 1.5f + (w - size * 1.5f) / 2 - size * 0.25f, t + h / 2, size, p.labelText)
+    private fun vehicleStates(play: Play, t: Float): List<FloatArray> {
+        val pos = FloatArray(4)
+        return play.actors.map { a -> a.drive.route.at(a.drive.distance(t), pos); floatArrayOf(pos[0], pos[1], pos[2], pos[3]) }
+    }
+
+    private fun layoutLabels(pr: Proj, play: Play, t: Float, states: List<FloatArray>, w: Float, h: Float, xs: FloatArray, ys: FloatArray): List<PlacedLabel> {
+        val size = w * 0.034f
+        val boxes = ArrayList<FloatArray>()
+        val owners = ArrayList<Int>()
+        play.actors.forEachIndexed { i, a ->
+            if (t < a.appearAt) return@forEachIndexed
+            screenBox(pr, states[i], a, xs, ys, w, h)?.let { boxes += it; owners += i }
+        }
+        val order = owners.indices.filter { play.actors[owners[it]].labelled }
+            .sortedBy { if (play.actors[owners[it]].id == "me") 0 else 1 }
+        val placed = ArrayList<PlacedLabel>()
+        for (k in order) {
+            val a = play.actors[owners[k]]
+            val r = placeLabel(boxes[k], labelWidth(a.label, size), size * 2.1f, boxes, placed.map { it.rect }, w, h)
+            placed += PlacedLabel(owners[k], r, boxes[k])
+        }
+        return placed
+    }
+
+    private fun labelSize(c: ArtCanvas) = c.width * 0.034f
+
+    /** Screen box of a vehicle, or null when it is out of the picture. */
+    private fun screenBox(pr: Proj, st: FloatArray, a: Actor, xs: FloatArray, ys: FloatArray, w: Float, h: Float): FloatArray? {
+        val mdl = model(a.kind, a.color)
+        val hl = mdl.length / 2; val hw = if (a.kind.small) 0.35f else if (a.kind == Kind.CAR || a.kind == Kind.BROKEN) 1.0f else if (a.kind == Kind.TRAIN) 1.5f else 1.25f
+        val fx = st[2]; val fz = st[3]; val sx = -fz; val sz = fx
+        var l = Float.MAX_VALUE; var t = Float.MAX_VALUE; var r = -Float.MAX_VALUE; var b = -Float.MAX_VALUE
+        for (along in floatArrayOf(-hl, hl)) for (side in floatArrayOf(-hw, hw)) for (y in floatArrayOf(0f, mdl.height)) {
+            val x = st[0] + fx * along + sx * side; val z = st[1] + fz * along + sz * side
+            if (pr.depth(x, y, z) < NEAR || !pr.project(x, y, z, xs, ys, 0)) return null
+            l = min(l, xs[0]); r = max(r, xs[0]); t = min(t, ys[0]); b = max(b, ys[0])
+        }
+        // Mostly outside the picture: no label.
+        val vw = min(r, w) - max(l, 0f); val vh = min(b, h) - max(t, 0f)
+        if (vw <= 0f || vh <= 0f || vw * vh < (r - l) * (b - t) * 0.35f) return null
+        return floatArrayOf(l, t, r, b)
+    }
+
+    private fun overlap(a: FloatArray, b: FloatArray): Float {
+        val w = min(a[2], b[2]) - max(a[0], b[0]); val h = min(a[3], b[3]) - max(a[1], b[1])
+        return if (w > 0f && h > 0f) w * h else 0f
+    }
+
+    /** Tries spots above, below, to the sides and diagonally, nearest first, and keeps the least covered one. */
+    private fun placeLabel(box: FloatArray, w: Float, h: Float, boxes: List<FloatArray>, placed: List<FloatArray>, cw: Float, ch: Float): FloatArray {
+        val gap = h * 0.15f; val margin = cw * 0.015f
+        val cx = (box[0] + box[2]) / 2; val cy = (box[1] + box[3]) / 2
+        var best = floatArrayOf(0f, 0f, 0f, 0f); var bestScore = Float.MAX_VALUE
+        var n = 0
+        for (k in 0..3) {
+            val d = gap + k * (h + gap)
+            val spots = arrayOf(
+                floatArrayOf(cx - w / 2, box[1] - d - h), floatArrayOf(cx - w / 2, box[3] + d),
+                floatArrayOf(box[2] + d, cy - h / 2), floatArrayOf(box[0] - d - w, cy - h / 2),
+                floatArrayOf(box[2] + d - w * 0.3f, box[1] - d - h), floatArrayOf(box[0] - d - w * 0.7f, box[1] - d - h),
+            )
+            for (s in spots) {
+                val l = s[0].coerceIn(margin, max(margin, cw - margin - w)); val t = s[1].coerceIn(margin, max(margin, ch - margin - h))
+                val r = floatArrayOf(l, t, l + w, t + h)
+                var score = n++ * h * 0.1f
+                for (o in boxes) score += overlap(r, o) * 30f
+                for (o in placed) score += overlap(r, floatArrayOf(o[0] - gap, o[1] - gap, o[2] + gap, o[3] + gap)) * 60f
+                if (score < bestScore) { bestScore = score; best = r }
+            }
+        }
+        return best
+    }
+
+    private fun labelWidth(text: String, size: Float) = text.length * size * 0.8f + size * 2.5f
+
+    /** Small pill with a coloured dot; [me] gets a blue outline. A pill away from its [box] points to it. */
+    private fun label(c: ArtCanvas, text: String, r: FloatArray, box: FloatArray, dot: Long, me: Boolean, p: Palette) {
+        val size = labelSize(c)
+        val h = r[3] - r[1]
+        val bx = (box[0] + box[2]) / 2; val by = (box[1] + box[3]) / 2
+        val nx = ((r[0] + r[2]) / 2).coerceIn(box[0], box[2]); val ny = ((r[1] + r[3]) / 2).coerceIn(box[1], box[3])
+        val px = nx.coerceIn(r[0], r[2]); val py = ny.coerceIn(r[1], r[3])
+        if (abs(nx - px) + abs(ny - py) > h * 0.4f) {
+            c.line(px, py, bx, by, stroke(p.labelText, size * 0.11f, alpha = 0.55f))
+            c.circle(bx, by, size * 0.2f, fill(p.labelText, 0.7f))
+        }
+        c.rect(r[0] + 1f, r[1] + 2f, r[2] + 1f, r[3] + 2f, fill(0xFF000000, 0.14f), radius = h / 2)
+        c.rect(r[0], r[1], r[2], r[3], fill(p.labelBg), radius = h / 2)
+        if (me) c.rect(r[0], r[1], r[2], r[3], stroke(0xFF5B6CF0, size * 0.13f), radius = h / 2)
+        c.circle(r[0] + size * 0.95f, r[1] + h / 2, size * 0.34f, fill(if (dot == Colors.AMBULANCE) 0xFFE15B5B else dot))
+        c.text(text, r[0] + size * 1.75f + (r[2] - r[0] - size * 2.45f) / 2, r[1] + h / 2, size, p.labelText)
     }
 
     private fun drawSign(c: ArtCanvas, code: String, cx: Float, cy: Float, size: Float, facing: Float, p: Palette) {

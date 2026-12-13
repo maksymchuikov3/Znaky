@@ -221,7 +221,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
             })
             visualScreens(
                 navController,
-                onOpenRule = { section -> navController.navigate(RuleSectionRoute(section)) },
+                onOpenRule = { section, point -> navController.navigate(if (point.isNotEmpty()) ReaderRoute(section, point = point) else RuleSectionRoute(section)) },
                 onOpenOfficer = { navController.navigate(OfficerGuideRoute) },
             )
             carScreens(

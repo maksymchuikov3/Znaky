@@ -66,11 +66,11 @@ internal fun SituationScene(
     version: Situations3D.Version,
     time: State<Float>,
     view: Int,
-    onView: (Int) -> Unit,
-    badge: String,
     showPaths: Boolean,
+    /** Playback position 0..1, shown as a thin line on the bottom edge; null hides it. */
+    progress: (() -> Float)? = null,
+    height: androidx.compose.ui.unit.Dp = 236.dp,
     modifier: Modifier = Modifier,
-    switchModifier: Modifier = Modifier,
 ) {
     val c = ZnakyTheme.colors
     val dark = c.isDark
@@ -98,7 +98,7 @@ internal fun SituationScene(
     Box(
         modifier
             .fillMaxWidth()
-            .height(250.dp)
+            .height(height)
             .clip(RoundedCornerShape(26.dp))
             .semantics { contentDescription = "3D-сцена: ${situation.title}. ${situation.question}" },
     ) {
@@ -122,62 +122,11 @@ internal fun SituationScene(
                 )
             }
         }
-        // Badge and the view switch on top.
-        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.Top) {
-            Chip(badge, Coral, Modifier.padding(top = 4.dp))
-            Box(Modifier.weight(1f))
-            ViewSwitch(view, onView, switchModifier)
-        }
-        FlowRow(
-            Modifier.align(Alignment.BottomStart).padding(10.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            situation.legend.forEach { (label, color) -> Chip(label, Color(if (color == Traffic3D.Colors.AMBULANCE) 0xFFE15B5B else color)) }
-        }
-    }
-}
-
-@Composable
-internal fun Chip(text: String, dot: Color, modifier: Modifier = Modifier) {
-    val c = ZnakyTheme.colors
-    Row(
-        modifier
-            .shadow(2.dp, CircleShape)
-            .clip(CircleShape)
-            .background(c.surface)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
-        Text(text, style = ZnakyType.caption, color = c.textPrimary, maxLines = 1)
-    }
-}
-
-@Composable
-private fun ViewSwitch(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val c = ZnakyTheme.colors
-    Row(
-        modifier
-            .shadow(3.dp, CircleShape)
-            .clip(CircleShape)
-            .background(c.surface)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Views.forEachIndexed { i, (_, label) ->
-            val on = i == selected
-            Box(
-                Modifier
-                    .heightIn(min = 32.dp)
-                    .clip(CircleShape)
-                    .background(if (on) c.textPrimary else Color.Transparent)
-                    .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) })
-                    .padding(horizontal = 11.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(label, style = ZnakyType.footnote, color = if (on) c.background else c.textSecondary, maxLines = 1)
+        if (progress != null) {
+            val line = ZnakyTheme.colors.primary
+            Canvas(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp)) {
+                drawRect(Color.Black.copy(alpha = 0.12f))
+                drawRect(line, size = androidx.compose.ui.geometry.Size(size.width * progress(), size.height))
             }
         }
     }
