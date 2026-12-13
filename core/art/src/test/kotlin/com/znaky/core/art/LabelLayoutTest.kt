@@ -1,0 +1,34 @@
+package com.znaky.core.art
+
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Labels on the 3D situations must not cover another vehicle or another label. */
+class LabelLayoutTest {
+    private fun overlap(a: FloatArray, b: FloatArray): Float {
+        val w = minOf(a[2], b[2]) - maxOf(a[0], b[0]); val h = minOf(a[3], b[3]) - maxOf(a[1], b[1])
+        return if (w > 0f && h > 0f) w * h else 0f
+    }
+
+    @Test fun labelsStayClear() {
+        val w = 328f; val h = 236f
+        var frames = 0
+        val bad = ArrayList<String>()
+        for (s in Situations3D.all) for (view in Traffic3D.View.entries) for (k in 1..3) {
+            val play = s.right.play
+            val t = play.duration * k / 4f
+            val (boxes, labels) = Traffic3D.labelLayout(play, t, Traffic3D.camera(s.stage, view, play), w, h)
+            frames++
+            val issue = labels.withIndex().any { (i, l) ->
+                val area = (l.rect[2] - l.rect[0]) * (l.rect[3] - l.rect[1])
+                boxes.any { b -> overlap(l.rect, b) > area * 0.2f } ||
+                    labels.drop(i + 1).any { o -> overlap(l.rect, o.rect) > 4f } ||
+                    l.rect[0] < 0f || l.rect[1] < 0f || l.rect[2] > w || l.rect[3] > h
+            }
+            if (issue) bad += "${s.id} $view t=$t"
+        }
+        println("label layout: ${bad.size} of $frames frames with overlaps: ${bad.take(10)}")
+        // A few frames in dense traffic may stay tight; the rest must be clean.
+        assertTrue("${bad.size} of $frames frames: ${bad.take(10)}", bad.size <= frames / 200)
+    }
+}
