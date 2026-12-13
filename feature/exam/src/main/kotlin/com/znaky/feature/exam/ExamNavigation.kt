@@ -16,7 +16,16 @@ data object ExamRoute
 
 fun NavController.navigateToExam(navOptions: NavOptions? = null) = navigate(ExamRoute, navOptions)
 
-fun NavGraphBuilder.examScreens(onStart: () -> Unit, onExit: () -> Unit, onRetry: () -> Unit) {
+/**
+ * [onOpenTheory] opens the Rules from the mistakes review: a point ("9.4") in the reader, or the
+ * whole section when [point] is null.
+ */
+fun NavGraphBuilder.examScreens(
+    onStart: () -> Unit,
+    onExit: () -> Unit,
+    onRetry: () -> Unit,
+    onOpenTheory: (section: Int, point: String?) -> Unit,
+) {
     composable<ExamIntroRoute> { ExamIntroScreen(onStart = onStart, onBack = onExit) }
-    composable<ExamRoute> { ExamScreen(onExit = onExit, onRetry = onRetry) }
+    composable<ExamRoute> { ExamScreen(onExit = onExit, onRetry = onRetry, onOpenTheory = onOpenTheory) }
 }
