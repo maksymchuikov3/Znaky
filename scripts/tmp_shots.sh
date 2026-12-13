@@ -19,11 +19,7 @@ adb exec-out screencap -p > shots/light-3.png
 adb shell cmd uimode night yes; sleep 5
 adb exec-out screencap -p > shots/dark-1.png
 adb shell input swipe 540 1100 540 1900 500; sleep 2
-python3 - <<'PY' || true
-import sys; sys.argv=['x']; sys.path.insert(0,'scripts')
-import smoke_test as s
-s.tap_text("Місто")
-PY
+tap "Місто"
 sleep 3
 adb exec-out screencap -p > shots/dark-2.png
 true
