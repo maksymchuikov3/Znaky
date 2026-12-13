@@ -81,7 +81,7 @@ internal fun GlossaryScreen(onBack: () -> Unit, onQuiz: (chapter: String?) -> Un
             }
         }
         item(key = "search") {
-            SearchField(query, { query = it }, "Термін, скорочення або синонім", Modifier.padding(top = 14.dp))
+            SearchField(query, { query = it }, "Термін або скорочення", Modifier.padding(top = 14.dp))
         }
         item(key = "chips") { ChapterChips(chapter) { chapterName = it?.name } }
         if (query.isBlank()) {
@@ -159,12 +159,12 @@ private fun GameButton(title: String, icon: Int, modifier: Modifier, onClick: ()
             .clip(RoundedCornerShape(14.dp))
             .background(c.primaryTint)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = c.onPrimaryTint, modifier = Modifier.size(18.dp))
-        Text(title, style = ZnakyType.subhead.copy(fontWeight = FontWeight.SemiBold), color = c.onPrimaryTint, modifier = Modifier.padding(start = 6.dp), maxLines = 1)
+        Icon(painterResource(icon), contentDescription = null, tint = c.onPrimaryTint, modifier = Modifier.size(16.dp))
+        Text(title, style = ZnakyType.footnote.copy(fontWeight = FontWeight.SemiBold), color = c.onPrimaryTint, modifier = Modifier.padding(start = 6.dp), maxLines = 1, softWrap = false)
     }
 }
 
@@ -323,7 +323,8 @@ private fun TermSheet(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             NavCircle(DsR.drawable.ph_caret_left, "Попередній термін", onPrevious)
-            if (position != null) {
+            // On narrow phones the counter gives its room to «Перевірити себе».
+            if (position != null && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 360) {
                 Text("${position.first} / ${position.second}", style = ZnakyType.footnote.copy(fontWeight = FontWeight.SemiBold), color = c.textSecondary, modifier = Modifier.padding(horizontal = 2.dp))
             }
             NavCircle(DsR.drawable.ph_caret_right, "Наступний термін", onNext)
@@ -339,7 +340,7 @@ private fun TermSheet(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(painterResource(DsR.drawable.ph_seal_question), contentDescription = null, tint = c.onPrimaryTint, modifier = Modifier.size(16.dp))
-                Text("Перевірити себе", style = ZnakyType.subhead.copy(fontWeight = FontWeight.SemiBold), color = c.onPrimaryTint, maxLines = 1)
+                Text("Перевірити себе", style = ZnakyType.footnote.copy(fontWeight = FontWeight.SemiBold), color = c.onPrimaryTint, maxLines = 1, softWrap = false)
             }
         }
     }
