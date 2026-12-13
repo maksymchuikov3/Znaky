@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -51,7 +53,11 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.znaky.core.designsystem.R as DsR
+import com.znaky.core.designsystem.component.NoticeToastHost
 import com.znaky.core.designsystem.component.SavedToastHost
+import com.znaky.core.designsystem.component.rememberNarrator
+import com.znaky.core.designsystem.component.rememberNoticeToastState
 import com.znaky.core.designsystem.component.rememberSavedToastState
 import com.znaky.core.designsystem.component.AnswerOption
 import com.znaky.core.designsystem.component.ButtonKind
@@ -75,6 +81,13 @@ internal fun PracticeScreen(onBack: () -> Unit, viewModel: PracticeViewModel = h
     val total = state.questions.size
     val question = state.current
     val toast = rememberSavedToastState()
+    val notice = rememberNoticeToastState()
+    val narrator = rememberNarrator()
+    // A new question (or leaving the session) stops the voice.
+    LaunchedEffect(state.index, state.isFinished) { narrator.stop() }
+    val listen: (Question) -> Unit = { q ->
+        if (!narrator.toggle(explanationSpeech(q, state.rules), q.id)) notice.show(NO_VOICE_TEXT, DsR.drawable.ph_speaker_slash)
+    }
     Box(Modifier.fillMaxSize().background(c.background)) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Header(
@@ -93,10 +106,16 @@ internal fun PracticeScreen(onBack: () -> Unit, viewModel: PracticeViewModel = h
             state.isLoading -> LoadingBox()
             total == 0 -> Message(emptyText(state.mode))
             state.isFinished -> Finished(state.correctCount, total, state.mode, onBack)
-            question != null -> QuestionPage(state, question, question.id in bookmarks, viewModel::answer, viewModel::next, Modifier.weight(1f))
+            question != null -> QuestionPage(
+                state, question, question.id in bookmarks, viewModel::answer, viewModel::next,
+                listening = narrator.playing && narrator.current == question.id,
+                onListen = { listen(question) },
+                modifier = Modifier.weight(1f),
+            )
         }
     }
     SavedToastHost(toast, Modifier.align(Alignment.BottomCenter))
+    NoticeToastHost(notice, Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -167,6 +186,8 @@ private fun QuestionPage(
     bookmarked: Boolean,
     onAnswer: (String) -> Unit,
     onNext: () -> Unit,
+    listening: Boolean,
+    onListen: () -> Unit,
     modifier: Modifier,
 ) {
     val c = ZnakyTheme.colors
@@ -204,7 +225,9 @@ private fun QuestionPage(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val correct = state.selectedAnswerId == question.correctAnswerId
                     if (state.mode == PracticeMode.REVIEW) RepetitionResult(correct, state.cardAfter)
-                    if (question.hasExplanation) ExplanationCard(question, state.rules, correct)
+                    // In practice the explanation always follows the answer: the clause of the Rules word for word
+                    // where the question cites one, otherwise just the correct answer. (The mock exam shows nothing until the end.)
+                    ExplanationCard(question, state.rules, listening, onListen)
                 }
             }
         }
@@ -244,9 +267,11 @@ internal fun daysWord(n: Int): String {
     }
 }
 
+internal const val NO_VOICE_TEXT = "Український голос недоступний на пристрої. Його можна додати в налаштуваннях синтезу мовлення."
+
 /** The correct answer and, where the question cites the Rules, the clause quoted word for word. No explanations of our own. */
 @Composable
-internal fun ExplanationCard(question: Question, rules: Map<String, String>, correct: Boolean) {
+internal fun ExplanationCard(question: Question, rules: Map<String, String>, listening: Boolean, onListen: () -> Unit) {
     val c = ZnakyTheme.colors
     Column(
         Modifier
@@ -259,11 +284,12 @@ internal fun ExplanationCard(question: Question, rules: Map<String, String>, cor
     ) {
         // Only official material is shown: the correct answer and, where the question cites it, the clause of the Rules word for word.
         // Neutral grey: the test itself already shows whether the answer was right.
-        Text("ПОЯСНЕННЯ", style = ZnakyType.caption, color = c.textTertiary)
-        // Shown only with a verbatim clause of the Rules (or a real official explanation):
-        // the correct answer on top, the quoted clause under it. Never the answer alone.
-        val answer = question.answers.first { it.id == question.correctAnswerId }.text.trimEnd('.')
-        Text(question.meaningfulExplanation ?: answer, style = ZnakyType.callout, color = c.textSecondary)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("ПОЯСНЕННЯ", style = ZnakyType.caption, color = c.textTertiary, modifier = Modifier.weight(1f))
+            ListenButton(listening, onListen)
+        }
+        // The correct answer on top and, where the question cites the Rules, the quoted clause under it.
+        Text(question.meaningfulExplanation ?: correctAnswerText(question), style = ZnakyType.callout, color = c.textSecondary)
         question.ruleRefs.forEach { point ->
             val clause = rules[point]
             Row(
@@ -285,6 +311,45 @@ internal fun ExplanationCard(question: Question, rules: Map<String, String>, cor
                 )
             }
         }
+    }
+}
+
+/** «Слухати»: a Phosphor duotone speaker in a soft circle; tapped again it stops. */
+@Composable
+private fun ListenButton(listening: Boolean, onClick: () -> Unit) {
+    val c = ZnakyTheme.colors
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .background(if (listening) c.primary else c.primaryTint)
+            .clickable(onClickLabel = if (listening) "Зупинити" else "Слухати пояснення", onClick = onClick)
+            .padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        val ink = if (listening) c.onPrimary else c.onPrimaryTint
+        Icon(
+            painterResource(if (listening) DsR.drawable.ph_pause else DsR.drawable.ph_speaker_high),
+            contentDescription = null,
+            tint = ink,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(if (listening) "Зупинити" else "Слухати", style = ZnakyType.footnote, color = ink)
+    }
+}
+
+private fun correctAnswerText(q: Question): String = q.answers.first { it.id == q.correctAnswerId }.text.trimEnd('.')
+
+/**
+ * What «Слухати» reads: exactly what the card shows. The correct answer (or the official explanation),
+ * then each cited clause of the Rules word for word. Nothing is added beyond the clause numbers.
+ */
+internal fun explanationSpeech(q: Question, rules: Map<String, String>): List<String> = buildList {
+    val top = q.meaningfulExplanation
+    add(if (top != null) top else "Правильна відповідь: ${correctAnswerText(q)}.")
+    q.ruleRefs.forEach { point ->
+        add(if (point.first().isDigit()) "Правила дорожнього руху, пункт $point." else "$point.")
+        rules[point]?.let { add(it) }
     }
 }
 
