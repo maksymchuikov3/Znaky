@@ -42,6 +42,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -144,8 +146,17 @@ private fun ExplodedStage(vehicle: OverviewVehicle, onOpenSystem: (String) -> Un
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        var lastY by remember { mutableFloatStateOf(Float.NaN) }
         Box(
             Modifier.fillMaxWidth().height(360.dp)
+                // Redraw when the page scrolls the model into view: the WebView may have dropped its last frame.
+                .onGloballyPositioned {
+                    val y = it.positionInWindow().y
+                    if (abs(y - lastY) > 24f || lastY.isNaN()) {
+                        lastY = y
+                        scene.set("{}")
+                    }
+                }
                 .semantics { contentDescription = "Тривимірна модель: ${vehicle.name}. Системи підсвічено кольором групи; повзунок нижче розбирає модель на вузли." },
         ) {
             AndroidView(

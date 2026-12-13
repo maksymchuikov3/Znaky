@@ -86,11 +86,13 @@ function applyLook(){
 }
 function resize(){const r=canvas.getBoundingClientRect();if(!r.width)return;renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
-let raf=0;function kick(){if(!raf)raf=requestAnimationFrame(frame)}
+// After any change a few more frames are drawn: a WebView can drop a single frame drawn while it was
+// being laid out or scrolled into view, and the model would stay blank until the next change.
+let raf=0,extra=0;function kick(){extra=12;if(!raf)raf=requestAnimationFrame(frame)}
 function frame(now){raf=0;let moving=false;
  if(from){const k=Math.min(1,(now-t0)/dur),q=ease(k);for(const key in goal)cur[key]=from[key]+(goal[key]-from[key])*q;if(k<1)moving=true;else from=null}
  if(cur.focusAmt<0.01&&goal.focusAmt===0&&!from)focus=null;
- applyLook();renderer.render(scene,camera);labels(moving?0:1);if(moving)kick();
+ applyLook();renderer.render(scene,camera);labels(moving?0:1);if(moving)kick();else if(extra-->0)raf=requestAnimationFrame(frame);
  if(!logged&&window.Android&&Android.log){logged=true;const gl=renderer.getContext(),r=canvas.getBoundingClientRect();
   Android.log(`first frame ${KIND}: canvas ${canvas.width}x${canvas.height}, box ${Math.round(r.width)}x${Math.round(r.height)}, dpr ${devicePixelRatio}, gl ${gl.getParameter(gl.VERSION)} / ${gl.getParameter(gl.RENDERER)}`)}}
 let logged=false;
