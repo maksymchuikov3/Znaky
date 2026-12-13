@@ -53,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -163,17 +164,29 @@ internal fun ReaderScreen(
         val pages = remember(metrics, points) { buildReaderPages(context, bookKey, s, points, metrics) }
         fun firstPageOf(point: Int) = pages.indexOfFirst { it.point == point }.coerceAtLeast(0)
         val startPoint = (if (startPage >= 0) startPage else prefs.lastPage(key)).coerceIn(0, points.lastIndex)
+        // Where the reader is: the point and the page within it (pages change with the text size, points do not).
         var anchor by remember { mutableIntStateOf(startPoint) }
+        var anchorStep by remember { mutableIntStateOf(0) }
+        var seenPage by remember { mutableIntStateOf(firstPageOf(startPoint)) }
         var laidOut by remember { mutableStateOf(pages) }
-        val pager = rememberPagerState(initialPage = firstPageOf(startPoint)) { pages.size }
+        fun anchorPage(): Int {
+            val first = firstPageOf(anchor)
+            val count = pages.count { it.point == anchor }.coerceAtLeast(1)
+            return first + anchorStep.coerceAtMost(count - 1)
+        }
+        // A new pager for each reading direction, opened on the page being read (Maks: switching the
+        // direction must not go back to the start of the section).
+        val pager = key(prefs.horizontal) { rememberPagerState(initialPage = seenPage.coerceIn(0, pages.lastIndex)) { pages.size } }
         LaunchedEffect(pager.currentPage, pages) {
             if (laidOut !== pages) {
-                // New text size or typeface: stay on the same point.
+                // New text size or typeface: stay on the same point and about the same place in it.
                 laidOut = pages
-                pager.scrollToPage(firstPageOf(anchor))
+                pager.scrollToPage(anchorPage())
                 return@LaunchedEffect
             }
+            seenPage = pager.currentPage
             anchor = pages.getOrNull(pager.currentPage)?.point ?: anchor
+            anchorStep = pager.currentPage - firstPageOf(anchor)
             prefs.rememberPage(key, anchor)
             // The boat «Вчити» screen resumes from the last section opened and marks a section read at its last point.
             prefs.rememberSection(bookKey, s.n)
