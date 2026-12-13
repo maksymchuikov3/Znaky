@@ -117,17 +117,29 @@ internal fun ReaderScreen(
     onBack: () -> Unit,
     /** Page to open on (from «Збережене»); -1 resumes where the reader stopped. */
     startPage: Int = -1,
+    /** Point to open on («9.4»); a sign or marking code not found in [section] is looked up in sections 33–34. */
+    startPoint: String = "",
     viewModel: RulesViewModel = hiltViewModel(),
 ) {
     val book by viewModel.book(bookKey).collectAsStateWithLifecycle()
-    val s = book?.sections?.firstOrNull { it.n == section } ?: return LoadingBox()
+    val s = book?.sections?.let { all ->
+        fun PdrSection.has() = points.any { it.n == startPoint && !it.excluded && it.blocks.isNotEmpty() }
+        if (startPoint.isEmpty()) null
+        else all.firstOrNull { it.n == section && it.has() } ?: all.firstOrNull { it.n in 33..34 && it.has() }
+    } ?: book?.sections?.firstOrNull { it.n == section } ?: return LoadingBox()
     val context = LocalContext.current
     val prefs = remember { ReaderPrefs(context) }
     val narrator = rememberSectionNarrator()
     val points = remember(s) { s.points.filter { !it.excluded && it.blocks.isNotEmpty() } }
     if (points.isEmpty()) return LoadingBox()
     val key = "$bookKey-${s.n}"
-    val pager = rememberPagerState(initialPage = (if (startPage >= 0) startPage else prefs.lastPage(key)).coerceIn(0, points.lastIndex)) { points.size }
+    val pointPage = if (startPoint.isEmpty()) -1 else points.indexOfFirst { it.n == startPoint }
+    val first = when {
+        pointPage >= 0 -> pointPage
+        startPage >= 0 -> startPage
+        else -> prefs.lastPage(key)
+    }
+    val pager = rememberPagerState(initialPage = first.coerceIn(0, points.lastIndex)) { points.size }
     val scope = rememberCoroutineScope()
     var panel by remember { mutableStateOf(false) }
     val dark = com.znaky.core.designsystem.theme.ZnakyTheme.colors.isDark

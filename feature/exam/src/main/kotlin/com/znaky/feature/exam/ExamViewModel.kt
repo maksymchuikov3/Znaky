@@ -13,6 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -33,9 +34,19 @@ class ExamViewModel @Inject constructor(
     private val _state = MutableStateFlow<ExamUiState>(ExamUiState.Loading)
     val state: StateFlow<ExamUiState> = _state.asStateFlow()
 
+    /** What the mistakes review needs: verbatim clauses of the Rules and topic titles (= ПДР section titles). */
+    private val _review = MutableStateFlow(ReviewData())
+    val review: StateFlow<ReviewData> = _review.asStateFlow()
+
     init {
         viewModelScope.launch {
             questions.ensureContentLoaded()
+            launch {
+                _review.value = ReviewData(
+                    rules = questions.getRuleClauses(),
+                    topicTitles = questions.observeTopics().first().associate { it.id to it.title },
+                )
+            }
             val session = startExam()
             if (session.questions.size < session.rules.questionCount) {
                 _state.value = ExamUiState.NotEnoughQuestions
