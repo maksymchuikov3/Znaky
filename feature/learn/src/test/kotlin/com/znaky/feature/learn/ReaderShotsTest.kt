@@ -1,0 +1,129 @@
+package com.znaky.feature.learn
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.activity.ComponentActivity
+import android.graphics.Canvas
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/**
+ * The reader never scrolls: every page of every section fits the screen. Also saves pictures of a few pages
+ * (light and dark) to build/reader-shots for the pull request.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], qualifiers = "w393dp-h851dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ReaderShotsTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private val book = runBlocking { PdrText.load(ApplicationProvider.getApplicationContext()) }
+
+    private var pages by mutableStateOf<List<ReaderPage>>(emptyList())
+    private var metrics: PageMetrics? = null
+    private var section by mutableStateOf(1)
+    private var pageNo by mutableStateOf(0)
+    private var colors by mutableStateOf(Paper)
+
+    private fun points(s: PdrSection) = s.points.filter { !it.excluded && it.blocks.isNotEmpty() }
+
+    private fun setReader() = rule.setContent {
+        val s = book.sections.first { it.n == section }
+        BoxWithConstraints(Modifier.fillMaxSize().background(colors.bg).testTag("shot")) {
+            val density = LocalDensity.current
+            val measurer = rememberTextMeasurer()
+            val context = LocalContext.current
+            // Same room as the reader: 56 dp under the top bar, 96 dp above the bottom, 28 dp side margins.
+            val w = (constraints.maxWidth - with(density) { 56.dp.roundToPx() }).coerceAtLeast(1)
+            val h = (constraints.maxHeight - with(density) { (56 + 96 + 4).dp.roundToPx() }).coerceAtLeast(1)
+            val m = remember(w, h) { PageMetrics(w, h, density, measurer, ReaderStyles(1f, FontFamily.Serif)) }
+            metrics = m
+            pages = remember(s, m) { buildReaderPages(context, PdrText.PDR, s, points(s), m) }
+            Column(Modifier.fillMaxSize().padding(horizontal = 28.dp).padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(PageMetrics.GAP)) {
+                pages.getOrNull(pageNo)?.pieces?.forEach { ReaderPiece(it, m, colors) }
+            }
+            Row(Modifier.fillMaxWidth().height(44.dp).background(colors.panel).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("‹   Розділ ${book.sectionNumber(s.n)} · ${s.title}", style = TextStyle(fontSize = 13.sp), color = colors.muted, maxLines = 1)
+            }
+            Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(colors.bg).padding(horizontal = 28.dp, vertical = 18.dp)) {
+                Text("100%  11:43   стор. ${pageNo + 1} з ${pages.size}", Modifier.weight(1f), style = TextStyle(fontSize = 11.5.sp), color = colors.muted)
+                Text("МЕНЮ ^", style = TextStyle(fontSize = 12.sp), color = colors.muted)
+            }
+        }
+    }
+
+    @Test
+    fun everyPageFitsTheScreen() {
+        setReader()
+        for (s in book.sections) {
+            section = s.n
+            rule.waitForIdle()
+            val m = metrics!!
+            pages.forEachIndexed { i, p ->
+                val used = p.pieces.sumOf { m.height(it) } + (p.pieces.size - 1).coerceAtLeast(0) * m.gap
+                assertTrue("Розділ ${s.n}, стор. ${i + 1}: $used > ${m.pageHeight}", used <= m.pageHeight)
+            }
+        }
+    }
+
+    @Test
+    fun saveShots() {
+        val out = File("build/reader-shots").apply { mkdirs() }
+        setReader()
+        // §1.1 without a picture, the long §1.10 over several pages, a picture page, tables 22.5 and 31.4.
+        val wanted = listOf(1 to "1.1", 1 to "1.10", 8 to "8.7.3", 22 to "22.5", 31 to "31.4")
+        for ((night, name) in listOf(false to "light", true to "dark")) {
+            colors = if (night) Night else Paper
+            for ((sec, label) in wanted) {
+                section = sec
+                pageNo = 0
+                rule.waitForIdle()
+                val idx = points(book.sections.first { it.n == sec }).indexOfFirst { it.label == label }
+                val list = pages.indices.filter { pages[it].point == idx }
+                list.take(3).forEach { pg ->
+                    pageNo = pg
+                    // Pictures are decoded off the main thread: give them a moment.
+                    repeat(4) { Thread.sleep(150); rule.waitForIdle() }
+                    // captureToImage() hangs under Robolectric: draw the window into a bitmap instead.
+                    val view = rule.activity.window.decorView
+                    val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+                    rule.runOnUiThread { view.draw(Canvas(bmp)) }
+                    File(out, "$name-$label-${pg + 1}.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                }
+            }
+        }
+    }
+}

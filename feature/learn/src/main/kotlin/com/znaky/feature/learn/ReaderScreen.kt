@@ -18,6 +18,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -34,10 +41,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
@@ -49,6 +54,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -99,11 +105,11 @@ private class ReaderPrefs(context: Context) {
     fun rememberSection(bookKey: String, section: Int) { p.edit().putInt("last:$bookKey", section).apply() }
 }
 
-private class ReaderColors(val bg: Color, val text: Color, val muted: Color, val accent: Color, val panel: Color, val mark: Color)
+internal class ReaderColors(val bg: Color, val text: Color, val muted: Color, val accent: Color, val panel: Color, val mark: Color)
 
-private val Paper = ReaderColors(Color(0xFFFBF8F1), Color(0xFF26221D), Color(0xFF6F675C), Color(0xFF3A68C6), Color(0xFFEFE9DC), Color(0xFFFDE68A))
-private val Sepia = ReaderColors(Color(0xFFF3E7CF), Color(0xFF3B2F1E), Color(0xFF6E5B3F), Color(0xFF8A5A1F), Color(0xFFE7D7B6), Color(0xFFF2C46B))
-private val Night = ReaderColors(Color(0xFF16140F), Color(0xFFCFC8BA), Color(0xFF9C9486), Color(0xFF8FB0F2), Color(0xFF26231C), Color(0xFF5C4A18))
+internal val Paper = ReaderColors(Color(0xFFFBF8F1), Color(0xFF26221D), Color(0xFF6F675C), Color(0xFF3A68C6), Color(0xFFEFE9DC), Color(0xFFFDE68A))
+internal val Sepia = ReaderColors(Color(0xFFF3E7CF), Color(0xFF3B2F1E), Color(0xFF6E5B3F), Color(0xFF8A5A1F), Color(0xFFE7D7B6), Color(0xFFF2C46B))
+internal val Night = ReaderColors(Color(0xFF16140F), Color(0xFFCFC8BA), Color(0xFF9C9486), Color(0xFF8FB0F2), Color(0xFF26231C), Color(0xFF5C4A18))
 
 /**
  * «Читалка»: one point of the rules per page, a serif typeface, calm colours. Tap the middle for the
@@ -133,32 +139,16 @@ internal fun ReaderScreen(
     val points = remember(s) { s.points.filter { !it.excluded && it.blocks.isNotEmpty() } }
     if (points.isEmpty()) return LoadingBox()
     val key = "$bookKey-${s.n}"
-    val pointPage = if (startPoint.isEmpty()) -1 else points.indexOfFirst { it.n == startPoint }
-    val first = when {
-        pointPage >= 0 -> pointPage
-        startPage >= 0 -> startPage
-        else -> prefs.lastPage(key)
-    }
-    val pager = rememberPagerState(initialPage = first.coerceIn(0, points.lastIndex)) { points.size }
     val scope = rememberCoroutineScope()
     var panel by remember { mutableStateOf(false) }
     val dark = com.znaky.core.designsystem.theme.ZnakyTheme.colors.isDark
     val colors = when (if (prefs.theme == -1) (if (dark) 2 else 0) else prefs.theme) { 1 -> Sepia; 2 -> Night; else -> Paper }
     val family = if (prefs.serif) FontFamily.Serif else FontFamily.SansSerif
-    LaunchedEffect(pager.currentPage) {
-        prefs.rememberPage(key, pager.currentPage)
-        // The boat «Вчити» screen resumes from the last section opened and marks a section read at its last point.
-        prefs.rememberSection(bookKey, s.n)
-        if (pager.currentPage == points.lastIndex) viewModel.markRead(bookKey, s.n)
-    }
     DisposableEffect(Unit) { onDispose { prefs.save() } }
-    val page = pager.currentPage
     val saved by viewModel.bookmarks.collectAsStateWithLifecycle()
     val sectionNo = book?.sectionNumber(s.n)
     fun pageTitle(i: Int) = points[i].let { p -> if (p.note) "Сторінка ${i + 1}" else "п. ${p.label}" }
     val sectionTitle = "Розділ $sectionNo · ${s.title}".replace("|", " ")
-    val markPrefix = "${SavedPage.PREFIX}$bookKey:${s.n}:$page|"
-    val savedId = saved.firstOrNull { it.startsWith(markPrefix) }
     // Pages saved before they moved to «Збережене» (kept only in the reader's own settings).
     LaunchedEffect(key) {
         val old = prefs.marks.filter { it.startsWith("$key:") }
@@ -168,43 +158,62 @@ internal fun ReaderScreen(
     val toast = com.znaky.core.designsystem.component.rememberSavedToastState()
 
     HideStatusBar()
-    Box(Modifier.fillMaxSize().background(colors.bg)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(colors.bg)) {
+        // Pages never scroll (Maks): a long point is laid out on several pages that turn like the others.
+        val density = LocalDensity.current
+        val measurer = rememberTextMeasurer(cacheSize = 64)
+        val top = WindowInsets.statusBarsIgnoringVisibility.getTop(density) + with(density) { 56.dp.roundToPx() }
+        val bottom = maxOf(with(density) { 96.dp.roundToPx() }, WindowInsets.navigationBars.getBottom(density) + with(density) { 80.dp.roundToPx() })
+        val widthPx = (constraints.maxWidth - with(density) { 56.dp.roundToPx() }).coerceAtLeast(1)
+        val heightPx = (constraints.maxHeight - top - bottom - with(density) { 4.dp.roundToPx() }).coerceAtLeast(1)
+        val styles = remember(prefs.size, family) { ReaderStyles(prefs.size, family) }
+        val metrics = remember(widthPx, heightPx, styles, density) { PageMetrics(widthPx, heightPx, density, measurer, styles) }
+        val pages = remember(metrics, points) { buildReaderPages(context, bookKey, s, points, metrics) }
+        fun firstPageOf(point: Int) = pages.indexOfFirst { it.point == point }.coerceAtLeast(0)
+        val pointIndex = if (startPoint.isEmpty()) -1 else points.indexOfFirst { it.n == startPoint }
+        val startAt = (if (pointIndex >= 0) pointIndex else if (startPage >= 0) startPage else prefs.lastPage(key)).coerceIn(0, points.lastIndex)
+        // Where the reader is: the point and the page within it (pages change with the text size, points do not).
+        var anchor by remember { mutableIntStateOf(startAt) }
+        var anchorStep by remember { mutableIntStateOf(0) }
+        var seenPage by remember { mutableIntStateOf(firstPageOf(startAt)) }
+        var laidOut by remember { mutableStateOf(pages) }
+        fun anchorPage(): Int {
+            val first = firstPageOf(anchor)
+            val count = pages.count { it.point == anchor }.coerceAtLeast(1)
+            return first + anchorStep.coerceAtMost(count - 1)
+        }
+        // A new pager for each reading direction, opened on the page being read (Maks: switching the
+        // direction must not go back to the start of the section).
+        val pager = key(prefs.horizontal) { rememberPagerState(initialPage = seenPage.coerceIn(0, pages.lastIndex)) { pages.size } }
+        LaunchedEffect(pager.currentPage, pages) {
+            if (laidOut !== pages) {
+                // New text size or typeface: stay on the same point and about the same place in it.
+                laidOut = pages
+                pager.scrollToPage(anchorPage())
+                return@LaunchedEffect
+            }
+            seenPage = pager.currentPage
+            anchor = pages.getOrNull(pager.currentPage)?.point ?: anchor
+            anchorStep = pager.currentPage - firstPageOf(anchor)
+            prefs.rememberPage(key, anchor)
+            // The boat «Вчити» screen resumes from the last section opened and marks a section read at its last point.
+            prefs.rememberSection(bookKey, s.n)
+            if (pager.currentPage == pages.lastIndex) viewModel.markRead(bookKey, s.n)
+        }
+        val page = pager.currentPage.coerceIn(0, pages.lastIndex)
+        val point = pages[page].point
+        val markPrefix = "${SavedPage.PREFIX}$bookKey:${s.n}:$point|"
+        val savedId = saved.firstOrNull { it.startsWith(markPrefix) }
+
         SwipePages(pager, onMiddleTap = { panel = false }, modifier = Modifier.fillMaxSize(), horizontal = prefs.horizontal) { i ->
-            val p = points[i]
-            // Taps are read by SwipePages on the pager itself (no overlay), so a long point such as
-            // 1.10 scrolls to its very end; edges turn pages, the middle closes the menu.
+            // Taps are read by SwipePages on the pager itself (no overlay); edges turn pages, the middle closes the menu.
             Column(
                 Modifier.fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).verticalScroll(rememberScrollState())
-                    .padding(horizontal = 28.dp).padding(top = 56.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                    .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+                    .padding(horizontal = 28.dp).padding(top = 56.dp),
+                verticalArrangement = Arrangement.spacedBy(PageMetrics.GAP),
             ) {
-                if (i == 0) Text(s.title, style = TextStyle(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = (26 * prefs.size).sp, lineHeight = (32 * prefs.size).sp), color = colors.text)
-                p.heading?.let { Text(it, style = TextStyle(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = (20 * prefs.size).sp), color = colors.text) }
-                if (!p.note) {
-                    // Point number «§ 1.2» centred between two hairlines (variant D).
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        val line = colors.muted.copy(alpha = 0.3f)
-                        Box(Modifier.weight(1f).height(1.dp).background(line))
-                        Text(
-                            "§ ${p.label}",
-                            style = TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 17.sp, letterSpacing = 0.5.sp),
-                            color = colors.accent,
-                        )
-                        Box(Modifier.weight(1f).height(1.dp).background(line))
-                    }
-                }
-                p.blocks.forEach { b ->
-                    val style = TextStyle(fontFamily = family, fontSize = (18 * prefs.size).sp, lineHeight = (30 * prefs.size).sp, color = colors.text)
-                    when (b.t) {
-                        "li" -> Text("${b.mark.orEmpty()} ${b.text}", style = style)
-                        "table" -> b.rows.forEach { r -> Text(r.joinToString("  ·  "), style = style.copy(fontSize = (15 * prefs.size).sp, lineHeight = (22 * prefs.size).sp)) }
-                        else -> Text(b.text, style = if (b.t == "note") style.copy(color = colors.muted) else style)
-                    }
-                }
-                // Sections 33–34 reuse sign and marking numbers (4.1, 5.38.1…), so the point pictures of sections 1–32 must not show there.
-                if (bookKey == PdrText.PDR && s.n < 33) PointPictures(p.n, colors == Night, colors.muted, Modifier.padding(top = 6.dp))
-                if (bookKey == PdrText.PDR && s.n >= 33) SignMarkingPicture(s.n, p, colors == Night, colors.muted, Modifier.padding(top = 6.dp))
+                pages.getOrNull(i)?.pieces?.forEach { piece -> ReaderPiece(piece, metrics, colors) }
             }
         }
         if (panel) {
@@ -216,7 +225,7 @@ internal fun ReaderScreen(
                 pageSaved = savedId != null,
                 onToggleSave = {
                     val add = savedId == null
-                    viewModel.setBookmarked(savedId ?: SavedPage(bookKey, s.n, page, sectionTitle, pageTitle(page)).bookmarkId, add)
+                    viewModel.setBookmarked(savedId ?: SavedPage(bookKey, s.n, point, sectionTitle, pageTitle(point)).bookmarkId, add)
                     panel = false
                     toast.show(add)
                 },
@@ -233,11 +242,11 @@ internal fun ReaderScreen(
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().background(colors.bg).navigationBarsPadding().padding(horizontal = 28.dp, vertical = 10.dp)) {
                 Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(colors.panel)) {
-                    Box(Modifier.fillMaxWidth((page + 1f) / points.size).fillMaxHeight().background(colors.accent))
+                    Box(Modifier.fillMaxWidth((page + 1f) / pages.size).fillMaxHeight().background(colors.accent))
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     ReaderClock(colors.muted)
-                    Text("стор. ${page + 1} з ${points.size}", Modifier.weight(1f), style = TextStyle(fontSize = 11.5.sp), color = colors.muted)
+                    Text("стор. ${page + 1} з ${pages.size}", Modifier.weight(1f).testTag("reader-counter"), style = TextStyle(fontSize = 11.5.sp), color = colors.muted)
                     Row(
                         Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClickLabel = "Меню читання") { panel = true }.padding(start = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -249,6 +258,36 @@ internal fun ReaderScreen(
             }
         }
         com.znaky.core.designsystem.component.SavedToastHost(toast, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+/**
+ * One piece of a reader page, drawn with the same styles and sizes it was measured with ([PageMetrics]).
+ * BasicText, not Text: Text mixes in the theme's text style (letter spacing, line height), and the page would no
+ * longer match its measurement.
+ */
+@Composable
+internal fun ReaderPiece(piece: Piece, metrics: PageMetrics, colors: ReaderColors) {
+    val dark = colors == Night
+    when (piece) {
+        is Piece.Txt -> when (piece.kind) {
+            // Point number «§ 1.2» centred between two hairlines (variant D).
+            TextKind.Rule -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val line = colors.muted.copy(alpha = 0.3f)
+                Box(Modifier.weight(1f).height(1.dp).background(line))
+                BasicText(piece.text, style = metrics.styles.of(TextKind.Rule).copy(color = colors.accent))
+                Box(Modifier.weight(1f).height(1.dp).background(line))
+            }
+            TextKind.Note -> BasicText(piece.text, style = metrics.styles.of(piece.kind).copy(color = colors.muted))
+            else -> BasicText(piece.text, style = metrics.styles.of(piece.kind).copy(color = colors.text))
+        }
+        is Piece.Pic -> Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val h = with(LocalDensity.current) { metrics.pictureHeight.toDp() }
+            AssetPicture("pdr/ill/${piece.ill.file}_${if (dark) "D" else "L"}.webp", piece.ill.caption, Modifier.align(Alignment.CenterHorizontally).height(h).aspectRatio(PICTURE_RATIO))
+            BasicText(piece.ill.caption, style = metrics.styles.caption.copy(color = colors.muted), maxLines = 1)
+        }
+        is Piece.Signs -> SignMarkingPicture(33, piece.point, dark, colors.muted, Modifier.padding(top = 6.dp))
+        is Piece.Marking -> SignMarkingPicture(34, piece.point, dark, colors.muted, Modifier.padding(top = 6.dp))
     }
 }
 
