@@ -49,7 +49,9 @@ import com.znaky.core.designsystem.art.rememberArtCanvas
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 
-internal val Views = listOf(Traffic3D.View.CITY to "Місто", Traffic3D.View.SCHEME to "Схема", Traffic3D.View.TICKET to "Білет")
+// «Білет» first: index 0 is the default view every situation opens with.
+internal val Views = listOf(Traffic3D.View.TICKET to "Білет", Traffic3D.View.CITY to "Місто", Traffic3D.View.SCHEME to "Схема")
+internal fun isScheme(view: Int) = Views[view].first == Traffic3D.View.SCHEME
 
 internal val Coral = Color(0xFFEE6B5B)
 
@@ -114,7 +116,7 @@ internal fun SituationScene(
             drawArt(art) {
                 Traffic3D.draw(
                     this, stage, version.play, minOf(time.value, hold), cam, dark,
-                    paths = showPaths || view == 1,
+                    paths = showPaths || isScheme(view),
                     blinkPhase = blink.value,
                 )
             }

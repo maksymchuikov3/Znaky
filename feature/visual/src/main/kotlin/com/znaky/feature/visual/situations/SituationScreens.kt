@@ -363,7 +363,7 @@ internal fun SituationScreen(
 
                 if (!answered) {
                     Text(
-                        if (view == 1) "Пунктир показує, хто куди їде" else "Спершу відповідь, потім розбір",
+                        if (isScheme(view)) "Пунктир показує, хто куди їде" else "Спершу відповідь, потім розбір",
                         style = ZnakyType.footnote, color = c.textTertiary,
                         modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
