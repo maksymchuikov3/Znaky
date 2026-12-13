@@ -4,6 +4,7 @@
 Usage: smoke_test.py <apk> <package>
 Catches problems unit tests can't see, such as R8 removing a class the app needs.
 """
+import os
 import re
 import subprocess
 import sys
@@ -121,6 +122,16 @@ DEFAULT_STEPS = [
     # «Словник водія»: the «Вгадати термін» game and the flashcards, then back home.
     "Словник водія", "Вгадати термін", "BACK", "Картки", "BACK", "BACK",
     "Огляд ТЗ", "Двигун", "BACK", "Акумулятор", "BACK", "BACK",
+    # «Огляд ТЗ» 3D: x-ray, taken apart, one group in focus; screenshots in light and dark.
+    "Огляд ТЗ", "WAIT:5", "SWIPE:240", "WAIT:15", "SHOT:overview-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-light-2", "LOG:Rushai3D",
+    "TOP", "Мото", "WAIT:5", "SWIPE:240", "SHOT:overview-moto-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-light-2",
+    "TOP", "Човен", "WAIT:5", "SWIPE:240", "SHOT:overview-boat-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-boat-light-2",
+    "TOP", "Електро", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-ev-light-2", "TOP", "Авто", "WAIT:5",
+    "SWIPE:240", "Трансмісія", "WAIT:3", "SHOT:overview-light-3", "SCROLL", "SHOT:overview-light-4", "LOG:Rushai3D", "BACK",
+    "NIGHT:yes", "Огляд ТЗ", "WAIT:5", "SWIPE:240", "WAIT:15", "SHOT:overview-dark-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-dark-2",
+    "Трансмісія", "WAIT:3", "SHOT:overview-dark-3", "SCROLL", "SHOT:overview-dark-4",
+    "BACK", "Огляд ТЗ", "TOP", "Мото", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-dark-2",
+    "TOP", "Човен", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-boat-dark-2", "TOP", "Авто", "BACK", "NIGHT:no",
     "TAB:Профіль", "План до іспиту", "Налаштувати", "BACK", "BACK", "Налаштування", "Прогрес",
     "TAB:Головна",
     # «Словник водія» screenshots for review (light and dark), saved to shots/ and uploaded by CI.
@@ -136,8 +147,25 @@ for step in sys.argv[3:] or DEFAULT_STEPS:
         w, h = screen_size()
         adb("shell", "input", "swipe", str(w // 2), str(h * 3 // 4), str(w // 2), str(h // 3), "400")
         time.sleep(2)
+    elif step == "TOP":
+        # Back to the top of a scrolling screen.
+        w, h = screen_size()
+        for _ in range(5):
+            adb("shell", "input", "swipe", str(w // 2), str(h // 4), str(w // 2), str(h * 9 // 10), "300", check=False)
+        time.sleep(2)
+    elif step.startswith("SWIPE:"):
+        # Scrolls the content up by about this many pixels.
+        w, h = screen_size()
+        dy = int(step[6:])
+        adb("shell", "input", "swipe", str(w // 2), str(h * 4 // 5), str(w // 2), str(h * 4 // 5 - dy), "600", check=False)
+        time.sleep(2)
+    elif step.startswith("LOG:"):
+        # Prints the app's log lines with this tag (diagnostics of WebView screens).
+        print(adb("logcat", "-d", "-s", f"{step[4:]}:*", check=False)[-4000:])
+    elif step.startswith("WAIT:"):
+        time.sleep(int(step[5:]))
     elif step.startswith("SHOT:"):
-        import os
+        # Screenshots for review go to ./shots (uploaded by CI).
         os.makedirs("shots", exist_ok=True)
         time.sleep(2)
         with open(f"shots/{step[5:]}.png", "wb") as f:
