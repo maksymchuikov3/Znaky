@@ -1,0 +1,16 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:transparent;font-family:Roboto,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+body{--card:#FFFDFA;--ink:#2B2622;--line:#655C54;--dot:#EDE5DA;--orange:#F2A673;--purple:#A894E6;--blue:#7FA4EA;--red:#EE8F98;--yellow:#EAC766;--green:#84CDA2;--none:#B6BDC9}
+body[data-theme=dark]{--card:#222428;--ink:#EEEEF0;--line:#A9ACB3;--dot:#2E3136;--orange:#E79A68;--purple:#9D8BE0;--blue:#7499E0;--red:#E2848E;--yellow:#DDBB5C;--green:#78C196;--none:#6B7383}
+#grid{position:absolute;inset:0;background-image:radial-gradient(var(--dot) 1.2px,transparent 1.3px);background-size:18px 18px;-webkit-mask:linear-gradient(transparent,#000 12%,#000 88%,transparent)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y}
+#lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transition:opacity .25s}
+#lines path{fill:none;stroke:var(--line);stroke-width:1.1;opacity:.55}#lines circle{fill:var(--card);stroke-width:2.6}
+#lines .orange{stroke:var(--orange)}#lines .purple{stroke:var(--purple)}#lines .blue{stroke:var(--blue)}#lines .red{stroke:var(--red)}#lines .yellow{stroke:var(--yellow)}#lines .green{stroke:var(--green)}#lines .none{stroke:var(--none)}
+#ov{position:absolute;inset:0;pointer-events:none;transition:opacity .25s}
+.call{position:absolute;transform:translateY(-50%);display:flex;align-items:center;gap:6px;white-space:nowrap;background:var(--card);color:var(--ink);border-radius:999px;padding:4px 10px 4px 4px;font-size:12px;font-weight:600;box-shadow:0 4px 14px rgba(40,30,20,.12)}
+.num{width:18px;height:18px;border-radius:9px;display:grid;place-items:center;color:#fff;font-size:10.5px;font-weight:700}
+.num.orange{background:var(--orange)}.num.purple{background:var(--purple)}.num.blue{background:var(--blue)}.num.red{background:var(--red)}.num.yellow{background:var(--yellow)}.num.green{background:var(--green)}.num.none{background:var(--none)}
+</style></head><body data-theme="light"><div id="grid"></div><canvas id="c"></canvas><svg id="lines"></svg><div id="ov"></div>
+<script src="rz.js"></script></body></html>

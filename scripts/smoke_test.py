@@ -4,6 +4,7 @@
 Usage: smoke_test.py <apk> <package>
 Catches problems unit tests can't see, such as R8 removing a class the app needs.
 """
+import os
 import re
 import subprocess
 import sys
@@ -120,6 +121,11 @@ DEFAULT_STEPS = [
     # «Словник водія»: the «Вгадай термін» game and the flashcards, then back home.
     "Словник водія", "Вгадай термін", "BACK", "Картки", "BACK", "BACK",
     "Огляд ТЗ", "Двигун", "BACK", "Акумулятор", "BACK", "BACK",
+    # «Огляд ТЗ» 3D: x-ray, taken apart, one group in focus; screenshots in light and dark.
+    "Огляд ТЗ", "WAIT:5", "SHOT:overview-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-light-2",
+    "Трансмісія", "WAIT:3", "SHOT:overview-light-3", "SCROLL", "SHOT:overview-light-4", "BACK",
+    "NIGHT:yes", "Огляд ТЗ", "WAIT:5", "SHOT:overview-dark-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-dark-2",
+    "Трансмісія", "WAIT:3", "SHOT:overview-dark-3", "SCROLL", "SHOT:overview-dark-4", "BACK", "NIGHT:no",
     "TAB:Профіль", "План до іспиту", "Налаштувати", "BACK", "BACK", "Налаштування", "Прогрес",
     "TAB:Головна",
 ]
@@ -131,6 +137,16 @@ for step in sys.argv[3:] or DEFAULT_STEPS:
         w, h = screen_size()
         adb("shell", "input", "swipe", str(w // 2), str(h * 3 // 4), str(w // 2), str(h // 3), "400")
         time.sleep(2)
+    elif step.startswith("WAIT:"):
+        time.sleep(int(step[5:]))
+    elif step.startswith("SHOT:"):
+        # Screenshots for review go to ./shots (uploaded by CI).
+        os.makedirs("shots", exist_ok=True)
+        with open(f"shots/{step[5:]}.png", "wb") as f:
+            f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+    elif step.startswith("NIGHT:"):
+        adb("shell", "cmd", "uimode", "night", step[6:], check=False)
+        time.sleep(4)
     elif step.startswith("TAB:"):
         tap_text(step[4:], last=True)
     else:

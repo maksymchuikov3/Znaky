@@ -46,7 +46,7 @@ import com.znaky.core.designsystem.component.TopBar
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 
-/** «Огляд ТЗ» catalogue: vehicle tabs, progress, «Продовжити», systems by group as pastel tiles. */
+/** «Огляд ТЗ» catalogue: vehicle tabs, the exploded 3D model (car and EV), progress, «Продовжити», systems by group as pastel tiles. */
 @Composable
 internal fun OverviewScreen(
     initialVehicle: String,
@@ -82,7 +82,7 @@ internal fun OverviewScreen(
                 )
             }
         }
-        item(key = "hero:${vehicleId}") {
+        if (!hasExplodedModel(vehicle.id)) item(key = "hero:${vehicleId}") {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(22.dp))
                     .background(Brush.linearGradient(listOf(c.primaryTint, c.purpleTint))).padding(16.dp),
@@ -123,6 +123,7 @@ internal fun OverviewScreen(
                 }
             }
         }
+        if (hasExplodedModel(vehicle.id)) explodedStage(vehicle, onOpenSystem) { onOpen3D(anatomyKind(vehicle.id)) }
         item(key = "progress:${vehicle.id}") {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(22.dp))
