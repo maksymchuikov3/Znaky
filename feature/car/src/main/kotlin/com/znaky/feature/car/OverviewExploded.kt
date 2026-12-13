@@ -52,8 +52,8 @@ import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import kotlin.math.abs
 
-/** Vehicles that have the detailed exploded model; the others keep the simple 3D entry. */
-internal fun hasExplodedModel(vehicle: String) = vehicle == "car" || vehicle == "ev"
+/** Vehicles that have the detailed exploded model; any other keeps the simple 3D entry. */
+internal fun hasExplodedModel(vehicle: String) = vehicle in setOf("car", "ev", "moto", "boat")
 
 /** Pastel colour of an overview group on the model, the same as the scene uses. */
 internal fun groupPastel(hue: String, dark: Boolean): Color = when (hue) {
@@ -90,7 +90,7 @@ private class Scene {
 }
 
 /**
- * The top of «Огляд ТЗ» for a car: the 3D model in x-ray with every system in its group colour,
+ * The top of «Огляд ТЗ»: the 3D model of the car, EV, motorcycle or boat in x-ray with every system in its group colour,
  * a slider that takes the car apart into numbered nodes, group chips that bring one group forward,
  * and a card with that group's systems.
  */
@@ -134,7 +134,7 @@ private fun ExplodedStage(vehicle: OverviewVehicle, onOpenSystem: (String) -> Un
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(
             Modifier.fillMaxWidth().height(360.dp)
-                .semantics { contentDescription = "Тривимірна модель авто. Системи підсвічено кольором групи; повзунок нижче розбирає авто на вузли." },
+                .semantics { contentDescription = "Тривимірна модель: ${vehicle.name}. Системи підсвічено кольором групи; повзунок нижче розбирає модель на вузли." },
         ) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
@@ -156,7 +156,7 @@ private fun ExplodedStage(vehicle: OverviewVehicle, onOpenSystem: (String) -> Un
                             false
                         }
                         scene.view = this
-                        loadUrl("file:///android_asset/overview3d/index.html" + if (vehicle.id == "ev") "#ev" else "")
+                        loadUrl("file:///android_asset/overview3d/index.html#${vehicle.id}")
                     }
                 },
                 onRelease = { it.destroy(); scene.view = null },
@@ -196,7 +196,7 @@ private fun ExplodedStage(vehicle: OverviewVehicle, onOpenSystem: (String) -> Un
                     scene.set("{focus:null,explode:$it}")
                 },
                 colors = SliderDefaults.colors(thumbColor = c.surface, activeTrackColor = c.primary, inactiveTrackColor = c.separator),
-                modifier = Modifier.semantics { contentDescription = "Розібрати авто на вузли" },
+                modifier = Modifier.semantics { contentDescription = "Розібрати модель на вузли" },
             )
         }
 
