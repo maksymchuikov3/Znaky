@@ -134,7 +134,7 @@ internal fun RepetitionScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item(key = "back") { TopBar(onBack = onBack, backLabel = "Тренування") }
-        item(key = "title") { LargeTitle("Повторення", subtitle = "Помилки повертаються, доки не запам’ятаєш") }
+        item(key = "title") { LargeTitle("Повторення", subtitle = "Помилки повертаються, доки не запам’ятаються") }
         item(key = "today") { TodayCard(s, onStart) }
         item(key = "trackTitle") {
             Text(
@@ -162,7 +162,7 @@ internal fun RepetitionScreen(
                 )
                 ListRow(
                     title = "Слабкі розділи",
-                    subtitle = s.weakTopics ?: "Поки немає: пройдіть кілька тем",
+                    subtitle = s.weakTopics ?: "Поки порожньо: спершу кілька пройдених тем",
                     showDivider = true,
                     onClick = onWeakTopics,
                     leading = { Icon(Icons.AutoMirrored.Rounded.TrendingDown, contentDescription = null, tint = c.link) },

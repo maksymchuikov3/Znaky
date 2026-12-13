@@ -30,14 +30,13 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,8 +46,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -81,6 +86,7 @@ import com.znaky.core.designsystem.component.rememberSavedToastState
 import com.znaky.core.designsystem.component.ZCard
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val all get() = Situations3D.all
@@ -115,15 +121,29 @@ internal fun SituationsHubScreen(
         ) {
             LargeTitle(
                 "Ситуації в 3D",
-                subtitle = "${all.size} дорожніх ситуацій як 3D-сцени. Дивіться з трьох боків, відповідайте, а потім розбір з анімацією й голосом.",
+                subtitle = "${all.size} дорожніх ситуацій як 3D-сцени: огляд з трьох боків, відповідь, а потім розбір з анімацією й голосом.",
             )
+            // Opens the voiced tour again, over the next situation.
+            Row(
+                Modifier
+                    .padding(horizontal = 20.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(c.primaryTint)
+                    .clickable(role = Role.Button) { viewModel.setTourSeen(false); onOpen(next.id, "") }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(painterResource(R.drawable.ph_speaker_high), contentDescription = null, tint = c.onPrimaryTint, modifier = Modifier.size(16.dp))
+                Text("Як це працює", style = ZnakyType.footnote, color = c.onPrimaryTint)
+            }
             ZCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Розібрано ${if (all.isEmpty()) 0 else done * 100 / all.size}%", style = ZnakyType.headline, color = c.textPrimary)
                         val right = results.count { it.value }
                         Text(
-                            if (done == 0) "Почніть з перехресть: там найбільше помилок" else "Правильно з першого разу: $right",
+                            if (done == 0) "Почати варто з перехресть: там найбільше помилок" else "Правильно з першого разу: $right",
                             style = ZnakyType.footnote, color = c.textTertiary,
                         )
                     }
@@ -226,16 +246,15 @@ private fun StatusDot(color: Color, icon: androidx.compose.ui.graphics.vector.Im
 
 // ---------------------------------------------------------------- question and breakdown
 
-private val Speeds = floatArrayOf(1f, 1.5f, 0.75f)
 
 /** One situation: the scene, the question and, after the answer, the animated breakdown with voice. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun SituationScreen(
     startId: String,
     set: String,
     onBack: () -> Unit,
-    onOpenRule: (Int) -> Unit,
+    onOpenRule: (section: Int, point: String) -> Unit,
     viewModel: SituationsViewModel = hiltViewModel(),
 ) {
     val c = ZnakyTheme.colors
@@ -251,8 +270,7 @@ internal fun SituationScreen(
     var view by rememberSaveable(index) { mutableIntStateOf(0) }
     /** 1 = «Правильний проїзд», 0 = «Приклад ДТП». */
     var tab by rememberSaveable(index) { mutableIntStateOf(1) }
-    var speedIndex by rememberSaveable { mutableIntStateOf(0) }
-    val speed = Speeds[speedIndex]
+    val speed = 1f
     val answered = selected != null
     val version = if (tab == 1) s.right else s.crash
     val duration = version.play.duration
@@ -266,6 +284,25 @@ internal fun SituationScreen(
     val scroll = rememberScrollState()
 
     val soundOn by rememberUpdatedState(sound)
+
+    // Voiced tour on the first visit (or when asked for again from the hub).
+    var tourStep by rememberSaveable { mutableIntStateOf(if (viewModel.tourPending) 0 else -1) }
+    val tour = remember { tourSteps(all.size) }
+    val targets = remember { mutableStateMapOf<TourTarget, Rect>() }
+    val answersInView = remember { BringIntoViewRequester() }
+    fun endTour() { narrator.stop(); tourStep = -1; viewModel.setTourSeen() }
+    LaunchedEffect(tourStep) {
+        when (tour.getOrNull(tourStep)?.target) {
+            TourTarget.ANSWERS -> answersInView.bringIntoView()
+            TourTarget.SCENE, TourTarget.SOUND -> scroll.animateScrollTo(0)
+            TourTarget.VIEWS -> {
+                scroll.animateScrollTo(0)
+                // Fly the camera over the three views while the step is read.
+                for (v in listOf(1, 2, 0)) { delay(1700); view = v }
+            }
+            null -> Unit
+        }
+    }
 
     fun syncCue() { cue = version.cues.indexOfFirst { it.t > time.floatValue + 0.01f }.let { if (it < 0) version.cues.size else it } }
 
@@ -288,29 +325,37 @@ internal fun SituationScreen(
     // Leaving the situation stops the voice.
     LaunchedEffect(index) { narrator.stop() }
 
-    val caption = version.cues.lastOrNull { it.t <= time.floatValue }?.text ?: version.cues.firstOrNull()?.text.orEmpty()
     val isSaved = s.id in saved
 
     Box(Modifier.fillMaxSize().background(c.background)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            // Header: back, title, sound and save.
+            // Header: back, title with the situation number (opens the list), save.
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 RoundButton(R.drawable.ph_caret_left, "Назад", c.surface, c.textPrimary, onClick = onBack)
-                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .padding(horizontal = 8.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(role = Role.Button) { menu = true }
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .semantics { contentDescription = "Ситуація ${index + 1} з ${items.size}. Вибрати іншу" },
+                ) {
                     Text(
                         if (answered) "Розбір" else "Ситуації в 3D",
                         style = ZnakyType.title2, color = c.textPrimary, maxLines = 1,
                         modifier = Modifier.semantics { heading() },
                     )
-                    Text(
-                        if (answered) "Питання ${index + 1} з ${items.size}" else if (sound) "Звук увімкнено" else "Звук вимкнено",
-                        style = ZnakyType.footnote, color = c.textTertiary,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Ситуація ${index + 1} з ${items.size}", style = ZnakyType.footnote, color = c.textTertiary)
+                        Icon(painterResource(R.drawable.ph_caret_down), contentDescription = null, tint = c.textTertiary, modifier = Modifier.padding(start = 2.dp).size(14.dp))
+                    }
                 }
                 RoundButton(
                     if (sound) R.drawable.ph_speaker_high else R.drawable.ph_speaker_slash,
-                    if (sound) "Вимкнути звук" else "Увімкнути звук",
+                    if (sound) "Вимкнути голос" else "Увімкнути голос",
                     c.primaryTint, c.link,
+                    Modifier.tourTarget(TourTarget.SOUND, targets),
                 ) {
                     viewModel.setSound(!sound)
                     if (sound) narrator.stop()
@@ -324,79 +369,62 @@ internal fun SituationScreen(
                     toast.show(!isSaved)
                 }
             }
+
+            // The scene stays on screen while the text below scrolls. Nothing is drawn over it.
+            SituationScene(
+                situation = s,
+                version = version,
+                time = time,
+                view = view,
+                showPaths = answered,
+                progress = if (answered && duration > 0f) { { (time.floatValue / duration).coerceIn(0f, 1f) } } else null,
+                // Smaller on short phones so the breakdown text keeps room.
+                height = minOf(236.dp, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.32f),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp).tourTarget(TourTarget.SCENE, targets),
+            )
+            // On narrow phones the view switch moves to its own line instead of being cut off.
+            FlowRow(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (answered) {
+                    MiniPlayer(
+                        playing = playing,
+                        time = time.floatValue,
+                        duration = duration,
+                        onToggle = { if (playing) { playing = false; narrator.stop() } else { syncCue(); playing = true } },
+                        onReplay = { narrator.stop(); time.floatValue = 0f; cue = 0; playing = true },
+                    )
+                }
+                ViewSwitch(view, Modifier.align(Alignment.CenterVertically).tourTarget(TourTarget.VIEWS, targets)) { view = it }
+            }
+            if (answered) {
+                Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    VersionChip("Правильний проїзд", tab == 1) { if (tab != 1) { narrator.stop(); tab = 1; playing = true } }
+                    VersionChip("Приклад ДТП", tab == 0) { if (tab != 0) { narrator.stop(); tab = 0; playing = true } }
+                }
+                if (sound && !narrator.available) {
+                    Text(
+                        "Український голос недоступний на цьому телефоні",
+                        style = ZnakyType.caption.copy(fontWeight = FontWeight.Normal), color = c.textTertiary,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp),
+                    )
+                }
+            }
+
             Column(
                 Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // Counter and progress.
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box {
-                        Row(
-                            Modifier
-                                .shadow(1.dp, RoundedCornerShape(16.dp))
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(c.surface)
-                                .clickable(role = Role.Button) { menu = true }
-                                .padding(horizontal = 14.dp, vertical = 8.dp)
-                                .semantics { contentDescription = "Ситуація ${index + 1} з ${items.size}. Вибрати іншу" },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text("%02d".format(index + 1), style = ZnakyType.headline, color = c.textPrimary)
-                            Text(" / ${items.size}", style = ZnakyType.headline, color = c.textTertiary)
-                            Icon(painterResource(R.drawable.ph_caret_down), contentDescription = null, tint = c.textSecondary, modifier = Modifier.padding(start = 4.dp).size(16.dp))
-                        }
-                    }
-                    Column(Modifier.weight(1f).padding(start = 14.dp), horizontalAlignment = Alignment.End) {
-                        LinearBar(items.count { it.id in results } / items.size.toFloat(), Modifier.padding(top = 12.dp), height = 5.dp, color = c.success)
-                    }
-                }
-
-                SituationScene(
-                    situation = s,
-                    version = version,
-                    time = time,
-                    view = view,
-                    onView = { view = it },
-                    badge = if (answered) "РОЗБІР" else "3D",
-                    showPaths = answered,
-                )
-
                 if (!answered) {
-                    Text(
-                        if (view == 1) "Пунктир показує, хто куди їде" else "Оберіть відповідь, а потім подивимось розбір",
-                        style = ZnakyType.footnote, color = c.textTertiary,
-                        modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    )
-                } else {
-                    VersionTabs(tab) { t ->
-                        if (t != tab) { narrator.stop(); tab = t; playing = true }
-                    }
-                    Text(if (tab == 1) "Правильний проїзд" else "Приклад ДТП", style = ZnakyType.headline, color = c.textPrimary)
-                    Player(
-                        playing = playing,
-                        time = time.floatValue,
-                        duration = duration,
-                        speed = speed,
-                        onToggle = {
-                            if (playing) { playing = false; narrator.stop() } else { syncCue(); playing = true }
-                        },
-                        onSeek = { v -> playing = false; narrator.stop(); time.floatValue = v * duration; syncCue() },
-                        onSpeed = { speedIndex = (speedIndex + 1) % Speeds.size },
-                        onReplay = { narrator.stop(); time.floatValue = 0f; cue = 0; playing = true },
-                    )
-                    VoiceLine(caption, showMissingVoice = sound && !narrator.available)
-                }
-
-                Text("${s.topic.title.uppercase()} · ${s.title.substringBefore(" · ").uppercase()}", style = ZnakyType.caption, color = c.textTertiary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
-                Text(s.question, style = ZnakyType.title2, color = c.textPrimary)
-                s.answers.forEachIndexed { i, a ->
-                    val state = when {
-                        !answered -> AnswerState.NEUTRAL
-                        i == s.correct -> AnswerState.CORRECT
-                        i == selected -> AnswerState.WRONG
-                        else -> AnswerState.NEUTRAL
-                    }
-                    AnswerOption(i, a, state, enabled = !answered, onClick = {
+                    Text("${s.topic.title.uppercase()} · ${s.title.substringBefore(" · ").uppercase()}", style = ZnakyType.caption, color = c.textTertiary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Column(
+                        Modifier.tourTarget(TourTarget.ANSWERS, targets).bringIntoViewRequester(answersInView),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                    Text(s.question, style = ZnakyType.title2, color = c.textPrimary)
+                    Answers(s, selected = null) { i ->
                         selected = i
                         viewModel.record(s.id, i == s.correct)
                         // The breakdown starts right away with the right way through.
@@ -404,19 +432,34 @@ internal fun SituationScreen(
                         time.floatValue = 0f
                         cue = 0
                         playing = true
-                    })
-                }
-                if (answered) {
+                        scope.launch { scroll.scrollTo(0) }
+                    }
+                    }
+                    Text(
+                        if (isScheme(view)) "Пунктир показує, хто куди їде" else "Після відповіді — розбір з анімацією",
+                        style = ZnakyType.footnote, color = c.textTertiary,
+                        modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                } else {
+                    Verdict(s, selected!!)
+                    WhyCard(s.explanation)
+                    RuleCard(s.point, s.explanation + " " + s.answers[s.correct], onOpen = { narrator.stop(); onOpenRule(s.section, s.point) })
+                    var open by rememberSaveable(index) { mutableStateOf(false) }
                     ZCard(Modifier.fillMaxWidth()) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Розбір", style = ZnakyType.headline, color = c.textPrimary, modifier = Modifier.weight(1f))
-                            Text(
-                                "п. ${s.point} ПДР ›",
-                                style = ZnakyType.footnote, color = c.link,
-                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { onOpenRule(s.section) }.padding(6.dp),
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 32.dp).clickable(role = Role.Button) { open = !open },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Питання і всі відповіді", style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f))
+                            Icon(
+                                painterResource(R.drawable.ph_caret_down), contentDescription = if (open) "Згорнути" else "Розгорнути", tint = c.textSecondary,
+                                modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = if (open) 180f else 0f },
                             )
                         }
-                        Text(bold(s.explanation), style = ZnakyType.callout, color = c.textPrimary, modifier = Modifier.padding(top = 8.dp))
+                        if (open) {
+                            Text(s.question, style = ZnakyType.headline, color = c.textPrimary, modifier = Modifier.padding(top = 10.dp, bottom = 10.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Answers(s, selected) {} }
+                        }
                     }
                 }
             }
@@ -440,7 +483,7 @@ internal fun SituationScreen(
                 Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Ситуації", style = ZnakyType.title2, color = c.textPrimary)
                     Text(
-                        "Зелені відповіді вірні, червоні помилкові. Торкніться номера, щоб перейти.",
+                        "Зелені відповіді правильні, червоні — помилкові. Дотик до номера відкриває питання.",
                         style = ZnakyType.subhead, color = c.textSecondary,
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -467,13 +510,24 @@ internal fun SituationScreen(
             }
         }
         SavedToastHost(toast, Modifier.align(Alignment.BottomCenter))
+        if (tourStep in tour.indices) {
+            SituationsTour(
+                step = tourStep,
+                steps = tour,
+                targets = targets,
+                narrator = narrator,
+                soundOn = sound,
+                onNext = { if (tourStep < tour.lastIndex) tourStep++ else endTour() },
+                onSkip = ::endTour,
+            )
+        }
     }
 }
 
 @Composable
-private fun RoundButton(@DrawableRes icon: Int, label: String, background: Color, tint: Color, filled: Boolean = false, onClick: () -> Unit) {
+private fun RoundButton(@DrawableRes icon: Int, label: String, background: Color, tint: Color, modifier: Modifier = Modifier, filled: Boolean = false, onClick: () -> Unit) {
     Box(
-        Modifier
+        modifier
             .size(48.dp)
             .shadow(1.dp, RoundedCornerShape(16.dp))
             .clip(RoundedCornerShape(16.dp))
@@ -487,100 +541,198 @@ private fun RoundButton(@DrawableRes icon: Int, label: String, background: Color
     }
 }
 
+/** The answer options; [selected] null means not answered yet. */
 @Composable
-private fun VersionTabs(selected: Int, onSelect: (Int) -> Unit) {
+private fun Answers(s: Situations3D.Situation, selected: Int?, onPick: (Int) -> Unit) {
+    s.answers.forEachIndexed { i, a ->
+        val state = when {
+            selected == null -> AnswerState.NEUTRAL
+            i == s.correct -> AnswerState.CORRECT
+            i == selected -> AnswerState.WRONG
+            else -> AnswerState.NEUTRAL
+        }
+        AnswerOption(i, a, state, enabled = selected == null, onClick = { onPick(i) })
+    }
+}
+
+/** The right answer first; a wrong pick is named under it. */
+@Composable
+private fun Verdict(s: Situations3D.Situation, selected: Int) {
     val c = ZnakyTheme.colors
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surfaceMuted).padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    val right = selected == s.correct
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.successTint).padding(horizontal = 16.dp, vertical = 14.dp)
+            .semantics(mergeDescendants = true) {},
     ) {
-        listOf("Приклад ДТП", "Правильний проїзд").forEachIndexed { i, label ->
-            val on = i == selected
-            Box(
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = 44.dp)
-                    .then(if (on) Modifier.shadow(1.dp, RoundedCornerShape(12.dp)) else Modifier)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (on) c.surface else Color.Transparent)
-                    .clickable(role = Role.Tab) { onSelect(i) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(label, style = ZnakyType.bodyStrong, color = if (on) c.textPrimary else c.textTertiary, maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(Icons.Rounded.Check, contentDescription = null, tint = c.success, modifier = Modifier.size(16.dp))
+            Text(if (right) "ПРАВИЛЬНО" else "ПРАВИЛЬНА ВІДПОВІДЬ", style = ZnakyType.caption, color = c.success)
+        }
+        Text(s.answers[s.correct], style = ZnakyType.headline, color = c.textPrimary, modifier = Modifier.padding(top = 4.dp))
+        if (!right) {
+            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Rounded.Close, contentDescription = null, tint = c.error, modifier = Modifier.size(16.dp).padding(top = 2.dp))
+                Text(
+                    buildAnnotatedString {
+                        append("Обрано: ")
+                        withStyle(SpanStyle(color = c.error, fontWeight = FontWeight.SemiBold)) { append(s.answers[selected]) }
+                    },
+                    style = ZnakyType.subhead, color = c.textSecondary,
+                )
             }
         }
     }
 }
 
+/** The explanation from the data, unchanged, one sentence per numbered step. */
 @Composable
-private fun Player(
-    playing: Boolean,
-    time: Float,
-    duration: Float,
-    speed: Float,
-    onToggle: () -> Unit,
-    onSeek: (Float) -> Unit,
-    onSpeed: () -> Unit,
-    onReplay: () -> Unit,
-) {
+private fun WhyCard(explanation: String) {
     val c = ZnakyTheme.colors
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(
-            Modifier
-                .size(56.dp)
-                .shadow(4.dp, CircleShape)
-                .clip(CircleShape)
-                .background(Coral)
-                .clickable(role = Role.Button, onClick = onToggle)
-                .semantics { contentDescription = if (playing) "Пауза" else "Відтворити" },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(painterResource(if (playing) R.drawable.ph_pause else R.drawable.ph_play), contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
-        }
-        Slider(
-            value = if (duration > 0f) (time / duration).coerceIn(0f, 1f) else 0f,
-            onValueChange = onSeek,
-            modifier = Modifier.weight(1f),
-            colors = SliderDefaults.colors(thumbColor = Coral, activeTrackColor = Coral, inactiveTrackColor = c.surfaceMuted),
-        )
-        Text("${clock(time)} / ${clock(duration)}", style = ZnakyType.footnote, color = c.textSecondary)
-        Text(
-            if (speed == 1f) "1×" else if (speed == 1.5f) "1,5×" else "0,75×",
-            style = ZnakyType.footnote, color = c.textPrimary,
-            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onSpeed).padding(6.dp)
-                .semantics { contentDescription = "Швидкість" },
-        )
-        Box(
-            Modifier
-                .size(44.dp)
-                .shadow(1.dp, RoundedCornerShape(14.dp))
-                .clip(RoundedCornerShape(14.dp))
-                .background(c.surface)
-                .clickable(role = Role.Button, onClick = onReplay)
-                .semantics { contentDescription = "Спочатку" },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(painterResource(R.drawable.ph_arrow_counter_clockwise), contentDescription = null, tint = c.textPrimary, modifier = Modifier.size(22.dp))
+    val steps = remember(explanation) { explanationSteps(explanation) }
+    ZCard(Modifier.fillMaxWidth()) {
+        Text("ЧОМУ ТАК", style = ZnakyType.caption, color = c.textTertiary, modifier = Modifier.padding(bottom = 10.dp).semantics { heading() })
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            steps.forEachIndexed { i, step ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (steps.size > 1) {
+                        Box(Modifier.padding(top = 1.dp).size(24.dp).clip(CircleShape).background(c.primaryTint), contentAlignment = Alignment.Center) {
+                            Text("${i + 1}", style = ZnakyType.caption, color = c.link)
+                        }
+                    }
+                    Text(bold(step), style = ZnakyType.callout, color = c.textPrimary, modifier = Modifier.weight(1f))
+                }
+            }
         }
     }
 }
 
+/** Splits at sentence ends («. », «! », «? ») before a capital letter or a quote; «п. 16.12» stays whole. */
+internal fun explanationSteps(text: String): List<String> =
+    text.split(Regex("""(?<=[.!?])\s+(?=(\*\*)?[А-ЯІЇЄҐA-Z«])""")).map { it.trim() }.filter { it.isNotEmpty() }
+
+/** The point of the Rules, quoted word for word, and the way into the reader. */
 @Composable
-private fun VoiceLine(text: String, showMissingVoice: Boolean) {
+private fun RuleCard(point: String, context: String, onOpen: () -> Unit) {
     val c = ZnakyTheme.colors
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.primaryTint).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(painterResource(R.drawable.ph_speaker_high), contentDescription = null, tint = c.link, modifier = Modifier.size(20.dp).padding(top = 1.dp))
-            Text("«$text»", style = ZnakyType.callout.copy(fontWeight = FontWeight.SemiBold), color = c.textPrimary)
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val paragraphs by androidx.compose.runtime.produceState<List<String>?>(null, point) { value = PdrQuote.point(ctx, point) }
+    var full by rememberSaveable(point) { mutableStateOf(false) }
+    ZCard(Modifier.fillMaxWidth()) {
+        Text("ПРАВИЛО · П. $point ПДР", style = ZnakyType.caption, color = c.textTertiary, modifier = Modifier.padding(bottom = 10.dp).semantics { heading() })
+        val list = paragraphs
+        if (!list.isNullOrEmpty()) {
+            val shown = if (full) list else listOf(list[bestParagraph(list, context)])
+            Column(
+                Modifier.drawBehind {
+                    drawRect(c.link, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height))
+                }.padding(start = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                shown.forEach { Text("«$it»", style = ZnakyType.callout, color = c.textPrimary) }
+            }
+            if (list.size > 1) {
+                Text(
+                    if (full) "Згорнути" else "Увесь пункт · ще ${list.size - 1} ${plural(list.size - 1, "абзац", "абзаци", "абзаців")}",
+                    style = ZnakyType.footnote, color = c.link,
+                    modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { full = !full }.padding(vertical = 6.dp),
+                )
+            }
         }
-        if (showMissingVoice) {
-            Text(
-                "На телефоні немає українського голосу, тому показуємо текст. Голос можна додати в налаштуваннях «Синтез мовлення».",
-                style = ZnakyType.caption.copy(fontWeight = FontWeight.Normal), color = c.textTertiary,
-            )
+        Row(
+            Modifier
+                .padding(top = 8.dp)
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(c.primaryTint)
+                .clickable(role = Role.Button, onClick = onOpen)
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Відкрити п. $point у ПДР", style = ZnakyType.bodyStrong, color = c.link, modifier = Modifier.weight(1f))
+            Icon(painterResource(R.drawable.ph_caret_right), contentDescription = null, tint = c.link, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+/** The paragraph of a point that shares most words with the explanation: the one this situation is about. */
+internal fun bestParagraph(paragraphs: List<String>, context: String): Int {
+    fun stems(t: String) = Regex("[а-яіїєґ']{5,}").findAll(t.lowercase()).map { it.value.take(5) }.toSet()
+    val ctx = stems(context)
+    return paragraphs.indices.maxByOrNull { i -> stems(paragraphs[i]).count { it in ctx } * 100 - i } ?: 0
+}
+
+/** Play/pause and start again, in one small row. The voiced text is not shown. */
+@Composable
+private fun MiniPlayer(
+    playing: Boolean,
+    time: Float,
+    duration: Float,
+    onToggle: () -> Unit,
+    onReplay: () -> Unit,
+) {
+    val c = ZnakyTheme.colors
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(48.dp)
+                .clickable(role = Role.Button, onClick = onToggle)
+                .semantics { contentDescription = if (playing) "Пауза" else "Відтворити" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(36.dp).clip(CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
+                Icon(painterResource(if (playing) R.drawable.ph_pause else R.drawable.ph_play), contentDescription = null, tint = c.onPrimary, modifier = Modifier.size(18.dp))
+            }
+        }
+        Text("${clock(time)} / ${clock(duration)}", style = ZnakyType.footnote, color = c.textSecondary, maxLines = 1)
+        SmallIcon(R.drawable.ph_arrow_counter_clockwise, "Спочатку", c.textSecondary, onReplay)
+    }
+}
+
+@Composable
+private fun SmallIcon(@DrawableRes icon: Int, label: String, tint: Color, onClick: () -> Unit) {
+    Box(
+        Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) { Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp)) }
+}
+
+@Composable
+private fun VersionChip(label: String, on: Boolean, onClick: () -> Unit) {
+    val c = ZnakyTheme.colors
+    Box(
+        Modifier
+            .heightIn(min = 36.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (on) c.primaryTint else c.surfaceMuted)
+            .selectable(selected = on, role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(label, style = ZnakyType.footnote.copy(fontWeight = FontWeight.SemiBold), color = if (on) c.link else c.textSecondary, maxLines = 1) }
+}
+
+/** «Білет | Місто | Схема», under the scene so it never covers the picture. */
+@Composable
+private fun ViewSwitch(selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
+    val c = ZnakyTheme.colors
+    Row(
+        modifier.clip(RoundedCornerShape(14.dp)).background(c.surfaceMuted).padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Views.forEachIndexed { i, (_, label) ->
+            val on = i == selected
+            Box(
+                Modifier
+                    .heightIn(min = 36.dp)
+                    .then(if (on) Modifier.shadow(1.dp, RoundedCornerShape(11.dp)) else Modifier)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(if (on) c.surface else Color.Transparent)
+                    .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) })
+                    .padding(horizontal = 9.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, style = ZnakyType.footnote.copy(fontWeight = FontWeight.SemiBold), color = if (on) c.textPrimary else c.textTertiary, maxLines = 1)
+            }
         }
     }
 }

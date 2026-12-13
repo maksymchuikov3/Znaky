@@ -40,6 +40,23 @@ jobs:
           path: app/build/outputs/apk/**/*.apk
           retention-days: 14
 
+      - name: Upload reader screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reader-shots
+          path: feature/learn/build/reader-shots/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Print reader screenshots (base64, for reviewers without artifact access)
+        if: always()
+        run: |
+          for f in feature/learn/build/reader-shots/*.png; do
+            [ -f "$f" ] || continue
+            echo "SHOT $(basename "$f") $(base64 -w0 "$f")"
+          done
+
       - name: Upload reports
         if: failure()
         uses: actions/upload-artifact@v4
@@ -78,3 +95,16 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: python3 scripts/smoke_test.py "$(find apks -name '*release*.apk' | head -1)" com.znaky.app
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Print screenshots (base64, for review from environments without artifact access)
+        if: always()
+        run: for f in shots/*.png; do [ -f "$f" ] && { echo "SHOT $f"; base64 -w0 "$f"; echo; }; done

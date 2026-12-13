@@ -334,6 +334,295 @@ def p_dvi_sec(t):
     return road(t, 60, 140) + post + car(230, 120, 0, ORANGE) + car(120, 120) + arrow("M230 46 L230 90", AMBER, True, 2)[:0] + label(t, 203, 46, "1", t.card, t.ink)[:0] + label(t, 156, 44, "орієнтир: «раз-два» між машинами", AMBER, "#2B2416", 9) + dim(142, 100, 208, 100, GREEN, None) + label(t, 175, 158, "≥ 2 секунди", GREEN, "#FFFFFF")
 
 
+# ---------- wave 1: ПДР terms (labels only repeat what the verbatim definition says) ----------
+def sign_yield(x, y, s=24):
+    """Sign 2.1 «Дати дорогу» on a post."""
+    h = s * 0.87
+    return (f'<g transform="translate({x},{y})"><line x1="0" y1="0" x2="0" y2="24" stroke="#8E939B" stroke-width="2.5"/>'
+            f'<polygon points="{-s/2},{-h} {s/2},{-h} 0,0" fill="#FFFFFF" stroke="#D2343F" stroke-width="4" stroke-linejoin="round"/></g>')
+
+
+def sign_main(x, y, s=13):
+    """Sign 2.3 «Головна дорога» on a post."""
+    return (f'<g transform="translate({x},{y})"><line x1="0" y1="{s}" x2="0" y2="{s+22}" stroke="#8E939B" stroke-width="2.5"/>'
+            f'<rect x="{-s}" y="{-s}" width="{2*s}" height="{2*s}" transform="rotate(45)" fill="#FFFFFF" stroke="#2B2D33" stroke-width="1"/>'
+            f'<rect x="{-s*0.62}" y="{-s*0.62}" width="{1.24*s}" height="{1.24*s}" transform="rotate(45)" fill="#F2C230"/></g>')
+
+
+def t_junction(t):
+    o = f'<rect width="{W}" height="{H}" rx="14" fill="{t.grass}"/><rect x="0" y="30" width="{W}" height="62" fill="{t.road}"/><rect x="128" y="92" width="56" height="{H}" fill="{t.road}"/>'
+    o += f'<line x1="0" y1="61" x2="{W}" y2="61" stroke="{t.line}" stroke-width="2" stroke-dasharray="12 9"/><line x1="156" y1="96" x2="156" y2="{H}" stroke="{t.line}" stroke-width="2" stroke-dasharray="10 8"/>'
+    return o + f'<line x1="156" y1="98" x2="184" y2="98" stroke="{t.line}" stroke-width="3" stroke-dasharray="5 4"/>'
+
+
+def p_daty(t):
+    return (t_junction(t) + car(170, 124, -90) + car(70, 77, 0, GREEN) + arrow("M94 77 L 250 77", GREEN) + sign_yield(204, 118)
+            + label(t, 252, 142, "дати дорогу", BLUE, "#FFFFFF") + label(t, 64, 108, "має перевагу", GREEN, "#FFFFFF"))
+
+
+def p_holovna(t):
+    return (t_junction(t) + f'<rect x="0" y="30" width="{W}" height="62" fill="{AMBER}" opacity=".16"/>' + car(170, 128, -90) + car(80, 77, 0, GREEN)
+            + sign_main(40, 112) + label(t, 236, 18, "головна дорога", AMBER, "#2B2416") + label(t, 250, 140, "другорядна", t.card, t.ink))
+
+
+def p_perevaha(t):
+    return (cross_base(t) + car(60, 100, 0, GREEN) + arrow("M84 100 L 280 100", GREEN) + car(170, 150, -90) + f'<line x1="132" y1="122" x2="184" y2="122" stroke="{RED}" stroke-width="3"/>'
+            + label(t, 66, 132, "перевага", GREEN, "#FFFFFF") + label(t, 250, 140, "чекає", t.card, t.ink))
+
+
+def wheel(t, x, y=120, r=13):
+    return f'<circle cx="{x}" cy="{y}" r="{r}" fill="{t.ink}"/><circle cx="{x}" cy="{y}" r="{r*0.45}" fill="#C9CCD2"/>'
+
+
+def bus(t, x0=40, ln=230, h=74, col=None, seats=None):
+    col = col or t.body
+    o = f'<rect x="{x0}" y="{120-h}" width="{ln}" height="{h-6}" rx="10" fill="{col}"/>'
+    o += "".join(f'<rect x="{x}" y="{126-h}" width="{30 if ln > 150 else 22}" height="22" rx="3" fill="#FFFFFF" opacity=".5"/>' for x in range(x0 + 12, x0 + ln - 40, 38 if ln > 150 else 30))
+    o += f'<rect x="{x0+ln-30}" y="{126-h}" width="24" height="{h-20}" rx="3" fill="#FFFFFF" opacity=".55"/>'
+    return o + wheel(t, x0 + 40) + wheel(t, x0 + ln - 42)
+
+
+def p_lehkovyi(t):
+    return side_scene(t) + side_car(t) + label(t, 156, 26, "до 9 місць з водієм", BLUE, "#FFFFFF")
+
+
+def p_avtobus(t):
+    return side_scene(t) + bus(t) + label(t, 156, 24, "понад 9 місць з водієм", BLUE, "#FFFFFF")
+
+
+def p_mikroavtobus(t):
+    return side_scene(t) + bus(t, 76, 160, 62, GREEN) + label(t, 156, 30, "до 17 місць з водієм", GREEN, "#FFFFFF")
+
+
+def truck(t, x0=40, cab=None, body=None):
+    cab, body = cab or ORANGE, body or t.ground
+    o = f'<rect x="{x0}" y="58" width="150" height="60" rx="5" fill="{body}"/>'
+    o += f'<path d="M{x0+156} 118 L{x0+156} 66 Q{x0+156} 60 {x0+164} 60 L{x0+190} 60 Q{x0+200} 60 {x0+204} 72 L{x0+212} 92 L{x0+212} 118 Z" fill="{cab}"/>'
+    o += f'<path d="M{x0+170} 66 L{x0+192} 66 L{x0+200} 86 L{x0+170} 86 Z" fill="#FFFFFF" opacity=".55"/>'
+    return o + wheel(t, x0 + 34) + wheel(t, x0 + 64) + wheel(t, x0 + 184)
+
+
+def p_vantazhnyi(t):
+    return side_scene(t) + truck(t, 46) + label(t, 156, 30, "перевезення вантажів", ORANGE, "#2B2416")
+
+
+def p_avtopoizd(t):
+    o = side_scene(t) + truck(t, 96)
+    o += f'<rect x="6" y="64" width="80" height="54" rx="5" fill="{t.body}"/>' + wheel(t, 30) + wheel(t, 60)
+    o += f'<line x1="86" y1="110" x2="98" y2="110" stroke="{t.ink}" stroke-width="4"/>'
+    return o + label(t, 46, 46, "причіп", BLUE, "#FFFFFF") + label(t, 92, 152, "зчіпний пристрій", AMBER, "#2B2416")
+
+
+def p_prychip(t):
+    o = side_scene(t) + f'<g transform="translate(70,0)">{side_car(t)}</g>'
+    o += f'<rect x="20" y="92" width="74" height="22" rx="4" fill="{GREEN}"/><line x1="94" y1="110" x2="128" y2="112" stroke="{t.ink}" stroke-width="3"/>' + wheel(t, 56, 120, 12)
+    return o + label(t, 56, 70, "причіп", GREEN, "#FFFFFF")
+
+
+def p_buksyr(t):
+    o = side_scene(t) + f'<g transform="translate(-20,52) scale(.6)">{side_car(t, "hatch", GREEN)}</g>' + f'<g transform="translate(132,52) scale(.6)">{side_car(t, "suv")}</g>'
+    o += f'<path d="M136 116 Q 150 126 166 116" stroke="{AMBER}" stroke-width="3" fill="none"/>'
+    return o + label(t, 156, 26, "буксирування", AMBER, "#2B2416") + label(t, 152, 152, "гнучке зчеплення", t.card, t.ink, 9)
+
+
+def two_wheeler(t, col, moto=True):
+    o = wheel(t, 96, 116, 18) + wheel(t, 214, 116, 18)
+    if moto:
+        o += f'<path d="M96 116 L130 90 L190 88 L214 116" stroke="{t.ink2}" stroke-width="5" fill="none"/>'
+        o += f'<path d="M122 92 Q150 70 186 80 L196 92 L124 96 Z" fill="{col}"/><rect x="130" y="96" width="44" height="18" rx="5" fill="{t.ground}"/>'
+        o += f'<path d="M214 116 L204 64 L216 62" stroke="{t.ink}" stroke-width="4" fill="none"/>'
+    else:
+        o += f'<path d="M96 116 L140 78 L196 78 L214 116 M140 78 L156 116 L196 78 M134 70 L148 70 M196 78 L192 62 L204 60" stroke="{col}" stroke-width="4" fill="none" stroke-linejoin="round"/>'
+    return o
+
+
+def p_motocykl(t):
+    return side_scene(t) + two_wheeler(t, BLUE) + label(t, 156, 30, "двигун від 50 см³", BLUE, "#FFFFFF")
+
+
+def p_moped(t):
+    return side_scene(t) + two_wheeler(t, GREEN) + label(t, 156, 30, "до 50 см³ або електро до 4 кВт", GREEN, "#FFFFFF", 9)
+
+
+def p_velosyped(t):
+    return side_scene(t) + two_wheeler(t, GREEN, False) + label(t, 156, 30, "рух мускульною силою людини", GREEN, "#FFFFFF", 9)
+
+
+def bike_icon(x, y, col):
+    return f'<g transform="translate({x},{y})"><circle cx="-8" cy="0" r="5" fill="none" stroke="{col}" stroke-width="2"/><circle cx="8" cy="0" r="5" fill="none" stroke="{col}" stroke-width="2"/><path d="M-8 0 L0 -7 L8 0 M0 -7 L-2 -12" stroke="{col}" stroke-width="2" fill="none"/></g>'
+
+
+def p_velodorizhka(t):
+    o = road(t, 22, 92) + f'<rect x="0" y="96" width="{W}" height="22" fill="{t.walk}"/><rect x="0" y="124" width="{W}" height="24" fill="{GREEN}" opacity=".45"/>'
+    o += car(80, 74) + ped(240, 100) + bike_icon(150, 140, "#FFFFFF")
+    return o + label(t, 250, 136, "велодоріжка", GREEN, "#FFFFFF") + label(t, 60, 108, "тротуар", t.card, t.ink, 9)
+
+
+def p_velopereizd(t):
+    sq = "".join(f'<rect x="{x}" y="{y}" width="7" height="7" fill="{t.line}"/>' for x in (130, 176) for y in range(42, 128, 12))
+    return road(t, 40, 130, walks=True) + sq + bike_icon(156, 70, GREEN) + car(66, 108) + label(t, 156, 158, "велосипедний переїзд", GREEN, "#FFFFFF")
+
+
+def p_pishdorizhka(t):
+    o = f'<rect width="{W}" height="{H}" rx="14" fill="{t.grass}"/><path d="M-10 120 Q 120 60 330 90" stroke="{t.walk}" stroke-width="24" fill="none"/>'
+    return o + ped(120, 74) + ped(200, 70, GREEN) + label(t, 156, 150, "пішохідна доріжка", AMBER, "#2B2416")
+
+
+def clock(x, y, col, t):
+    return f'<g transform="translate({x},{y})"><circle r="16" fill="{t.card}" stroke="{col}" stroke-width="3"/><path d="M0 -9 L0 0 L7 4" stroke="{t.ink}" stroke-width="2.5" fill="none" stroke-linecap="round"/></g>'
+
+
+def p_zupynka(t):
+    return road(t, 40, 130, walks=True) + car(150, 112) + clock(150, 70, GREEN, t) + label(t, 156, 158, "зупинка: до 5 хв", GREEN, "#FFFFFF")
+
+
+def p_stoianka(t):
+    return road(t, 40, 130, walks=True) + car(150, 112) + clock(150, 70, BLUE, t) + label(t, 156, 158, "стоянка: понад 5 хв", BLUE, "#FFFFFF")
+
+
+def lamps(x, y, ang, sides):
+    """Amber turn signals on a top-down car (sides: 'L', 'R' or 'LR')."""
+    o = ""
+    for s in sides:
+        dy = -11 if s == "L" else 11
+        for dx in (-19, 19):
+            o += f'<circle cx="{dx}" cy="{dy}" r="4.5" fill="#F2A23A"/><circle cx="{dx}" cy="{dy}" r="8" fill="#F2A23A" opacity=".3"/>'
+    return f'<g transform="translate({x},{y}) rotate({ang})">{o}</g>'
+
+
+def p_avariyka(t):
+    return road(t, 40, 130) + car(150, 108) + lamps(150, 108, 0, "LR") + label(t, 156, 24, "усі покажчики блимають разом", AMBER, "#2B2416", 9)
+
+
+def p_pokazhchyky(t):
+    return road(t, 25, 145, lanes=4) + car(70, 129) + lamps(70, 129, 0, "L") + arrow("M96 129 C 150 129, 160 101, 220 101", GREEN) + label(t, 200, 160, "сигнал перед перестроюванням", AMBER, "#2B2416", 9)
+
+
+def tri(x, y, s=16):
+    return f'<polygon points="{x-s/2},{y} {x+s/2},{y} {x},{y-s*0.9}" fill="none" stroke="{RED}" stroke-width="3" stroke-linejoin="round"/>'
+
+
+def p_znak_avar(t):
+    return (road(t, 40, 130) + car(250, 108) + lamps(250, 108, 0, "LR") + tri(80, 116) + dim(84, 92, 228, 92, RED)
+            + label(t, 156, 24, "не ближче 20 м у населеному пункті, 40 м — поза ним", RED, "#FFFFFF", 8))
+
+
+def p_vymush(t):
+    o = road(t, 30, 120) + f'<rect x="0" y="120" width="{W}" height="36" fill="{t.walk}"/>'
+    return o + car(200, 132, 0) + lamps(200, 132, 0, "LR") + tri(90, 140) + car(80, 96, 0, GREEN) + label(t, 200, 18, "технічна несправність", RED, "#FFFFFF", 9)
+
+
+def p_povorot(t):
+    return (cross_base(t) + f'<rect x="0" y="85" width="126" height="30" fill="{GREEN}" opacity=".25"/>' + car(70, 100) + lamps(70, 100, 0, "R")
+            + arrow("M94 100 Q 140 100, 140 150", GREEN) + label(t, 66, 34, "крайнє праве положення", GREEN, "#FFFFFF", 9))
+
+
+def p_rozvorot(t):
+    return road(t, 40, 130) + car(70, 108) + arrow("M94 108 L 200 108 Q 250 108, 250 85 Q 250 62, 200 62 L 120 62", GREEN) + label(t, 156, 152, "розворот", GREEN, "#FFFFFF")
+
+
+def p_krai(t):
+    o = road(t, 40, 130, walks=True) + f'<line x1="0" y1="127" x2="{W}" y2="127" stroke="{AMBER}" stroke-width="5"/>'
+    return o + car(150, 108) + label(t, 156, 158, "край проїзної частини", AMBER, "#2B2416")
+
+
+def headlights(x, y, col="#FFF3B0"):
+    return f'<path d="M{x+20} {y-8} L{x+60} {y-16} L{x+60} {y+16} L{x+20} {y+8} Z" fill="{col}" opacity=".4"/>'
+
+
+def p_kolona_tz(t):
+    o = road(t, 40, 130)
+    for x in (50, 110, 170):
+        o += headlights(x, 108) + car(x, 108, 0, GREEN)
+    return o + label(t, 156, 24, "3 і більше ТЗ, ближнє світло", GREEN, "#FFFFFF")
+
+
+def p_kolona_ped(t):
+    o = road(t, 40, 130, walks=True) + "".join(ped(x, y) for x in (70, 90, 110, 130, 150) for y in (100, 118))
+    return o + arrow("M170 110 L 240 110", BLUE) + label(t, 156, 158, "колона пішоходів", BLUE, "#FFFFFF")
+
+
+def p_estakada(t):
+    o = side_scene(t) + f'<rect x="0" y="66" width="{W}" height="10" fill="{t.ground}"/>' + "".join(f'<rect x="{x}" y="76" width="12" height="58" fill="{t.ground}" opacity=".8"/>' for x in (40, 150, 260))
+    o += f'<g transform="translate(40,-2) scale(.5)">{side_car(t)}</g>' + f'<g transform="translate(140,66) scale(.5)">{side_car(t, "hatch", GREEN)}</g>'
+    return o + label(t, 156, 26, "дорога на висоті", BLUE, "#FFFFFF")
+
+
+def p_mist(t):
+    o = f'<rect width="{W}" height="{H}" rx="14" fill="{t.sky}"/><path d="M0 110 Q 70 110 90 150 L 222 150 Q 242 110 {W} 110 L {W} {H} L 0 {H} Z" fill="{t.ground}" opacity=".45"/>'
+    o += f'<rect x="90" y="138" width="132" height="18" fill="{BLUE}" opacity=".6"/><rect x="0" y="100" width="{W}" height="10" fill="{t.ink2}"/><path d="M90 110 Q 156 70 222 110" stroke="{t.ink2}" stroke-width="5" fill="none"/>'
+    o += f'<g transform="translate(100,46) scale(.4)">{side_car(t)}</g>'
+    return o + label(t, 156, 26, "міст через перешкоду", BLUE, "#FFFFFF")
+
+
+def p_shliakhoprovid(t):
+    o = f'<rect width="{W}" height="{H}" rx="14" fill="{t.grass}"/><rect x="0" y="64" width="{W}" height="42" fill="{t.road}"/><line x1="0" y1="85" x2="{W}" y2="85" stroke="{t.line}" stroke-width="2" stroke-dasharray="12 9"/>'
+    o += f'<rect x="126" y="0" width="60" height="{H}" fill="{t.road}" stroke="#00000044" stroke-width="3"/><line x1="156" y1="0" x2="156" y2="{H}" stroke="{t.line}" stroke-width="2" stroke-dasharray="12 9"/>'
+    o += f'<path d="M186 64 Q 230 40 250 0" stroke="{t.road}" stroke-width="18" fill="none"/>'
+    o += car(60, 96) + car(170, 40, -90, GREEN)
+    return o + label(t, 64, 40, "дороги на різних рівнях", t.card, t.ink, 9) + label(t, 255, 130, "з'їзд", AMBER, "#2B2416")
+
+
+def p_shlahbaum(t):
+    o = f'<rect width="{W}" height="{H}" rx="14" fill="{t.grass}"/><rect x="126" y="0" width="60" height="{H}" fill="{t.road}"/><rect x="0" y="40" width="{W}" height="30" fill="#8A7F6C" opacity=".55"/>'
+    o += f'<line x1="0" y1="48" x2="{W}" y2="48" stroke="#C9C9C9" stroke-width="2.5"/><line x1="0" y1="62" x2="{W}" y2="62" stroke="#C9C9C9" stroke-width="2.5"/>'
+    o += f'<rect x="114" y="96" width="78" height="6" rx="3" fill="{RED}"/>' + "".join(f'<rect x="{x}" y="96" width="10" height="6" fill="#FFFFFF"/>' for x in (128, 150, 172))
+    o += f'<circle cx="108" cy="99" r="5" fill="{t.ink}"/>' + car(156, 136, -90)
+    return o + label(t, 250, 118, "шлагбаум опущений:", RED, "#FFFFFF", 9) + label(t, 250, 138, "рух заборонено", RED, "#FFFFFF", 9)
+
+
+def p_svitlofor(t):
+    o = f'<rect width="{W}" height="{H}" rx="14" fill="{t.sky}"/><rect x="130" y="12" width="52" height="146" rx="14" fill="#2B2D33"/>'
+    for i, (col, on) in enumerate((("#E0566A", False), ("#E0A54E", False), ("#3FC08A", True))):
+        o += f'<circle cx="156" cy="{40+i*46}" r="17" fill="{col}" opacity="{1 if on else .22}"/>'
+    return o + label(t, 246, 132, "зелений дозволяє рух", GREEN, "#FFFFFF", 9)
+
+
+def p_nedostvyd(t):
+    o = road(t, 40, 130) + car(50, 108) + car(270, 108, 0, ORANGE)
+    o += f'<rect x="120" y="0" width="{W-120}" height="{H}" fill="{t.sky}" opacity=".78"/>'
+    return o + dim(72, 90, 170, 90, AMBER) + label(t, 120, 24, "видимість менше 300 м", AMBER, "#2B2416")
+
+
+def p_zaslipl(t):
+    o = f'<rect width="{W}" height="{H}" rx="14" fill="#1C2230"/><rect x="0" y="40" width="{W}" height="90" fill="#3B3E45"/><line x1="0" y1="85" x2="{W}" y2="85" stroke="#ECECEC" stroke-width="2" stroke-dasharray="12 9"/>'
+    o += f'<path d="M226 62 L 60 30 L 60 120 Z" fill="#FFF6C8" opacity=".55"/>' + car(250, 62, 180, ORANGE) + car(70, 108)
+    return o + label(t, 120, 150, "засліплення світлом фар", AMBER, "#2B2416")
+
+
+def p_temna(t):
+    o = f'<rect width="{W}" height="{H}" rx="14" fill="#2B3350"/><rect x="0" y="118" width="{W}" height="52" fill="#1C2230"/>'
+    o += f'<circle cx="40" cy="118" r="18" fill="#F2877A"/><circle cx="272" cy="118" r="18" fill="#F2C230"/><path d="M58 116 Q 156 20 254 116" stroke="#FFFFFF" stroke-width="2" stroke-dasharray="5 5" fill="none"/>'
+    o += f'<circle cx="156" cy="56" r="12" fill="#ECECEC"/><circle cx="162" cy="52" r="11" fill="#2B3350"/>'
+    return o + f'<text x="40" y="154" text-anchor="middle" font-size="9" font-weight="700" fill="#ECECEC">захід</text><text x="272" y="154" text-anchor="middle" font-size="9" font-weight="700" fill="#ECECEC">схід</text>' + label(t, 156, 100, "темна пора доби", "#8B6FD6", "#FFFFFF")
+
+
+def p_prylehla(t):
+    o = road(t, 20, 90) + f'<rect x="0" y="92" width="{W}" height="14" fill="{t.walk}"/><rect x="40" y="106" width="232" height="64" fill="{AMBER}" opacity=".3"/><rect x="128" y="90" width="44" height="18" fill="{t.road}"/>'
+    o += "".join(f'<line x1="{x}" y1="130" x2="{x}" y2="160" stroke="{t.line}" stroke-width="2"/>' for x in (70, 100, 200, 230, 260))
+    return o + car(150, 128, -90, GREEN) + car(85, 145, -90) + arrow("M150 108 L 150 82 Q 150 72 170 72 L 210 72", GREEN) + label(t, 230, 118, "прилегла територія", AMBER, "#2B2416", 9)
+
+
+def p_pereshkoda(t):
+    return road(t, 25, 145, lanes=4) + car(170, 129, 0, ORANGE) + lamps(170, 129, 0, "LR") + car(60, 129) + arrow("M86 129 C 120 129, 120 101, 160 101 L 250 101", GREEN) + label(t, 170, 160, "перешкода в смузі", ORANGE, "#2B2416")
+
+
+def p_obmezh(t):
+    o = f'<rect width="{W}" height="{H}" rx="14" fill="{t.grass}"/><path d="M0 140 Q 200 140 220 0" stroke="{t.road}" stroke-width="50" fill="none"/><path d="M0 140 Q 200 140 220 0" stroke="{t.line}" stroke-width="2" stroke-dasharray="10 9" fill="none"/>'
+    o += "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{GREEN}" opacity=".85"/>' for x, y, r in ((150, 80, 22), (176, 96, 18), (126, 96, 16)))
+    o += car(60, 152) + car(212, 40, 100, ORANGE) + f'<path d="M80 150 L 150 70" stroke="{RED}" stroke-width="2" stroke-dasharray="4 4"/>'
+    return o + label(t, 80, 30, "огляд закривають насадження", RED, "#FFFFFF", 9)
+
+
+def p_dhv(t):
+    o = f'<rect width="{W}" height="{H}" rx="14" fill="{t.sky}"/><rect x="0" y="134" width="{W}" height="36" fill="{t.ground}" opacity=".35"/>'
+    o += f'<path d="M86 120 L86 88 Q88 74 104 70 L124 46 Q130 38 144 38 L168 38 Q182 38 188 46 L208 70 Q224 74 226 88 L226 120 Z" fill="{t.body}"/>'
+    o += f'<path d="M128 50 L184 50 L198 70 L114 70 Z" fill="#FFFFFF" opacity=".45"/><rect x="92" y="122" width="22" height="14" rx="4" fill="{t.ink}"/><rect x="198" y="122" width="22" height="14" rx="4" fill="{t.ink}"/>'
+    o += f'<rect x="96" y="84" width="28" height="6" rx="3" fill="#FFFFFF"/><rect x="188" y="84" width="28" height="6" rx="3" fill="#FFFFFF"/>'
+    o += f'<rect x="96" y="84" width="28" height="6" rx="3" fill="#FFFFFF" opacity=".5" filter="blur(3px)"/>'
+    return o + label(t, 156, 18, "білі вогні спереду, у світлий час", BLUE, "#FFFFFF", 9)
+
+
 PICS = {
     # ПДР п. 1.10 (top-down road kit)
     "uzbichchia": ("Узбіччя", p_uzbichchia),
@@ -354,6 +643,46 @@ PICS = {
     "velosmuga": ("Велосипедна смуга", p_velosmuga),
     "pereizd": ("Залізничний переїзд", p_pereizd),
     "avtomag": ("Автомагістраль", p_avtomag),
+    # Wave 1 (2026-12-13): more ПДР terms
+    "daty": ("Дати дорогу", p_daty),
+    "holovna": ("Головна дорога", p_holovna),
+    "perevaha": ("Перевага", p_perevaha),
+    "lehkovyi": ("Легковий автомобіль", p_lehkovyi),
+    "avtobus": ("Автобус", p_avtobus),
+    "mikroavtobus": ("Мікроавтобус", p_mikroavtobus),
+    "vantazhnyi": ("Вантажний автомобіль", p_vantazhnyi),
+    "avtopoizd": ("Автопоїзд", p_avtopoizd),
+    "prychip": ("Причіп", p_prychip),
+    "buksyr": ("Буксирування", p_buksyr),
+    "motocykl": ("Мотоцикл", p_motocykl),
+    "moped": ("Мопед", p_moped),
+    "velosyped": ("Велосипед", p_velosyped),
+    "velodorizhka": ("Велосипедна доріжка", p_velodorizhka),
+    "velopereizd": ("Велосипедний переїзд", p_velopereizd),
+    "pishdorizhka": ("Пішохідна доріжка", p_pishdorizhka),
+    "zupynka": ("Зупинка", p_zupynka),
+    "stoianka": ("Стоянка", p_stoianka),
+    "vymush": ("Вимушена зупинка", p_vymush),
+    "znak_avar": ("Знак аварійної зупинки", p_znak_avar),
+    "avariyka": ("Аварійна світлова сигналізація", p_avariyka),
+    "pokazhchyky": ("Покажчики повороту", p_pokazhchyky),
+    "povorot": ("Поворот", p_povorot),
+    "rozvorot": ("Розворот", p_rozvorot),
+    "krai": ("Край проїзної частини", p_krai),
+    "kolona_tz": ("Колона транспортних засобів", p_kolona_tz),
+    "kolona_ped": ("Колона пішоходів", p_kolona_ped),
+    "estakada": ("Естакада", p_estakada),
+    "mist": ("Міст", p_mist),
+    "shliakhoprovid": ("Шляхопровід", p_shliakhoprovid),
+    "shlahbaum": ("Шлагбаум", p_shlahbaum),
+    "svitlofor": ("Сигнали світлофора", p_svitlofor),
+    "nedostvyd": ("Недостатня видимість", p_nedostvyd),
+    "zaslipl": ("Засліплення", p_zaslipl),
+    "temna": ("Темна пора доби", p_temna),
+    "prylehla": ("Прилегла територія", p_prylehla),
+    "pereshkoda": ("Перешкода для руху", p_pereshkoda),
+    "obmezh": ("Обмежена оглядовість", p_obmezh),
+    "dhv": ("Денні ходові вогні", p_dhv),
     "perestr": ("Перестроювання", p_perestr),
     # Кузов
     "klirens": ("Кліренс", p_klirens),

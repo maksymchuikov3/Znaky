@@ -203,6 +203,9 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 onExit = { navController.popBackStack() },
                 // Replace the finished exam with a fresh one instead of stacking attempts.
                 onRetry = { navController.navigateToExam(navOptions { popUpTo(ExamRoute) { inclusive = true } }) },
+                onOpenTheory = { section, point ->
+                    navController.navigate(if (point != null) ReaderRoute(section, point = point) else RuleSectionRoute(section))
+                },
             )
             statsScreen(
                 onTrainTopic = { navController.navigateToTopic(it) },
@@ -218,7 +221,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
             })
             visualScreens(
                 navController,
-                onOpenRule = { section -> navController.navigate(RuleSectionRoute(section)) },
+                onOpenRule = { section, point -> navController.navigate(if (point.isNotEmpty()) ReaderRoute(section, point = point) else RuleSectionRoute(section)) },
                 onOpenOfficer = { navController.navigate(OfficerGuideRoute) },
             )
             carScreens(

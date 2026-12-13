@@ -160,10 +160,10 @@ private fun ProgressTab(
 private fun ReadinessCard(p: ProfileState, score: Int, onOpenPlan: () -> Unit) {
     val c = ZnakyTheme.colors
     val (status, fg, bg) = when {
-        score >= 85 -> Triple("Готовий до іспиту", c.success, c.successTint)
-        score >= 60 -> Triple("Майже готовий", c.link, c.primaryTint)
+        score >= 85 -> Triple("Готовність до іспиту", c.success, c.successTint)
+        score >= 60 -> Triple("Майже готово", c.link, c.primaryTint)
         score >= 30 -> Triple("На півдорозі", c.onAccentTint, c.accentTint)
-        else -> Triple("Лише починаємо", c.textSecondary, c.surfaceMuted)
+        else -> Triple("Початок шляху", c.textSecondary, c.surfaceMuted)
     }
     Column(
         Modifier

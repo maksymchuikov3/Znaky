@@ -19,7 +19,8 @@ import kotlinx.serialization.Serializable
 
 fun NavGraphBuilder.visualScreens(
     navController: NavController,
-    onOpenRule: (Int) -> Unit = {},
+    /** Opens the Rules on a point («16.12») of [section]. */
+    onOpenRule: (section: Int, point: String) -> Unit = { _, _ -> },
     onOpenOfficer: () -> Unit = {},
 ) {
     val back: () -> Unit = { navController.popBackStack() }

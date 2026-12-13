@@ -111,17 +111,22 @@ DEFAULT_STEPS = [
     "Продовжити навчання", "BACK",
     "Мото", "Авто",
     "Пробний іспит", "BACK",
-    # «Ситуації в 3D»: open the first scene, switch views, answer, watch both animations.
-    "Ситуації в 3D", "Почати", "Схема", "Білет", "Легковий, що наближається праворуч",
+    # «Ситуації в 3D»: open the first scene, walk through the voiced tour (4 steps),
+    # switch views, answer, watch both animations.
+    "Ситуації в 3D", "Почати", "Далі", "Далі", "Далі", "Почати", "Схема", "Білет", "Легковий, що наближається праворуч",
     "Приклад ДТП", "Правильний проїзд", "BACK", "BACK",
     "Збережене", "BACK",
     "Повторення", "BACK",
     "20 випадкових", "BACK",
-    # «Словник водія»: the «Вгадай термін» game and the flashcards, then back home.
-    "Словник водія", "Вгадай термін", "BACK", "Картки", "BACK", "BACK",
+    # «Словник водія»: the «Вгадати термін» game and the flashcards, then back home.
+    "Словник водія", "Вгадати термін", "BACK", "Картки", "BACK", "BACK",
     "Огляд ТЗ", "Двигун", "BACK", "Акумулятор", "BACK", "BACK",
     "TAB:Профіль", "План до іспиту", "Налаштувати", "BACK", "BACK", "Налаштування", "Прогрес",
     "TAB:Головна",
+    # «Словник водія» screenshots for review (light and dark), saved to shots/ and uploaded by CI.
+    "Словник водія", "SHOT:1-slovnyk-light", "Абсорбер", "SHOT:2-absorber-light", "BACK",
+    "ПДР 1.10", "Автобус", "SHOT:3-avtobus-light", "NIGHT:yes", "SHOT:4-avtobus-dark", "BACK",
+    "SHOT:5-slovnyk-pdr-dark", "NIGHT:no", "BACK",
 ]
 for step in sys.argv[3:] or DEFAULT_STEPS:
     if step == "BACK":
@@ -131,6 +136,15 @@ for step in sys.argv[3:] or DEFAULT_STEPS:
         w, h = screen_size()
         adb("shell", "input", "swipe", str(w // 2), str(h * 3 // 4), str(w // 2), str(h // 3), "400")
         time.sleep(2)
+    elif step.startswith("SHOT:"):
+        import os
+        os.makedirs("shots", exist_ok=True)
+        time.sleep(2)
+        with open(f"shots/{step[5:]}.png", "wb") as f:
+            f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+    elif step.startswith("NIGHT:"):
+        adb("shell", "cmd", "uimode", "night", step[6:], check=False)
+        time.sleep(4)
     elif step.startswith("TAB:"):
         tap_text(step[4:], last=True)
     else:

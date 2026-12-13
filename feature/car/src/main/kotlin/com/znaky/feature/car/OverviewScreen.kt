@@ -91,7 +91,7 @@ internal fun OverviewScreen(
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Зсередини в 3D", style = ZnakyType.title2, color = c.textPrimary)
-                    Text("Крутіть модель пальцем і дивіться, що під кузовом.", style = ZnakyType.footnote, color = c.textSecondary)
+                    Text("Модель обертається пальцем, видно все, що під кузовом.", style = ZnakyType.footnote, color = c.textSecondary)
                 }
                 Row(
                     Modifier.clip(RoundedCornerShape(14.dp)).background(c.primary)

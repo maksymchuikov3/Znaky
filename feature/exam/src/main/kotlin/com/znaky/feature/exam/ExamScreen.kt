@@ -1,11 +1,7 @@
 package com.znaky.feature.exam
 
 import androidx.compose.foundation.background
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
-import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -55,21 +51,28 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.znaky.core.designsystem.component.AnswerOption
-import com.znaky.core.designsystem.component.AnswerState
 import com.znaky.core.designsystem.component.ButtonKind
 import com.znaky.core.designsystem.component.LoadingBox
 import com.znaky.core.designsystem.component.QuestionContent
 import com.znaky.core.designsystem.component.TopBar
 import com.znaky.core.designsystem.component.ZButton
-import com.znaky.core.designsystem.component.ZCard
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.domain.exam.ExamSession
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import com.znaky.core.designsystem.component.SegmentedControl
 
 @Composable
-internal fun ExamScreen(onExit: () -> Unit, onRetry: () -> Unit, viewModel: ExamViewModel = hiltViewModel()) {
+internal fun ExamScreen(
+    onExit: () -> Unit,
+    onRetry: () -> Unit,
+    onOpenTheory: (section: Int, point: String?) -> Unit,
+    viewModel: ExamViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val review by viewModel.review.collectAsStateWithLifecycle()
     val c = ZnakyTheme.colors
     Box(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
         when (val s = state) {
@@ -80,7 +83,7 @@ internal fun ExamScreen(onExit: () -> Unit, onRetry: () -> Unit, viewModel: Exam
             }
             is ExamUiState.Running ->
                 if (s.session.isFinished) {
-                    ExamResultContent(s.session, onExit, onRetry)
+                    ExamResultContent(s.session, review, onExit, onRetry) { onOpenTheory(it.section, it.point) }
                 } else {
                     RunningExam(s.session, s.remainingSeconds, viewModel::answer, viewModel::goTo, viewModel::abandon)
                 }
@@ -202,81 +205,102 @@ private fun QuestionStrip(session: ExamSession, onGoTo: (Int) -> Unit) {
     }
 }
 
-/** Concept A result: the same ticket, now with the 20-answer strip and a «Склав / Не склав» stamp. */
+/**
+ * Result: the ticket (verdict, counts, the 20-answer strip) and variant B of the review — a compact
+ * list, «Помилки» or «Усі відповіді», where each row opens into the official explanation.
+ */
 @Composable
-private fun ExamResultContent(session: ExamSession, onExit: () -> Unit, onRetry: () -> Unit) {
+private fun ExamResultContent(
+    session: ExamSession,
+    review: ReviewData,
+    onExit: () -> Unit,
+    onRetry: () -> Unit,
+    onOpenTheory: (TheoryLink) -> Unit,
+) {
     val c = ZnakyTheme.colors
     val passed = session.isPassed
-    val wrong = session.questions.withIndex().filter { (_, q) -> session.answers[q.id]?.let { !q.isCorrect(it) } == true }
+    val answered = session.questions.withIndex().filter { (_, q) -> q.id in session.answers }
+    val wrong = answered.filter { (_, q) -> !q.isCorrect(session.answers.getValue(q.id)) }
     val minutes = (((session.finishedAtMillis ?: session.startedAtMillis) - session.startedAtMillis) / 60_000).toInt()
-    val stamp = remember { Animatable(1.8f) }
-    LaunchedEffect(Unit) { stamp.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 500f)) }
+    var showAll by rememberSaveable { mutableStateOf(wrong.isEmpty()) }
+    // The first mistake is open from the start: its explanation is what the screen is for.
+    var open by rememberSaveable { mutableStateOf(wrong.firstOrNull()?.value?.id) }
+    val shown = if (showAll) answered else wrong
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(key = "ticket") {
-            Box(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(24.dp)).background(c.surface)) {
-                Column(Modifier.padding(18.dp)) {
-                    Text("КВИТОК · ПРОБНИЙ ІСПИТ", style = ZnakyType.caption.copy(letterSpacing = 1.4.sp), color = c.textTertiary)
-                    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                        Stat("${session.correctAnswers}", "правильно", c.success)
-                        Stat("${session.mistakes}", "помилки", c.error)
-                        Stat("$minutes хв", "час", c.textPrimary)
-                    }
-                    AnswerStrip(session, Modifier.padding(top = 16.dp))
-                    Text(
-                        reasonText(session),
-                        style = ZnakyType.subhead,
-                        color = c.textSecondary,
-                        modifier = Modifier.padding(top = 10.dp, end = 96.dp),
-                    )
-                }
+            Column(
+                Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp).clip(RoundedCornerShape(24.dp)).background(c.surface).padding(18.dp),
+            ) {
+                Text("КВИТОК · ПРОБНИЙ ІСПИТ", style = ZnakyType.caption.copy(letterSpacing = 1.4.sp), color = c.textTertiary)
                 Text(
-                    if (passed) "СКЛАВ" else "НЕ\nСКЛАВ",
-                    style = ZnakyType.headline.copy(fontWeight = FontWeight.Black, letterSpacing = 1.sp, lineHeight = 19.sp),
+                    if (passed) "Складено" else "Не складено",
+                    style = ZnakyType.title,
                     color = if (passed) c.success else c.error,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(14.dp)
-                        .graphicsLayer { rotationZ = -12f; scaleX = stamp.value; scaleY = stamp.value; alpha = (2f - stamp.value).coerceIn(0f, 1f) }
-                        .border(3.dp, if (passed) c.success else c.error, RoundedCornerShape(10.dp))
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                        .semantics { contentDescription = if (passed) "Складено" else "Не складено" },
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(color = c.success, fontWeight = FontWeight.Bold)) { append("${session.correctAnswers}") }
+                        append(" правильно · ")
+                        withStyle(SpanStyle(color = c.error, fontWeight = FontWeight.Bold)) { append("${session.mistakes}") }
+                        append(" ${mistakesWord(session.mistakes)} · $minutes хв")
+                    },
+                    style = ZnakyType.subhead,
+                    color = c.textSecondary,
+                )
+                AnswerStrip(session, Modifier.padding(top = 14.dp))
+                Text(reasonText(session), style = ZnakyType.footnote.copy(fontWeight = FontWeight.Normal), color = c.textSecondary, modifier = Modifier.padding(top = 10.dp))
+            }
+        }
+        if (answered.isNotEmpty()) {
+            item(key = "filter") {
+                SegmentedControl(
+                    options = listOf("Помилки · ${wrong.size}", "Усі відповіді · ${answered.size}"),
+                    selectedIndex = if (showAll) 1 else 0,
+                    onSelect = { showAll = it == 1 },
                 )
             }
         }
-        if (wrong.isNotEmpty()) {
-            item(key = "mistakesTitle") {
-                Text("Розбір помилок · ${wrong.size}", style = ZnakyType.title2, color = c.textPrimary, modifier = Modifier.padding(top = 6.dp))
+        if (shown.isEmpty() && answered.isNotEmpty()) {
+            item(key = "noMistakes") {
+                Text("Помилок немає.", style = ZnakyType.subhead, color = c.textSecondary, modifier = Modifier.padding(vertical = 8.dp))
             }
-            wrong.forEach { (index, q) ->
-                item(key = q.id) {
-                    ZCard(Modifier.fillMaxWidth()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("ПИТАННЯ ${index + 1}", style = ZnakyType.caption.copy(letterSpacing = 1.sp), color = c.textTertiary)
-                            Text(q.text, style = ZnakyType.bodyStrong, color = c.textPrimary)
-                            q.answers.forEachIndexed { i, a ->
-                                val st = when (a.id) {
-                                    q.correctAnswerId -> AnswerState.CORRECT
-                                    session.answers[q.id] -> AnswerState.WRONG
-                                    else -> null
-                                }
-                                if (st != null) AnswerOption(i, a.text, st, enabled = false, onClick = {})
-                            }
-                            q.meaningfulExplanation?.let { Text(it, style = ZnakyType.subhead, color = c.textSecondary) }
-                        }
-                    }
-                }
+        }
+        shown.forEach { (index, q) ->
+            item(key = q.id) {
+                ReviewRow(
+                    number = index + 1,
+                    question = q,
+                    chosenId = session.answers[q.id],
+                    review = review,
+                    expanded = open == q.id,
+                    onToggle = { open = if (open == q.id) null else q.id },
+                    onOpenTheory = onOpenTheory,
+                )
             }
         }
         item(key = "buttons") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
                 ZButton("Новий квиток", onClick = onRetry, modifier = Modifier.fillMaxWidth())
                 ZButton("На головну", onClick = onExit, kind = ButtonKind.Tinted, modifier = Modifier.fillMaxWidth())
             }
         }
+    }
+}
+
+private fun mistakesWord(n: Int): String {
+    val mod100 = n % 100
+    val mod10 = n % 10
+    return when {
+        mod100 in 11..14 -> "помилок"
+        mod10 == 1 -> "помилка"
+        mod10 in 2..4 -> "помилки"
+        else -> "помилок"
     }
 }
 
@@ -304,7 +328,7 @@ private fun AnswerStrip(session: ExamSession, modifier: Modifier = Modifier) {
 
 private fun reasonText(session: ExamSession) = when (session.finishReason) {
     ExamSession.FinishReason.ALL_ANSWERED ->
-        if (session.isPassed) "Ви відповіли на всі питання в межах дозволених помилок." else "Забагато помилок."
+        if (session.isPassed) "Усі питання пройдено в межах дозволених помилок." else "Забагато помилок."
     ExamSession.FinishReason.TOO_MANY_MISTAKES ->
         "Іспит завершено на ${session.answers.size}-му питанні: допущено більше ${session.rules.maxMistakes} помилок."
     ExamSession.FinishReason.TIME_OUT -> "Час вичерпано."

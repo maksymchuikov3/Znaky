@@ -165,8 +165,8 @@ private fun Car3DView(kind: CarKind, view: CarView) {
             .clip(RoundedCornerShape(26.dp))
             .background(Brush.verticalGradient(sky))
             .semantics {
-                contentDescription = if (kind == CarKind.ELECTRIC) "Тривимірна модель електромобіля. Проведіть пальцем, щоб покрутити."
-                else "Тривимірна модель автомобіля з двигуном. Проведіть пальцем, щоб покрутити."
+                contentDescription = if (kind == CarKind.ELECTRIC) "Тривимірна модель електромобіля. Обертається проведенням пальця."
+                else "Тривимірна модель автомобіля з двигуном. Обертається проведенням пальця."
             }
             .pointerInput(view) {
                 if (view == CarView.SCHEME) return@pointerInput
@@ -193,7 +193,7 @@ private fun Car3DView(kind: CarKind, view: CarView) {
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(Icons.Rounded.TouchApp, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(16.dp))
-                Text("Крутіть", style = ZnakyType.footnote, color = c.textSecondary)
+                Text("Обертання", style = ZnakyType.footnote, color = c.textSecondary)
             }
         } else {
             Legend(kind, Modifier.align(Alignment.BottomStart).padding(12.dp))

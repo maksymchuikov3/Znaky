@@ -71,28 +71,28 @@ internal data class PriorityLevel(
     val mainRoadSign: Boolean = false,
 )
 
-private val me = { pts: List<Offset>, ts: List<Float> -> CarTrack("Ви", SceneColors.Me, SceneColors.MeRoof, pts, ts) }
+private val me = { pts: List<Offset>, ts: List<Float> -> CarTrack("Синій", SceneColors.Me, SceneColors.MeRoof, pts, ts) }
 
 internal val priorityLevels = listOf(
     PriorityLevel(
         title = "Рівнозначне перехрестя",
-        situation = "Знаків немає. Ви їдете прямо, жовтий автомобіль наближається справа.",
+        situation = "Знаків немає. Синій їде прямо, жовтий автомобіль наближається справа.",
         cars = listOf(
             me(listOf(Offset(Lanes.UP, 1.1f), Offset(Lanes.UP, 0.68f), Offset(Lanes.UP, 0.68f), Offset(Lanes.UP, -0.1f)), listOf(0f, 0.18f, 0.52f, 0.9f)),
             CarTrack("Жовтий", SceneColors.Yellow, SceneColors.YellowRoof, listOf(Offset(1.1f, Lanes.LEFTWARD), Offset(-0.1f, Lanes.LEFTWARD)), listOf(0.06f, 0.5f)),
         ),
-        order = listOf("Жовтий", "Ви"),
-        hint = "Перешкода справа: поступаємось",
+        order = listOf("Жовтий", "Синій"),
+        hint = "Перешкода справа: синій поступається",
     ),
     PriorityLevel(
-        title = "Ви на головній дорозі",
+        title = "Синій на головній дорозі",
         situation = "Перед перехрестям знак «Головна дорога». Жовтий автомобіль виїжджає справа з другорядної.",
         cars = listOf(
             me(listOf(Offset(Lanes.UP, 1.1f), Offset(Lanes.UP, -0.1f)), listOf(0f, 0.45f)),
             CarTrack("Жовтий", SceneColors.Yellow, SceneColors.YellowRoof, listOf(Offset(1.1f, Lanes.LEFTWARD), Offset(0.68f, Lanes.LEFTWARD), Offset(0.68f, Lanes.LEFTWARD), Offset(-0.1f, Lanes.LEFTWARD)), listOf(0f, 0.15f, 0.5f, 0.9f)),
         ),
-        order = listOf("Ви", "Жовтий"),
-        hint = "Головна дорога: ви проїжджаєте першим",
+        order = listOf("Синій", "Жовтий"),
+        hint = "Головна дорога: синій проїжджає першим",
         mainRoadSign = true,
     ),
 )
