@@ -58,7 +58,7 @@ const shellMeshes=new Set();shell.group.traverse(o=>{if(o.isMesh)shellMeshes.add
 
 // ---- state: what is shown now (cur) and where it is heading (goal) ----
 const DEF=KIND==='moto'?{az:32,el:12,dist:470,tx:0,ty:12,tz:0}:KIND==='boat'?{az:38,el:22,dist:420,tx:0,ty:-14,tz:0}:{az:38,el:18,dist:470,tx:0,ty:-6,tz:0};
-const EXP=KIND==='moto'?{az:46,el:20,dist:760,tx:-6,ty:24,tz:0}:KIND==='boat'?{az:46,el:26,dist:500,tx:-8,ty:6,tz:0}:{az:52,el:24,dist:860,tx:4,ty:34,tz:0};
+const EXP=KIND==='moto'?{az:46,el:20,dist:760,tx:-6,ty:24,tz:0}:KIND==='boat'?{az:46,el:26,dist:500,tx:-8,ty:6,tz:0}:{az:52,el:24,dist:900,tx:4,ty:42,tz:0};
 // Big dark parts (tyres) take only a hint of their group colour.
 const SOFT=new Set(['wheels','motoTyres']);
 const SHELL_OP=KIND==='moto'?0.4:KIND==='boat'?0.32:0.10;
@@ -79,8 +79,9 @@ function applyLook(){
    if(!inF&&fa>0)col.lerp(hue.setHex(theme==='dark'?0x3A3F4A:0xD9DDE6),0.8*fa);m.color.copy(col);
    if(m.emissive){if(inF&&focus&&fa>0){m.emissive.setHex(P[g]);m.emissiveIntensity=0.28*fa}else{m.emissive.copy(u.e0);m.emissiveIntensity=u.ei0}}
    const ghost=!inF&&fa>0;m.transparent=ghost||u.tr0;m.opacity=ghost?u.op0*(1-0.82*fa):u.op0;m.depthWrite=ghost&&fa>0.5?false:u.dw0;m.needsUpdate=true})});
- const a=cur.az*Math.PI/180,b=cur.el*Math.PI/180;
- camera.position.set(cur.tx+cur.dist*Math.cos(b)*Math.cos(a),cur.ty+cur.dist*Math.sin(b),cur.tz+cur.dist*Math.cos(b)*Math.sin(a));camera.lookAt(cur.tx,cur.ty,cur.tz);
+ // Narrow stages (small phones) step the camera back so the whole model and its labels fit.
+ const a=cur.az*Math.PI/180,b=cur.el*Math.PI/180,d=cur.dist*Math.max(1,0.95/camera.aspect);
+ camera.position.set(cur.tx+d*Math.cos(b)*Math.cos(a),cur.ty+d*Math.sin(b),cur.tz+d*Math.cos(b)*Math.sin(a));camera.lookAt(cur.tx,cur.ty,cur.tz);
  ground.visible=shadow.visible=cur.el>-2;
 }
 function resize(){const r=canvas.getBoundingClientRect();if(!r.width)return;renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}
