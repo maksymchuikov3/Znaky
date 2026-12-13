@@ -1,0 +1,171 @@
+package com.znaky.feature.learn
+
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
+
+/** Kinds of text in the reader, each with its own style ([ReaderStyles]). */
+internal enum class TextKind { Title, Heading, Rule, Body, Note, Table }
+
+/** One piece of a reader page: a run of text, a picture, the signs of a point (33) or a marking (34). */
+internal sealed interface Piece {
+    data class Txt(val text: String, val kind: TextKind) : Piece
+    data class Pic(val ill: PointIllustration) : Piece
+    data class Signs(val point: PdrPoint) : Piece
+    data class Marking(val point: PdrPoint) : Piece
+}
+
+/** One screen of the reader: the [point] it belongs to and what fits on the screen. */
+internal data class ReaderPage(val point: Int, val pieces: List<Piece>)
+
+/** Text styles of the reader (no colours): the same styles measure the text and draw it. */
+internal class ReaderStyles(private val size: Float, private val family: FontFamily) {
+    fun of(kind: TextKind): TextStyle = when (kind) {
+        TextKind.Title -> TextStyle(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = (26 * size).sp, lineHeight = (32 * size).sp)
+        TextKind.Heading -> TextStyle(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = (20 * size).sp)
+        TextKind.Rule -> TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 17.sp, letterSpacing = 0.5.sp)
+        TextKind.Body, TextKind.Note -> TextStyle(fontFamily = family, fontSize = (18 * size).sp, lineHeight = (30 * size).sp)
+        TextKind.Table -> TextStyle(fontFamily = family, fontSize = (15 * size).sp, lineHeight = (22 * size).sp)
+    }
+    val caption = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+}
+
+/** The pieces of one point, in reading order (the rules text word for word, then its pictures). */
+internal fun pointPieces(p: PdrPoint, first: Boolean, sectionTitle: String, pictures: List<PointIllustration>, signSection: Int?): List<Piece> = buildList {
+    if (first) add(Piece.Txt(sectionTitle, TextKind.Title))
+    p.heading?.let { add(Piece.Txt(it, TextKind.Heading)) }
+    if (!p.note) add(Piece.Txt("§ ${p.label}", TextKind.Rule))
+    p.blocks.forEach { b ->
+        when (b.t) {
+            "li" -> add(Piece.Txt("${b.mark.orEmpty()} ${b.text}", TextKind.Body))
+            "table" -> b.rows.forEach { r -> add(Piece.Txt(r.joinToString("  ·  "), TextKind.Table)) }
+            "note" -> add(Piece.Txt(b.text, TextKind.Note))
+            else -> add(Piece.Txt(b.text, TextKind.Body))
+        }
+    }
+    pictures.forEach { add(Piece.Pic(it)) }
+    when (signSection) {
+        33 -> if (!p.note && !p.excluded && p.linkedSigns().isNotEmpty()) add(Piece.Signs(p))
+        34 -> if (!p.note && !p.excluded && com.znaky.core.art.Markings.has(p.n)) add(Piece.Marking(p))
+    }
+}
+
+/**
+ * Sizes of the reader screen and of each piece on it. [width] and [pageHeight] are the room for text in px
+ * (the screen without the side margins, the top bar and the bottom bar).
+ */
+internal class PageMetrics(
+    val width: Int,
+    val pageHeight: Int,
+    private val density: Density,
+    private val measurer: TextMeasurer,
+    val styles: ReaderStyles,
+) {
+    val gap = with(density) { GAP.roundToPx() }
+    private val picTop = with(density) { 6.dp.roundToPx() }
+    private val capGap = with(density) { 6.dp.roundToPx() }
+    private val captionHeight = measurer.measure(AnnotatedString("Мал. 8"), styles.caption).size.height
+
+    private fun layout(text: String, kind: TextKind) =
+        measurer.measure(AnnotatedString(text), styles.of(kind), constraints = Constraints(maxWidth = width.coerceAtLeast(1)))
+
+    /** Picture height: full width, but never taller than one page (then it is drawn narrower). */
+    val pictureHeight: Int get() = minOf((width / PICTURE_RATIO).roundToInt(), pageHeight - picTop - capGap - captionHeight).coerceAtLeast(1)
+
+    fun signSize(point: PdrPoint): Int = if (point.linkedSigns().size > 4) 64 else 88
+
+    fun height(p: Piece): Int = when (p) {
+        is Piece.Txt -> layout(p.text, p.kind).size.height
+        is Piece.Pic -> picTop + pictureHeight + capGap + captionHeight
+        is Piece.Signs -> with(density) {
+            val n = p.point.linkedSigns().size
+            val s = signSize(p.point).dp.roundToPx()
+            val g = 12.dp.roundToPx()
+            val perRow = ((width + g) / (s + g)).coerceAtLeast(1)
+            val rows = (n + perRow - 1) / perRow
+            picTop + rows * s + (rows - 1) * g + capGap + captionHeight
+        }
+        is Piece.Marking -> picTop + (width * 96f / 160f).roundToInt() + capGap + captionHeight
+    }
+
+    /** Splits a long text between whole lines so that the first part fits in [room] px; null if not even one line fits. */
+    fun split(p: Piece, room: Int): Pair<Piece, Piece>? {
+        if (p !is Piece.Txt || p.kind == TextKind.Title || p.kind == TextKind.Heading || p.kind == TextKind.Rule) return null
+        val l = layout(p.text, p.kind)
+        var last = -1
+        for (i in 0 until l.lineCount) if (l.getLineBottom(i) <= room) last = i else break
+        if (last < 0 || last >= l.lineCount - 1) return null
+        val end = l.getLineEnd(last)
+        val head = p.text.substring(0, end).trimEnd()
+        val tail = p.text.substring(end).trimStart()
+        if (head.isEmpty() || tail.isEmpty()) return null
+        return p.copy(text = head) to p.copy(text = tail)
+    }
+
+    companion object {
+        val GAP = 14.dp
+    }
+}
+
+/**
+ * Lays the points out on pages that never scroll: every point starts on a new page, and whatever does not fit goes
+ * on the next page (a long text is cut between lines, a picture moves whole). Pure: sizes come from [height] / [split].
+ */
+internal fun paginate(
+    points: List<List<Piece>>,
+    pageHeight: Int,
+    gap: Int,
+    height: (Piece) -> Int,
+    split: (Piece, Int) -> Pair<Piece, Piece>?,
+): List<ReaderPage> {
+    val pages = mutableListOf<ReaderPage>()
+    points.forEachIndexed { index, pieces ->
+        var cur = mutableListOf<Piece>()
+        var used = 0
+        val queue = ArrayDeque(pieces)
+        while (queue.isNotEmpty()) {
+            val p = queue.removeFirst()
+            val h = height(p)
+            val lead = if (cur.isEmpty()) 0 else gap
+            if (used + lead + h <= pageHeight) {
+                cur += p; used += lead + h; continue
+            }
+            val parts = split(p, pageHeight - used - lead)
+            when {
+                parts != null -> { cur += parts.first; queue.addFirst(parts.second) }
+                cur.isNotEmpty() -> queue.addFirst(p)
+                else -> cur += p // taller than a page and cannot be cut: shown alone
+            }
+            // A title or a «§» line must not be left alone at the bottom of a page.
+            val carry = mutableListOf<Piece>()
+            while (cur.size > 1 && (cur.last() as? Piece.Txt)?.kind.let { it == TextKind.Title || it == TextKind.Heading || it == TextKind.Rule }) carry.add(0, cur.removeAt(cur.lastIndex))
+            pages += ReaderPage(index, cur)
+            carry.asReversed().forEach { queue.addFirst(it) }
+            cur = mutableListOf(); used = 0
+        }
+        if (cur.isNotEmpty() || pages.none { it.point == index }) pages += ReaderPage(index, cur)
+    }
+    return pages
+}
+
+/** All pages of one section of a book: what the reader shows, page by page. */
+internal fun buildReaderPages(context: android.content.Context, bookKey: String, s: PdrSection, points: List<PdrPoint>, metrics: PageMetrics): List<ReaderPage> = paginate(
+    points.mapIndexed { i, p ->
+        pointPieces(
+            p, first = i == 0, sectionTitle = s.title,
+            // Sections 33–34 reuse sign and marking numbers (4.1, 5.38.1…), so the point pictures of sections 1–32 must not show there.
+            pictures = if (bookKey == PdrText.PDR && s.n < 33) PointIllustrations.forPoint(context, p.n) else emptyList(),
+            signSection = if (bookKey == PdrText.PDR && s.n >= 33) s.n else null,
+        )
+    },
+    metrics.pageHeight, metrics.gap, metrics::height, metrics::split,
+)
+
+internal const val PICTURE_RATIO = 1140f / 660f

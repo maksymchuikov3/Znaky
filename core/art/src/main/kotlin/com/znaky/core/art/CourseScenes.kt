@@ -212,8 +212,8 @@ object CourseScenes {
         val hd = kf(t, f(0f, 0.45f, 0.6f, 0.85f), f(0f, 0f, 18f, -8f))
         boatTop(bx, by, 54f, hd, BLUE, wakeAlpha = kf(t, f(0f, 0.3f, 0.45f, 0.6f), f(0.7f, 0.15f, 0.15f, 0.7f)))
         label("ПРАВОРУЧ — ПЕРЕВАГА", 258f, 26f, ORANGE)
-        label("поступаюсь", 80f, 72f, BLUE)
-        text("бачиш судно праворуч — дай йому дорогу", 179f, 230f, 8.5f, text(dark))
+        label("поступається", 80f, 72f, BLUE)
+        text("судну праворуч поступаються дорогою", 179f, 230f, 8.5f, text(dark))
     }
 
     private fun ArtCanvas.sail(t: Float, dark: Boolean) {
@@ -241,7 +241,7 @@ object CourseScenes {
             line(fx + 30f, 176f, slow - 26f, 176f, stroke(text(dark), 1.4f, dash = floatArrayOf(4f, 3f)))
             label("≥ 100 м", (fx + slow) / 2, 192f, AMBER, INK)
         }
-        label("під мостом і ближче 500 м — не можна", 179f, 26f, BAD, size = 8f)
+        label("під мостом і ближче 500 м — заборонено", 179f, 26f, BAD, size = 8f)
     }
 
     private fun ArtCanvas.wake(t: Float, dark: Boolean) {
@@ -568,7 +568,7 @@ object CourseScenes {
             circle(mx + 4f, 75f, 6f, fill(BLUE))
         }
         val visibleNow = mx > 250f
-        label(if (visibleNow) "видно в дзеркалі" else "не тримайся тут", mx, 46f, if (visibleNow) GOOD else BAD)
+        label(if (visibleNow) "видно в дзеркалі" else "тут не затримуватися", mx, 46f, if (visibleNow) GOOD else BAD)
     }
 
     private fun ArtCanvas.controls(dark: Boolean) {
@@ -605,7 +605,7 @@ object CourseScenes {
             if (push) arrow(222f, 108f, 222f, 84f, AMBER, 3f)
         }
         label(if (push) "права ручка — вперед" else if (lean > 10f) "нахил → поворот праворуч" else "швидкість > 20–30 км/год", 179f, 26f, if (push) AMBER else GOOD, if (push) INK else WHITE)
-        text("дивись у поворот", 179f, 236f, 8.5f, WHITE)
+        text("погляд — у поворот", 179f, 236f, 8.5f, WHITE)
     }
 
     private fun ArtCanvas.braking(t: Float, dark: Boolean) {
@@ -618,7 +618,7 @@ object CourseScenes {
             arrow(x - 52f, 136f, x - 52f, 150f, BAD, 1.6f)
             label("більше — переднє гальмо", 179f, 30f, BAD)
             label("мотоцикл прямо, плавно", 179f, 54f, GOOD)
-        } else label("гальмуй на прямому мотоциклі", 179f, 30f, GOOD)
+        } else label("гальмування на прямому мотоциклі", 179f, 30f, GOOD)
     }
 
     private fun ArtCanvas.passenger(dark: Boolean) {

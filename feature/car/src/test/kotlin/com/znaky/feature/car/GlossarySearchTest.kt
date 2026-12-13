@@ -1,0 +1,53 @@
+package com.znaky.feature.car
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class GlossarySearchTest {
+    @Test
+    fun oneWrongLetterStillFindsTheTerm() {
+        assertTrue(nearPrefix("абсорбр", "абсорбер"))
+        assertTrue(nearPrefix("клірес", "кліренс"))
+        assertFalse(nearPrefix("кузов", "кліренс"))
+        assertEquals("Кліренс", filterGlossary(GlossaryTerms, null, "кліренз").first().term)
+        assertTrue(filterGlossary(GlossaryTerms, null, "абсорбр").any { it.term == "Абсорбер" })
+    }
+
+    @Test
+    fun synonymMatchIsMarked() {
+        val absorber = GlossaryTerms.first { it.term == "Абсорбер" }
+        assertTrue(filterGlossary(GlossaryTerms, null, "адсорб").contains(absorber))
+        assertTrue(matchedBySynonym(absorber, "адсорб"))
+        assertFalse(matchedBySynonym(absorber, "абсорб"))
+    }
+
+    @Test
+    fun relatedKeepsRuleReferencesWhole() {
+        assertEquals(listOf("ПДР, розділ 14"), relatedItems("ПДР, розділ 14"))
+        assertEquals(listOf("Система уловлювання парів бензину", "Бампер"), relatedItems("Система уловлювання парів бензину, Бампер"))
+        assertTrue(relatedItems(null).isEmpty())
+    }
+
+    @Test
+    fun numberedMeaningsBecomeAList() {
+        val (lead, items) = splitMeanings(GlossaryTerms.first { it.term == "Абсорбер" }.text)
+        assertEquals("Має два значення.", lead)
+        assertEquals(2, items.size)
+        assertTrue(items[0].startsWith("Ємність із вугіллям"))
+        assertEquals("Звичайний текст.", splitMeanings("Звичайний текст.").first)
+    }
+
+    @Test
+    fun referenceTextsDoNotAddressTheReader() {
+        val you = Regex("""\b(тисни|не відпускай|гальмуй|кермуй|їдь|дивись|перевір|проїдеш|пам'ятайте|вашого|ваше|ви|ти)\b""", RegexOption.IGNORE_CASE)
+        GlossaryTerms.filterNot { it.official }.forEach { assertFalse(it.term, you.containsMatchIn(it.text)) }
+    }
+
+    @Test
+    fun firstWaveIllustratesMoreThanHalfOfTheRulesTerms() {
+        val official = GlossaryTerms.filter { it.official }
+        assertTrue(official.count { it.picture != null } * 2 > official.size)
+    }
+}

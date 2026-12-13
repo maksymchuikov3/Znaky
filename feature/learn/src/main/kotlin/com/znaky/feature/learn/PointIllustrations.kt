@@ -107,7 +107,7 @@ internal fun SignMarkingPicture(section: Int, p: PdrPoint, dark: Boolean, captio
 }
 
 @Composable
-private fun AssetPicture(path: String, description: String) {
+internal fun AssetPicture(path: String, description: String, modifier: Modifier = Modifier.fillMaxWidth().aspectRatio(PICTURE_RATIO)) {
     val context = LocalContext.current
     var bitmap by remember(path) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(path) {
@@ -116,7 +116,7 @@ private fun AssetPicture(path: String, description: String) {
         }
     }
     val shape = RoundedCornerShape(16.dp)
-    val box = Modifier.fillMaxWidth().aspectRatio(PICTURE_RATIO).clip(shape)
+    val box = modifier.clip(shape)
     val b = bitmap
     if (b == null) {
         Box(box.background(Color(0x14808080)))
@@ -125,4 +125,3 @@ private fun AssetPicture(path: String, description: String) {
     }
 }
 
-private const val PICTURE_RATIO = 1140f / 660f

@@ -51,6 +51,9 @@ import kotlin.math.sin
 private const val SCENE_W = 1200f
 private const val SCENE_H = 520f
 
+/** Width of the drawn car in scene units: 1.35 × its 240-unit box. */
+private const val CAR_W = 324f
+
 /** One loop of the animation. Every motion repeats a whole number of times in it. */
 private const val LOOP_MS = 16_000
 
@@ -60,16 +63,17 @@ private class HeroSpec(
     val kind: HeroKind,
     @DrawableRes val day: Int,
     @DrawableRes val night: Int,
-    @DrawableRes val vehicle: Int,
+    /** Cropped vehicle picture; null when the vehicle is drawn in code (the car). */
+    @DrawableRes val vehicle: Int?,
     /** Where the cropped vehicle picture sits in the scene. */
     val vehicleAt: Offset,
     /** First row of the near layer: everything above it is the far landscape. */
     val horizon: Float,
     /** Night picture of the vehicle (e.g. with headlights on), if it differs from the day one. */
-    @DrawableRes val vehicleNight: Int = vehicle,
+    @DrawableRes val vehicleNight: Int? = vehicle,
 )
 
-private val CarSpec = HeroSpec(HeroKind.CAR, R.drawable.hero_bg_car_day, R.drawable.hero_bg_car_night, R.drawable.hero_veh_car, Offset(453f, 313f), 348f, R.drawable.hero_veh_car_night)
+private val CarSpec = HeroSpec(HeroKind.CAR, R.drawable.hero_bg_car_day, R.drawable.hero_bg_car_night, null, Offset(433.9f, 307.9f), 348f)
 private val MotoSpec = HeroSpec(HeroKind.MOTO, R.drawable.hero_bg_moto_day, R.drawable.hero_bg_moto_night, R.drawable.hero_veh_moto, Offset(446f, 252f), 348f)
 private val BoatSpec = HeroSpec(HeroKind.BOAT, R.drawable.hero_bg_boat_day, R.drawable.hero_bg_boat_night, R.drawable.hero_veh_boat, Offset(293f, 219f), 352f)
 
@@ -88,8 +92,6 @@ private class HeroInk(dark: Boolean) {
 }
 
 private val Tyre = Color(0xFF2B2F3A)
-private val CarRim = Color(0xFF2F3542)
-private val CarSpoke = Color(0xFFC9D0DB)
 private val MotoRim = Color(0xFFC9CED6)
 
 /** Wave crests of the original boat scene, in SVG units (half the scene pixels). */
@@ -106,7 +108,7 @@ private val Waves = listOf(
 internal fun HeroScene(category: LicenseCategory, dark: Boolean, description: String, modifier: Modifier = Modifier) {
     val spec = heroSpec(category)
     val background = ImageBitmap.imageResource(if (dark) spec.night else spec.day)
-    val vehicle = ImageBitmap.imageResource(if (dark) spec.vehicleNight else spec.vehicle)
+    val vehicle = (if (dark) spec.vehicleNight else spec.vehicle)?.let { ImageBitmap.imageResource(it) }
     val ink = remember(dark) { HeroInk(dark) }
     val context = LocalContext.current
     val still = remember {
@@ -130,12 +132,12 @@ internal fun HeroScene(category: LicenseCategory, dark: Boolean, description: St
             translate((size.width - SCENE_W * s) / 2f, (size.height - SCENE_H * s) / 2f)
             scale(s, s, pivot = Offset.Zero)
         }) {
-            drawScene(spec, background, vehicle, ink, t)
+            drawScene(spec, background, vehicle, ink, dark, t)
         }
     }
 }
 
-private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle: ImageBitmap, ink: HeroInk, t: Float) {
+private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle: ImageBitmap?, ink: HeroInk, dark: Boolean, t: Float) {
     val wave = 2f * PI.toFloat() * t
     // Far landscape: a touch larger than the frame, swaying once per loop. Scaling around the
     // horizon keeps its bottom row where the near layer starts, so the seam never shows.
@@ -164,16 +166,22 @@ private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle
             }
             val bump = sin(wave * 16f) * 1.2f + sin(wave * 23f) * 0.5f
             if (spec.kind == HeroKind.CAR) {
-                translate(0f, bump) { drawImage(vehicle, spec.vehicleAt) }
-                val turn = t * 360f * 6f
-                drawCarWheel(Offset(509.3f, 402.4f), turn)
-                drawCarWheel(Offset(690.7f, 402.4f), turn)
+                // The onboarding sedan (Maks, 2026-12-06).
+                // Eight wheel turns per loop roll it at the road's speed.
+                translate(spec.vehicleAt.x, spec.vehicleAt.y + bump) {
+                    sideCar(
+                        width = CAR_W,
+                        wheelAngle = t * 360f * 8f,
+                        groundOffset = -bump,
+                        beam = dark,
+                    )
+                }
             } else {
                 val turn = t * 360f * 4.6f
                 drawMotoWheel(Offset(496.2f, 383.9f), turn)
                 drawMotoWheel(Offset(708.6f, 383.9f), turn)
                 rotate(sin(wave * 8f) * 0.6f, pivot = Offset(600f, 384f)) {
-                    translate(0f, bump * 0.8f) { drawImage(vehicle, spec.vehicleAt) }
+                    translate(0f, bump * 0.8f) { drawImage(vehicle!!, spec.vehicleAt) }
                 }
             }
         }
@@ -188,7 +196,7 @@ private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle
             val bob = sin(wave * 8f) * 3f
             val tilt = sin(wave * 8f + 0.9f) * 1.3f
             rotate(tilt, pivot = Offset(580f, 400f)) {
-                translate(0f, bob) { drawImage(vehicle, spec.vehicleAt) }
+                translate(0f, bob) { drawImage(vehicle!!, spec.vehicleAt) }
             }
         }
     }
@@ -205,19 +213,6 @@ private fun DrawScope.drawClouds(color: Color, t: Float) {
     fun wrap(x: Float) = ((x + 40f) % span + span) % span - 40f
     cloud(wrap(130f + t * span), 60f, 1f)
     cloud(wrap(480f + t * span), 45f, 0.8f)
-}
-
-/** Crossover wheel (Maks, 2026-12-05, variant F): tyre, dark alloy rim and five light spokes. */
-private fun DrawScope.drawCarWheel(c: Offset, degrees: Float) {
-    drawCircle(Tyre, 28.3f, c)
-    drawCircle(CarRim, 16.4f, c)
-    rotate(degrees, pivot = c) {
-        for (i in 0 until 5) {
-            val a = i * 2f * PI.toFloat() / 5f
-            drawLine(CarSpoke, c, Offset(c.x + cos(a) * 15.6f, c.y + sin(a) * 15.6f), 5.7f, StrokeCap.Round)
-        }
-    }
-    drawCircle(CarSpoke, 4.5f, c)
 }
 
 /** Motorcycle wheel: tyre, rim ring and spokes. */

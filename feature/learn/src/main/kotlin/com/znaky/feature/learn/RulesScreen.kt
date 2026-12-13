@@ -437,7 +437,7 @@ private fun SectionDoneCard(number: String, questions: Int, onShort: () -> Unit,
             Text("Розділ прочитано", style = ZnakyType.headline, color = c.textPrimary)
             if (questions > 0) {
                 Text(
-                    "Закріпи: $questions питань лише з цього розділу",
+                    "Закріплення: $questions питань лише з цього розділу",
                     style = ZnakyType.footnote,
                     color = c.textSecondary,
                     textAlign = TextAlign.Center,

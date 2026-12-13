@@ -379,7 +379,7 @@ private fun ContinueReading(current: BoatSection?, page: Int, progress: Float, m
             Text("Пункт ${page + 1} з ${current.points} · офіційний текст", style = ZnakyType.footnote, color = c.success)
             LinearBar(progress, Modifier.fillMaxWidth().padding(top = 4.dp))
         } else {
-            Text("Усі розділи прочитано до кінця. Можна перечитати будь-який.", style = ZnakyType.subhead, color = c.textPrimary)
+            Text("Усі розділи прочитано до кінця. Будь-який доступний для повторного читання", style = ZnakyType.subhead, color = c.textPrimary)
         }
         Row(
             Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(14.dp)).background(c.primary)
@@ -410,7 +410,7 @@ private fun BoatSectionRow(sec: BoatSection, progress: Float, read: Boolean, isH
     }
     val status = when {
         read -> "Прочитано · ${sec.points} ${pointsWord(sec.points)}"
-        isHere -> "Читаєте зараз · ${sec.points} ${pointsWord(sec.points)}"
+        isHere -> "Читається зараз · ${sec.points} ${pointsWord(sec.points)}"
         else -> "${sec.points} ${pointsWord(sec.points)}"
     }
     Row(
@@ -542,7 +542,7 @@ private fun TrainingScreen(state: TrainingState?, onOpenSection: (HomeSection) -
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "title") { LargeTitle("Тренування", Modifier.padding(top = 16.dp), subtitle = "Обери режим — усі питання з офіційної бази") }
+        item(key = "title") { LargeTitle("Тренування", Modifier.padding(top = 16.dp), subtitle = "Режими тренування — усі питання з офіційної бази") }
         item(key = "exam") { ExamHero(s.bestExam, onOpen = { onOpenSection(HomeSection.EXAM_INTRO) }, onStart = { onOpenSection(HomeSection.EXAM) }) }
         item(key = "modes") {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -580,12 +580,12 @@ private fun TrainingScreen(state: TrainingState?, onOpenSection: (HomeSection) -
                 )
                 HorizontalDivider(Modifier.padding(start = 64.dp), thickness = 1.dp, color = c.separator)
                 OwnRow(
-                    Icons.Rounded.WarningAmber, c.redTint, c.red, "Мої помилки", "питання, де ти помилився",
+                    Icons.Rounded.WarningAmber, c.redTint, c.red, "Мої помилки", "питання з помилками",
                     s.mistakes.takeIf { it > 0 }?.let { Triple(it, c.redTint, c.red) }, { onOpenSection(HomeSection.MISTAKES) },
                 )
                 HorizontalDivider(Modifier.padding(start = 64.dp), thickness = 1.dp, color = c.separator)
                 OwnRow(
-                    Icons.Rounded.Bookmark, c.accentTint, c.accent, "Збережене", "питання, до яких хочеш повернутись",
+                    Icons.Rounded.Bookmark, c.accentTint, c.accent, "Збережене", "питання, відкладені на потім",
                     s.bookmarks.takeIf { it > 0 }?.let { Triple(it, c.accentTint, c.onAccentTint) }, { onOpenSection(HomeSection.BOOKMARKS) },
                 )
             }

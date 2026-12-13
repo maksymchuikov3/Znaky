@@ -45,7 +45,7 @@ private const val LOOP_MS = 8000
 /** Our car: stops in the middle of the crossing, waits, then finishes the left turn. */
 private val turnLeftCars = listOf(
     CarTrack(
-        "Ви", SceneColors.Me, SceneColors.MeRoof,
+        "Синій", SceneColors.Me, SceneColors.MeRoof,
         listOf(
             Offset(Lanes.UP, 1.1f), Offset(Lanes.UP, 0.63f), Offset(0.52f, 0.53f), Offset(0.52f, 0.53f),
             Offset(0.40f, Lanes.LEFTWARD), Offset(-0.1f, Lanes.LEFTWARD),
@@ -62,9 +62,9 @@ private val turnLeftCars = listOf(
 private data class ExplainStep(val title: String, val text: String, val until: Float)
 
 private val turnLeftSteps = listOf(
-    ExplainStep("Заїжджаєте на перехрестя", "На зелений сигнал виїжджаєте до центру перехрестя і зупиняєтесь, не заважаючи зустрічним.", 0.3f),
-    ExplainStep("Пропускаєте зустрічних", "Транспорт, що їде назустріч прямо або праворуч, має перевагу. Чекаєте, поки він проїде.", 0.6f),
-    ExplainStep("Завершуєте поворот", "Коли смуга вільна, завершуєте поворот ліворуч, навіть якщо сигнал уже змінився.", 1f),
+    ExplainStep("Виїзд на перехрестя", "На зелений сигнал синій виїжджає до центру перехрестя і зупиняється, не заважаючи зустрічним.", 0.3f),
+    ExplainStep("Поступка зустрічним", "Транспорт, що їде назустріч прямо або праворуч, має перевагу. Синій чекає, поки він проїде.", 0.6f),
+    ExplainStep("Завершення повороту", "Коли смуга вільна, синій завершує поворот ліворуч, навіть якщо сигнал уже змінився.", 1f),
 )
 
 /** «Пояснення»: animated schemes for hard rules, plus links to the interactive scenes. */
@@ -87,7 +87,7 @@ internal fun ExplainScreen(onBack: () -> Unit, onOpenPriority: () -> Unit, onOpe
                 Text("Поворот ліворуч на зелений", style = ZnakyType.title, color = c.textPrimary)
                 TrafficScene(
                     turnLeftCars,
-                    "Анімація: ви заїжджаєте на перехрестя, пропускаєте зустрічний автомобіль, що їде прямо, і завершуєте поворот ліворуч.",
+                    "Анімація: синій автомобіль заїжджає на перехрестя, пропускає зустрічний автомобіль, що їде прямо, і завершує поворот ліворуч.",
                     tilt = mode == 0,
                     dark = c.isDark,
                     time = time,
