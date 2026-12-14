@@ -10,15 +10,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -41,13 +38,13 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.znaky.core.designsystem.component.QuestionImage
+import com.znaky.core.designsystem.component.RuleQuoteBlock
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.model.Question
@@ -158,22 +155,7 @@ private fun Explanation(question: Question, review: ReviewData, onOpenTheory: (T
         modifier = Modifier.padding(top = 4.dp),
     )
     official?.let { Text(it, style = ZnakyType.subhead, color = c.textSecondary) }
-    quotes.forEach { q ->
-        Row(
-            Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(RoundedCornerShape(10.dp)).background(c.background),
-        ) {
-            Box(Modifier.width(3.dp).fillMaxHeight().background(c.primary))
-            Text(
-                buildAnnotatedString {
-                    if (quotes.size > 1) withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontFamily = FontFamily.Default)) { append(q.label + "\n") }
-                    append("«${q.text}»")
-                },
-                style = ZnakyType.subhead.copy(fontFamily = FontFamily.Serif),
-                color = c.textSecondary,
-                modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
-            )
-        }
-    }
+    quotes.forEach { q -> RuleQuoteBlock(q.label, q.text) }
     links.forEach { link ->
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.primaryTint)
