@@ -40,7 +40,7 @@ import kotlin.math.sin
 
 /*
  * The home hero picture in layers, so it can move gently: the far landscape sways a little
- * (parallax), clouds drift, the road's posts and dashes run past, the wheels turn and the body rocks;
+ * (parallax), clouds drift, the road's posts and dashes run past the standing vehicle while its wheels turn;
  * on water the waves roll and the boat bobs.
  *
  * All coordinates are in the 1200×520 pixel space of the original scene (the SVG at 2×). The
@@ -173,15 +173,15 @@ private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle
                 val x = (k * 44f + 10f - run % 44f) * 2f
                 drawRoundRect(ink.dash, Offset(x, 404f), Size(44f, 6f), CornerRadius(3f))
             }
-            val bump = sin(wave * 16f) * 1.2f + sin(wave * 23f) * 0.5f
+            // The vehicle stays put and only its wheels turn; the road and the landscape move past
+            // it (Maks, 2026-12-14: «Фон рухається, ТЗ стоїть»).
             if (spec.kind == HeroKind.CAR) {
                 // The onboarding sedan (Maks, 2026-12-06).
                 // Eight wheel turns per loop roll it at the road's speed.
-                translate(spec.vehicleAt.x, spec.vehicleAt.y + bump) {
+                translate(spec.vehicleAt.x, spec.vehicleAt.y) {
                     sideCar(
                         width = CAR_W,
                         wheelAngle = t * 360f * 8f,
-                        groundOffset = -bump,
                         beam = dark,
                     )
                 }
@@ -190,9 +190,7 @@ private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle
                 scale(MOTO_SCALE, MOTO_SCALE, pivot = MotoGround) {
                     drawMotoWheel(Offset(496.2f, 383.9f), turn)
                     drawMotoWheel(Offset(708.6f, 383.9f), turn)
-                    rotate(sin(wave * 8f) * 0.6f, pivot = Offset(600f, 384f)) {
-                        translate(0f, bump * 0.8f) { drawImage(vehicle!!, spec.vehicleAt) }
-                    }
+                    drawImage(vehicle!!, spec.vehicleAt)
                 }
             }
         }
