@@ -103,5 +103,26 @@ for src,dst in MIRROR:
     h=blocks[src][0].split(); blocks[dst]=[f"# {dst} {h[2]} {h[3]}"]+[mir(l) for l in blocks[src][1:]]
     order.insert(order.index(src)+1,dst)
 order=[c for c in order if c not in DROP]
+# 1.7: the official course (pdr.infotech.gov.ua) shows «12%»; the Commons file says «10%».
+# Swap the «0» for the «2» of 3.17 (same typeface), scaled and turned to the slope.
+import math
+def xf(d,fn):
+    out=[]
+    for cmd,args in re.findall(r'([MLCQZ])([^MLCQZ]*)',d):
+        v=list(map(float,args.split())); pts=[fn(v[i],v[i+1]) for i in range(0,len(v),2)]
+        out.append(cmd+' '.join(f"{num(x)} {num(y)}" for x,y in pts))
+    return ''.join(out)
+def subpaths(d): return ['M'+q for q in d.split('M') if q]
+two=[subpaths(l.split(' ',3)[3]) for l in blocks['3.17'] if l.startswith('F FF000000') and len(subpaths(l.split(' ',3)[3]))>=6][0][2]
+k=0.53; a=math.radians(20.1); ca,sa=math.cos(a),math.sin(a)
+def tf(x,y):
+    x=(x-37.2)*k; y=(y-42.5)*k
+    return 50.4+x*ca-y*sa, 59.4+x*sa+y*ca
+b=blocks['1.7']
+for j,l in enumerate(b):
+    if l.startswith('F FF000000') and len(subpaths(l.split(' ',3)[3]))==9:
+        h,dd=l.rsplit(' ',1)[0], l.split(' ',3)[3]
+        sp=subpaths(dd); sp[2]=xf(two,tf); del sp[3]
+        b[j]=' '.join(l.split(' ',3)[:3])+' '+''.join(sp)
 open(sys.argv[2],'w').write("\n".join(l for c in order for l in blocks[c])+"\n")
 print(len(order), 'signs,', os.path.getsize(sys.argv[2]), 'bytes')

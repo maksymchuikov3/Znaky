@@ -169,7 +169,17 @@ internal val redrawnSigns: Map<String, SignArt> = linkedMapOf(
         arrow(50f, 96f, 50f, 10f, 7f, 20f, 15f, S_WHITE)
         noTrucksDisc(50f, 76f, 10f)
     },
-    "5.24" to { laneSpeeds(listOf("90", "50"), min = true) },
+    "5.24" to {
+        rectBlank(98f, 50f, S_BLUE)
+        dashV(33f, 28f, 73f); dashV(60f, 28f, 50f)
+        listOf(18f, 46f).forEachIndexed { i, x ->
+            arrow(x, 73f, x, 29f, 3.6f, 10f, 7f, S_WHITE)
+            circle(x, 58f, 7.6f, fill(S_WHITE)); circle(x, 58f, 6.6f, fill(S_BLUE))
+            text(if (i == 0) "90" else "50", x, 58f, 7f, S_WHITE, condensed = true)
+        }
+        path(ArtPath().moveTo(56f, 73f).lineTo(56f, 66f).cubicTo(56f, 58f, 70f, 50f, 78f, 44f).lineTo(84f, 39f), stroke(S_WHITE, 3.6f, cap = Cap.BUTT))
+        arrowHead(88f, 31f, -60f, 10f, 9f, S_WHITE)
+    },
     "5.25" to {
         squareBlank(S_BLUE)
         dashV(50f, 4f, 96f, w = 2f, dash = 7f, gap = 5f)
@@ -305,6 +315,18 @@ internal val redrawnSigns: Map<String, SignArt> = linkedMapOf(
     "7.6.4" to { kerbPlate(step = 72f, carX = 40f, tilt = 0f, onHigh = false) },
     "7.6.5" to { kerbPlate(step = 26f, carX = 44f, tilt = 0f, onHigh = true) },
     "7.6.6" to { kerbPlate(step = 44f, carX = 66f, tilt = 0f, onHigh = true) },
+    "7.26" to {
+        plate(h = 56f) {
+            text("01.10 - 01.05", 50f, 34f, 10f, S_BLACK)
+            // Settlement silhouette crossed out, dipped headlight, car with its beam.
+            svgFill("M10 66 L10 54 L14 54 L14 50 L18 46 L22 50 L22 55 L26 55 L26 48 L30 48 L30 56 L34 52 L37 55 L37 66 Z", S_BLACK)
+            line(9f, 66f, 37f, 43f, stroke(S_RED, 2.4f, cap = Cap.BUTT))
+            path(ArtPath.svg("M47 46 Q42 46 42 50 Q42 54 47 54 Z"), fill(S_BLACK))
+            for (i in 0 until 3) line(49f, 47.4f + i * 2.6f, 54f, 48.4f + i * 2.6f, stroke(S_BLACK, 1.2f))
+            path(ArtPath.svg("M40 68 L80 58 L80 68 Z"), fill(S_YELLOW))
+            at(82f, 62f, 0.5f) { carSide(S_BLACK, S_WHITE) }
+        }
+    },
     "7.28.1" to { plate { text("+METRO", 50f, 50f, 13f, S_BLACK) } },
     "7.28.2" to { plusPlate { at(60f, 50f, 0.8f) { busSide(S_BLACK, S_WHITE) } } },
     "7.28.3" to { plusPlate { at(60f, 51f, 0.8f) { trolleybusSide(S_BLACK, S_WHITE) } } },

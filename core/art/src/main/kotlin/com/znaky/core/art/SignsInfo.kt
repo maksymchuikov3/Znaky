@@ -211,7 +211,7 @@ internal val infoSigns: Map<String, SignArt> = linkedMapOf(
         rect(32f, 49.4f, 68f, 50.6f, fill(S_BLACK))
         text("35", 50f, 62f, 14f, S_BLACK, condensed = true)
     },
-    "5.66" to { routeNumber("М 06", S_RED) },
+    "5.66" to { routeNumber("M-01", S_RED) },
     "5.67.1" to {
         rectBlank(84f, 96f, S_WHITE)
         routeNumber("Н 02", S_BLUE, cy = 38f)

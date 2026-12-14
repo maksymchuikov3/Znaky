@@ -14,3 +14,13 @@ Every picture in accepted.txt was compared with its original by eye before it wa
 Small signs (<150 px): `match.py` finds the same official drawing in a larger ГСЦ picture (template match),
 and the redrawn copy is that region of the larger picture's vector. Each match was checked by eye
 (similar-looking but different signs were rejected).
+
+## Signs replaced by official vectors (2026-12-14)
+
+Traced signs looked ragged, so in 184 pictures every road sign that could be identified with
+certainty is now the app's own official vector (core:art RoadSigns, ДСТУ 4100) placed exactly in
+the original sign's box; labels ①②③ and anything not matched stay as traced. `signs_match.py`
+finds the sign boxes and the best candidates, `signs_compose.py` pastes 1000 px renders of the
+signs into the traced picture. Every pair was checked by eye; signs whose numbers or text vary
+(speeds, masses, place names, 7.8 shapes, 3.3 with «8т») were left as traced.
+`signs_vector.txt` lists picture, sign box and sign code.
