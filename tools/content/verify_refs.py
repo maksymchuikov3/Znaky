@@ -27,6 +27,10 @@ KEEP = {
     ("o-9-38", "9.4"),  # «подавання попереджувального сигналу не дає водієві переваги»
     ("o-48-48", "Знак 3.3"),  # the sign shows the mass (8 т): «якщо на знаку не зазначена маса»
 }
+# Checked by hand in tools/content/manual_refs.txt: every listed reference is kept.
+KEEP |= {(line.split(" ", 1)[0], k.strip())
+         for line in (pathlib.Path(__file__).with_name("manual_refs.txt").read_text().splitlines())
+         if line.strip() and not line.startswith("#") for k in line.split(" ", 1)[1].split(";")}
 # Checked by hand: wrong clause although words repeat.
 DROP = {
     # The answer is in the general paragraph printed after these signs, not in the sign itself.

@@ -22,12 +22,12 @@ class TheoryLinksTest {
     )
 
     @Test fun pointOpensInReader() {
-        assertEquals(listOf(TheoryLink("ПДР п. 9.4", 9, "9.4")), theoryLinks(q("tr-09", listOf("9.4")), emptyMap()))
-        assertEquals(listOf(RuleQuote("ПДР п. 9.4", rules.getValue("9.4"))), ruleQuotes(q("tr-09", listOf("9.4")), rules))
+        assertEquals(listOf(TheoryLink("ПДР 9.4", 9, "9.4")), theoryLinks(q("tr-09", listOf("9.4")), emptyMap()))
+        assertEquals(listOf(RuleQuote("ПДР 9.4", rules.getValue("9.4"))), ruleQuotes(q("tr-09", listOf("9.4")), rules))
     }
 
     @Test fun subPointLinksToItsPoint() {
-        assertEquals(TheoryLink("ПДР п. 2.10 ґ)", 2, "2.10"), theoryLinks(q("tr-02", listOf("2.10 ґ)")), emptyMap()).single())
+        assertEquals(TheoryLink("ПДР 2.10 ґ)", 2, "2.10"), theoryLinks(q("tr-02", listOf("2.10 ґ)")), emptyMap()).single())
     }
 
     @Test fun noRefLinksToTopicSection() {
@@ -54,7 +54,7 @@ class TheoryLinksTest {
         assertEquals(TheoryLink("Розмітка 1.12", 34, "1.12"), theoryLinks(q("tr-34", listOf("Розмітка 1.12")), emptyMap()).single())
         assertEquals("Знак 5.16", ruleQuotes(q("cat-c-48", listOf("Знак 5.16")), r).single().label)
         // A definition of point 1.10 keyed by its term.
-        assertEquals(TheoryLink("ПДР п. 1.10 «мопед»", 1, "1.10"), theoryLinks(q("tr-01", listOf("1.10 «мопед»")), emptyMap()).single())
+        assertEquals(TheoryLink("ПДР 1.10 «мопед»", 1, "1.10"), theoryLinks(q("tr-01", listOf("1.10 «мопед»")), emptyMap()).single())
     }
 
     @Test fun clauseOfTheWrongKindIsNotQuoted() {
@@ -62,6 +62,6 @@ class TheoryLinksTest {
         assertTrue(ruleQuotes(q("tr-03", listOf("3.2")), rules).isEmpty())
         assertTrue(ruleQuotes(q("tr-33-1", listOf("1.10")), rules).isEmpty())
         // The link to the point stays.
-        assertEquals(TheoryLink("ПДР п. 3.2", 3, "3.2"), theoryLinks(q("tr-03", listOf("3.2")), emptyMap()).single())
+        assertEquals(TheoryLink("ПДР 3.2", 3, "3.2"), theoryLinks(q("tr-03", listOf("3.2")), emptyMap()).single())
     }
 }

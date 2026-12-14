@@ -11,7 +11,7 @@ data class ReviewData(
 /** A link from the review into the Rules: a point ([point] = «9.4») or, when null, the whole section. */
 internal data class TheoryLink(val label: String, val section: Int, val point: String?)
 
-/** One verbatim clause of the Rules cited by the question, with its label («ПДР п. 9.4»). */
+/** One verbatim clause of the Rules cited by the question, with its label («ПДР 9.4»). */
 internal data class RuleQuote(val label: String, val text: String)
 
 private val POINT = Regex("""^(\d+)\.\d+(?:\.\d+)*""")
@@ -30,12 +30,12 @@ internal fun pdrSection(topicId: String): Int? {
     return n.takeIf { it in 1..34 }
 }
 
-/** How a cited point is named: signs and markings by their code, other points as «ПДР п.». */
+/** How a cited point is named: signs and markings by their code, other points as «ПДР 9.4». */
 private fun refLabel(ref: String, topicSection: Int?) = when {
     !ref.first().isDigit() -> ref
     topicSection == 33 -> "$SIGN$ref"
     topicSection == 34 -> "$MARKING$ref"
-    else -> "ПДР п. $ref"
+    else -> "ПДР $ref"
 }
 
 /** Section and point a cited key opens in the reader: «Знак 5.16» → 33 / 5.16, «2.10 ґ)» → 2 / 2.10. */
