@@ -40,7 +40,7 @@ import kotlin.math.sin
 
 /*
  * The home hero picture in layers, so it can move gently: the far landscape sways a little
- * (parallax), clouds drift, the road's posts and dashes run past, the wheels turn and the body rocks;
+ * (parallax), clouds drift, the road's posts and dashes run past the standing vehicle while its wheels turn;
  * on water the waves roll and the boat bobs.
  *
  * All coordinates are in the 1200×520 pixel space of the original scene (the SVG at 2×). The
@@ -51,8 +51,17 @@ import kotlin.math.sin
 private const val SCENE_W = 1200f
 private const val SCENE_H = 520f
 
-/** Width of the drawn car in scene units: 1.35 × its 240-unit box. */
-private const val CAR_W = 324f
+/**
+ * Width of the drawn car in scene units: 2.025 × its 240-unit box. The vehicles are the near
+ * foreground, so they are drawn large next to the far lighthouse and trees (Maks, 2026-12-14).
+ */
+private const val CAR_W = 486f
+
+/** The motorcycle and the boat pictures are scaled up by these around the point they touch the ground or water. */
+private const val MOTO_SCALE = 1.22f
+private val MotoGround = Offset(600f, 424f)
+private const val BOAT_SCALE = 1.15f
+private val BoatWater = Offset(560f, 440f)
 
 /** One loop of the animation. Every motion repeats a whole number of times in it. */
 private const val LOOP_MS = 16_000
@@ -73,7 +82,7 @@ private class HeroSpec(
     @DrawableRes val vehicleNight: Int? = vehicle,
 )
 
-private val CarSpec = HeroSpec(HeroKind.CAR, R.drawable.hero_bg_car_day, R.drawable.hero_bg_car_night, null, Offset(433.9f, 307.9f), 348f)
+private val CarSpec = HeroSpec(HeroKind.CAR, R.drawable.hero_bg_car_day, R.drawable.hero_bg_car_night, null, Offset(353f, 246.7f), 348f)
 private val MotoSpec = HeroSpec(HeroKind.MOTO, R.drawable.hero_bg_moto_day, R.drawable.hero_bg_moto_night, R.drawable.hero_veh_moto, Offset(446f, 252f), 348f)
 private val BoatSpec = HeroSpec(HeroKind.BOAT, R.drawable.hero_bg_boat_day, R.drawable.hero_bg_boat_night, R.drawable.hero_veh_boat, Offset(293f, 219f), 352f)
 
@@ -164,24 +173,24 @@ private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle
                 val x = (k * 44f + 10f - run % 44f) * 2f
                 drawRoundRect(ink.dash, Offset(x, 404f), Size(44f, 6f), CornerRadius(3f))
             }
-            val bump = sin(wave * 16f) * 1.2f + sin(wave * 23f) * 0.5f
+            // The vehicle stays put and only its wheels turn; the road and the landscape move past
+            // it (Maks, 2026-12-14: «Фон рухається, ТЗ стоїть»).
             if (spec.kind == HeroKind.CAR) {
                 // The onboarding sedan (Maks, 2026-12-06).
                 // Eight wheel turns per loop roll it at the road's speed.
-                translate(spec.vehicleAt.x, spec.vehicleAt.y + bump) {
+                translate(spec.vehicleAt.x, spec.vehicleAt.y) {
                     sideCar(
                         width = CAR_W,
                         wheelAngle = t * 360f * 8f,
-                        groundOffset = -bump,
                         beam = dark,
                     )
                 }
             } else {
                 val turn = t * 360f * 4.6f
-                drawMotoWheel(Offset(496.2f, 383.9f), turn)
-                drawMotoWheel(Offset(708.6f, 383.9f), turn)
-                rotate(sin(wave * 8f) * 0.6f, pivot = Offset(600f, 384f)) {
-                    translate(0f, bump * 0.8f) { drawImage(vehicle!!, spec.vehicleAt) }
+                scale(MOTO_SCALE, MOTO_SCALE, pivot = MotoGround) {
+                    drawMotoWheel(Offset(496.2f, 383.9f), turn)
+                    drawMotoWheel(Offset(708.6f, 383.9f), turn)
+                    drawImage(vehicle!!, spec.vehicleAt)
                 }
             }
         }
@@ -195,8 +204,10 @@ private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle
             }
             val bob = sin(wave * 8f) * 3f
             val tilt = sin(wave * 8f + 0.9f) * 1.3f
-            rotate(tilt, pivot = Offset(580f, 400f)) {
-                translate(0f, bob) { drawImage(vehicle!!, spec.vehicleAt) }
+            scale(BOAT_SCALE, BOAT_SCALE, pivot = BoatWater) {
+                rotate(tilt, pivot = Offset(580f, 400f)) {
+                    translate(0f, bob) { drawImage(vehicle!!, spec.vehicleAt) }
+                }
             }
         }
     }

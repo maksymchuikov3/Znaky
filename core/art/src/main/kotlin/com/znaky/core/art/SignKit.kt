@@ -6,20 +6,21 @@ import kotlin.math.sqrt
 
 /*
  * Building blocks for road signs: the sign blanks of ДСТУ 4100 and the stroke-weight
- * conventions every pictogram shares. All signs are drawn in a 100 × 100 box.
+ * conventions every pictogram shares. All signs are drawn in a 100 × 100 box. Colours are those
+ * of the official artwork in [OfficialSigns]; these blanks are used only for signs it lacks.
  */
 
-internal const val S_RED = 0xFFD42A20
-internal const val S_BLUE = 0xFF1C5BB4
+internal const val S_RED = 0xFFDA251D
+internal const val S_BLUE = 0xFF005DA2
 internal const val S_YELLOW = 0xFFFFC21A
-internal const val S_GREEN = 0xFF0B7A3E
+internal const val S_GREEN = 0xFF04AE67
 internal const val S_BROWN = 0xFF7A4A26
 internal const val S_ORANGE = 0xFFF08A1C
 internal const val S_BLACK = 0xFF16181B
 internal const val S_WHITE = 0xFFFFFFFF
 internal const val S_GREY = 0xFF8A9099
-/** Hairline around the white edge, so white signs keep their outline on white screens. */
-internal const val S_EDGE = 0xFFB4BCC6
+/** Black hairline around the white edge, as on the official artwork. */
+internal const val S_EDGE = 0xFF1F1A17
 
 internal typealias SignArt = ArtCanvas.() -> Unit
 
@@ -56,7 +57,7 @@ internal fun ArtCanvas.triangleBlank(up: Boolean, field: Long = S_WHITE) {
     path(ArtPath.roundedPolygon(7f, *signTri(0f, up)), fill(S_WHITE))
     path(ArtPath.roundedPolygon(7f, *signTri(0f, up)), stroke(S_EDGE, 0.6f))
     path(ArtPath.roundedPolygon(5.6f, *signTri(1.8f, up)), fill(S_RED))
-    path(ArtPath.roundedPolygon(2.6f, *signTri(10.2f, up)), fill(field))
+    path(ArtPath.roundedPolygon(2.6f, *signTri(9.4f, up)), fill(field))
 }
 
 /** Warning sign; the pictogram is centred around (50, 62). */

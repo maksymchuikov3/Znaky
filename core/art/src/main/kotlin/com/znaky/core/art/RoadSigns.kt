@@ -1,9 +1,9 @@
 package com.znaky.core.art
 
 /**
- * Road signs of section 33 of the Rules (all seven groups, with every sub-variant and plate),
- * drawn to the shapes and colours of ДСТУ 4100: a thin white outer edge, the red or blue
- * field, and pictograms with the standard's stroke weights. Every sign is drawn in a
+ * Road signs of section 33 of the Rules (all seven groups, with every sub-variant and plate).
+ * Signs with official artwork ([OfficialSigns], ДСТУ 4100) are drawn from it unchanged; the
+ * few it lacks are drawn by hand in the same colours and blanks. Every sign is drawn in a
  * 100 × 100 box; [draw] scales it to the canvas. Rectangular signs and plates sit centred
  * in that box.
  */
@@ -24,6 +24,7 @@ object RoadSigns {
             putAll(infoSigns)
             putAll(serviceSigns)
             putAll(plateSigns)
+            putAll(redrawnSigns)
         }
     }
 
@@ -41,7 +42,7 @@ object RoadSigns {
         c.layer {
             translate((c.width - 100f * s) / 2, (c.height - 100f * s) / 2)
             scale(s)
-            block()
+            if (!OfficialSigns.draw(this, code)) block()
         }
     }
 }

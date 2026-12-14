@@ -65,7 +65,7 @@ class Java2DCanvas(override val width: Float, override val height: Float, privat
 
     private fun awt(path: ArtPath): Path2D.Float {
         (path.native as? Path2D.Float)?.let { return it }
-        val p = Path2D.Float()
+        val p = Path2D.Float(if (path.evenOdd) Path2D.WIND_EVEN_ODD else Path2D.WIND_NON_ZERO)
         path.replay(object : ArtPath.PathSink {
             override fun moveTo(x: Float, y: Float) = p.moveTo(x, y)
             override fun lineTo(x: Float, y: Float) = p.lineTo(x, y)

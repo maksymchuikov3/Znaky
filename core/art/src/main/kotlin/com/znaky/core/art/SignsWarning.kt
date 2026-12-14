@@ -104,10 +104,13 @@ internal val warningSigns: Map<String, SignArt> = linkedMapOf(
     },
     "1.27" to {
         warning {
-            // Barrier: a gate with posts.
-            for (x in listOf(30f, 68f)) rect(x, 54f, x + 4f, 79f, fill(S_BLACK))
-            path(ArtPath.svg("M30 58 L72 58 L72 66 L30 66 Z"), fill(S_BLACK))
-            for (i in 0 until 3) rect(36f + i * 12f, 59.6f, 42f + i * 12f, 64.4f, fill(S_WHITE))
+            // Fence: five pointed pickets on two rails, as on ДСТУ 4100.
+            for (i in 0 until 5) {
+                val x = 33.6f + i * 8.2f
+                shape(S_BLACK, x - 2.5f, 84.6f, x - 2.5f, 59.4f, x, 57f, x + 2.5f, 59.4f, x + 2.5f, 84.6f, round = 0.2f)
+            }
+            rect(29.4f, 62.4f, 70.6f, 66.4f, fill(S_BLACK))
+            rect(29.4f, 77.4f, 70.6f, 81.4f, fill(S_BLACK))
         }
     },
     "1.28" to { warning { at(52f, 66f, 0.74f) { locomotive(S_BLACK, S_WHITE) } } },
@@ -230,23 +233,28 @@ private fun ArtCanvas.chevrons(dir: Int) {
     }
 }
 
-/** 1.29 / 1.30: the white X-shaped crossbuck with red edges. */
+/** 1.29 / 1.30: the white St Andrew's cross with red edges and pointed arm ends (ДСТУ 4100). */
 private fun ArtCanvas.crossbuck(double: Boolean) {
-    fun bar(angle: Float, cy: Float) = layer {
-        rotate(angle, 50f, cy)
-        rect(4f, cy - 6.6f, 96f, cy + 6.6f, fill(S_EDGE), radius = 1.4f)
-        rect(4.3f, cy - 6.3f, 95.7f, cy + 6.3f, fill(S_RED), radius = 1.2f)
-        rect(6.6f, cy - 4.2f, 93.4f, cy + 4.2f, fill(S_WHITE), radius = 0.6f)
+    val ang = 30f
+    val len = 44f
+    val half = 7.2f
+    // One arm from the centre (0, 0) to its pointed tip down-right; [g] grows (+) or shrinks (−) it evenly.
+    fun ArtCanvas.halfArm(g: Float, color: Long) = layer {
+        clip(ArtPath().moveTo(0f, -60f).lineTo(60f, -60f).lineTo(60f, 60f).lineTo(0f, 60f).close())
+        rotate(ang, 0f, 0f)
+        val w = half + g
+        val l = len + g * 1.414f
+        path(ArtPath.roundedPolygon(0.2f, -w, -w, l - w, -w, l, 0f, l - w, w, -w, w), fill(color))
     }
+    // Lower half of the cross: Λ with a pointed apex. A full cross is this plus its mirror upwards.
+    fun ArtCanvas.lambda(g: Float, color: Long) { halfArm(g, color); mirrored(0f) { halfArm(g, color) } }
+    fun ArtCanvas.cross(g: Float, color: Long) { lambda(g, color); layer { scale(1f, -1f); lambda(g, color) } }
+    val passes = listOf(1.5f to S_EDGE, 1.1f to S_WHITE, 0f to S_RED, -3.4f to S_WHITE)
     if (double) {
-        layer { translate(50f, 38f); scale(0.8f); translate(-50f, -50f); bar(36f, 50f); bar(-36f, 50f) }
-        layer {
-            clip(ArtPath().moveTo(0f, 72f).lineTo(100f, 72f).lineTo(100f, 100f).lineTo(0f, 100f).close())
-            layer { translate(50f, 38f); scale(0.8f); translate(-50f, -50f); translate(0f, 38f); bar(36f, 50f); bar(-36f, 50f) }
-        }
+        at(50f, 31.5f) { passes.forEach { (g, c) -> cross(g, c) } }
+        at(50f, 70.6f) { passes.forEach { (g, c) -> lambda(g, c) } }
     } else {
-        bar(36f, 50f)
-        bar(-36f, 50f)
+        at(50f, 50f, 1.1f) { passes.forEach { (g, c) -> cross(g, c) } }
     }
 }
 
