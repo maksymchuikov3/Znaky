@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -134,6 +135,7 @@ class ComposeArtCanvas(private val measurer: TextMeasurer?) : ArtCanvas {
     private fun compose(path: ArtPath): Path {
         (path.native as? Path)?.let { return it }
         val p = Path()
+        if (path.evenOdd) p.fillType = PathFillType.EvenOdd
         path.replay(object : ArtPath.PathSink {
             override fun moveTo(x: Float, y: Float) = p.moveTo(x, y)
             override fun lineTo(x: Float, y: Float) = p.lineTo(x, y)

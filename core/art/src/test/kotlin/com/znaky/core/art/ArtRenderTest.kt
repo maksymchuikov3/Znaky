@@ -23,6 +23,12 @@ class ArtRenderTest {
         }
     }
 
+    @Test fun officialArtworkIsUsedForSignsThatHaveIt() {
+        assertEquals(304, OfficialSigns.codes.size)
+        OfficialSigns.codes.forEach { assertTrue("unknown official sign $it", RoadSigns.has(it)) }
+        listOf("1.27", "1.29", "1.30", "2.3", "3.1", "4.18", "5.40.2", "7.29.1").forEach { assertTrue(it, OfficialSigns.has(it)) }
+    }
+
     @Test fun markingsCoverTheirTile() {
         Markings.numbers.forEach { n ->
             listOf(false, true).forEach { dark -> assertTrue(painted(160f, 96f) { Markings.draw(it, n, dark) } > 0.99f) }

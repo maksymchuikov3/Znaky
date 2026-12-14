@@ -10,6 +10,9 @@ class ArtPath {
     internal val verbs = ArrayList<Byte>(16)
     @JvmField var native: Any? = null
 
+    /** Fill with the even-odd rule instead of non-zero (holes in official sign artwork). */
+    @JvmField var evenOdd: Boolean = false
+
     fun moveTo(x: Float, y: Float) = apply { verbs += MOVE; ops += x; ops += y; lx = x; ly = y; sx = x; sy = y }
     fun lineTo(x: Float, y: Float) = apply { verbs += LINE; ops += x; ops += y; lx = x; ly = y }
     fun quadTo(x1: Float, y1: Float, x: Float, y: Float) = apply { verbs += QUAD; ops += x1; ops += y1; ops += x; ops += y; lx = x; ly = y }
