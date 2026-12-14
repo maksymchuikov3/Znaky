@@ -166,11 +166,11 @@ private fun ArtCanvas.caravan(cx: Float, cy: Float, k: Float) = at(cx, cy, k) {
 
 
 /** Light blue of gas symbols and green of charging symbols on 6.7.x (ПДР 33, 6.7). */
-private const val S_GAS = 0xFF2E9FE0
-private const val S_EV = 0xFF169B4E
+internal const val S_GAS = 0xFF2E9FE0
+internal const val S_EV = 0xFF169B4E
 
 /** EV charging post with a plug cable and a lightning bolt, centred on the origin. */
-private fun ArtCanvas.charger(ink: Long) {
+internal fun ArtCanvas.charger(ink: Long) {
     rect(-14f, -18f, 4f, 18f, fill(ink), radius = 2f)
     path(ArtPath.svg("M-3 -12 L-9 0 L-5 0 L-7 10 L0 -3 L-4 -3 L-1 -12 Z"), fill(S_WHITE))
     rect(-17f, 15f, 7f, 19f, fill(ink), radius = 1f)

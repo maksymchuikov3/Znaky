@@ -370,7 +370,7 @@ private fun ArtCanvas.motorway() {
 }
 
 /** Red diagonal that marks the end of a regime on square signs. */
-private fun ArtCanvas.endSlash(w: Float = 96f, h: Float = 96f) {
+internal fun ArtCanvas.endSlash(w: Float = 96f, h: Float = 96f) {
     layer {
         clip(ArtPath.roundRect(50f - w / 2 + 1.8f, 50f - h / 2 + 1.8f, 50f + w / 2 - 1.8f, 50f + h / 2 - 1.8f, 7f))
         line(50f - w / 2, 50f + h / 2, 50f + w / 2, 50f - h / 2, stroke(S_RED, 6.4f, cap = Cap.BUTT))
@@ -541,7 +541,7 @@ private fun ArtCanvas.plane() {
 
 
 /** 5.24, 5.26: lanes with a speed sign over each (blue = minimum, red ring = maximum). */
-private fun ArtCanvas.laneSpeeds(speeds: List<String>, min: Boolean) {
+internal fun ArtCanvas.laneSpeeds(speeds: List<String>, min: Boolean) {
     rectBlank(84f, 96f, S_BLUE)
     val n = speeds.size
     speeds.forEachIndexed { i, v ->
@@ -572,7 +572,7 @@ private fun ArtCanvas.anchor() {
 }
 
 /** Running man of the emergency-exit signs, centred on the origin. */
-private fun ArtCanvas.runner(ink: Long) {
+internal fun ArtCanvas.runner(ink: Long) {
     circle(6f, -24f, 5f, fill(ink))
     path(ArtPath.svg("M-2 -16 L10 -14 L14 -2 L22 2 M10 -14 L-6 -4 M2 -14 L-2 4 L10 12 L8 26 M-2 4 L-12 14 L-22 14"), stroke(ink, 5f))
 }

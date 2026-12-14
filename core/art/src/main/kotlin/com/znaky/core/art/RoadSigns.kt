@@ -24,6 +24,7 @@ object RoadSigns {
             putAll(infoSigns)
             putAll(serviceSigns)
             putAll(plateSigns)
+            putAll(redrawnSigns)
         }
     }
 
