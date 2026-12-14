@@ -81,7 +81,7 @@ internal fun GlossaryScreen(onBack: () -> Unit, onQuiz: (chapter: String?) -> Un
             }
         }
         item(key = "search") {
-            SearchField(query, { query = it }, "Термін, скорочення або синонім", Modifier.padding(top = 14.dp))
+            SearchField(query, { query = it }, "Термін, скорочення або синонім", Modifier.padding(top = 14.dp), outlined = true)
         }
         item(key = "chips") { ChapterChips(chapter) { chapterName = it?.name } }
         if (query.isBlank()) {
@@ -100,7 +100,7 @@ internal fun GlossaryScreen(onBack: () -> Unit, onQuiz: (chapter: String?) -> Un
         if (query.isNotBlank()) {
             item(key = "count") {
                 Text(
-                    if (results.isEmpty()) "Нічого не знайдено. Пошук розуміє скорочення (ABS, ESP), синоніми й помилку в одну літеру." else termsCount(results.size),
+                    if (results.isEmpty()) "Нічого не знайдено. Пошук розуміє скорочення (ABS, ESP), синоніми й помилку в одну літеру." else matchSummary(results, query),
                     style = ZnakyType.footnote,
                     color = c.textTertiary,
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
@@ -120,6 +120,14 @@ internal fun GlossaryScreen(onBack: () -> Unit, onQuiz: (chapter: String?) -> Un
             }
             items(terms, key = { "T-${it.term}" }) { t -> TermRow(t, query) { openedTerm = t.term } }
         }
+        if (query.isNotBlank() && results.isNotEmpty()) {
+            item(key = "hint") {
+                Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("НЕМАЄ ПОТРІБНОГО?", style = ZnakyType.caption.copy(fontWeight = FontWeight.Bold), color = c.textTertiary)
+                    Text("Пошук розуміє скорочення (ABS, ESP), синоніми й помилки в одну літеру.", style = ZnakyType.subhead, color = c.textSecondary)
+                }
+            }
+        }
         item(key = "note") {
             Text(
                 "Терміни Правил і поняття з інших розділів ПДР наведені дослівно з чинної редакції Правил дорожнього руху України. Решта — довідка Rushai, вона не є текстом ПДР. Малюнки власні.",
@@ -130,15 +138,20 @@ internal fun GlossaryScreen(onBack: () -> Unit, onQuiz: (chapter: String?) -> Un
         }
     }
 
-    val index = results.indexOfFirst { it.term == openedTerm }
-    val opened = results.getOrNull(index) ?: GlossaryTerms.firstOrNull { it.term == openedTerm }
+    // As in the mockup («12 / 117»): with no chapter or query chosen, ‹ › page through the term's own chapter.
+    val openedAny = GlossaryTerms.firstOrNull { it.term == openedTerm }
+    val pages = remember(results, openedAny?.category, query, chapter) {
+        if (openedAny != null && chapter == null && query.isBlank()) results.filter { it.category == openedAny.category } else results
+    }
+    val index = pages.indexOfFirst { it.term == openedTerm }
+    val opened = pages.getOrNull(index) ?: openedAny
     if (opened != null) {
         ZSheet(onDismiss = { openedTerm = null }) {
             TermSheet(
                 term = opened,
-                position = if (index >= 0) index + 1 to results.size else null,
-                onPrevious = results.getOrNull(index - 1)?.takeIf { index > 0 }?.let { prev -> { openedTerm = prev.term } },
-                onNext = results.getOrNull(index + 1)?.takeIf { index >= 0 }?.let { next -> { openedTerm = next.term } },
+                position = if (index >= 0) index + 1 to pages.size else null,
+                onPrevious = pages.getOrNull(index - 1)?.takeIf { index > 0 }?.let { prev -> { openedTerm = prev.term } },
+                onNext = pages.getOrNull(index + 1)?.takeIf { index >= 0 }?.let { next -> { openedTerm = next.term } },
                 onOpen = { name -> openedTerm = name },
                 onClose = { openedTerm = null },
                 onQuiz = {

@@ -112,3 +112,37 @@ internal fun termsCount(n: Int): String {
     }
     return "$n $word"
 }
+
+/** «2 збіги за назвою · 1 за синонімом · 3 в поясненні» above search results (as in the variant A mockup). */
+internal fun matchSummary(results: List<GlossaryTerm>, query: String): String {
+    val q = query.trim().norm()
+    if (results.isEmpty() || q.isEmpty()) return ""
+    var name = 0
+    var syn = 0
+    var text = 0
+    var near = 0
+    for (t in results) {
+        when {
+            t.term.norm().contains(q) -> name++
+            t.synonyms?.norm()?.contains(q) == true -> syn++
+            t.text.norm().contains(q) -> text++
+            else -> near++
+        }
+    }
+    val parts = mutableListOf<String>()
+    fun matches(n: Int): String {
+        val f = n % 10
+        val h = n % 100
+        return "$n " + when {
+            f == 1 && h != 11 -> "збіг"
+            f in 2..4 && h !in 12..14 -> "збіги"
+            else -> "збігів"
+        }
+    }
+    if (name > 0) parts += "за назвою"
+    if (syn > 0) parts += "за синонімом"
+    if (text > 0) parts += "в поясненні"
+    if (near > 0) parts += "схожі за написанням"
+    val counts = listOf(name, syn, text, near).filter { it > 0 }
+    return parts.mapIndexed { i, p -> (if (i == 0) matches(counts[i]) else counts[i].toString()) + " " + p }.joinToString(" · ")
+}

@@ -710,7 +710,19 @@ PICS = {
     "dvi_sec": ("Правило двох секунд", p_dvi_sec),
 }
 
+# Waves 2–4 (2026-12-14): the rest of the plan from the variant A mockup, drawn with kit.py.
+def _all_pics():
+    import wave_a, wave_b, wave_c, wave_d
+    pics = dict(PICS)
+    for w in (wave_a, wave_b, wave_c, wave_d):
+        for pid, v in w.PICS.items():
+            assert pid not in pics, pid
+            pics[pid] = v
+    return pics
+
+
 if __name__ == "__main__":
+    PICS = _all_pics()
     parts = []
     for pid, (_, fn) in PICS.items():
         for suf, dark in (("L", False), ("D", True)):

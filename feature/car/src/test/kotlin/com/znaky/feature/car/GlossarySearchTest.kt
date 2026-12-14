@@ -50,4 +50,18 @@ class GlossarySearchTest {
         val official = GlossaryTerms.filter { it.official }
         assertTrue(official.count { it.picture != null } * 2 > official.size)
     }
+
+    @Test
+    fun matchSummaryCountsHowEachTermWasFound() {
+        val r = filterGlossary(GlossaryTerms, null, "адсо")
+        assertTrue(matchSummary(r, "адсо").contains("за синонімом"))
+        assertEquals("", matchSummary(emptyList(), "x"))
+    }
+
+    @Test
+    fun everyChapterHasPicturesAsInTheMockupPlan() {
+        // Plan from the variant A mockup: ≈265 of 593 terms illustrated, every chapter has its own pictures.
+        assertTrue(GlossaryTerms.count { it.picture != null } >= 250)
+        TermCategory.entries.forEach { ch -> assertTrue(ch.name, GlossaryTerms.any { it.category == ch && it.picture != null }) }
+    }
 }

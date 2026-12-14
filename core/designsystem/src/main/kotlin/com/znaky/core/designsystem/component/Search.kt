@@ -1,6 +1,7 @@
 package com.znaky.core.designsystem.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -26,15 +27,17 @@ import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 
 @Composable
-fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
+/** [outlined]: a light card with a thin border instead of the muted fill (the glossary uses it, as in its mockup). */
+fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, outlined: Boolean = false) {
     val c = ZnakyTheme.colors
     Row(
         modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .height(44.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(c.surfaceMuted)
+            .height(if (outlined) 48.dp else 44.dp)
+            .clip(RoundedCornerShape(if (outlined) 14.dp else 12.dp))
+            .background(if (outlined) c.surface else c.surfaceMuted)
+            .then(if (outlined) Modifier.border(1.dp, c.separator, RoundedCornerShape(14.dp)) else Modifier)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
