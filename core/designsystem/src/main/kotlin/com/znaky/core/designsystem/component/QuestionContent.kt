@@ -5,9 +5,9 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -23,34 +25,34 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.znaky.core.art.Officer
 import com.znaky.core.art.OfficerScheme
 import com.znaky.core.art.RoadSigns
@@ -229,6 +231,24 @@ private fun AssetImage(path: String) {
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).clickable { zoomed = true }.padding(16.dp), contentAlignment = Alignment.Center) {
                 Image(bitmap = it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.height(140.dp))
             }
+        } else if (redrawn == null && it.width < SMALL_ORIGINAL_PX) {
+            // A small official picture is not blown up to the full width (it would turn blurry):
+            // it is shown at most 2.5× its pixel size on a white card, enlarged with the sharp filter.
+            val maxWidth = with(LocalDensity.current) { (it.width * 2.5f).toDp() }
+            var widthPx by remember { mutableStateOf(0) }
+            val sharp by produceState<ImageBitmap?>(null, it, widthPx) {
+                value = null
+                value = if (widthPx == 0) null else withContext(Dispatchers.Default) { runCatching { sharpen(it, widthPx) }.getOrNull() }
+            }
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).clickable { zoomed = true }.padding(12.dp), contentAlignment = Alignment.Center) {
+                Image(
+                    bitmap = sharp ?: it,
+                    contentDescription = null,
+                    contentScale = ContentScale.FillWidth,
+                    filterQuality = FilterQuality.High,
+                    modifier = Modifier.widthIn(max = maxWidth).fillMaxWidth().onSizeChanged { s -> widthPx = s.width },
+                )
+            }
         } else {
             // Enlarge the original once to the real on-screen width with a sharp filter instead of letting the GPU
             // stretch it bilinearly; the shown picture then maps 1:1 to screen pixels.
@@ -247,6 +267,9 @@ private fun AssetImage(path: String) {
         }
     }
 }
+
+/** Originals narrower than this are shown on a card instead of across the full width. */
+private const val SMALL_ORIGINAL_PX = 360
 
 /** The picture enlarged with [SharpUpscale] to [widthPx], or the original when it is already wide enough. */
 private fun sharpen(image: ImageBitmap, widthPx: Int): ImageBitmap {
