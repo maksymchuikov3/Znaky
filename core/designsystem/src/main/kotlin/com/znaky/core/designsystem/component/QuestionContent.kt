@@ -230,14 +230,15 @@ private fun AssetImage(path: String) {
         val small = redrawn == null && it.width < SMALL_ORIGINAL_PX
         if (redrawn != null || small || path.substringAfterLast('/').startsWith("sm_")) {
             // Signs, plates and other flat graphics are shown at a readable size on a white card, never across the
-            // whole screen: at most SIGN_CARD_HEIGHT tall, a small original at most 2.5× its pixel size.
+            // whole screen: at most SIGN_CARD_HEIGHT tall, a small original at most 2.5× its pixel size. Tapping a sign
+            // does nothing (no zoom): it is already shown at a readable size.
             val maxWidth = if (small) with(LocalDensity.current) { (it.width * 2.5f).toDp() } else Dp.Unspecified
             var widthPx by remember { mutableStateOf(0) }
             val sharp by produceState<ImageBitmap?>(null, it, widthPx, small) {
                 value = null
                 value = if (!small || widthPx == 0) null else withContext(Dispatchers.Default) { runCatching { sharpen(it, widthPx) }.getOrNull() }
             }
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).clickable { zoomed = true }.padding(16.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(16.dp), contentAlignment = Alignment.Center) {
                 Image(
                     bitmap = sharp ?: it,
                     contentDescription = null,
