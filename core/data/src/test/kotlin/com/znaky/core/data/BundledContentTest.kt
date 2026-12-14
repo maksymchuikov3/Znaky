@@ -22,6 +22,13 @@ class BundledContentTest {
     }
 
     @Test
+    fun `every cited clause has its text and a key without a comma`() {
+        // The explanation card quotes the clause word for word; a question without one shows no card.
+        val bad = pack.questions.flatMap { q -> q.ruleRefs.filter { ',' in it || pack.rules[it].isNullOrBlank() }.map { "${q.id}: $it" } }
+        assertEquals(emptyList<String>(), bad)
+    }
+
+    @Test
     fun `answers have no full stop at the end`() {
         val kept = listOf(" ін.", " д.", "т.д.", "т.п.", "...")
         val bad = pack.questions.flatMap { q -> q.answers.filter { it.text.endsWith(".") && kept.none { k -> it.text.endsWith(k) } }.map { q.id } }
