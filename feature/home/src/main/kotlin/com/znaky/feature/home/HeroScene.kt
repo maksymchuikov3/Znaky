@@ -40,7 +40,7 @@ import kotlin.math.sin
 
 /*
  * The home hero picture in layers, so it can move gently: the far landscape sways a little
- * (parallax), clouds drift, the road's posts and dashes run past the standing vehicle while its wheels turn;
+ * (parallax), clouds drift, the road's posts and dashes run past the parked car or motorcycle, which stands still;
  * on water the waves roll and the boat bobs.
  *
  * All coordinates are in the 1200×520 pixel space of the original scene (the SVG at 2×). The
@@ -57,8 +57,11 @@ private const val SCENE_H = 520f
  */
 private const val CAR_W = 486f
 
-/** The motorcycle and the boat pictures are scaled up by these around the point they touch the ground or water. */
-private const val MOTO_SCALE = 1.22f
+/**
+ * The motorcycle and the boat pictures are scaled by these around the point they touch the ground or
+ * water. The motorcycle is about half the car's length and a bit lower, like a real one (Maks, 2026-12-14).
+ */
+private const val MOTO_SCALE = 0.8f
 private val MotoGround = Offset(600f, 424f)
 private const val BOAT_SCALE = 1.15f
 private val BoatWater = Offset(560f, 440f)
@@ -173,23 +176,19 @@ private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle
                 val x = (k * 44f + 10f - run % 44f) * 2f
                 drawRoundRect(ink.dash, Offset(x, 404f), Size(44f, 6f), CornerRadius(3f))
             }
-            // The vehicle stays put and only its wheels turn; the road and the landscape move past
-            // it (Maks, 2026-12-14: «Фон рухається, ТЗ стоїть»).
+            // The vehicle stands still on the road, wheels too; only the road and the landscape move
+            // (Maks, 2026-12-14: «Фон рухається, ТЗ стоїть», «вони мають стояти»).
             if (spec.kind == HeroKind.CAR) {
                 // The onboarding sedan (Maks, 2026-12-06).
-                // Eight wheel turns per loop roll it at the road's speed.
                 translate(spec.vehicleAt.x, spec.vehicleAt.y) {
-                    sideCar(
-                        width = CAR_W,
-                        wheelAngle = t * 360f * 8f,
-                        beam = dark,
-                    )
+                    sideCar(width = CAR_W, beam = dark)
                 }
             } else {
-                val turn = t * 360f * 4.6f
                 scale(MOTO_SCALE, MOTO_SCALE, pivot = MotoGround) {
-                    drawMotoWheel(Offset(496.2f, 383.9f), turn)
-                    drawMotoWheel(Offset(708.6f, 383.9f), turn)
+                    // Shadow on the road under both wheels.
+                    drawOval(Color.Black.copy(alpha = 0.2f), Offset(440f, 416f), Size(320f, 16f))
+                    drawMotoWheel(Offset(496.2f, 383.9f), 0f)
+                    drawMotoWheel(Offset(708.6f, 383.9f), 0f)
                     drawImage(vehicle!!, spec.vehicleAt)
                 }
             }
