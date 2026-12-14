@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -226,27 +227,23 @@ private fun AssetImage(path: String) {
     var zoomed by remember { mutableStateOf(false) }
     if (zoomed) bitmap?.let { ZoomDialog(redrawn ?: it, original = if (redrawn != null) it else null) { zoomed = false } }
     (redrawn ?: bitmap)?.let {
-        if (path.substringAfterLast('/').startsWith("sm_")) {
-            // Official pictures of a single sign are small: show them at a readable size on a card, not stretched.
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).clickable { zoomed = true }.padding(16.dp), contentAlignment = Alignment.Center) {
-                Image(bitmap = it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.height(140.dp))
-            }
-        } else if (redrawn == null && it.width < SMALL_ORIGINAL_PX) {
-            // A small official picture is not blown up to the full width (it would turn blurry):
-            // it is shown at most 2.5× its pixel size on a white card, enlarged with the sharp filter.
-            val maxWidth = with(LocalDensity.current) { (it.width * 2.5f).toDp() }
+        val small = redrawn == null && it.width < SMALL_ORIGINAL_PX
+        if (redrawn != null || small || path.substringAfterLast('/').startsWith("sm_")) {
+            // Signs, plates and other flat graphics are shown at a readable size on a white card, never across the
+            // whole screen: at most SIGN_CARD_HEIGHT tall, a small original at most 2.5× its pixel size.
+            val maxWidth = if (small) with(LocalDensity.current) { (it.width * 2.5f).toDp() } else Dp.Unspecified
             var widthPx by remember { mutableStateOf(0) }
-            val sharp by produceState<ImageBitmap?>(null, it, widthPx) {
+            val sharp by produceState<ImageBitmap?>(null, it, widthPx, small) {
                 value = null
-                value = if (widthPx == 0) null else withContext(Dispatchers.Default) { runCatching { sharpen(it, widthPx) }.getOrNull() }
+                value = if (!small || widthPx == 0) null else withContext(Dispatchers.Default) { runCatching { sharpen(it, widthPx) }.getOrNull() }
             }
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).clickable { zoomed = true }.padding(12.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).clickable { zoomed = true }.padding(16.dp), contentAlignment = Alignment.Center) {
                 Image(
                     bitmap = sharp ?: it,
                     contentDescription = null,
-                    contentScale = ContentScale.FillWidth,
+                    contentScale = ContentScale.Fit,
                     filterQuality = FilterQuality.High,
-                    modifier = Modifier.widthIn(max = maxWidth).fillMaxWidth().onSizeChanged { s -> widthPx = s.width },
+                    modifier = Modifier.widthIn(max = maxWidth).heightIn(max = SIGN_CARD_HEIGHT).onSizeChanged { s -> widthPx = s.width },
                 )
             }
         } else {
@@ -270,6 +267,9 @@ private fun AssetImage(path: String) {
 
 /** Originals narrower than this are shown on a card instead of across the full width. */
 private const val SMALL_ORIGINAL_PX = 360
+
+/** Largest height of a sign picture on its card. */
+private val SIGN_CARD_HEIGHT = 170.dp
 
 /** The picture enlarged with [SharpUpscale] to [widthPx], or the original when it is already wide enough. */
 private fun sharpen(image: ImageBitmap, widthPx: Int): ImageBitmap {
