@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -154,7 +156,7 @@ internal fun OverviewLessonScreen(
         } else {
             val card = system.card
             if (card != null) {
-                item(key = "art") { CardArt(group.icon, tint, ink) }
+                item(key = "art") { CardArt(systemId, group.icon, tint, ink) }
                 item(key = "text") { Text(card.text, style = ZnakyType.body, color = c.textPrimary, modifier = Modifier.padding(horizontal = 20.dp)) }
                 item(key = "facts") {
                     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -184,8 +186,20 @@ private fun Note(text: String, padded: Boolean = true) {
     }
 }
 
+/** The system drawn on the whole vehicle in the «схема» style; the group icon only while the picture loads or if it is missing. */
 @Composable
-private fun CardArt(icon: String, tint: Color, ink: Color) {
+private fun CardArt(systemId: String, icon: String, tint: Color, ink: Color) {
+    val dark = ZnakyTheme.colors.isDark
+    val image = rememberAssetImage("overview/art/${systemId}_${if (dark) "dark" else "light"}.webp")
+    if (image != null) {
+        Image(
+            image,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).aspectRatio(360f / 220f).clip(RoundedCornerShape(24.dp)).background(SchemaArt.card(dark)),
+        )
+        return
+    }
     val t by rememberInfiniteTransition(label = "card").animateFloat(0f, 1f, infiniteRepeatable(tween(3000, easing = LinearEasing)), label = "t")
     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(170.dp).clip(RoundedCornerShape(24.dp)).background(tint), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {

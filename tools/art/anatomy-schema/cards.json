@@ -1,0 +1,10 @@
+{"car-3-0":["tank"],"car-4-0":["engine","battery12"],"car-5-0":["airfilter"],"car-6-0":["exhaust"],"car-7-0":["airfilter","exhaust"],
+ "car-2-1":["gearbox"],"car-4-1":["cv"],
+ "car-2-2":["wheels","out"],"car-3-2":["wheels","suspension","sch"],
+ "car-1-3":["brakefluid","wheels"],"car-2-3":["pedals","brakefluid"],"car-3-3":["safety"],
+ "car-0-4":["battery12"],"car-1-4":["electric"],"car-2-4":["lights","out"],"car-3-4":["dash"],"car-4-4":["wipers","out"],
+ "car-0-5":["pedals","steering","dash"],"car-1-5":["mirrors","out"],"car-2-5":["radiator","dash"],"car-3-5":["kit"],
+ "ev-0-0":["evbattery"],"ev-2-0":["cooling","evbattery"],"ev-3-0":["hvcables"],"ev-1-1":["inverter"],"ev-2-1":["reducer"],"ev-3-1":["regen","wheels"],
+ "moto-1-0":["motoRadiator"],"moto-2-0":["motoTank"],"moto-1-1":["wetClutch","controls"],"moto-2-1":["chain"],
+ "moto-0-2":["motoBrakes"],"moto-1-2":["fork","rearShock"],"moto-2-2":["motoTyres","out"],"moto-0-3":["controls"],"moto-1-3":["helmet"],
+ "boat-1-0":["transom"],"boat-2-0":["transom"],"boat-1-1":["console","outboard"],"boat-2-1":["vests","lifebuoy"],"boat-3-1":["fueltank","bilge"],"boat-4-1":["anchor"]}

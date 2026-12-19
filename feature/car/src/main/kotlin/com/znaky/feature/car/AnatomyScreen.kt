@@ -1,12 +1,19 @@
 package com.znaky.feature.car
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.sp
+import kotlinx.serialization.builtins.ListSerializer
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,7 +22,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -26,7 +32,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.School
-import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -37,13 +42,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -54,19 +57,12 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.znaky.core.art.Anatomy3D
-import com.znaky.core.art.Car3D
-import com.znaky.core.art.fill
-import com.znaky.core.designsystem.art.drawArt
-import com.znaky.core.designsystem.art.rememberArtCanvas
 import com.znaky.core.designsystem.component.LoadingBox
 import com.znaky.core.designsystem.component.SegmentedControl
 import com.znaky.core.designsystem.component.TopBar
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -95,7 +91,7 @@ internal data class AnatomyData(val kinds: Map<String, AnatomyKind>, val parts: 
 
 private val json = Json { ignoreUnknownKeys = true }
 
-private val Kinds = listOf("ice" to Anatomy3D.Kind.ICE, "ev" to Anatomy3D.Kind.EV, "moto" to Anatomy3D.Kind.MOTO, "boat" to Anatomy3D.Kind.BOAT)
+private val Kinds = listOf("ice", "ev", "moto", "boat")
 
 @Composable
 internal fun AnatomyScreen(startKind: String, onBack: () -> Unit, onOpenLessons: (kind: String) -> Unit) {
@@ -108,13 +104,13 @@ internal fun AnatomyScreen(startKind: String, onBack: () -> Unit, onOpenLessons:
         }
     }
     val c = ZnakyTheme.colors
-    var kindIndex by rememberSaveable { mutableIntStateOf(Kinds.indexOfFirst { it.first == startKind }.coerceAtLeast(0)) }
+    var kindIndex by rememberSaveable { mutableIntStateOf(Kinds.indexOf(startKind).coerceAtLeast(0)) }
     var selected by rememberSaveable(kindIndex) { mutableStateOf<String?>(null) }
     var viewIndex by rememberSaveable { mutableIntStateOf(1) }
     val d = data
     Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
         TopBar(onBack = onBack) {
-            if (Kinds[kindIndex].first != "boat") Text(
+            if (Kinds[kindIndex] != "boat") Text(
                 "4 з 20 на іспиті",
                 style = ZnakyType.footnote,
                 color = c.onPrimaryTint,
@@ -125,7 +121,7 @@ internal fun AnatomyScreen(startKind: String, onBack: () -> Unit, onOpenLessons:
             LoadingBox()
             return@Column
         }
-        val (kindKey, kind) = Kinds[kindIndex]
+        val kindKey = Kinds[kindIndex]
         val info = d.kinds.getValue(kindKey)
         val ids = info.parts.filter { it in d.parts }
         val listState = rememberLazyListState()
@@ -133,7 +129,7 @@ internal fun AnatomyScreen(startKind: String, onBack: () -> Unit, onOpenLessons:
             val i = ids.indexOf(selected)
             if (i >= 0) listState.animateScrollToItem(HEADER_ITEMS + i)
         }
-        Text(when (Kinds[kindIndex].first) { "moto" -> "Будова мотоцикла"; "boat" -> "Будова катера"; else -> "Будова авто" }, style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.padding(horizontal = 20.dp))
+        Text(when (Kinds[kindIndex]) { "moto" -> "Будова мотоцикла"; "boat" -> "Будова катера"; else -> "Будова авто" }, style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.padding(horizontal = 20.dp))
         SegmentedControl(
             listOf("Авто", "Електро", "Мото", "Човен"),
             selectedIndex = kindIndex,
@@ -141,7 +137,7 @@ internal fun AnatomyScreen(startKind: String, onBack: () -> Unit, onOpenLessons:
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
         )
         // The model stays pinned while the list of parts scrolls under it.
-        ModelView(kind, ids, d.parts, selected, viewIndex, onSelect = { selected = if (selected == it) null else it })
+        ModelView(kindKey, selected, viewIndex, onSelect = { selected = if (selected == it) null else it })
         SegmentedControl(
             listOf("Зовні", "Наскрізь", "Схема"),
             selectedIndex = viewIndex,
@@ -191,102 +187,76 @@ internal fun AnatomyScreen(startKind: String, onBack: () -> Unit, onOpenLessons:
 /** Items above the part list in the LazyColumn: the lead. */
 private const val HEADER_ITEMS = 1
 
+/** One numbered badge of a schematic: where the part is ([ax], [ay]) and where its badge sits, in 0…1 of the picture. */
+@Serializable
+internal data class SchemaBadge(val id: String, val n: Int, val hue: String, val ax: Float, val ay: Float, val bx: Float, val by: Float)
+
+private val Looks = listOf("out", "xr", "sch")
+
 /**
- * The model spins slowly with numbered markers on every part. Dragging turns it; tapping a
- * marker selects that part, which is highlighted while the rest dims.
+ * A flat schematic of the vehicle for the chosen view (Зовні: side, Наскрізь: side see-through, Схема: from above).
+ * Numbers sit in a row above and below the picture with thin leaders to their parts, so they never overlap.
+ * Tapping a number (or the part's dot) selects that part; the other numbers fade.
  */
 @Composable
-private fun ModelView(kind: Anatomy3D.Kind, ids: List<String>, parts: Map<String, AnatomyPart>, selected: String?, viewIndex: Int, onSelect: (String) -> Unit) {
+private fun ModelView(kindKey: String, selected: String?, viewIndex: Int, onSelect: (String) -> Unit) {
     val c = ZnakyTheme.colors
-    val model = remember(kind) { Anatomy3D.build(kind) { id -> parts[id]?.argb ?: 0xFF8B95A3 } }
-    val renderer = remember(model) { Car3D.Renderer(model.mesh) }
-    val art = rememberArtCanvas()
-    val yaw = remember { Animatable(-30f) }
-    var dragging by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    val pitch = -16f
-    val shellAlpha = when (kind) { Anatomy3D.Kind.MOTO -> 0.9f; Anatomy3D.Kind.BOAT -> 0.4f; else -> 0.22f }
-    LaunchedEffect(dragging, selected) {
-        if (dragging || selected != null) return@LaunchedEffect
-        while (isActive) {
-            yaw.animateTo(yaw.value + 360f, tween(24_000, easing = LinearEasing))
+    val context = LocalContext.current
+    val look = Looks[viewIndex.coerceIn(0, 2)]
+    val image = rememberAssetImage("anatomy/schema/${kindKey}_${look}_${if (c.isDark) "dark" else "light"}.webp")
+    val badges by produceState(emptyList<SchemaBadge>(), kindKey, look) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                context.assets.open("anatomy/schema/${kindKey}_$look.json").bufferedReader().use { json.decodeFromString(ListSerializer(SchemaBadge.serializer()), it.readText()) }
+            }.getOrDefault(emptyList())
         }
     }
-    val sky = if (c.isDark) listOf(Color(0xFF1C2733), Color(0xFF101820)) else listOf(Color(0xFFFFFFFF), Color(0xFFE9EEF5))
-    val markerColor = c.primary
-    val point = FloatArray(3)
+    val measurer = rememberTextMeasurer()
+    val card = if (c.isDark) Color(0xFF222428) else Color(0xFFFFFDFA)
+    val line = if (c.isDark) Color(0xFFA9ACB3) else Color(0xFF655C54)
     Box(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .height(230.dp)
+            .aspectRatio(1.2f)
             .clip(RoundedCornerShape(26.dp))
-            .background(Brush.verticalGradient(sky))
-            .semantics { contentDescription = "Тривимірна модель з пронумерованими частинами. Дотик до номера відкриває опис частини." }
-            .pointerInput(kind) {
-                detectDragGestures(
-                    onDragStart = { dragging = true },
-                    onDragEnd = { dragging = false },
-                    onDragCancel = { dragging = false },
-                ) { change, amount ->
-                    change.consume()
-                    scope.launch { yaw.snapTo(yaw.value - amount.x * 0.45f) }
-                }
-            }
-            .pointerInput(kind, ids) {
+            .background(SchemaArt.card(c.isDark))
+            .semantics { contentDescription = "Схема з пронумерованими частинами. Дотик до номера відкриває опис частини." }
+            .pointerInput(badges) {
                 detectTapGestures { pos ->
-                    val hit = FloatArray(3)
-                    var best: String? = null
-                    var bestDist = 28.dp.toPx()
-                    ids.forEach { id ->
-                        val a = model.anchors[id] ?: return@forEach
-                        renderer.project(size.width.toFloat(), size.height.toFloat(), yaw.value, pitch, a[0], a[1], a[2], hit)
-                        val dist = hypot(hit[0] - pos.x, hit[1] - pos.y)
-                        if (dist < bestDist) {
-                            bestDist = dist
-                            best = id
-                        }
-                    }
-                    best?.let(onSelect)
+                    val reach = 18.dp.toPx()
+                    badges.minByOrNull { b ->
+                        minOf(hypot(b.bx * size.width - pos.x, b.by * size.height - pos.y), hypot(b.ax * size.width - pos.x, b.ay * size.height - pos.y))
+                    }?.takeIf { b ->
+                        minOf(hypot(b.bx * size.width - pos.x, b.by * size.height - pos.y), hypot(b.ax * size.width - pos.x, b.ay * size.height - pos.y)) < reach
+                    }?.let { onSelect(it.id) }
                 }
             },
     ) {
+        image?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
         Canvas(Modifier.fillMaxSize()) {
-            val r = 9.dp.toPx()
-            val textSize = 9.dp.toPx()
-            drawArt(art) {
-                Car3D.shadow(this, pitch)
-                renderer.draw(this, yaw.value, pitch, Car3D.View.entries[viewIndex.coerceIn(0, 2)], highlight = selected, shellAlpha = shellAlpha)
-                ids.forEachIndexed { i, id ->
-                    val a = model.anchors[id] ?: return@forEachIndexed
-                    renderer.project(width, height, yaw.value, pitch, a[0], a[1], a[2], point)
-                    val behind = point[2] > 30f
-                    val isSelected = id == selected
-                    val rr = if (isSelected) r * 1.3f else r
-                    val alpha = if (behind && !isSelected) 0.45f else 1f
-                    circle(point[0], point[1], rr + 1.5f, fill(0xFFFFFFFF, alpha))
-                    circle(point[0], point[1], rr, fill(if (isSelected) 0xFFFFB547 else markerColor.toArgbLong(), alpha))
-                    text("${i + 1}", point[0], point[1], textSize, 0xFFFFFFFF)
-                }
+            val r = 9.5.dp.toPx()
+            val style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            // Selected last, so its leader and badge lie on top.
+            badges.sortedBy { it.id == selected }.forEach { b ->
+                val on = b.id == selected
+                val alpha = if (selected == null || on) 1f else 0.4f
+                val hue = if (on) c.accent else SchemaArt.hue(b.hue, c.isDark)
+                val a = Offset(b.ax * size.width, b.ay * size.height)
+                val p = Offset(b.bx * size.width, b.by * size.height)
+                val mid = (a.y + p.y) / 2
+                val path = Path().apply { moveTo(p.x, p.y); lineTo(p.x, mid); lineTo(a.x, mid); lineTo(a.x, a.y) }
+                drawPath(path, if (on) hue else line.copy(alpha = 0.6f * alpha), style = Stroke(if (on) 1.6.dp.toPx() else 1.dp.toPx()))
+                drawCircle(card.copy(alpha = alpha), 3.8.dp.toPx(), a)
+                drawCircle(hue.copy(alpha = alpha), 2.6.dp.toPx(), a)
+                val rr = if (on) r * 1.25f else r
+                drawCircle(card.copy(alpha = alpha), rr + 2.dp.toPx(), p)
+                drawCircle(hue.copy(alpha = alpha), rr, p)
+                val t = measurer.measure("${b.n}", style)
+                drawText(t, color = Color.White.copy(alpha = alpha), topLeft = Offset(p.x - t.size.width / 2f, p.y - t.size.height / 2f))
             }
         }
-        Row(
-            Modifier.align(Alignment.BottomCenter).padding(10.dp).clip(CircleShape).background(c.surface.copy(alpha = 0.85f)).padding(horizontal = 12.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(Icons.Rounded.TouchApp, contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(14.dp))
-            Text("Модель обертається, номери відкривають опис", style = ZnakyType.caption, color = c.textSecondary)
-        }
     }
-}
-
-private fun Color.toArgbLong(): Long {
-    val a = (alpha * 255).toInt() and 0xFF
-    val r = (red * 255).toInt() and 0xFF
-    val g = (green * 255).toInt() and 0xFF
-    val b = (blue * 255).toInt() and 0xFF
-    return (a.toLong() shl 24) or (r.toLong() shl 16) or (g.toLong() shl 8) or b.toLong()
 }
 
 @Composable
