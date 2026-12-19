@@ -27,7 +27,7 @@ class SignSprintShotsTest {
         rule.mainClock.autoAdvance = false
         rule.setContent { SignSprintScreen(onBack = {}, random = Random(seed)) }
         val out = File("build/reader-shots").apply { mkdirs() }
-        listOf(1500L to "start", (ROUND_SECONDS * 1000L - 1500L) to "end").forEach { (ms, label) ->
+        listOf(1500L to "start", (ROUND_SECONDS * 1000L - 3000L) to "end").forEach { (ms, label) ->
             rule.mainClock.advanceTimeBy(ms)
             rule.waitForIdle()
             val view = rule.activity.window.decorView
