@@ -141,6 +141,7 @@ internal fun ReaderScreen(
     val key = "$bookKey-${s.n}"
     val scope = rememberCoroutineScope()
     var panel by remember { mutableStateOf(false) }
+    var listenChoice by remember { mutableStateOf(false) }
     val dark = com.znaky.core.designsystem.theme.ZnakyTheme.colors.isDark
     val colors = when (if (prefs.theme == -1) (if (dark) 2 else 0) else prefs.theme) { 1 -> Sepia; 2 -> Night; else -> Paper }
     val family = if (prefs.serif) FontFamily.Serif else FontFamily.SansSerif
@@ -202,6 +203,12 @@ internal fun ReaderScreen(
         }
         val page = pager.currentPage.coerceIn(0, pages.lastIndex)
         val point = pages[page].point
+        // While the section is read aloud, the pages turn after the voice.
+        val listening = narrator.playing && narrator.current == key
+        LaunchedEffect(narrator.position, listening) {
+            val at = narrator.position
+            if (listening && at in pages.indices && at != pager.currentPage) pager.animateScrollToPage(at)
+        }
         val markPrefix = "${SavedPage.PREFIX}$bookKey:${s.n}:$point|"
         val savedId = saved.firstOrNull { it.startsWith(markPrefix) }
 
@@ -220,8 +227,8 @@ internal fun ReaderScreen(
             ReadingMenu(
                 prefs = prefs,
                 colors = colors,
-                listening = narrator.playing && narrator.current == key,
-                onListen = { narrator.toggle(s.spokenLines(), key) },
+                listening = listening,
+                onListen = { if (listening) narrator.stop() else { panel = false; listenChoice = true } },
                 pageSaved = savedId != null,
                 onToggleSave = {
                     val add = savedId == null
@@ -231,6 +238,12 @@ internal fun ReaderScreen(
                 },
                 onDismiss = { panel = false },
             )
+        }
+        if (listenChoice) {
+            ListenFromSheet(page + 1, colors, onDismiss = { listenChoice = false }) { fromStart ->
+                listenChoice = false
+                narrator.play(spokenPages(s, pages, if (fromStart) 0 else page), key)
+            }
         }
         // The top bar is always shown (Maks), the text starts right under it.
         Box(Modifier.align(Alignment.TopCenter)) {
@@ -362,6 +375,48 @@ private fun ReadingMenu(
                 )
             }
         }
+    }
+}
+
+/**
+ * Where «Слухати» starts: «З цієї сторінки» (first, highlighted) or «З початку розділу». Nothing is remembered.
+ */
+@Composable
+private fun ListenFromSheet(page: Int, colors: ReaderColors, onDismiss: () -> Unit, onPick: (fromStart: Boolean) -> Unit) {
+    com.znaky.core.designsystem.component.ZSheet(onDismiss = onDismiss, containerColor = colors.bg) {
+        ListenFromContent(page, colors, onDismiss, onPick)
+    }
+}
+
+/** The inside of [ListenFromSheet] (also drawn by the screenshot test). */
+@Composable
+internal fun ListenFromContent(page: Int, colors: ReaderColors, onDismiss: () -> Unit, onPick: (fromStart: Boolean) -> Unit) {
+    Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Слухати", Modifier.weight(1f), style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold), color = colors.text)
+            Box(
+                Modifier.size(28.dp).clip(CircleShape).background(colors.panel).clickable(role = Role.Button, onClickLabel = "Закрити", onClick = onDismiss),
+                contentAlignment = Alignment.Center,
+            ) { Icon(painterResource(DsR.drawable.ph_x), contentDescription = "Закрити", tint = colors.muted, modifier = Modifier.size(14.dp)) }
+        }
+        ListenOption("З цієї сторінки", "стор. $page", DsR.drawable.ph_play, true, colors) { onPick(false) }
+        ListenOption("З початку розділу", "стор. 1", DsR.drawable.ph_book_open_text, false, colors) { onPick(true) }
+    }
+}
+
+@Composable
+private fun ListenOption(title: String, hint: String, icon: Int, main: Boolean, colors: ReaderColors, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(shape).background(if (main) colors.accent.copy(alpha = 0.12f) else colors.panel)
+            .then(if (main) Modifier.border(1.5.dp, colors.accent, shape) else Modifier)
+            .clickable(role = Role.Button, onClickLabel = title, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = if (main) colors.accent else colors.text, modifier = Modifier.size(22.dp))
+        Text(title, Modifier.weight(1f).padding(start = 12.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (main) colors.accent else colors.text)
+        Text(hint, fontSize = 12.5.sp, color = colors.muted)
     }
 }
 
