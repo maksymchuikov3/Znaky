@@ -13,8 +13,10 @@ package com.znaky.core.art
 internal object OfficialSigns {
     private class Op(val path: ArtPath, val paint: Paint, val clip: ArtPath?)
 
+    // Absolute path: R8 moves this class to another package in release builds, so a path
+    // relative to the class would miss the file and every sign would fall back to hand-drawn art.
     private val raw: Map<String, List<String>> by lazy {
-        val text = OfficialSigns::class.java.getResourceAsStream("ua-signs.txt")?.bufferedReader()?.use { it.readText() }.orEmpty()
+        val text = OfficialSigns::class.java.getResourceAsStream("/com/znaky/core/art/ua-signs.txt")?.bufferedReader()?.use { it.readText() }.orEmpty()
         val out = LinkedHashMap<String, MutableList<String>>()
         var cur: MutableList<String>? = null
         text.lineSequence().forEach { line ->
