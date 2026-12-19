@@ -142,7 +142,7 @@ internal fun SignsScreen(onBack: () -> Unit, onOpenCards: (group: String, code: 
         }
         item(key = "footer", span = { GridItemSpan(maxLineSpan) }) {
             Text(
-                "Усі знаки розділу 33 ПДР, включно з табличками. Зображення відповідають формам і кольорам ДСТУ 4100, але намальовані спрощено; написи й числа на знаках наведено як приклад.",
+                "Усі знаки розділу 33 ПДР, включно з табличками. Зображення за ДСТУ 4100:2021.",
                 style = ZnakyType.footnote.copy(fontWeight = ZnakyType.subhead.fontWeight),
                 color = c.textTertiary,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),

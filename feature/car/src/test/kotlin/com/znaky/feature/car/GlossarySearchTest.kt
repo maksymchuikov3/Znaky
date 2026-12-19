@@ -64,4 +64,13 @@ class GlossarySearchTest {
         assertTrue(GlossaryTerms.count { it.picture != null } >= 250)
         TermCategory.entries.forEach { ch -> assertTrue(ch.name, GlossaryTerms.any { it.category == ch && it.picture != null }) }
     }
+
+    @Test
+    fun shelvesSplitAllTermsAndKeepMotoAndBoatApart() {
+        val sizes = GlossaryShelf.entries.map { shelfTerms(GlossaryTerms, it).size }
+        assertEquals(GlossaryTerms.size, sizes.sum())
+        assertTrue(shelfTerms(GlossaryTerms, GlossaryShelf.MOTO).all { it.category == TermCategory.MOTO })
+        assertTrue(shelfTerms(GlossaryTerms, GlossaryShelf.BOAT).all { it.category == TermCategory.WATER })
+        assertFalse(TermCategory.MOTO in CarChapters || TermCategory.WATER in CarChapters)
+    }
 }

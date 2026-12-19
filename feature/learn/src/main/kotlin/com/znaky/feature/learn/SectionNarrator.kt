@@ -28,3 +28,17 @@ internal fun PdrPoint.spokenLines(): List<String> = buildList {
     if (!note) add("Пункт $n.")
     blocks.forEach { if (it.text.isNotBlank()) add(it.text) }
 }
+
+/**
+ * The reader's pages from [from] to the end as speakable lines, each marked with its page so the reader can turn
+ * pages after the voice. Only the text on the pages is read (word for word); «§ 1.2» is read as «Пункт 1.2.».
+ * From the first page the section's intro is read too, as before.
+ */
+internal fun spokenPages(section: PdrSection, pages: List<ReaderPage>, from: Int): List<Pair<Int, String>> = buildList {
+    if (from <= 0) section.intro.forEach { if (it.text.isNotBlank()) add(0 to it.text) }
+    for (i in from.coerceAtLeast(0)..pages.lastIndex) {
+        pages[i].pieces.forEach { p ->
+            if (p is Piece.Txt) add(i to if (p.kind == TextKind.Rule) "Пункт ${p.text.removePrefix("§ ")}." else p.text)
+        }
+    }
+}

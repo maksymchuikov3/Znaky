@@ -36,3 +36,13 @@ internal val TermCategory.style: ChapterStyle
 
 /** Accent of the glossary itself (the «all chapters» chip, the games). */
 internal val GlossaryAccent = Color(0xFF6D7FD8)
+
+/** Icon and colour of a glossary shelf, the same as the Авто / Мото / Човен switch on home. */
+internal class ShelfLook(val hue: Color, @DrawableRes val icon: Int)
+
+internal val GlossaryShelf.look: ShelfLook
+    get() = when (this) {
+        GlossaryShelf.CAR -> ShelfLook(Color(0xFFEE6B5B), DsR.drawable.ph_car_profile)
+        GlossaryShelf.MOTO -> ShelfLook(Color(0xFF4F7FD6), DsR.drawable.ph_motorcycle)
+        GlossaryShelf.BOAT -> ShelfLook(Color(0xFFE5793D), DsR.drawable.ph_boat)
+    }

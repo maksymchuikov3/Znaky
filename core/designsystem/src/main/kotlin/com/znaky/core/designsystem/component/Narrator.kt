@@ -27,9 +27,14 @@ class Narrator(context: Context) {
     /** The phone has no Ukrainian voice (or no speech engine at all). */
     var missing by mutableStateOf(false)
         private set
+    /** The mark of the line being read now (e.g. the reader page it is on), or -1. */
+    var position by mutableStateOf(-1)
+        private set
+
+    private var marks: List<Int> = emptyList()
+    private var pending: List<Pair<Int, String>>? = null
 
     private var tts: TextToSpeech? = null
-    private var pending: List<String>? = null
 
     init {
         tts = TextToSpeech(context.applicationContext) { status ->
@@ -40,10 +45,13 @@ class Narrator(context: Context) {
                 missing = true; pending = null; current = null; return@TextToSpeech
             }
             engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {}
-                override fun onDone(utteranceId: String?) { if (utteranceId == LAST) { playing = false; current = null } }
+                override fun onStart(utteranceId: String?) {
+                    val m = if (utteranceId == LAST) marks.lastOrNull() else utteranceId?.removePrefix("p")?.toIntOrNull()?.let { marks.getOrNull(it) }
+                    if (m != null) position = m
+                }
+                override fun onDone(utteranceId: String?) { if (utteranceId == LAST) { playing = false; current = null; position = -1 } }
                 @Deprecated("Deprecated in Java")
-                override fun onError(utteranceId: String?) { if (utteranceId == LAST) { playing = false; current = null } }
+                override fun onError(utteranceId: String?) { if (utteranceId == LAST) { playing = false; current = null; position = -1 } }
             })
             ready = true
             pending?.let { pending = null; start(it) }
@@ -57,17 +65,29 @@ class Narrator(context: Context) {
     fun toggle(chunks: List<String>, key: String? = null): Boolean {
         if (missing) return false
         if (playing && current == key) { stop(); return true }
+        return play(chunks.map { -1 to it }, key)
+    }
+
+    /**
+     * Starts reading [lines] from the first one (stopping whatever plays). Each line carries a mark (e.g. its reader
+     * page) that [position] shows while that line is read. Returns false when there is no Ukrainian voice.
+     */
+    fun play(lines: List<Pair<Int, String>>, key: String? = null): Boolean {
+        if (missing) return false
         current = key
-        if (ready) start(chunks) else pending = chunks
+        if (ready) start(lines) else pending = lines
         return true
     }
 
-    private fun start(chunks: List<String>) {
+
+    private fun start(chunks: List<Pair<Int, String>>) {
         val engine = tts ?: return
-        val lines = chunks.filter { it.isNotBlank() }.flatMap { it.chunked(3500) }
+        val lines = chunks.filter { it.second.isNotBlank() }.flatMap { (m, t) -> t.chunked(3500).map { m to it } }
         if (lines.isEmpty()) return
         engine.stop()
-        lines.forEachIndexed { i, line ->
+        marks = lines.map { it.first }
+        position = marks.first()
+        lines.forEachIndexed { i, (_, line) ->
             engine.speak(line, TextToSpeech.QUEUE_ADD, null, if (i == lines.lastIndex) LAST else "p$i")
         }
         playing = true
@@ -78,6 +98,7 @@ class Narrator(context: Context) {
         pending = null
         playing = false
         current = null
+        position = -1
     }
 
     fun release() {
