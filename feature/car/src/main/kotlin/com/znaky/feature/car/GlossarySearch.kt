@@ -146,3 +146,22 @@ internal fun matchSummary(results: List<GlossaryTerm>, query: String): String {
     val counts = listOf(name, syn, text, near).filter { it > 0 }
     return parts.mapIndexed { i, p -> (if (i == 0) matches(counts[i]) else counts[i].toString()) + " " + p }.joinToString(" · ")
 }
+
+/**
+ * Top switch of the glossary, as on home: «Авто» holds the car and road chapters, «Мото» and «Човен» their own
+ * chapter, so the few moto and boat terms are not lost among the car ones.
+ */
+internal enum class GlossaryShelf(val label: String, val chapter: TermCategory?) {
+    CAR("Авто", null),
+    MOTO("Мото", TermCategory.MOTO),
+    BOAT("Човен", TermCategory.WATER),
+}
+
+internal val TermCategory.shelf: GlossaryShelf
+    get() = GlossaryShelf.entries.firstOrNull { it.chapter == this } ?: GlossaryShelf.CAR
+
+/** Chapters shown as chips under «Авто». */
+internal val CarChapters: List<TermCategory> = TermCategory.entries.filter { it.shelf == GlossaryShelf.CAR }
+
+/** Terms of a shelf, for browsing; search still looks through all of them. */
+internal fun shelfTerms(terms: List<GlossaryTerm>, shelf: GlossaryShelf): List<GlossaryTerm> = terms.filter { it.category.shelf == shelf }

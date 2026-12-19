@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -64,10 +66,18 @@ import java.util.Locale
 internal fun GlossaryScreen(onBack: () -> Unit, onQuiz: (chapter: String?) -> Unit, onCards: (chapter: String?) -> Unit) {
     val c = ZnakyTheme.colors
     var query by rememberSaveable { mutableStateOf("") }
+    var shelfName by rememberSaveable { mutableStateOf(GlossaryShelf.CAR.name) }
     var chapterName by rememberSaveable { mutableStateOf<String?>(null) }
     var openedTerm by rememberSaveable { mutableStateOf<String?>(null) }
-    val chapter = chapterName?.let { TermCategory.valueOf(it) }
-    val results = remember(query, chapter) { filterGlossary(GlossaryTerms, chapter, query) }
+    val shelf = GlossaryShelf.valueOf(shelfName)
+    // «Мото» and «Човен» are one chapter each; under «Авто» a chapter chip narrows the list.
+    val chapter = shelf.chapter ?: chapterName?.let { TermCategory.valueOf(it) }
+    val chapterKey = chapter?.name
+    val results = remember(query, shelf, chapter) {
+        // Browsing stays on the chosen shelf; a typed query looks through every term.
+        if (query.isBlank()) filterGlossary(shelfTerms(GlossaryTerms, shelf), chapter, "")
+        else filterGlossary(GlossaryTerms, chapter.takeIf { shelf == GlossaryShelf.CAR }, query)
+    }
     val grouped = remember(results, query) {
         if (query.isBlank()) results.groupBy { it.term.first().uppercaseChar().toString() } else mapOf("" to results)
     }
@@ -83,12 +93,18 @@ internal fun GlossaryScreen(onBack: () -> Unit, onQuiz: (chapter: String?) -> Un
         item(key = "search") {
             SearchField(query, { query = it }, "Термін, скорочення або синонім", Modifier.padding(top = 14.dp), outlined = true)
         }
-        item(key = "chips") { ChapterChips(chapter) { chapterName = it?.name } }
+        item(key = "shelves") {
+            ShelfTabs(shelf) {
+                shelfName = it.name
+                chapterName = null
+            }
+        }
+        if (shelf == GlossaryShelf.CAR) item(key = "chips") { ChapterChips(chapter) { chapterName = it?.name } }
         if (query.isBlank()) {
             item(key = "games") {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GameButton("Вгадати термін", DsR.drawable.ph_seal_question, Modifier.weight(1f)) { onQuiz(chapterName) }
-                    GameButton("Картки", DsR.drawable.ph_cards, Modifier.weight(1f)) { onCards(chapterName) }
+                    GameButton("Вгадати термін", DsR.drawable.ph_seal_question, Modifier.weight(1f)) { onQuiz(chapterKey) }
+                    GameButton("Картки", DsR.drawable.ph_cards, Modifier.weight(1f)) { onCards(chapterKey) }
                 }
             }
         }
@@ -181,6 +197,55 @@ private fun GameButton(title: String, icon: Int, modifier: Modifier, onClick: ()
     }
 }
 
+/** Авто / Мото / Човен, with the same icons and colours as the switch on home and the number of terms. */
+@Composable
+private fun ShelfTabs(selected: GlossaryShelf, onSelect: (GlossaryShelf) -> Unit) {
+    val c = ZnakyTheme.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(c.surfaceMuted)
+            .padding(4.dp)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        GlossaryShelf.entries.forEach { sh ->
+            val on = sh == selected
+            val look = sh.look
+            val bg by animateColorAsState(if (on) softOf(look.hue, c.isDark) else Color.Transparent, label = "shelf")
+            Row(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(bg)
+                    .selectable(selected = on, role = Role.Tab) { if (!on) onSelect(sh) }
+                    .padding(horizontal = 6.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(look.icon), contentDescription = null, tint = if (on) inkOf(look.hue, c.isDark) else c.textTertiary, modifier = Modifier.size(20.dp))
+                Text(
+                    sh.label,
+                    style = ZnakyType.subhead.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (on) c.textPrimary else c.textSecondary,
+                    maxLines = 1,
+                    modifier = Modifier.padding(start = 6.dp),
+                )
+                Text(
+                    shelfTerms(GlossaryTerms, sh).size.toString(),
+                    style = ZnakyType.footnote,
+                    color = if (on) inkOf(look.hue, c.isDark) else c.textTertiary,
+                    maxLines = 1,
+                    modifier = Modifier.padding(start = 5.dp),
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun ChapterChips(selected: TermCategory?, onSelect: (TermCategory?) -> Unit) {
     LazyRow(
@@ -189,7 +254,7 @@ private fun ChapterChips(selected: TermCategory?, onSelect: (TermCategory?) -> U
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         item(key = "all") { Chip("Усі", GlossaryAccent, selected == null) { onSelect(null) } }
-        items(TermCategory.entries, key = { it.name }) { ch ->
+        items(CarChapters, key = { it.name }) { ch ->
             val on = ch == selected
             Chip(ch.style.short, ch.style.hue, on) { onSelect(if (on) null else ch) }
         }
