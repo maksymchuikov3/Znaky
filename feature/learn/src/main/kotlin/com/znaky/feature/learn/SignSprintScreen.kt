@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,12 +47,22 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.derivedStateOf
+import kotlin.math.ceil
 import com.znaky.core.designsystem.component.TopBar
 import com.znaky.core.designsystem.theme.ZnakyType
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
-private const val ROUND_MILLIS = 4000
+/** Seconds to name a sign. Was 4 s: too little to read four long official names. */
+internal const val ROUND_SECONDS = 8
+private const val ROUND_MILLIS = ROUND_SECONDS * 1000
 private val GameBg = Brush.radialGradient(listOf(Color(0xFF1E3A5C), Color(0xFF0E141B)), radius = 1400f)
 private val Amber = Color(0xFFFFB547)
 private val Muted = Color(0xFF8DA2B8)
@@ -62,27 +71,31 @@ private val Bad = Color(0xFFFF6B6B)
 
 private data class Round(val id: Int, val sign: RoadSignInfo, val options: List<String>)
 
-private fun newRound(id: Int, previous: String?): Round {
+internal fun newRoundOptions(random: Random): List<String> = newRound(0, null, random).options
+
+private fun newRound(id: Int, previous: String?, random: Random = Random.Default): Round {
     // Groups 1–5 are the ones the exam asks about most; options come from the same group so
     // the choice is about meaning, not about the sign's shape or colour.
     val pool = SignCatalog.signs.filter { it.code != previous && it.group.toInt() <= 5 }
-    val sign = pool[Random.nextInt(pool.size)]
+    val sign = pool[random.nextInt(pool.size)]
     val sameGroup = SignCatalog.inGroup(sign.group).map { it.name }.distinct().filter { it != sign.name }
     val others = SignCatalog.signs.map { it.name }.distinct().filter { it != sign.name && it !in sameGroup }
-    val wrong = (sameGroup.shuffled() + others.shuffled()).take(3)
-    return Round(id, sign, (wrong + sign.name).shuffled())
+    val wrong = (sameGroup.shuffled(random) + others.shuffled(random)).take(3)
+    return Round(id, sign, (wrong + sign.name).shuffled(random))
 }
 
 /** "Знак на швидкість": a sign flashes, the timer runs, name it before it disappears. */
 @Composable
-internal fun SignSprintScreen(onBack: () -> Unit) {
-    var round by remember { mutableStateOf(newRound(0, null)) }
+internal fun SignSprintScreen(onBack: () -> Unit, random: Random = Random.Default) {
+    var round by remember { mutableStateOf(newRound(0, null, random)) }
     var picked by remember { mutableStateOf<String?>(null) }
     var score by rememberSaveable { mutableIntStateOf(0) }
     var streak by rememberSaveable { mutableIntStateOf(0) }
     var best by rememberSaveable { mutableIntStateOf(0) }
     val timer = remember { Animatable(1f) }
     val appear = remember { Animatable(0f) }
+    // Whole seconds left; recomposes once a second, not every frame.
+    val secondsLeft by remember { derivedStateOf { ceil(timer.value * ROUND_SECONDS - 0.001f).toInt().coerceAtLeast(0) } }
 
     fun finish(answer: String?) {
         if (picked != null) return
@@ -108,7 +121,7 @@ internal fun SignSprintScreen(onBack: () -> Unit) {
         if (picked != null) {
             timer.stop()
             delay(800)
-            round = newRound(round.id + 1, round.sign.code)
+            round = newRound(round.id + 1, round.sign.code, random)
         }
     }
 
@@ -151,6 +164,23 @@ internal fun SignSprintScreen(onBack: () -> Unit) {
                         scaleY = 0.6f + 0.4f * a
                     },
                 )
+                // The countdown itself, on the bottom of the ring.
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .offset(y = 18.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xFF16202C))
+                        .border(2.dp, if (secondsLeft <= 2) Bad else Amber, RoundedCornerShape(50))
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "$secondsLeft с",
+                        style = ZnakyType.title.copy(fontFeatureSettings = "tnum", fontSize = 24.sp, lineHeight = 30.sp),
+                        color = if (secondsLeft <= 2) Bad else Amber,
+                    )
+                }
             }
         }
         Text(
@@ -177,7 +207,7 @@ internal fun SignSprintScreen(onBack: () -> Unit) {
                         Box(
                             Modifier
                                 .weight(1f)
-                                .heightIn(min = 76.dp)
+                                .height(96.dp) // all four the same size, whatever the name's length
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(Color.White.copy(alpha = 0.07f))
                                 .border(if (border == Good || border == Bad) 2.dp else 1.dp, border, RoundedCornerShape(20.dp))
@@ -185,7 +215,12 @@ internal fun SignSprintScreen(onBack: () -> Unit) {
                                 .padding(10.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(option, style = ZnakyType.bodyStrong, color = Color.White, textAlign = TextAlign.Center)
+                            // Official names stay whole: long ones wrap and shrink to fit the same button.
+                            BasicText(
+                                option,
+                                style = ZnakyType.bodyStrong.copy(color = Color.White, textAlign = TextAlign.Center, lineHeight = 1.25.em),
+                                autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 16.sp, stepSize = 0.5.sp),
+                            )
                         }
                     }
                 }
