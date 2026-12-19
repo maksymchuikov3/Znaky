@@ -66,6 +66,28 @@ private val MotoGround = Offset(600f, 424f)
 private const val BOAT_SCALE = 1.15f
 private val BoatWater = Offset(560f, 440f)
 
+/** How far left and right of its resting place each vehicle drives, so it fully leaves the frame. */
+private const val CAR_TRAVEL = 1045f
+private const val MOTO_TRAVEL = 745f
+private const val BOAT_TRAVEL = 870f
+
+/** Wheel radii in scene units: the car's 17 of its 240-unit box, the motorcycle tyre before scaling. */
+private const val CAR_WHEEL_R = 17f * CAR_W / 240f
+private const val MOTO_WHEEL_R = 40.1f
+
+/**
+ * Horizontal shift of a vehicle crossing the scene, for phase [p] (one crossing per whole number).
+ * Phase 0 is the resting place in the middle, so a still scene (animations off) shows the vehicle.
+ * It drives a bit slower through the middle and faster at the edges, where it is half out of frame.
+ */
+private fun drive(p: Float, travel: Float): Float {
+    val u = ((p + 0.5f) % 1f + 1f) % 1f - 0.5f
+    return (1.2f * u + 3.2f * u * u * u) * travel
+}
+
+/** Wheel turn in degrees after rolling [dx] scene units on a wheel of radius [r]. */
+private fun roll(dx: Float, r: Float) = dx / r * 180f / PI.toFloat()
+
 /** One loop of the animation. Every motion repeats a whole number of times in it. */
 private const val LOOP_MS = 16_000
 
@@ -166,30 +188,30 @@ private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle
 
     when (spec.kind) {
         HeroKind.CAR, HeroKind.MOTO -> {
-            // The road runs past: 572 units = 13 dashes = 22 posts, so the loop is seamless.
-            val run = t * 572f
-            for (k in 0..24) {
-                val x = (k * 26f - run % 26f) * 2f
-                drawRect(ink.post, Offset(x, 354f), Size(6f, 18f))
-            }
-            for (k in 0..14) {
-                val x = (k * 44f + 10f - run % 44f) * 2f
-                drawRoundRect(ink.dash, Offset(x, 404f), Size(44f, 6f), CornerRadius(3f))
-            }
-            // The vehicle stands still on the road, wheels too; only the road and the landscape move
-            // (Maks, 2026-12-14: «Фон рухається, ТЗ стоїть», «вони мають стояти»).
+            // The vehicle itself drives across the scene, left to right, twice a loop (Maks,
+            // 2026-12-19: «Транспортний засіб їхав»). The road stands; the wheels roll with it.
+            for (k in 0..24) drawRect(ink.post, Offset(k * 52f, 354f), Size(6f, 18f))
+            for (k in 0..14) drawRoundRect(ink.dash, Offset((k * 44f + 10f) * 2f, 404f), Size(44f, 6f), CornerRadius(3f))
+            val bump = sin(wave * 56f) * 1.6f
             if (spec.kind == HeroKind.CAR) {
-                // The onboarding sedan (Maks, 2026-12-06).
-                translate(spec.vehicleAt.x, spec.vehicleAt.y) {
-                    sideCar(width = CAR_W, beam = dark)
+                // The onboarding sedan (Maks, 2026-12-06); the night headlight beam must leave the frame too.
+                val dx = drive(t * 2f, CAR_TRAVEL)
+                translate(spec.vehicleAt.x + dx, spec.vehicleAt.y - bump) {
+                    sideCar(width = CAR_W, wheelAngle = roll(dx, CAR_WHEEL_R), groundOffset = bump, beam = dark)
                 }
             } else {
-                scale(MOTO_SCALE, MOTO_SCALE, pivot = MotoGround) {
-                    // Shadow on the road under both wheels.
-                    drawOval(Color.Black.copy(alpha = 0.2f), Offset(440f, 416f), Size(320f, 16f))
-                    drawMotoWheel(Offset(496.2f, 383.9f), 0f)
-                    drawMotoWheel(Offset(708.6f, 383.9f), 0f)
-                    drawImage(vehicle!!, spec.vehicleAt)
+                val dx = drive(t * 2f, MOTO_TRAVEL)
+                val spin = roll(dx, MOTO_WHEEL_R * MOTO_SCALE)
+                translate(dx, 0f) {
+                    scale(MOTO_SCALE, MOTO_SCALE, pivot = MotoGround) {
+                        // Shadow on the road under both wheels.
+                        drawOval(Color.Black.copy(alpha = 0.2f), Offset(440f, 416f), Size(320f, 16f))
+                        translate(0f, -bump) {
+                            drawMotoWheel(Offset(496.2f, 383.9f), spin)
+                            drawMotoWheel(Offset(708.6f, 383.9f), spin)
+                            drawImage(vehicle!!, spec.vehicleAt)
+                        }
+                    }
                 }
             }
         }
@@ -203,9 +225,12 @@ private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle
             }
             val bob = sin(wave * 8f) * 3f
             val tilt = sin(wave * 8f + 0.9f) * 1.3f
-            scale(BOAT_SCALE, BOAT_SCALE, pivot = BoatWater) {
-                rotate(tilt, pivot = Offset(580f, 400f)) {
-                    translate(0f, bob) { drawImage(vehicle!!, spec.vehicleAt) }
+            // The boat sails across once a loop, slower than the car.
+            translate(drive(t, BOAT_TRAVEL), 0f) {
+                scale(BOAT_SCALE, BOAT_SCALE, pivot = BoatWater) {
+                    rotate(tilt, pivot = Offset(580f, 400f)) {
+                        translate(0f, bob) { drawImage(vehicle!!, spec.vehicleAt) }
+                    }
                 }
             }
         }
