@@ -25,6 +25,6 @@ const jobs=[];Object.entries(cards).forEach(([id,c])=>['light','dark'].forEach(t
 from PIL import Image
 fs='${shots.join(',')}'.split(',');s=Image.new('RGBA',(540*4,330*2))
 for i,f in enumerate(fs): s.paste(Image.open(f).convert('RGBA').resize((540,330)),((i%4)*540,(i//4)*330))
-s.save('${dest}',quality=86,method=4)"`);
+s.save('${dest}',quality=72,method=6)"`);
   await p.close();console.log('ok',id,theme)}catch(e){console.log('FAIL',id,theme,e.message.split('\n')[0])}}
  await b.close()})();

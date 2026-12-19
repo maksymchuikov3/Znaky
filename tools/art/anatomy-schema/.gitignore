@@ -1,2 +1,3 @@
 .build*
+.gif
 node_modules
