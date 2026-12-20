@@ -70,6 +70,8 @@ internal fun SituationScene(
     /** Playback position 0..1, shown as a thin line on the bottom edge; null hides it. */
     progress: (() -> Float)? = null,
     height: androidx.compose.ui.unit.Dp = 236.dp,
+    /** Numbered badges instead of name pills (the names are in [SceneLegend]). */
+    pins: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val c = ZnakyTheme.colors
@@ -119,6 +121,8 @@ internal fun SituationScene(
                     this, stage, version.play, minOf(time.value, hold), cam, dark,
                     paths = showPaths || isScheme(view),
                     blinkPhase = blink.value,
+                    labels = !pins,
+                    pins = pins,
                 )
             }
         }

@@ -326,6 +326,8 @@ internal fun SituationScreen(
     LaunchedEffect(index) { narrator.stop() }
 
     val isSaved = s.id in saved
+    val sceneKey = remember(s.id) { SceneKey.of(s) }
+    var keySheet by rememberSaveable(index) { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().background(c.background)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -380,6 +382,7 @@ internal fun SituationScreen(
                 progress = if (answered && duration > 0f) { { (time.floatValue / duration).coerceIn(0f, 1f) } } else null,
                 // Smaller on short phones so the breakdown text keeps room.
                 height = minOf(236.dp, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.32f),
+                pins = true,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp).tourTarget(TourTarget.SCENE, targets),
             )
             // On narrow phones the view switch moves to its own line instead of being cut off.
@@ -417,7 +420,9 @@ internal fun SituationScreen(
                 Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                SceneLegend(s)
                 if (!answered) {
+                    sceneKey?.let { k -> SceneKeyRow(k, onOpen = { keySheet = true }) }
                     Text("${s.topic.title.uppercase()} · ${s.title.substringBefore(" · ").uppercase()}", style = ZnakyType.caption, color = c.textTertiary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Column(
                         Modifier.tourTarget(TourTarget.ANSWERS, targets).bringIntoViewRequester(answersInView),
@@ -442,6 +447,7 @@ internal fun SituationScreen(
                     )
                 } else {
                     Verdict(s, selected!!)
+                    sceneKey?.let { SceneKeyCard(it) }
                     WhyCard(s.explanation)
                     RuleCard(s.point, s.explanation + " " + s.answers[s.correct], onOpen = { narrator.stop(); onOpenRule(s.section, s.point) })
                     var open by rememberSaveable(index) { mutableStateOf(false) }
@@ -509,6 +515,7 @@ internal fun SituationScreen(
                 }
             }
         }
+        if (keySheet) sceneKey?.let { SceneKeySheet(it, onDismiss = { keySheet = false }) }
         SavedToastHost(toast, Modifier.align(Alignment.BottomCenter))
         if (tourStep in tour.indices) {
             SituationsTour(
@@ -557,7 +564,7 @@ private fun Answers(s: Situations3D.Situation, selected: Int?, onPick: (Int) -> 
 
 /** The right answer first; a wrong pick is named under it. */
 @Composable
-private fun Verdict(s: Situations3D.Situation, selected: Int) {
+internal fun Verdict(s: Situations3D.Situation, selected: Int) {
     val c = ZnakyTheme.colors
     val right = selected == s.correct
     Column(
@@ -713,7 +720,7 @@ private fun VersionChip(label: String, on: Boolean, onClick: () -> Unit) {
 
 /** «Білет | Місто | Схема», under the scene so it never covers the picture. */
 @Composable
-private fun ViewSwitch(selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
+internal fun ViewSwitch(selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     val c = ZnakyTheme.colors
     Row(
         modifier.clip(RoundedCornerShape(14.dp)).background(c.surfaceMuted).padding(3.dp),
