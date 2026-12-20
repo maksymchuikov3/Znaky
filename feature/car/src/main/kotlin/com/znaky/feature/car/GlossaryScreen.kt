@@ -394,7 +394,7 @@ private fun TermSheet(
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     GlossaryPicture(term.picture, c.isDark, term.term)
                     Text(
-                        "Мал. ${GlossaryPictureNumbers[term.term]}",
+                        "Мал. ${GlossaryPictureNumbers[term.term]} · ${term.term}",
                         style = ZnakyType.footnote.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
                         color = c.textTertiary,
                         modifier = Modifier.fillMaxWidth(),

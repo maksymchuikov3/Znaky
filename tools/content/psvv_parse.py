@@ -338,6 +338,17 @@ def parse_appendices(els, book, figs):
             elif book.point is None:
                 book.new_point("", note=True)
             book.add({"t": "img", "src": f"pdr/psvv/{name}.webp", "text": alt})
+            if not (label and label.startswith("Рис.")):
+                # The words of the table under its picture, row by row as printed (cells joined by « · »),
+                # so the explanation can be read and searched, not only seen in the picture.
+                for i in body:
+                    cells = []
+                    for cell in rows[i]:
+                        t = tidy(cell["text"])
+                        if t and t not in cells:
+                            cells.append(t)
+                    if cells:
+                        book.add({"t": "p", "text": " · ".join(cells)})
         for i in sorted(headings):
             book.heading, book.heading_intro = sentence(tidy(headings[i])), []
 

@@ -77,6 +77,10 @@ internal class PageMetrics(
     private val capGap = with(density) { 6.dp.roundToPx() }
     private val captionHeight = measurer.measure(AnnotatedString("Мал. 8"), styles.caption).size.height
 
+    /** Height of a caption that may wrap («Мал. 1.1 · Знак 1.1 «…»»). */
+    private fun captionOf(text: String) =
+        measurer.measure(AnnotatedString(text), styles.caption, constraints = Constraints(maxWidth = width.coerceAtLeast(1))).size.height
+
     private fun layout(text: String, kind: TextKind) =
         measurer.measure(AnnotatedString(text), styles.of(kind), constraints = Constraints(maxWidth = width.coerceAtLeast(1)))
 
@@ -94,9 +98,9 @@ internal class PageMetrics(
             val g = 12.dp.roundToPx()
             val perRow = ((width + g) / (s + g)).coerceAtLeast(1)
             val rows = (n + perRow - 1) / perRow
-            picTop + rows * s + (rows - 1) * g + capGap + captionHeight
+            picTop + rows * s + (rows - 1) * g + capGap + captionOf(signMarkingCaption(33, p.point))
         }
-        is Piece.Marking -> picTop + (width * 96f / 160f).roundToInt() + capGap + captionHeight
+        is Piece.Marking -> picTop + (width * 96f / 160f).roundToInt() + capGap + captionOf(signMarkingCaption(34, p.point))
         is Piece.Doc -> picTop + docHeight(p)
     }
 
