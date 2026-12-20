@@ -73,12 +73,10 @@ internal fun OverviewScreen(
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "top") { TopBar(onBack = onBack) }
-        item(key = "title") {
-            Column(Modifier.padding(horizontal = 20.dp)) {
-                Text("Будова, робота й догляд", style = ZnakyType.footnote, color = c.textTertiary)
-                Text("Огляд ТЗ", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.semantics { heading() })
-                Text("Обери транспорт і досліджуй його будову", style = ZnakyType.footnote, color = c.textSecondary)
+        item(key = "top") {
+            TopBar(onBack = onBack) {
+                Text("Огляд ТЗ", style = ZnakyType.title2, color = c.textPrimary,
+                    modifier = Modifier.weight(1f).semantics { heading() })
             }
         }
         if (!hasExplodedModel(vehicle.id)) item(key = "hero:${vehicleId}") {
@@ -108,21 +106,21 @@ internal fun OverviewScreen(
             ) {
                 viewModel.book.vehicles.forEach { v ->
                     val on = v.id == vehicle.id
-                    val bg by animateColorAsState(if (on) c.slate else Color.Transparent, label = "tab")
+                    val bg by animateColorAsState(if (on) c.primary else Color.Transparent, label = "tab")
                     BoxWithConstraints(
-                        Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(14.dp)).background(bg)
+                        Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(bg)
                             .selectable(on, role = Role.Tab) { vehicleId = v.id },
                         contentAlignment = Alignment.Center,
                     ) {
-                        val fg = if (on) c.surface else c.textSecondary
+                        val fg = if (on) c.onPrimary else c.textSecondary
                         // On narrow phones the icon gives way, so the name («Електро») is never cut off.
-                        val wide = maxWidth >= 78.dp
+                        val wide = maxWidth >= 106.dp
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (wide) {
                                 Icon(painterResource(vehicleIcon(v.id)), contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                             }
-                            Text(v.name, style = ZnakyType.footnote, color = fg, maxLines = 1, softWrap = false)
+                            Text(v.name, style = ZnakyType.footnote, color = fg, softWrap = true)
                         }
                     }
                 }
@@ -139,7 +137,12 @@ internal fun OverviewScreen(
                             .clickable(role = Role.Button) { onFullscreen(anatomyKind(vehicle.id)) }
                             .heightIn(min = 52.dp).padding(8.dp),
                         contentAlignment = Alignment.Center,
-                    ) { Text("На весь екран · 3D", style = ZnakyType.bodyStrong, color = c.onPrimary) }
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(painterResource(DsR.drawable.ph_arrows_out_simple), null, tint = c.onPrimary, modifier = Modifier.size(18.dp))
+                            Text("На весь екран · 3D", style = ZnakyType.footnote, color = c.onPrimary)
+                        }
+                    }
                     Box(
                         Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(c.primaryTint)
                             .clickable(role = Role.Button) { onOpen3D(anatomyKind(vehicle.id)) }
