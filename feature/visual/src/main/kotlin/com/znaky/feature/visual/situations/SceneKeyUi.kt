@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import com.znaky.core.art.ArtCanvas
 import com.znaky.core.art.Officer
 import com.znaky.core.art.OfficerScheme
-import com.znaky.core.art.OfficialSigns
 import com.znaky.core.art.RoadSigns
 import com.znaky.core.art.Situations3D
 import com.znaky.core.art.Traffic3D
@@ -115,7 +114,7 @@ internal fun KeyArt(key: SceneKey, modifier: Modifier = Modifier) {
     }
 }
 
-private fun sign(c: ArtCanvas, code: String) { if (!OfficialSigns.draw(c, code)) RoadSigns.draw(c, code) }
+private fun sign(c: ArtCanvas, code: String) = RoadSigns.draw(c, code)
 
 /** A traffic light head with the red car's signal lit. */
 private fun lightPost(c: ArtCanvas, light: Traffic3D.Light) {
