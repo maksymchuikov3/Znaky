@@ -39,6 +39,8 @@ class GlossaryTest {
         assertTrue(GlossaryTerms.filter { it.source.startsWith("ПСВВШУ") }.all { it.category == TermCategory.WATER && it.official })
         assertTrue(GlossaryTerms.first { it.term == "Мале судно" }.text.startsWith("будь-яке судно, крім судна риболовного"))
         assertEquals("Гідроцикл", GlossaryTerms.first { it.term == "Водний мотоцикл" }.synonyms)
+        // Every official boat term has its own picture, like the rest of the glossary.
+        assertTrue(GlossaryTerms.filter { it.source.startsWith("ПСВВШУ") || it.source.startsWith("Типова форма") }.all { it.picture != null })
         // The water «Обгін» is a different notion from the ПДР one and keeps its own name.
         assertEquals(TermCategory.WATER, GlossaryTerms.first { it.term == "Обгін (судноплавство)" }.category)
     }
