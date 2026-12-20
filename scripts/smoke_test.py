@@ -114,7 +114,8 @@ DEFAULT_STEPS = [
     "Пробний іспит", "BACK",
     # «Ситуації в 3D»: open the first scene, walk through the voiced tour (4 steps),
     # switch views, answer, watch both animations.
-    "Ситуації в 3D", "Почати", "Далі", "Далі", "Далі", "Почати", "Схема", "Білет", "Легковий, що наближається праворуч",
+    "Ситуації в 3D", "SHOT:situations-gallery", "Почати", "Далі", "Далі", "Далі", "Почати", "SHOT:ticket", "На весь екран", "Схема", "SHOT:situation-full", "Білет", "Згорнути", "Легковий, що наближається праворуч",
+    "На весь екран", "SHOT:review-full", "Згорнути",
     "Приклад ДТП", "Правильний проїзд", "BACK", "BACK",
     "Збережене", "BACK",
     "Повторення", "BACK",

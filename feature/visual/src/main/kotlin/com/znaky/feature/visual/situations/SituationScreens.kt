@@ -393,52 +393,67 @@ internal fun SituationScreen(
 
     val isSaved = s.id in saved
     val sceneKey = remember(s.id) { SceneKey.of(s) }
+    var expanded by rememberSaveable(index) { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = expanded) { expanded = false }
     var keySheet by rememberSaveable(index) { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().background(c.background)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            // Header: back, title with the situation number (opens the list), save.
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                RoundButton(R.drawable.ph_caret_left, "Назад", c.surface, c.textPrimary, onClick = onBack)
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .padding(horizontal = 8.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable(role = Role.Button) { menu = true }
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                        .semantics { contentDescription = "Ситуація ${index + 1} з ${items.size}. Вибрати іншу" },
+            if (expanded) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        if (answered) "Розбір" else "Ситуації в 3D",
-                        style = ZnakyType.title2, color = c.textPrimary, maxLines = 1,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Ситуація ${index + 1} з ${items.size}", style = ZnakyType.footnote, color = c.textTertiary)
-                        Icon(painterResource(R.drawable.ph_caret_down), contentDescription = null, tint = c.textTertiary, modifier = Modifier.padding(start = 2.dp).size(14.dp))
+                    Text(if (answered) "Розбір" else "Ситуація ${index + 1} з ${items.size}",
+                        style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f))
+                    Text("Згорнути", style = ZnakyType.bodyStrong, color = c.link,
+                        modifier = Modifier.clip(CircleShape).background(c.primaryTint)
+                            .clickable(role = Role.Button) { expanded = false }.padding(horizontal = 16.dp, vertical = 14.dp))
+                }
+            } else {
+                // Header: back, title with the situation number (opens the list), save.
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RoundButton(R.drawable.ph_caret_left, "Назад", c.surface, c.textPrimary, onClick = onBack)
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .padding(horizontal = 8.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(role = Role.Button) { menu = true }
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                            .semantics { contentDescription = "Ситуація ${index + 1} з ${items.size}. Вибрати іншу" },
+                    ) {
+                        Text(
+                            if (answered) "Розбір" else "Ситуації в 3D",
+                            style = ZnakyType.title2, color = c.textPrimary, maxLines = 1,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Ситуація ${index + 1} з ${items.size}", style = ZnakyType.footnote, color = c.textTertiary)
+                            Icon(painterResource(R.drawable.ph_caret_down), contentDescription = null, tint = c.textTertiary, modifier = Modifier.padding(start = 2.dp).size(14.dp))
+                        }
+                    }
+                    RoundButton(
+                        if (sound) R.drawable.ph_speaker_high else R.drawable.ph_speaker_slash,
+                        if (sound) "Вимкнути голос" else "Увімкнути голос",
+                        c.primaryTint, c.link,
+                        Modifier.tourTarget(TourTarget.SOUND, targets),
+                    ) {
+                        viewModel.setSound(!sound)
+                        if (sound) narrator.stop()
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    RoundButton(
+                        R.drawable.ph_bookmark_simple, if (isSaved) "Прибрати зі збереженого" else "Зберегти",
+                        if (isSaved) c.accentTint else c.surface, c.accent, filled = isSaved,
+                    ) {
+                        viewModel.setSaved(s.id, !isSaved)
+                        toast.show(!isSaved)
                     }
                 }
-                RoundButton(
-                    if (sound) R.drawable.ph_speaker_high else R.drawable.ph_speaker_slash,
-                    if (sound) "Вимкнути голос" else "Увімкнути голос",
-                    c.primaryTint, c.link,
-                    Modifier.tourTarget(TourTarget.SOUND, targets),
-                ) {
-                    viewModel.setSound(!sound)
-                    if (sound) narrator.stop()
-                }
-                Spacer(Modifier.width(8.dp))
-                RoundButton(
-                    R.drawable.ph_bookmark_simple, if (isSaved) "Прибрати зі збереженого" else "Зберегти",
-                    if (isSaved) c.accentTint else c.surface, c.accent, filled = isSaved,
-                ) {
-                    viewModel.setSaved(s.id, !isSaved)
-                    toast.show(!isSaved)
-                }
+    
             }
-
-            // The scene stays on screen while the text below scrolls. Nothing is drawn over it.
+            // Keep the same scene and player mounted while the available height changes.
             SituationScene(
                 situation = s,
                 version = version,
@@ -449,7 +464,8 @@ internal fun SituationScreen(
                 // Smaller on short phones so the breakdown text keeps room.
                 height = minOf(236.dp, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.32f),
                 pins = true,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp).tourTarget(TourTarget.SCENE, targets),
+                modifier = (if (expanded) Modifier.weight(1f).fillMaxWidth() else Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp))
+                    .tourTarget(TourTarget.SCENE, targets),
             )
             // On narrow phones the view switch moves to its own line instead of being cut off.
             FlowRow(
@@ -467,6 +483,9 @@ internal fun SituationScreen(
                     )
                 }
                 ViewSwitch(view, Modifier.align(Alignment.CenterVertically).tourTarget(TourTarget.VIEWS, targets)) { view = it }
+                if (!expanded) {
+                    RoundButton(R.drawable.ph_arrows_out_simple, "На весь екран", c.primaryTint, c.link) { expanded = true }
+                }
             }
             if (answered) {
                 Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -482,7 +501,9 @@ internal fun SituationScreen(
                 }
             }
 
-            Column(
+            if (expanded) {
+                Spacer(Modifier.height(8.dp))
+            } else Column(
                 Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
