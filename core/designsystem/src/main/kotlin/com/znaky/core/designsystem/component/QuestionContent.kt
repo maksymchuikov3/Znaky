@@ -3,11 +3,13 @@ package com.znaky.core.designsystem.component
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,7 +52,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -229,23 +230,36 @@ private fun AssetImage(path: String) {
     (redrawn ?: bitmap)?.let {
         val small = redrawn == null && it.width < SMALL_ORIGINAL_PX
         if (redrawn != null || small || path.substringAfterLast('/').startsWith("sm_")) {
-            // Signs, plates and other flat graphics are shown at a readable size on a white card, never across the
-            // whole screen: at most SIGN_CARD_HEIGHT tall, a small original at most 2.5× its pixel size. Tapping a sign
-            // does nothing (no zoom): it is already shown at a readable size.
-            val maxWidth = if (small) with(LocalDensity.current) { (it.width * 2.5f).toDp() } else Dp.Unspecified
+            // Signs, plates and other flat graphics sit on a compact white card that hugs the picture (the originals
+            // are drawn on white), centred, never across the whole screen: at most SIGN_CARD_HEIGHT tall. A small
+            // original gets a definite size of up to SMALL_MAX_SCALE× its pixels, enlarged once with a sharp filter;
+            // without it Compose showed it at 1× (a ~100 px picture as a tiny stamp). Tapping a sign does nothing.
+            val density = LocalDensity.current
+            val picture = if (small) {
+                val scale = minOf(SMALL_MAX_SCALE, with(density) { SIGN_CARD_HEIGHT.toPx() } / it.height)
+                Modifier.widthIn(max = with(density) { (it.width * scale).toDp() }).aspectRatio(it.width.toFloat() / it.height)
+            } else {
+                Modifier.heightIn(max = SIGN_CARD_HEIGHT)
+            }
             var widthPx by remember { mutableStateOf(0) }
             val sharp by produceState<ImageBitmap?>(null, it, widthPx, small) {
                 value = null
                 value = if (!small || widthPx == 0) null else withContext(Dispatchers.Default) { runCatching { sharpen(it, widthPx) }.getOrNull() }
             }
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(16.dp), contentAlignment = Alignment.Center) {
-                Image(
-                    bitmap = sharp ?: it,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    filterQuality = FilterQuality.High,
-                    modifier = Modifier.widthIn(max = maxWidth).heightIn(max = SIGN_CARD_HEIGHT).onSizeChanged { s -> widthPx = s.width },
-                )
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.clip(RoundedCornerShape(16.dp)).background(Color.White)
+                        .border(1.dp, c.separator, RoundedCornerShape(16.dp)).padding(12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        bitmap = sharp ?: it,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        filterQuality = FilterQuality.High,
+                        modifier = picture.onSizeChanged { s -> widthPx = s.width },
+                    )
+                }
             }
         } else {
             // Enlarge the original once to the real on-screen width with a sharp filter instead of letting the GPU
@@ -268,6 +282,9 @@ private fun AssetImage(path: String) {
 
 /** Originals narrower than this are shown on a card instead of across the full width. */
 private const val SMALL_ORIGINAL_PX = 360
+
+/** Largest enlargement of a small original on its card. */
+private const val SMALL_MAX_SCALE = 3f
 
 /** Largest height of a sign picture on its card. */
 private val SIGN_CARD_HEIGHT = 170.dp
