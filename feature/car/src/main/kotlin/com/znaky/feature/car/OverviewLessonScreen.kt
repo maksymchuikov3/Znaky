@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -119,7 +122,7 @@ internal fun OverviewLessonScreen(
                     } else {
                         add(ViewChip(lesson?.views?.firstOrNull() ?: "Картка", true) {})
                     }
-                    add(ViewChip("3D-модель", false) { onOpenAnatomy(anatomyKind(vehicle.id)) })
+                    add(ViewChip("Схема", false) { onOpenAnatomy(anatomyKind(vehicle.id)) })
                 }
                 items(views, key = { it.label }) { (label, on, action) ->
                     Text(
@@ -154,7 +157,7 @@ internal fun OverviewLessonScreen(
         } else {
             val card = system.card
             if (card != null) {
-                item(key = "art") { CardArt(group.icon, tint, ink) }
+                item(key = "art") { CardArt(systemId, group.icon, tint, ink) }
                 item(key = "text") { Text(card.text, style = ZnakyType.body, color = c.textPrimary, modifier = Modifier.padding(horizontal = 20.dp)) }
                 item(key = "facts") {
                     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -184,8 +187,32 @@ private fun Note(text: String, padded: Boolean = true) {
     }
 }
 
+/**
+ * A close-up of the system in the «схема» style, moving as it does in life (8 frames in a 4×2 sheet,
+ * rendered by tools/art/anatomy-schema/cards.js). The group icon only while it loads or if it is missing.
+ */
 @Composable
-private fun CardArt(icon: String, tint: Color, ink: Color) {
+private fun CardArt(systemId: String, icon: String, tint: Color, ink: Color) {
+    val dark = ZnakyTheme.colors.isDark
+    val sheet = rememberAssetImage("overview/art/${systemId}_${if (dark) "dark" else "light"}.webp")
+    if (sheet != null) {
+        val frame by rememberInfiniteTransition(label = "art").animateFloat(0f, 8f, infiniteRepeatable(tween(8 * 140, easing = LinearEasing)), label = "frame")
+        Canvas(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).aspectRatio(360f / 220f).clip(RoundedCornerShape(24.dp)).background(SchemaArt.card(dark)),
+        ) {
+            val i = frame.toInt().coerceIn(0, 7)
+            val w = sheet.width / 4
+            val h = sheet.height / 2
+            drawImage(
+                sheet,
+                srcOffset = IntOffset((i % 4) * w, (i / 4) * h),
+                srcSize = IntSize(w, h),
+                dstSize = IntSize(size.width.toInt(), size.height.toInt()),
+                filterQuality = FilterQuality.High,
+            )
+        }
+        return
+    }
     val t by rememberInfiniteTransition(label = "card").animateFloat(0f, 1f, infiniteRepeatable(tween(3000, easing = LinearEasing)), label = "t")
     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(170.dp).clip(RoundedCornerShape(24.dp)).background(tint), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {

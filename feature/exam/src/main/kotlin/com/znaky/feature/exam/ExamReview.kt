@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -48,6 +47,7 @@ import com.znaky.core.designsystem.component.RuleQuoteBlock
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.model.Question
+import com.znaky.core.designsystem.component.NumberBadge
 
 /**
  * Variant B «Компактний список»: one row per question (number, text in one line); a tap opens the
@@ -74,22 +74,29 @@ internal fun ReviewRow(
                 .clickable(role = Role.Button, onClick = onToggle)
                 .semantics { stateDescription = if (expanded) "Розгорнуто" else "Згорнуто" }
                 .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            NumberBadge(number, if (correct) c.success else c.error, if (correct) c.successTint else c.errorTint)
+            // Solid round badge, same colour as the ticket strip cell; sits on the first line of the text.
+            NumberBadge(
+                "$number",
+                if (correct) c.success else c.error,
+                if (c.isDark) c.background else Color.White,
+                Modifier.size(28.dp),
+            )
             Text(
                 question.text,
                 style = ZnakyType.subhead.copy(fontWeight = FontWeight.SemiBold),
                 color = c.textPrimary,
                 maxLines = if (expanded) Int.MAX_VALUE else 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).padding(top = 3.dp),
             )
             Icon(
                 if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
                 contentDescription = null,
                 tint = c.textTertiary,
+                modifier = Modifier.padding(top = 2.dp),
             )
         }
         AnimatedVisibility(expanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
@@ -113,13 +120,6 @@ internal fun ReviewRow(
                 Explanation(question, review, onOpenTheory)
             }
         }
-    }
-}
-
-@Composable
-private fun NumberBadge(number: Int, color: Color, tint: Color) {
-    Box(Modifier.sizeIn(minWidth = 26.dp).height(26.dp).clip(CircleShape).background(tint).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-        Text("$number", style = ZnakyType.footnote.copy(fontWeight = FontWeight.ExtraBold), color = color)
     }
 }
 
