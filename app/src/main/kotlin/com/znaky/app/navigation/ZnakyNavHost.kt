@@ -176,6 +176,10 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                     id == "boat:all" -> navController.navigate(RulesRoute(book = "boat"))
                     id.startsWith("boat:") -> navController.navigate(RuleSectionRoute(id.substringAfter(':').toInt(), book = "boat"))
                     id.startsWith("boatread:") -> navController.navigate(ReaderRoute(id.substringAfter(':').toInt(), book = "boat"))
+                    // The same for the ПСВВШУ (Правила судноплавства на ВВШ): «psvv:all», «psvv:9», «psvvread:9».
+                    id == "psvv:all" -> navController.navigate(RulesRoute(book = "psvv"))
+                    id.startsWith("psvv:") -> navController.navigate(RuleSectionRoute(id.substringAfter(':').toInt(), book = "psvv"))
+                    id.startsWith("psvvread:") -> navController.navigate(ReaderRoute(id.substringAfter(':').toInt(), book = "psvv"))
                     id.startsWith("course:") -> id.split(':').let { (_, course, chapter) -> navController.navigate(CourseLessonRoute(course, chapter)) }
                     else -> navController.navigateToTopic(id)
                 }

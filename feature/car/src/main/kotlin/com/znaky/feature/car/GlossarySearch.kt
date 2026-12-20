@@ -13,8 +13,18 @@ internal data class GlossaryTerm(
     /** Own illustration in assets/glossary/<picture>_L.webp and _D.webp, or null. */
     val picture: String? = null,
 ) {
-    /** Chapters 1–2 quote the Rules word for word; everything else is Rushai's own reference text. */
-    val official: Boolean get() = category == TermCategory.PDR || category == TermCategory.RULES
+    /**
+     * Chapters 1–2 quote the ПДР word for word, and so do the water terms taken from the ПСВВШУ or the model form
+     * of boat rules; everything else is Rushai's own reference text.
+     */
+    val official: Boolean get() = category == TermCategory.PDR || category == TermCategory.RULES || source.startsWith("ПСВВШУ") || source.startsWith("Типова форма")
+
+    /** Short name of the official text for the badge: «ПДР» or, for boat terms, «ПСВВШУ» / «Правила». */
+    val officialBadge: String get() = when {
+        source.startsWith("ПСВВШУ") -> "ПСВВШУ"
+        source.startsWith("Типова форма") -> "Правила"
+        else -> "ПДР"
+    }
 }
 
 /** «Мал. N»: pictures are numbered in book order. */

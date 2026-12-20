@@ -18,7 +18,7 @@ class GlossaryTest {
         // ПДР п. 1.10 (edition of 07.10.2026) defines 92 terms; chapter 1 quotes each word for word.
         assertEquals(92, GlossaryTerms.count { it.category == TermCategory.PDR })
         assertTrue(GlossaryTerms.first { it.term == "Узбіччя" }.text.startsWith("виділений конструктивно або суцільною лінією"))
-        assertTrue(GlossaryTerms.filter { it.official }.all { it.source.startsWith("ПДР") })
+        assertTrue(GlossaryTerms.filter { it.official }.all { it.source.startsWith("ПДР") || it.source.startsWith("ПСВВШУ") || it.source.startsWith("Типова форма") })
         assertTrue(GlossaryTerms.filterNot { it.official }.all { it.source.startsWith("Довідка Rushai") })
     }
 
@@ -33,10 +33,21 @@ class GlossaryTest {
     }
 
     @Test
+    fun boatTermsQuoteTheShippingRules() {
+        // ПСВВШУ п. 1.1 defines 28 terms; all of them are in the «Мале судно» chapter word for word.
+        assertEquals(28, GlossaryTerms.count { it.source == "ПСВВШУ п. 1.1" })
+        assertTrue(GlossaryTerms.filter { it.source.startsWith("ПСВВШУ") }.all { it.category == TermCategory.WATER && it.official })
+        assertTrue(GlossaryTerms.first { it.term == "Мале судно" }.text.startsWith("будь-яке судно, крім судна риболовного"))
+        assertEquals("Гідроцикл", GlossaryTerms.first { it.term == "Водний мотоцикл" }.synonyms)
+        // The water «Обгін» is a different notion from the ПДР one and keeps its own name.
+        assertEquals(TermCategory.WATER, GlossaryTerms.first { it.term == "Обгін (судноплавство)" }.category)
+    }
+
+    @Test
     fun searchFindsByNameSynonymAndText() {
         assertEquals("Обгін", filterGlossary(GlossaryTerms, null, "обгін").first().term)
         assertTrue(filterGlossary(GlossaryTerms, null, "ДВЗ").any { it.term == "Двигун внутрішнього згоряння" })
-        assertTrue(filterGlossary(GlossaryTerms, TermCategory.WATER, "обгін").isEmpty())
+        assertTrue(filterGlossary(GlossaryTerms, TermCategory.WATER, "автомагістраль").isEmpty())
     }
 
     @Test

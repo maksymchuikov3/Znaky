@@ -20,6 +20,8 @@ internal sealed interface Piece {
     data class Pic(val ill: PointIllustration) : Piece
     data class Signs(val point: PdrPoint) : Piece
     data class Marking(val point: PdrPoint) : Piece
+    /** A picture of the official document itself (ПСВВШУ appendices), [w]×[h] px. */
+    data class Doc(val src: String, val w: Int, val h: Int, val description: String) : Piece
 }
 
 /** One screen of the reader: the [point] it belongs to and what fits on the screen. */
@@ -41,12 +43,14 @@ internal class ReaderStyles(private val size: Float, private val family: FontFam
 internal fun pointPieces(p: PdrPoint, first: Boolean, sectionTitle: String, pictures: List<PointIllustration>, signSection: Int?): List<Piece> = buildList {
     if (first) add(Piece.Txt(sectionTitle, TextKind.Title))
     p.heading?.let { add(Piece.Txt(it, TextKind.Heading)) }
-    if (!p.note) add(Piece.Txt("§ ${p.label}", TextKind.Rule))
+    // «§ 3.8.1»; figures and signs of the ПСВВШУ appendices keep their printed label («Рис. 5», «А.1»).
+    if (!p.note) add(Piece.Txt(if (p.label.firstOrNull()?.isDigit() == true) "§ ${p.label}" else p.label, TextKind.Rule))
     p.blocks.forEach { b ->
         when (b.t) {
             "li" -> add(Piece.Txt("${b.mark.orEmpty()} ${b.text}", TextKind.Body))
             "table" -> b.rows.forEach { r -> add(Piece.Txt(r.joinToString("  ·  "), TextKind.Table)) }
             "note" -> add(Piece.Txt(b.text, TextKind.Note))
+            "img" -> b.src?.let { add(Piece.Doc(it, b.w, b.h, b.text)) }
             else -> add(Piece.Txt(b.text, TextKind.Body))
         }
     }
@@ -93,6 +97,13 @@ internal class PageMetrics(
             picTop + rows * s + (rows - 1) * g + capGap + captionHeight
         }
         is Piece.Marking -> picTop + (width * 96f / 160f).roundToInt() + capGap + captionHeight
+        is Piece.Doc -> picTop + docHeight(p)
+    }
+
+    /** A document picture at full width, or narrower when that would be taller than a page. */
+    fun docHeight(p: Piece.Doc): Int {
+        val full = if (p.w > 0 && p.h > 0) (width * p.h.toFloat() / p.w).roundToInt() else (width / PICTURE_RATIO).roundToInt()
+        return minOf(full + with(density) { 12.dp.roundToPx() }, pageHeight - picTop).coerceAtLeast(1)
     }
 
     /** Splits a long text between whole lines so that the first part fits in [room] px; null if not even one line fits. */

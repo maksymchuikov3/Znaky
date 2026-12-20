@@ -87,7 +87,7 @@ internal fun GlossaryScreen(onBack: () -> Unit, onQuiz: (chapter: String?) -> Un
         item(key = "title") {
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Словник водія", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.semantics { heading() })
-                Text("${termsCount(GlossaryTerms.size)} · ${GlossaryTerms.count { it.official }} з ПДР дослівно", style = ZnakyType.callout, color = c.textSecondary)
+                Text("${termsCount(GlossaryTerms.size)} · ${GlossaryTerms.count { it.official }} з офіційних правил дослівно", style = ZnakyType.callout, color = c.textSecondary)
             }
         }
         item(key = "search") {
@@ -146,7 +146,7 @@ internal fun GlossaryScreen(onBack: () -> Unit, onQuiz: (chapter: String?) -> Un
         }
         item(key = "note") {
             Text(
-                "Терміни Правил і поняття з інших розділів ПДР наведені дослівно з чинної редакції Правил дорожнього руху України. Решта — довідка Rushai, вона не є текстом ПДР. Малюнки власні.",
+                "Терміни Правил і поняття з інших розділів ПДР наведені дослівно з чинної редакції Правил дорожнього руху України. Терміни для малих суден з позначкою ПСВВШУ чи «Правила» — дослівно з Правил судноплавства на внутрішніх водних шляхах України та типової форми правил плавання. Решта — довідка Rushai, вона не є офіційним текстом. Малюнки власні.",
                 style = ZnakyType.footnote,
                 color = c.textTertiary,
                 modifier = Modifier.padding(20.dp).navigationBarsPadding(),
@@ -307,7 +307,7 @@ private fun TermRow(t: GlossaryTerm, query: String, onClick: () -> Unit) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(highlighted(t.term, query), style = ZnakyType.headline, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (t.official) Badge("ПДР", Color(0xFF5B7BC0))
+                if (t.official) Badge(t.officialBadge, Color(0xFF5B7BC0))
             }
             if (bySynonym) {
                 Text(highlighted("також: ${t.synonyms}", query), style = ZnakyType.footnote, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -382,7 +382,7 @@ private fun TermSheet(
                     )
                 }
             }
-            if (!term.official) Text("Довідка Rushai, не текст ПДР", style = ZnakyType.footnote, color = c.textTertiary)
+            if (!term.official) Text(if (term.category == TermCategory.WATER) "Довідка Rushai, не текст правил" else "Довідка Rushai, не текст ПДР", style = ZnakyType.footnote, color = c.textTertiary)
             val related = relatedItems(term.see)
             if (related.isNotEmpty()) {
                 Text("ПОВ’ЯЗАНІ", style = ZnakyType.caption.copy(fontWeight = FontWeight.Bold), color = c.textTertiary, modifier = Modifier.padding(top = 4.dp))
@@ -474,13 +474,18 @@ private fun NavCircle(icon: Int, description: String, onClick: (() -> Unit)?) {
 }
 
 /** Verbatim text of the Rules: a quote block with its point number. */
+/** Sources whose terms come from a «term - definition» list. */
+private val DefinitionLists = setOf("ПСВВШУ п. 1.1", "ПСВВШУ п. 6.1.4")
+
 @Composable
 private fun OfficialQuote(term: GlossaryTerm) {
     val c = ZnakyTheme.colors
     val blue = Color(0xFF5B7BC0)
-    val text = if (term.category == TermCategory.PDR) {
+    // Definitions lists («term - text;»): the term is printed before its text, as in the rules.
+    val list = term.category == TermCategory.PDR || term.source in DefinitionLists || term.source.startsWith("Типова форма")
+    val text = if (list) {
         androidx.compose.ui.text.buildAnnotatedString {
-            val head = term.synonyms?.substringAfterLast(", ")?.takeIf { term.term.lowercase() != it && it.first().isLowerCase() } ?: term.term.lowercase()
+            val head = term.synonyms?.substringAfterLast(", ")?.takeIf { term.term.lowercase() != it && it.first().isLowerCase() } ?: term.term.removeSuffix(" (судноплавство)").lowercase()
             pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold))
             append(head)
             pop()
