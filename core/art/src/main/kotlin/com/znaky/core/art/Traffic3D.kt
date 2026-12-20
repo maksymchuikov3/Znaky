@@ -897,6 +897,8 @@ object Traffic3D {
         paths: Boolean,
         blinkPhase: Float,
         labels: Boolean = true,
+        /** Small numbered badges instead of name pills; the names go to a legend under the scene. */
+        pins: Boolean = false,
     ) {
         val p = Palette(dark)
         val b = build(stage, dark)
@@ -1135,7 +1137,12 @@ object Traffic3D {
 
         // Labels next to the vehicles: each pill takes the free spot nearest to its own vehicle, clear of
         // every vehicle in the picture and of the labels already placed. A pill moved away gets a leader line.
-        if (labels) {
+        if (pins) {
+            for (l in layoutPins(pr, play, t, states, c.width, c.height, xs, ys)) {
+                val a = play.actors[l.actor]
+                pin(c, pinNumber(play, l.actor), l.rect, a.color, a.id == "me")
+            }
+        } else if (labels) {
             val size = labelSize(c)
             for (l in layoutLabels(pr, play, t, states, c.width, c.height, xs, ys)) {
                 val a = play.actors[l.actor]
@@ -1181,6 +1188,57 @@ object Traffic3D {
     }
 
     private fun labelSize(c: ArtCanvas) = c.width * 0.034f
+
+    /** Number shown on an actor's badge: its place among the labelled actors, as in [Situations3D.Situation.legend]. */
+    fun pinNumber(play: Play, actor: Int): Int = play.actors.take(actor).count { it.labelled } + 1
+
+    private fun pinSize(w: Float) = w * 0.066f
+
+    /** Badges for the labelled vehicles: each on the free spot nearest to its own vehicle. */
+    private fun layoutPins(pr: Proj, play: Play, t: Float, states: List<FloatArray>, w: Float, h: Float, xs: FloatArray, ys: FloatArray): List<PlacedLabel> {
+        val d = pinSize(w)
+        val boxes = ArrayList<FloatArray>()
+        val owners = ArrayList<Int>()
+        play.actors.forEachIndexed { i, a ->
+            if (t < a.appearAt) return@forEachIndexed
+            screenBox(pr, states[i], a, xs, ys, w, h)?.let { boxes += it; owners += i }
+        }
+        val placed = ArrayList<PlacedLabel>()
+        for (k in owners.indices.filter { play.actors[owners[it]].labelled }.sortedBy { if (play.actors[owners[it]].id == "me") 0 else 1 }) {
+            val b = boxes[k]
+            // Badge at the top-right corner of the vehicle first; other spots only when that one is taken.
+            val tiny = b[2] - b[0] < d
+            val corner = if (tiny) floatArrayOf(b[2] + d * 0.2f, b[1] - d * 0.3f) else floatArrayOf(b[2] - d * 0.35f, b[1] - d * 0.65f)
+            val l = corner[0].coerceIn(2f, w - d - 2f); val tp = corner[1].coerceIn(2f, h - d - 2f)
+            val r0 = floatArrayOf(l, tp, l + d, tp + d)
+            val busy = placed.any { overlap(r0, it.rect) > 0f } || boxes.indices.any { it != k && overlap(r0, boxes[it]) > d * d * 0.25f }
+            val r = if (busy) placeLabel(b, d, d, boxes, placed.map { it.rect }, w, h) else r0
+            placed += PlacedLabel(owners[k], r, b)
+        }
+        return placed
+    }
+
+    /** Pins as [draw] places them (for tests and the screenshot checks). */
+    internal fun pinLayout(play: Play, t: Float, cam: Camera, width: Float, height: Float): List<PlacedLabel> {
+        val pr = Proj().apply { set(cam, width, height) }
+        return layoutPins(pr, play, t, vehicleStates(play, t), width, height, FloatArray(4), FloatArray(4))
+    }
+
+    /** White disc with a coloured ring and the number; the vehicle the question is about is filled red. */
+    private fun pin(c: ArtCanvas, n: Int, r: FloatArray, ring: Long, me: Boolean) {
+        val cx = (r[0] + r[2]) / 2; val cy = (r[1] + r[3]) / 2; val rad = (r[2] - r[0]) / 2
+        val ringColor = if (ring == Colors.AMBULANCE) 0xFFE15B5B else ring
+        c.circle(cx + 0.6f, cy + 1.4f, rad, fill(0xFF000000, 0.22f))
+        if (me) {
+            c.circle(cx, cy, rad, fill(0xFFFFFFFF))
+            c.circle(cx, cy, rad * 0.8f, fill(0xFFE2574C))
+            c.text("$n", cx, cy, rad * 1.05f, 0xFFFFFFFF)
+        } else {
+            c.circle(cx, cy, rad, fill(ringColor))
+            c.circle(cx, cy, rad * 0.76f, fill(0xFFFFFFFF))
+            c.text("$n", cx, cy, rad * 1.05f, 0xFF24211E)
+        }
+    }
 
     /** Screen box of a vehicle, or null when it is out of the picture. */
     private fun screenBox(pr: Proj, st: FloatArray, a: Actor, xs: FloatArray, ys: FloatArray, w: Float, h: Float): FloatArray? {
