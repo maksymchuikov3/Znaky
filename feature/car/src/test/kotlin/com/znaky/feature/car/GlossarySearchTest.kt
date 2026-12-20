@@ -73,4 +73,11 @@ class GlossarySearchTest {
         assertTrue(shelfTerms(GlossaryTerms, GlossaryShelf.BOAT).all { it.category == TermCategory.WATER })
         assertFalse(TermCategory.MOTO in CarChapters || TermCategory.WATER in CarChapters)
     }
+
+    @Test
+    fun glossaryOpensOnTheShelfOfTheLicence() {
+        assertEquals(GlossaryShelf.BOAT, shelfFor(com.znaky.core.model.Vehicle.BOAT))
+        assertEquals(GlossaryShelf.MOTO, shelfFor(com.znaky.core.model.Vehicle.MOTO))
+        assertEquals(GlossaryShelf.CAR, shelfFor(com.znaky.core.model.Vehicle.CAR))
+    }
 }
