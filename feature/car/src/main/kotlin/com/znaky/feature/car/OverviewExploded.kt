@@ -111,14 +111,13 @@ internal class Scene {
 internal fun androidx.compose.foundation.lazy.LazyListScope.explodedStage(
     vehicle: OverviewVehicle,
     onOpenSystem: (String) -> Unit,
-    onOpen3D: () -> Unit,
 ) {
-    item(key = "exploded:${vehicle.id}") { ExplodedStage(vehicle, onOpenSystem, onOpen3D) }
+    item(key = "exploded:${vehicle.id}") { ExplodedStage(vehicle, onOpenSystem) }
 }
 
 @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
 @Composable
-private fun ExplodedStage(vehicle: OverviewVehicle, onOpenSystem: (String) -> Unit, onOpen3D: () -> Unit) {
+private fun ExplodedStage(vehicle: OverviewVehicle, onOpenSystem: (String) -> Unit) {
     val c = ZnakyTheme.colors
     val dark = c.isDark
     val scene = remember(vehicle.id) { Scene() }
@@ -196,10 +195,6 @@ private fun ExplodedStage(vehicle: OverviewVehicle, onOpenSystem: (String) -> Un
             if (!scene.ready) {
                 Text("Завантаження моделі…", style = ZnakyType.footnote, color = c.textTertiary, modifier = Modifier.align(Alignment.Center))
             }
-            Box(
-                Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = 4.dp).clip(CircleShape).background(c.surface)
-                    .clickable(role = Role.Button, onClick = onOpen3D).padding(horizontal = 12.dp, vertical = 7.dp),
-            ) { Text("Будова в 3D", style = ZnakyType.caption, color = c.textSecondary) }
         }
 
         // Slider: assembled ↔ apart. The middle label is also a button that does the whole move.

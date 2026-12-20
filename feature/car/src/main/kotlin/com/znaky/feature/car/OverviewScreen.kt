@@ -56,6 +56,7 @@ internal fun OverviewScreen(
     onBack: () -> Unit,
     onOpenSystem: (String) -> Unit,
     onOpen3D: (String) -> Unit = {},
+    onFullscreen: (String) -> Unit,
     viewModel: OverviewViewModel = hiltViewModel(),
 ) {
     val c = ZnakyTheme.colors
@@ -77,12 +78,7 @@ internal fun OverviewScreen(
             Column(Modifier.padding(horizontal = 20.dp)) {
                 Text("Будова, робота й догляд", style = ZnakyType.footnote, color = c.textTertiary)
                 Text("Огляд ТЗ", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.semantics { heading() })
-                Text(
-                    "Як це працює простими словами. Схеми спрощені, а рух уповільнений, щоб його було видно: це наочний посібник, а не інструкція з ремонту.",
-                    style = ZnakyType.footnote,
-                    color = c.textSecondary,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
+                Text("Обери транспорт і досліджуй його будову", style = ZnakyType.footnote, color = c.textSecondary)
             }
         }
         if (!hasExplodedModel(vehicle.id)) item(key = "hero:${vehicleId}") {
@@ -132,7 +128,28 @@ internal fun OverviewScreen(
                 }
             }
         }
-        if (hasExplodedModel(vehicle.id)) explodedStage(vehicle, onOpenSystem) { onOpen3D(anatomyKind(vehicle.id)) }
+        if (hasExplodedModel(vehicle.id)) {
+            item(key = "vehicle-actions") {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        Modifier.weight(1.4f).clip(RoundedCornerShape(16.dp)).background(c.primary)
+                            .clickable(role = Role.Button) { onFullscreen(anatomyKind(vehicle.id)) }
+                            .heightIn(min = 52.dp).padding(8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("На весь екран · 3D", style = ZnakyType.bodyStrong, color = c.onPrimary) }
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(c.primaryTint)
+                            .clickable(role = Role.Button) { onOpen3D(anatomyKind(vehicle.id)) }
+                            .heightIn(min = 52.dp).padding(8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("Схема й деталі", style = ZnakyType.footnote, color = c.onPrimaryTint) }
+                }
+            }
+            explodedStage(vehicle, onOpenSystem)
+        }
         item(key = "progress:${vehicle.id}") {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(22.dp))
@@ -213,8 +230,8 @@ private fun SystemTile(s: OverviewSystem, lesson: OverviewLesson?, done: Boolean
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             val (icon, label, color) = when {
                 done -> Triple(DsR.drawable.ph_check_circle, "вивчено", c.success)
-                s.lesson != null -> Triple(DsR.drawable.ph_play, "${lesson?.steps?.size ?: 0} ${stepsWord(lesson?.steps?.size ?: 0)} + тест", c.success)
-                else -> Triple(DsR.drawable.ph_book_open_text, "картка + тест", c.success)
+                s.lesson != null -> Triple(DsR.drawable.ph_play, "${lesson?.steps?.size ?: 0} ${stepsWord(lesson?.steps?.size ?: 0)}", c.success)
+                else -> Triple(DsR.drawable.ph_book_open_text, "картка", c.success)
             }
             Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(13.dp))
             Text(" $label", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = c.textSecondary)

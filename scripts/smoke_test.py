@@ -121,7 +121,8 @@ DEFAULT_STEPS = [
     "20 випадкових", "BACK",
     # «Словник водія»: the «Вгадати термін» game and the flashcards, then back home.
     "Словник водія", "Вгадати термін", "BACK", "Картки", "BACK", "BACK",
-    "Огляд ТЗ", "Двигун", "BACK", "Акумулятор", "BACK", "BACK",
+    "Огляд ТЗ", "SHOT:overview-actions", "На весь екран · 3D", "WAIT:4", "SHOT:vehicle-fullscreen", "Розібрати", "Зібрати", "BACK",
+    "Схема й деталі", "SHOT:vehicle-parts", "BACK", "Двигун", "BACK", "Акумулятор", "BACK", "BACK",
     # «Огляд ТЗ» 3D: x-ray, taken apart, one group in focus; screenshots in light and dark.
     "Огляд ТЗ", "WAIT:5", "SWIPE:240", "WAIT:15", "SHOT:overview-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-light-2", "LOG:Rushai3D",
     "TOP", "Мото", "WAIT:5", "SWIPE:240", "SHOT:overview-moto-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-light-2",

@@ -35,7 +35,7 @@ android {
         applicationId = "com.znaky.app"
         // CI passes -PversionCode / -PversionName for every release build.
         versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 144
-        versionName = (findProperty("versionName") as String?) ?: "0.1.44-rc1"
+        versionName = (findProperty("versionName") as String?) ?: "0.1.44-rc2"
     }
 
     buildTypes {

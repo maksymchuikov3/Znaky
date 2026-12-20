@@ -79,7 +79,6 @@ import kotlin.math.hypot
 internal data class AnatomyPart(
     val name: String,
     val color: Long,
-    val question: String = "",
     val tag: String = "",
     val kid: String = "",
     val how: List<String> = emptyList(),
@@ -102,7 +101,7 @@ private val json = Json { ignoreUnknownKeys = true }
 private val Kinds = listOf("ice", "ev", "moto", "boat")
 
 @Composable
-internal fun AnatomyScreen(startKind: String, onBack: () -> Unit, onOpenLessons: (kind: String) -> Unit) {
+internal fun AnatomyScreen(startKind: String, startFullscreen: Boolean = false, onBack: () -> Unit, onOpenLessons: (kind: String) -> Unit) {
     val context = LocalContext.current
     val data by produceState<AnatomyData?>(null) {
         value = withContext(Dispatchers.IO) {
@@ -114,15 +113,18 @@ internal fun AnatomyScreen(startKind: String, onBack: () -> Unit, onOpenLessons:
     val c = ZnakyTheme.colors
     var kindIndex by rememberSaveable { mutableIntStateOf(Kinds.indexOf(startKind).coerceAtLeast(0)) }
     var selected by rememberSaveable(kindIndex) { mutableStateOf<String?>(null) }
-    var full by rememberSaveable { mutableStateOf(false) }
+    var full by rememberSaveable { mutableStateOf(startFullscreen) }
+    var direct by rememberSaveable { mutableStateOf(startFullscreen) }
     var studying by rememberSaveable { mutableStateOf(false) }
     var viewIndex by rememberSaveable { mutableIntStateOf(1) }
     val d = data
     val kindKey = Kinds[kindIndex]
     if (d != null && full) {
-        BackHandler { full = false }
+        val exitViewer: () -> Unit = { if (direct) onBack() else full = false }
+        BackHandler(onBack = exitViewer)
         key(kindKey) {
-            VehicleExplorer(kindKey, d, selected, onClose = { full = false }) {
+            VehicleExplorer(kindKey, d, selected, onClose = exitViewer) {
+                direct = false
                 selected = it
                 viewIndex = 1
                 full = false
