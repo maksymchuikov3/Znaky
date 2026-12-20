@@ -212,6 +212,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 },
             )
             statsScreen(
+                onMock = { navController.navigate(ExamIntroRoute) { launchSingleTop = true } },
                 onTrainTopic = { navController.navigateToTopic(it) },
                 onOpenPlan = { navController.navigate(PlanSettingsRoute) },
                 onBack = { navController.popBackStack() },
