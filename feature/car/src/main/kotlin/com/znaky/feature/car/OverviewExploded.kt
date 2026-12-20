@@ -74,7 +74,7 @@ internal fun groupPastel(hue: String, dark: Boolean): Color = when (hue) {
 private const val TAG = "Rushai3D"
 
 /** Calls from the page; they arrive on a background thread and are passed to the main one. */
-private class Bridge(private val ready: () -> Unit, private val pick: (String) -> Unit) {
+internal class Bridge(private val ready: () -> Unit, private val pick: (String) -> Unit) {
     private val main = Handler(Looper.getMainLooper())
 
     @JavascriptInterface
@@ -95,7 +95,7 @@ private class Bridge(private val ready: () -> Unit, private val pick: (String) -
 }
 
 /** Holds the scene's WebView and forwards state to it once the page is ready. */
-private class Scene {
+internal class Scene {
     var view: WebView? = null
     var ready by mutableStateOf(false)
     fun set(js: String) {
