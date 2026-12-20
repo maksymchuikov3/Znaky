@@ -36,6 +36,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.znaky.core.domain.repository.SettingsRepository
+import com.znaky.core.model.Vehicle
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,10 +75,18 @@ import java.util.Locale
  * list with a picture or the chapter icon. A term opens as a sheet: name, definition, picture, related terms.
  */
 @Composable
-internal fun GlossaryScreen(onBack: () -> Unit, onQuiz: (chapter: String?) -> Unit, onCards: (chapter: String?) -> Unit) {
+internal fun GlossaryScreen(
+    onBack: () -> Unit,
+    onQuiz: (chapter: String?) -> Unit,
+    onCards: (chapter: String?) -> Unit,
+    viewModel: GlossaryViewModel = hiltViewModel(),
+) {
     val c = ZnakyTheme.colors
     var query by rememberSaveable { mutableStateOf("") }
-    var shelfName by rememberSaveable { mutableStateOf(GlossaryShelf.CAR.name) }
+    // Opens on the shelf of the learner's licence (Човен for skippers, Мото for A/A1) until a tab is tapped.
+    val home by viewModel.homeShelf.collectAsStateWithLifecycle()
+    var chosenShelf by rememberSaveable { mutableStateOf<String?>(null) }
+    val shelfName = chosenShelf ?: home.name
     var chapterName by rememberSaveable { mutableStateOf<String?>(null) }
     var openedTerm by rememberSaveable { mutableStateOf<String?>(null) }
     val shelf = GlossaryShelf.valueOf(shelfName)
@@ -95,7 +115,7 @@ internal fun GlossaryScreen(onBack: () -> Unit, onQuiz: (chapter: String?) -> Un
         }
         item(key = "shelves") {
             ShelfTabs(shelf) {
-                shelfName = it.name
+                chosenShelf = it.name
                 chapterName = null
             }
         }
@@ -553,3 +573,18 @@ internal fun GlossaryPicture(
 }
 
 private const val GLOSSARY_PICTURE_RATIO = 312f / 170f
+
+
+/** The glossary shelf that matches the licence chosen in onboarding: boat, motorcycle or car. */
+@HiltViewModel
+internal class GlossaryViewModel @Inject constructor(settings: SettingsRepository) : ViewModel() {
+    val homeShelf: StateFlow<GlossaryShelf> = settings.licenseCategory
+        .map { shelfFor(it.vehicle) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, GlossaryShelf.CAR)
+}
+
+internal fun shelfFor(vehicle: Vehicle): GlossaryShelf = when (vehicle) {
+    Vehicle.BOAT -> GlossaryShelf.BOAT
+    Vehicle.MOTO -> GlossaryShelf.MOTO
+    Vehicle.CAR -> GlossaryShelf.CAR
+}
