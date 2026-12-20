@@ -21,9 +21,11 @@ internal data class PdrBook(
     val edition: String,
     /** Sections are numbered I, II, III … in the official text. */
     val romanSections: Boolean = false,
+    /** Printed labels of sections that are not plain numbers: appendices «Д1» … «Д5» of the ПСВВШУ. */
+    val sectionLabels: Map<String, String> = emptyMap(),
     val sections: List<PdrSection>,
 ) {
-    fun sectionNumber(n: Int): String = if (romanSections) roman(n) else n.toString()
+    fun sectionNumber(n: Int): String = sectionLabels[n.toString()] ?: if (romanSections) roman(n) else n.toString()
 }
 
 private fun roman(n: Int): String {
@@ -64,21 +66,31 @@ internal data class PdrPoint(
     val label: String get() = codes ?: n
 }
 
-/** t = "p" paragraph, "li" lettered/numbered sub-item, "note" примітка, "table" rows of cells. */
+/**
+ * t = "p" paragraph, "li" lettered/numbered sub-item, "note" примітка, "table" rows of cells,
+ * "img" a picture of the official document ([src] asset path, [w]×[h] px, [text] its words for TalkBack).
+ */
 @Serializable
 internal data class PdrBlock(
     val t: String,
     val text: String = "",
     val mark: String? = null,
     val rows: List<List<String>> = emptyList(),
+    val src: String? = null,
+    val w: Int = 0,
+    val h: Int = 0,
 ) {
     val length: Int get() = text.length + rows.sumOf { r -> r.sumOf { it.length } }
 }
 
 internal object PdrText {
-    /** Book keys: «pdr» — ПДР (assets/pdr/pdr.json), «boat» — rules for small vessels (assets/pdr/boat.json). */
+    /**
+     * Book keys: «pdr» — ПДР (assets/pdr/pdr.json), «boat» — rules for small vessels (assets/pdr/boat.json),
+     * «psvv» — Правила судноплавства на внутрішніх водних шляхах України (assets/pdr/psvv.json).
+     */
     const val PDR = "pdr"
     const val BOAT = "boat"
+    const val PSVV = "psvv"
 
     private val json = Json { ignoreUnknownKeys = true }
 

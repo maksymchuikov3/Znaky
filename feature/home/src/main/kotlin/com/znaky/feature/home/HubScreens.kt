@@ -242,13 +242,18 @@ private fun LearnHubScreen(state: LearnState?, onOpenSection: (HomeSection) -> U
     }
 }
 
-/** One section of the boat rules (assets/pdr/boat.json, shipped by feature:learn): number, title, points. */
-private class BoatSection(val n: Int, val title: String, val points: Int)
+/**
+ * One section of an official book for skippers, shipped by feature:learn: [book] «boat» (assets/pdr/boat.json,
+ * rules for small vessels, sections I–VII) or «psvv» (assets/pdr/psvv.json, ПСВВШУ: sections 1–8, appendices Д1–Д5).
+ */
+private class BoatSection(val book: String, val n: Int, val label: String, val title: String, val points: Int)
 
 private val Roman = listOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X")
 
-private fun loadBoatSections(context: Context): List<BoatSection> = runCatching {
-    val root = JSONObject(context.assets.open("pdr/boat.json").bufferedReader().use { it.readText() })
+private fun loadBoatSections(context: Context, book: String): List<BoatSection> = runCatching {
+    val root = JSONObject(context.assets.open("pdr/$book.json").bufferedReader().use { it.readText() })
+    val labels = root.optJSONObject("sectionLabels")
+    val roman = root.optBoolean("romanSections")
     val sections = root.getJSONArray("sections")
     (0 until sections.length()).map { i ->
         val o = sections.getJSONObject(i)
@@ -257,20 +262,24 @@ private fun loadBoatSections(context: Context): List<BoatSection> = runCatching 
             val p = points.getJSONObject(j)
             !p.optBoolean("excluded") && (p.optJSONArray("blocks")?.length() ?: 0) > 0
         }
-        BoatSection(o.getInt("n"), o.getString("title"), count)
+        val n = o.getInt("n")
+        val label = labels?.optString("$n")?.takeIf { it.isNotEmpty() } ?: if (roman) Roman.getOrElse(n - 1) { "$n" } else "$n"
+        BoatSection(book, n, label, o.getString("title"), count)
     }
 }.getOrDefault(emptyList())
 
-/** Where the learner is in the boat rules: sections read to the end, last page of each, last section opened. */
-private class BoatReading(val read: Set<Int>, val page: Map<Int, Int>, val last: Int?)
+/** Where the learner is in the skipper books: sections read to the end, last page of each, last section opened. */
+private class BoatReading(val read: Set<String>, val page: Map<String, Int>, val last: Map<String, Int>)
+
+private val BoatSection.id get() = "$book-$n"
 
 private fun boatReading(context: Context, sections: List<BoatSection>): BoatReading {
     val read = context.getSharedPreferences("theory_read", Context.MODE_PRIVATE).getStringSet("read", emptySet()).orEmpty()
     val reader = context.getSharedPreferences("reader", Context.MODE_PRIVATE)
     return BoatReading(
-        read = sections.map { it.n }.filter { "boat-$it" in read }.toSet(),
-        page = sections.associate { it.n to reader.getInt("page:boat-${it.n}", -1) },
-        last = reader.getInt("last:boat", -1).takeIf { it > 0 },
+        read = sections.map { it.id }.filter { it in read }.toSet(),
+        page = sections.associate { it.id to reader.getInt("page:${it.id}", -1) },
+        last = sections.map { it.book }.distinct().mapNotNull { b -> reader.getInt("last:$b", -1).takeIf { it > 0 }?.let { b to it } }.toMap(),
     )
 }
 
@@ -283,18 +292,20 @@ private fun boatReading(context: Context, sections: List<BoatSection>): BoatRead
 private fun BoatLearnHub(onOpenSection: (HomeSection) -> Unit, onOpenTopic: (String) -> Unit) {
     val c = ZnakyTheme.colors
     val context = LocalContext.current
-    val sections = remember { loadBoatSections(context) }
-    var reading by remember { mutableStateOf(boatReading(context, sections)) }
+    val sections = remember { loadBoatSections(context, "boat") }
+    val psvv = remember { loadBoatSections(context, "psvv") }
+    var reading by remember { mutableStateOf(boatReading(context, sections + psvv)) }
     LifecycleResumeEffect(sections) {
-        reading = boatReading(context, sections)
+        reading = boatReading(context, sections + psvv)
         onPauseOrDispose { }
     }
-    val withText = sections.filter { it.points > 0 }
+    val withText = (sections + psvv).filter { it.points > 0 }
     fun progress(sec: BoatSection): Float = when {
-        sec.n in reading.read -> 1f
-        else -> ((reading.page[sec.n] ?: -1) + 1).toFloat() / sec.points
+        sec.id in reading.read -> 1f
+        else -> ((reading.page[sec.id] ?: -1) + 1).toFloat() / sec.points
     }
-    val current = withText.firstOrNull { it.n == reading.last && it.n !in reading.read } ?: withText.firstOrNull { it.n !in reading.read }
+    // «Продовжити» picks up the book opened last; then the first section not read yet (small-vessel rules first).
+    val current = withText.firstOrNull { reading.last[it.book] == it.n && it.id !in reading.read } ?: withText.firstOrNull { it.id !in reading.read }
     LazyColumn(
         Modifier.fillMaxSize().background(c.background).statusBarsPadding(),
         contentPadding = PaddingValues(bottom = 24.dp),
@@ -306,10 +317,10 @@ private fun BoatLearnHub(onOpenSection: (HomeSection) -> Unit, onOpenTopic: (Str
         item(key = "continue") {
             ContinueReading(
                 current = current,
-                page = current?.let { (reading.page[it.n] ?: -1).coerceAtLeast(0) } ?: 0,
+                page = current?.let { (reading.page[it.id] ?: -1).coerceAtLeast(0) } ?: 0,
                 progress = current?.let(::progress) ?: 1f,
                 modifier = Modifier.padding(horizontal = 16.dp),
-                onRead = { onOpenTopic(if (current != null) "boatread:${current.n}" else "boat:all") },
+                onRead = { onOpenTopic(if (current != null) "${current.book}read:${current.n}" else "boat:all") },
             )
         }
         item(key = "tiles") {
@@ -326,22 +337,33 @@ private fun BoatLearnHub(onOpenSection: (HomeSection) -> Unit, onOpenTopic: (Str
             }
         }
         item(key = "rulesTitle") {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("ПРАВИЛА ПЛАВАННЯ · ${withText.size} ${plural(withText.size, "РОЗДІЛ", "РОЗДІЛИ", "РОЗДІЛІВ")}", style = ZnakyType.footnote, color = c.textTertiary, modifier = Modifier.weight(1f).semantics { heading() })
-                Text("Усі ›", style = ZnakyType.footnote, color = c.link, modifier = Modifier.clickable(role = Role.Button) { onOpenTopic("boat:all") })
-            }
+            BookHeader("ПРАВИЛА ПЛАВАННЯ МАЛИХ СУДЕН · ${sections.count { it.points > 0 }} ${plural(sections.count { it.points > 0 }, "РОЗДІЛ", "РОЗДІЛИ", "РОЗДІЛІВ")}") { onOpenTopic("boat:all") }
         }
         item(key = "rules") {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.surface)) {
                 sections.forEachIndexed { i, sec ->
                     if (i > 0) HorizontalDivider(Modifier.padding(start = 14.dp), thickness = 1.dp, color = c.separator)
-                    BoatSectionRow(sec, progress(sec), sec.n in reading.read, isHere = sec.n == current?.n) { onOpenTopic("boat:${sec.n}") }
+                    BoatSectionRow(sec, progress(sec), sec.id in reading.read, isHere = sec.id == current?.id) { onOpenTopic("boat:${sec.n}") }
+                }
+            }
+        }
+        if (psvv.isNotEmpty()) {
+            val (main, appendices) = psvv.partition { it.label.all(Char::isDigit) }
+            item(key = "psvvTitle") {
+                BookHeader("ПРАВИЛА СУДНОПЛАВСТВА НА ВВШ · ${main.size} ${plural(main.size, "РОЗДІЛ", "РОЗДІЛИ", "РОЗДІЛІВ")} І ${appendices.size} ${plural(appendices.size, "ДОДАТОК", "ДОДАТКИ", "ДОДАТКІВ")}") { onOpenTopic("psvv:all") }
+            }
+            item(key = "psvv") {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.surface)) {
+                    psvv.forEachIndexed { i, sec ->
+                        if (i > 0) HorizontalDivider(Modifier.padding(start = 14.dp), thickness = 1.dp, color = c.separator)
+                        BoatSectionRow(sec, progress(sec), sec.id in reading.read, isHere = sec.id == current?.id) { onOpenTopic("psvv:${sec.n}") }
+                    }
                 }
             }
         }
         item(key = "note") {
             Text(
-                "Тестів за розділами і пробного іспиту для судноводіїв немає: відкритої офіційної бази питань не існує. Текст правил: типова форма, наказ Мінінфраструктури № 493.",
+                "Тестів поки немає: офіційний перелік запитань для судноводіїв опублікований без правильних відповідей. Тексти правил дослівні: типова форма правил плавання (наказ Мінінфраструктури № 493) і Правила судноплавства на внутрішніх водних шляхах України (наказ Мінтрансу № 91).",
                 style = ZnakyType.footnote,
                 color = c.textTertiary,
                 modifier = Modifier.padding(horizontal = 22.dp),
@@ -375,7 +397,7 @@ private fun ContinueReading(current: BoatSection?, page: Int, progress: Float, m
     ) {
         Text(if (current == null) "ПРАВИЛА ПРОЧИТАНО" else "ПРОДОВЖИТИ ЧИТАННЯ", style = ZnakyType.caption, color = c.textSecondary)
         if (current != null) {
-            Text("${Roman.getOrElse(current.n - 1) { "${current.n}" }}. ${current.title}", style = ZnakyType.headline, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("${current.label}. ${current.title}", style = ZnakyType.headline, color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text("Пункт ${page + 1} з ${current.points} · офіційний текст", style = ZnakyType.footnote, color = c.success)
             LinearBar(progress, Modifier.fillMaxWidth().padding(top = 4.dp))
         } else {
@@ -396,7 +418,7 @@ private fun ContinueReading(current: BoatSection?, page: Int, progress: Float, m
 @Composable
 private fun BoatSectionRow(sec: BoatSection, progress: Float, read: Boolean, isHere: Boolean, onClick: () -> Unit) {
     val c = ZnakyTheme.colors
-    val roman = Roman.getOrElse(sec.n - 1) { "${sec.n}" }
+    val roman = sec.label
     if (sec.points == 0) {
         // VII «Особливі умови плавання у вашій області»: each region writes its own; the model form leaves it empty.
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -430,6 +452,16 @@ private fun BoatSectionRow(sec: BoatSection, progress: Float, read: Boolean, isH
 }
 
 private fun pointsWord(n: Int) = plural(n, "пункт", "пункти", "пунктів")
+
+/** Group header of a skipper book on the boat «Вчити»: caps title and «Усі ›» to its contents. */
+@Composable
+private fun BookHeader(title: String, onAll: () -> Unit) {
+    val c = ZnakyTheme.colors
+    Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = ZnakyType.footnote, color = c.textTertiary, modifier = Modifier.weight(1f).semantics { heading() })
+        Text("Усі ›", style = ZnakyType.footnote, color = c.link, modifier = Modifier.clickable(role = Role.Button, onClick = onAll))
+    }
+}
 
 @Composable
 private fun BlockCard(block: ExamBlock, completion: Float, modifier: Modifier, onClick: () -> Unit) {

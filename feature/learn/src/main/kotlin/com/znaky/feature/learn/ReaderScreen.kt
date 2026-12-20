@@ -301,6 +301,11 @@ internal fun ReaderPiece(piece: Piece, metrics: PageMetrics, colors: ReaderColor
         }
         is Piece.Signs -> SignMarkingPicture(33, piece.point, dark, colors.muted, Modifier.padding(top = 6.dp))
         is Piece.Marking -> SignMarkingPicture(34, piece.point, dark, colors.muted, Modifier.padding(top = 6.dp))
+        is Piece.Doc -> Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.TopCenter) {
+            val h = with(LocalDensity.current) { metrics.docHeight(piece).toDp() }
+            val ratio = if (piece.w > 0 && piece.h > 0) piece.w.toFloat() / piece.h else PICTURE_RATIO
+            DocumentPicture(piece.src, piece.w, piece.h, piece.description, Modifier.height(h).aspectRatio(ratio, matchHeightConstraintsFirst = true))
+        }
     }
 }
 

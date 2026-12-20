@@ -224,16 +224,11 @@ internal fun RulesScreen(
             item(key = "search") { SectionSearch(query, onQuery = { query = it }) }
             pdrSections(pdr, query.trim().lowercase(), { "${PdrText.PDR}-${it.n}" in read }, null, tests, onOpen)
         } else item(key = "list") {
-            GroupedList(Modifier.padding(horizontal = 16.dp), header = "Розділи ${pdr.sectionNumber(1)}–${pdr.sectionNumber(pdr.sections.size)}") {
-                pdr.sections.forEachIndexed { i, s ->
-                    ListRow(
-                        title = s.title,
-                        subtitle = pointsLabel(s),
-                        showDivider = i > 0,
-                        onClick = { onOpen(s.n) },
-                        leading = { NumberBadge(pdr.sectionNumber(s.n)) },
-                    )
-                }
+            // Appendices (ПСВВШУ «Д1» … «Д5») get their own group after the numbered sections.
+            val (appendices, main) = pdr.sections.partition { it.n.toString() in pdr.sectionLabels }
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                BookSectionGroup(pdr, main, "Розділи ${pdr.sectionNumber(main.first().n)}–${pdr.sectionNumber(main.last().n)}", onOpen)
+                if (appendices.isNotEmpty()) BookSectionGroup(pdr, appendices, "Додатки", onOpen)
             }
         }
         item(key = "source") {
@@ -242,6 +237,21 @@ internal fun RulesScreen(
                 style = ZnakyType.caption,
                 color = c.textTertiary,
                 modifier = Modifier.padding(horizontal = 24.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun BookSectionGroup(pdr: PdrBook, sections: List<PdrSection>, header: String, onOpen: (Int) -> Unit) {
+    GroupedList(Modifier.padding(horizontal = 16.dp), header = header) {
+        sections.forEachIndexed { i, s ->
+            ListRow(
+                title = s.title,
+                subtitle = pointsLabel(s),
+                showDivider = i > 0,
+                onClick = { onOpen(s.n) },
+                leading = { NumberBadge(pdr.sectionNumber(s.n)) },
             )
         }
     }
@@ -616,6 +626,7 @@ private fun Blocks(blocks: List<PdrBlock>, modifier: Modifier = Modifier, dim: B
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.sandTint).padding(12.dp),
                 )
                 "table" -> PdrTable(b.rows)
+                "img" -> b.src?.let { DocumentPicture(it, b.w, b.h, b.text) }
                 else -> Text(emphasize(b.text), style = ZnakyType.body, color = text)
             }
         }

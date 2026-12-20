@@ -38,7 +38,7 @@ internal fun spokenPages(section: PdrSection, pages: List<ReaderPage>, from: Int
     if (from <= 0) section.intro.forEach { if (it.text.isNotBlank()) add(0 to it.text) }
     for (i in from.coerceAtLeast(0)..pages.lastIndex) {
         pages[i].pieces.forEach { p ->
-            if (p is Piece.Txt) add(i to if (p.kind == TextKind.Rule) "Пункт ${p.text.removePrefix("§ ")}." else p.text)
+            if (p is Piece.Txt) add(i to if (p.kind == TextKind.Rule) (if (p.text.startsWith("§ ")) "Пункт ${p.text.removePrefix("§ ")}." else "${p.text}.") else p.text)
         }
     }
 }
