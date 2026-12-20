@@ -84,7 +84,7 @@ internal fun PointPictures(point: String, dark: Boolean, captionColor: Color, mo
 @Composable
 internal fun SignMarkingPicture(section: Int, p: PdrPoint, dark: Boolean, captionColor: Color, modifier: Modifier = Modifier) {
     if (p.note || p.excluded) return
-    val caption = "Мал. ${p.n}"
+    val caption = signMarkingCaption(section, p)
     when (section) {
         33 -> {
             val signs = remember(p.n) { p.linkedSigns() }
@@ -105,6 +105,19 @@ internal fun SignMarkingPicture(section: Int, p: PdrPoint, dark: Boolean, captio
         }
     }
 }
+
+/**
+ * «Мал. 1.1 · Знак 1.1 «Небезпечний поворот праворуч»», «Мал. 1.1 · Розмітка 1.1 (вузька суцільна лінія)»:
+ * the number and the official name or description, word for word from the Rules.
+ */
+internal fun signMarkingCaption(section: Int, p: PdrPoint): String = when (section) {
+    33 -> "Мал. ${p.n} · Знак ${p.label}" + (p.officialName?.let { " «$it»" } ?: "")
+    else -> "Мал. ${p.n} · Розмітка ${p.label}" + (markingKind(p)?.let { " ($it)" } ?: "")
+}
+
+/** «вузька суцільна лінія» from «1.1 (вузька суцільна лінія) - поділяє …»; null when the Rules give no such words. */
+private fun markingKind(p: PdrPoint): String? =
+    Regex("""^[\d.,\s–-]+\(([^)]+)\)""").find(p.blocks.firstOrNull()?.text.orEmpty())?.groupValues?.get(1)
 
 @Composable
 internal fun AssetPicture(path: String, description: String, modifier: Modifier = Modifier.fillMaxWidth().aspectRatio(PICTURE_RATIO)) {
