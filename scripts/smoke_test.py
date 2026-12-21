@@ -154,8 +154,10 @@ for step in sys.argv[3:] or DEFAULT_STEPS:
     elif step == "TOP":
         # Back to the top of a scrolling screen.
         w, h = screen_size()
-        for _ in range(5):
-            adb("shell", "input", "swipe", str(w // 2), str(h // 4), str(w // 2), str(h * 9 // 10), "300", check=False)
+        # Drag in the lower half first: a 3D WebView near the top takes the drag as a
+        # rotation and the page does not move (flaky in «Огляд ТЗ»).
+        for y0 in (h * 11 // 20, h * 11 // 20, h * 11 // 20, h // 4, h // 4, h // 4):
+            adb("shell", "input", "swipe", str(w // 2), str(y0), str(w // 2), str(h * 19 // 20), "300", check=False)
         time.sleep(2)
     elif step.startswith("SWIPE:"):
         # Scrolls the content up by about this many pixels.
