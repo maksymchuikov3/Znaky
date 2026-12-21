@@ -78,7 +78,11 @@ internal fun groupPastel(hue: String, dark: Boolean): Color = when (hue) {
 private const val TAG = "Rushai3D"
 
 /** Calls from the page; they arrive on a background thread and are passed to the main one. */
-internal class Bridge(private val ready: () -> Unit, private val pick: (String) -> Unit) {
+internal class Bridge(
+    private val ready: () -> Unit,
+    private val pick: (String) -> Unit,
+    private val firstFrame: (() -> Unit)? = null,
+) {
     private val main = Handler(Looper.getMainLooper())
 
     @JavascriptInterface
@@ -90,6 +94,7 @@ internal class Bridge(private val ready: () -> Unit, private val pick: (String) 
     @JavascriptInterface
     fun log(message: String) {
         Log.i(TAG, message)
+        if (message.startsWith("first frame ")) firstFrame?.let { callback -> main.post { callback() } }
     }
 
     @JavascriptInterface

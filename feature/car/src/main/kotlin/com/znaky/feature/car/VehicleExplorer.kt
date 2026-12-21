@@ -65,9 +65,13 @@ internal fun VehicleExplorer(
     val shown = info.parts.filter { focus == null || it in focus?.let { groups[it] }.orEmpty() }
     LaunchedEffect(scene, scene.ready) {
         if (!scene.ready) {
-            delay(20000)
+            delay(30000)
             timeout = true
-        } else scene.set("{theme:'dark'}")
+        } else {
+            scene.set("{theme:'dark'}")
+            delay(600)
+            scene.set("{}")
+        }
     }
     LaunchedEffect(scene, scene.ready, focus, apart) {
         if (scene.ready) {
@@ -97,7 +101,15 @@ internal fun VehicleExplorer(
                         webChromeClient = android.webkit.WebChromeClient()
                         isVerticalScrollBarEnabled = false
                         isHorizontalScrollBarEnabled = false
-                        addJavascriptInterface(Bridge(ready = { scene.ready = true }, pick = { hue ->
+                        addJavascriptInterface(Bridge(ready = {}, firstFrame = {
+                            // rz issues onReady before its first requestAnimationFrame. Wait for the
+                            // rendered frame and the WebView compositor before enabling controls.
+                            scene.view?.postVisualStateCallback(1L, object : WebView.VisualStateCallback() {
+                                override fun onComplete(requestId: Long) {
+                                    if (scene.view != null) scene.ready = true
+                                }
+                            })
+                        }, pick = { hue ->
                             focus = hue.takeIf { it in groups }
                             if (focus != null) apart = true
                         }), "Android")
