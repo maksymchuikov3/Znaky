@@ -3,6 +3,11 @@ package com.znaky.core.designsystem.component
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -200,7 +205,7 @@ fun QuestionImage(path: String, modifier: Modifier = Modifier) {
 
 /** Decodes the bundled picture off the main thread so scrolling stays smooth. */
 @Composable
-private fun AssetImage(path: String) {
+private fun AssetImage(path: String, examPrompt: String? = null) {
     val context = LocalContext.current
     val bitmap by produceState<ImageBitmap?>(null, path) {
         value = withContext(Dispatchers.IO) {
@@ -227,7 +232,19 @@ private fun AssetImage(path: String) {
     val c = ZnakyTheme.colors
     var zoomed by remember { mutableStateOf(false) }
     if (zoomed) bitmap?.let { ZoomDialog(redrawn ?: it, original = if (redrawn != null) it else null) { zoomed = false } }
-    (redrawn ?: bitmap)?.let {
+    val source = redrawn ?: bitmap
+    val inline = examPrompt != null && source != null && source.width.toFloat() / source.height in 0.65f..1.36f &&
+        (redrawn != null || source.width < SMALL_ORIGINAL_PX || path.substringAfterLast('/').startsWith("sm_"))
+    if (examPrompt != null && !inline) ExamTitle(examPrompt)
+    if (inline && source != null && examPrompt != null) {
+        ExamSignRow(examPrompt) {
+            Image(source, "Ілюстрація до питання", modifier = Modifier.size(100.dp).clip(RoundedCornerShape(14.dp))
+                .background(Color.White).clickable(role = Role.Button, onClickLabel = "Збільшити") { zoomed = true }.padding(6.dp),
+                contentScale = ContentScale.Fit, filterQuality = FilterQuality.High)
+        }
+        return
+    }
+    source?.let {
         val small = redrawn == null && it.width < SMALL_ORIGINAL_PX
         if (redrawn != null || small || path.substringAfterLast('/').startsWith("sm_")) {
             // Signs, plates and other flat graphics sit on a compact white card that hugs the picture (the originals
@@ -338,6 +355,61 @@ private fun ZoomDialog(bitmap: ImageBitmap, original: ImageBitmap? = null, onClo
                         .clickable { showOriginal = !showOriginal }
                         .padding(horizontal = 18.dp, vertical = 10.dp),
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExamTitle(text: String) {
+    Text(text, style = ZnakyType.headline.copy(lineHeight = ZnakyType.body.lineHeight), color = ZnakyTheme.colors.textPrimary)
+}
+
+@Composable
+private fun ExamSignRow(text: String, sign: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(ZnakyTheme.colors.primaryTint).padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { ExamTitle(text) }
+        sign()
+    }
+}
+
+/** Selection remains provisional until the exam footer commits it. */
+@Composable
+fun ExamQuestionContent(question: Question, choice: String?, select: (String) -> Unit) {
+    val c = ZnakyTheme.colors
+    val path = question.imageAsset
+    val compact = question.text.length <= 80 && LocalDensity.current.fontScale <= 1.25f &&
+        androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 340
+    when {
+        compact && path != null && !path.startsWith("art:") -> AssetImage(path, question.text)
+        compact && path != null && path.startsWith("art:sign:") -> ExamSignRow(question.text) {
+            ArtImage("Знак", Modifier.size(96.dp)) { RoadSigns.draw(this, path.substringAfterLast(':')) }
+        }
+        else -> {
+            ExamTitle(question.text)
+            if (path != null) QuestionImage(path)
+        }
+    }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surface)) {
+        question.answers.forEachIndexed { index, answer ->
+            val picked = choice == answer.id
+            if (index != 0) HorizontalDivider(color = c.separator)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 58.dp)
+                    .background(if (picked) c.primaryTint else c.surface)
+                    .selectable(picked, role = Role.RadioButton) { select(answer.id) }
+                    .padding(horizontal = 10.dp, vertical = 15.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(26.dp).clip(CircleShape).background(if (picked) c.primary else c.surfaceMuted),
+                    contentAlignment = Alignment.Center) {
+                    Text("${index + 1}", style = ZnakyType.footnote, color = if (picked) c.onPrimary else c.textSecondary)
+                }
+                Text(answer.text, style = ZnakyType.body, color = c.textPrimary, modifier = Modifier.weight(1f))
+                RadioButton(selected = picked, onClick = null, colors = RadioButtonDefaults.colors(
+                    selectedColor = c.primary, unselectedColor = c.textTertiary))
             }
         }
     }

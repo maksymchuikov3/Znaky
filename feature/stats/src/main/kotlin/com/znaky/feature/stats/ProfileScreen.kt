@@ -1,6 +1,16 @@
 package com.znaky.feature.stats
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.layout.ContentScale
+import com.znaky.core.designsystem.component.ZButton
+import com.znaky.core.designsystem.component.LinearBar
+import com.znaky.core.domain.plan.ExamPlanner
+import com.znaky.core.model.LicenseCategory
+import java.time.YearMonth
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -64,7 +74,6 @@ import java.time.LocalDate
 
 internal val MonthsGen = listOf("січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня")
 internal val MonthsNom = listOf("Січень", "Лютий", "Березень", "Квітень", "Травень", "Червень", "Липень", "Серпень", "Вересень", "Жовтень", "Листопад", "Грудень")
-private val WeekdaysFull = listOf("понеділок", "вівторок", "середа", "четвер", "пʼятниця", "субота", "неділя")
 private val WeekdaysShort = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд")
 
 internal val PlanGradient = Brush.linearGradient(listOf(Color(0xFFF2877A), Color(0xFFE79AAE), Color(0xFFB593DA)))
@@ -79,7 +88,7 @@ internal fun daysWord(n: Int): String = when {
     else -> "днів"
 }
 
-/** «План до іспиту», the detailed variant F «Календар плану»: countdown banner, plan calendar, today, stat cards, sections. */
+/** Today's tasks and a pageable calendar share the same plan state. */
 @Composable
 internal fun PlanScreen(
     onBack: () -> Unit,
@@ -87,6 +96,7 @@ internal fun PlanScreen(
     onOpenPlan: () -> Unit,
     onOpenSaved: () -> Unit,
     onOpenRepetition: () -> Unit,
+    onMock: () -> Unit,
     viewModel: StatsViewModel = hiltViewModel(),
 ) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
@@ -94,24 +104,62 @@ internal fun PlanScreen(
     val p = profile ?: return LoadingBox()
     val readiness = stats?.readiness?.score ?: 0
     val c = ZnakyTheme.colors
+    val settings by viewModel.profileSettings.collectAsStateWithLifecycle()
+    val today = LocalDate.ofEpochDay(p.weeks.flatten().first { it.isToday }.epochDay)
+    var calendar by rememberSaveable { mutableStateOf(false) }
+    var selected by rememberSaveable(today.toEpochDay(), p.examDate) { mutableStateOf(today.toEpochDay()) }
+    val date = LocalDate.ofEpochDay(selected)
+    val end = p.examDate ?: today.plusDays(29)
+    val homeList = rememberLazyListState()
+    val calendarList = rememberLazyListState()
+    val goBack: () -> Unit = { if (calendar) { calendar = false; selected = today.toEpochDay() } else onBack() }
+    BackHandler(enabled = calendar, onBack = goBack)
+    val next = p.notStarted.firstOrNull() ?: p.weak.minByOrNull { it.completion } ?: p.learning.firstOrNull()
+    val practice: () -> Unit = { if (next != null) onTrainTopic(next.id) else onMock() }
     Box(Modifier.fillMaxSize()) {
     HomeBackdrop.Draw(Modifier.matchParentSize())
     LazyColumn(
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
+        state = if (calendar) calendarList else homeList,
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "bar") { TopBar(onBack = onBack, backLabel = "Профіль") }
-        item(key = "title") {
-            Text("План до іспиту", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() })
+        item(key = "bar") {
+            TopBar(onBack = goBack) {
+                Text(if (calendar) "Весь план" else "План до іспиту", style = ZnakyType.title2,
+                    color = c.textPrimary, modifier = Modifier.weight(1f).semantics { heading() })
+                Icon(painterResource(DsR.drawable.ph_gear_six), "Налаштування плану", tint = c.link,
+                    modifier = Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onOpenPlan).padding(12.dp))
+            }
         }
-        item(key = "banner") { Banner(p, readiness, onOpenPlan) }
-        item(key = "calendar") { CalendarCard(p, onOpenPlan) }
-        item(key = "todayTitle") {
-            val today = LocalDate.now()
-            Header("Сьогодні, ${today.dayOfMonth} ${MonthsGen[today.monthValue - 1]}", trailing = "~${p.plan.minutesPerDay} хв")
+        item(key = "countdown") { Countdown(p, settings?.category, calendar, onOpenPlan) }
+        item(key = if (calendar) "month" else "week") {
+            PlanDates(p, today, end, date, calendar) { selected = it.toEpochDay() }
         }
-        item(key = "today") { TodayCard(p, onOpenRepetition) }
+        item(key = "daily") {
+            if (date == today) {
+                Header("План на сьогодні", trailing = if (p.todayKind in listOf(PlanDayKind.REST, PlanDayKind.EXAM)) null else "≈ ${p.plan.minutesPerDay} хв")
+                TodayTasks(p, next != null, practice, onOpenRepetition, onMock)
+            } else {
+                val kind = planKind(p, today, date)
+                Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surface).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${date.dayOfMonth} ${MonthsGen[date.monthValue - 1]}", style = ZnakyType.headline, color = c.textPrimary)
+                    Text(dayTitle(kind), style = ZnakyType.bodyStrong, color = c.link)
+                    if (kind == PlanDayKind.MISSED) Text("Невиконані питання враховано в наступних навчальних днях.", style = ZnakyType.subhead, color = c.textSecondary)
+                    ZButton("До сьогодні", onClick = { selected = today.toEpochDay() }, modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+        item(key = "actions") {
+            Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(18.dp)).background(c.surface)) {
+                PlanLink(if (calendar) "План на сьогодні" else "Весь план", DsR.drawable.ph_calendar_blank) {
+                    if (calendar) goBack() else calendar = true
+                }
+                HorizontalDivider(color = c.separator)
+                PlanLink("Змінити навантаження", DsR.drawable.ph_gear_six, onOpenPlan)
+            }
+        }
         item(key = "statsTitle") { Header("Статистика") }
         item(key = "stats") { StatCards(p, readiness) }
         item(key = "sectionsTitle") { Header("Розділи ПДР") }
@@ -137,74 +185,105 @@ private fun Header(text: String, trailing: String? = null) {
 }
 
 @Composable
-private fun Banner(p: ProfileState, readiness: Int, onOpenPlan: () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(if (ZnakyTheme.colors.isDark) PlanGradientDark else PlanGradient)
-            .clickable(role = Role.Button, onClick = onOpenPlan)
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        val date = p.examDate
-        Text(
-            if (date == null) "Дата іспиту ще не вибрана" else "Іспит у ТСЦ · ${date.dayOfMonth} ${MonthsGen[date.monthValue - 1]}, ${WeekdaysFull[date.dayOfWeek.value - 1]}",
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.White.copy(alpha = 0.92f),
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (p.daysLeft != null) {
-                Text("${p.daysLeft}", fontSize = 46.sp, fontWeight = FontWeight.Black, color = Color.White)
-                Text(
-                    if (p.daysLeft == 0) "  іспит сьогодні!" else "  ${daysWord(p.daysLeft)} до іспиту",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
-                    modifier = Modifier.weight(1f),
-                )
-            } else {
-                Text("Після вибору дати план розподілить питання по днях", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.weight(1f))
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("$readiness%", fontSize = 26.sp, fontWeight = FontWeight.Black, color = Color.White)
-                Text("готовність", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.85f))
-            }
-        }
-        Box(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.3f))) {
-            Box(Modifier.fillMaxWidth(readiness / 100f).height(7.dp).clip(CircleShape).background(Color.White))
-        }
+private fun PlanLink(title: String, icon: Int, action: () -> Unit) {
+    val c = ZnakyTheme.colors
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = action).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(painterResource(icon), null, tint = c.link, modifier = Modifier.size(22.dp))
+        Text(title, style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f))
+        Icon(painterResource(DsR.drawable.ph_caret_right), null, tint = c.textTertiary, modifier = Modifier.size(16.dp))
     }
 }
 
 @Composable
-private fun CalendarCard(p: ProfileState, onOpenPlan: () -> Unit) {
+private fun Countdown(p: ProfileState, category: LicenseCategory?, compact: Boolean, onClick: () -> Unit) {
     val c = ZnakyTheme.colors
-    val first = LocalDate.ofEpochDay(p.weeks.first().first().epochDay)
-    val last = LocalDate.ofEpochDay(p.weeks.last().last().epochDay)
-    val title = if (first.monthValue == last.monthValue) MonthsNom[first.monthValue - 1] else "${MonthsNom[first.monthValue - 1]} – ${MonthsNom[last.monthValue - 1].lowercase()}"
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(22.dp)).background(c.surface).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, style = ZnakyType.headline, color = c.textPrimary, modifier = Modifier.weight(1f))
-            Text("Налаштувати", style = ZnakyType.footnote, color = c.link, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onOpenPlan).padding(6.dp))
+    val image = when {
+        category == LicenseCategory.BOAT -> if (c.isDark) DsR.drawable.scene_boat else DsR.drawable.scene_boat_day
+        category?.isMoto == true -> if (c.isDark) DsR.drawable.scene_moto else DsR.drawable.scene_moto_day
+        else -> if (c.isDark) DsR.drawable.scene_car else DsR.drawable.scene_car_day
+    }
+    val remaining = p.daysLeft
+    val date = p.examDate
+    Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp))
+        .background(c.primaryTint).clickable(role = Role.Button, onClick = onClick)) {
+        if (!compact) {
+            Image(painterResource(image), null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(c.primaryTint, c.primaryTint.copy(alpha = 0.88f), Color.Transparent, Color.Transparent))))
         }
-        Row {
-            WeekdaysShort.forEach { Text(it, style = ZnakyType.caption, color = c.textTertiary, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+        Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = if (compact) 14.dp else 98.dp)) {
+            Text(when (remaining) {
+                null -> "Обрати дату іспиту"
+                0 -> "Іспит сьогодні"
+                else -> "До іспиту $remaining ${daysWord(remaining)}"
+            }, style = ZnakyType.title2, color = c.textPrimary)
+            Text(if (date != null) "${date.dayOfMonth} ${MonthsGen[date.monthValue - 1]} ${date.year} · Змінити" else "Поки що план на 30 днів",
+                style = ZnakyType.subhead, color = c.onPrimaryTint)
         }
-        p.weeks.forEach { week ->
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                week.forEach { d -> DayCell(d, Modifier.weight(1f)) }
+    }
+}
+
+private fun planKind(p: ProfileState, today: LocalDate, date: LocalDate): PlanDayKind {
+    val epoch = date.toEpochDay()
+    val existing = p.weeks.firstOrNull { week -> epoch in week.first().epochDay..week.last().epochDay }
+        ?.firstOrNull { it.epochDay == epoch }
+    if (existing != null) return existing.kind
+    return ExamPlanner.kind(epoch, today.toEpochDay(), p.examDate?.toEpochDay(), p.plan, emptySet())
+}
+
+private fun dayTitle(kind: PlanDayKind) = when (kind) {
+    PlanDayKind.EXAM -> "День іспиту"
+    PlanDayKind.DONE -> "Виконано"
+    PlanDayKind.MISSED -> "Заняття пропущено"
+    PlanDayKind.REST -> "Вихідний"
+    PlanDayKind.NEW -> "Нові питання"
+    PlanDayKind.MISTAKES -> "Повторення помилок"
+    PlanDayKind.MOCK -> "Пробний іспит"
+}
+
+@Composable
+private fun PlanDates(p: ProfileState, today: LocalDate, end: LocalDate, selected: LocalDate, calendar: Boolean, choose: (LocalDate) -> Unit) {
+    val c = ZnakyTheme.colors
+    val month = YearMonth.from(selected)
+    val first = if (calendar) month.atDay(1) else today
+    val monday = first.minusDays((first.dayOfWeek.value - 1).toLong())
+    val start = LocalDate.ofEpochDay(p.weeks.first().first().epochDay)
+    val weeks = if (calendar) (month.lengthOfMonth() + first.dayOfWeek.value - 2) / 7 + 1 else 1
+    Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.surface).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (calendar) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            val prev = month > YearMonth.from(start)
+            val next = month < YearMonth.from(end)
+            Icon(painterResource(DsR.drawable.ph_caret_left), "Попередній місяць", tint = if (prev) c.link else c.separator,
+                modifier = Modifier.size(48.dp).clickable(enabled = prev) { choose(month.minusMonths(1).atEndOfMonth()) }.padding(14.dp))
+            Text("${MonthsNom[month.monthValue - 1]} ${month.year}", style = ZnakyType.headline, color = c.textPrimary,
+                modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Icon(painterResource(DsR.drawable.ph_caret_right), "Наступний місяць", tint = if (next) c.link else c.separator,
+                modifier = Modifier.size(48.dp).clickable(enabled = next) { choose(month.plusMonths(1).atDay(1)) }.padding(14.dp))
+        }
+        Row { WeekdaysShort.forEach { Text(it, style = ZnakyType.caption, color = c.textSecondary,
+            modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center) } }
+        repeat(weeks) { w ->
+            Row(Modifier.fillMaxWidth()) {
+                repeat(7) { i ->
+                    val date = monday.plusDays((w * 7 + i).toLong())
+                    if (calendar && YearMonth.from(date) != month) Box(Modifier.weight(1f))
+                    else if (date < start || date > end) Box(Modifier.weight(1f).height(48.dp), contentAlignment = Alignment.Center) {
+                        Text("${date.dayOfMonth}", style = ZnakyType.footnote, color = c.textTertiary)
+                    } else {
+                        val kind = remember(p, date) { planKind(p, today, date) }
+                        DayCell(PlanDay(date.toEpochDay(), date.dayOfMonth, kind, date == today),
+                            Modifier.weight(1f).clickable(role = Role.Button) { choose(date) }, date == selected)
+                    }
+                }
             }
         }
-        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Legend(c.primary, "нові питання")
-            Legend(c.accent, "помилки")
-            Legend(c.success, "пробні іспити")
+        if (calendar) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Legend(c.primary, "Питання")
+                Legend(c.accent, "Повтор")
+                Legend(c.success, "Пробний")
+            }
         }
     }
 }
@@ -218,7 +297,7 @@ private fun Legend(color: Color, label: String) {
 }
 
 @Composable
-private fun DayCell(d: PlanDay, modifier: Modifier) {
+private fun DayCell(d: PlanDay, modifier: Modifier, chosen: Boolean) {
     val c = ZnakyTheme.colors
     val shape = RoundedCornerShape(12.dp)
     val (bg, fg) = when (d.kind) {
@@ -245,61 +324,67 @@ private fun DayCell(d: PlanDay, modifier: Modifier) {
     }
     Column(
         modifier
-            .aspectRatio(0.86f)
+            .heightIn(min = 48.dp)
             .clip(shape)
-            .background(bg)
+            .background(if (chosen) c.primary else bg)
             .border(if (d.isToday) 2.dp else 0.dp, if (d.isToday) c.primary else Color.Transparent, shape)
-            .semantics { contentDescription = "${d.dayOfMonth}, $label" },
+            .semantics { contentDescription = "${d.dayOfMonth}, $label" + if (chosen) ", вибрано" else "" },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("${d.dayOfMonth}", fontSize = 15.sp, fontWeight = if (d.kind == PlanDayKind.EXAM || d.isToday) FontWeight.Black else FontWeight.Bold, color = fg)
+        Text("${d.dayOfMonth}", fontSize = 15.sp, fontWeight = if (d.kind == PlanDayKind.EXAM || d.isToday) FontWeight.Black else FontWeight.Bold, color = if (chosen) c.onPrimary else fg)
         when {
-            d.kind == PlanDayKind.EXAM -> Text("ТСЦ", fontSize = 8.sp, fontWeight = FontWeight.Black, color = fg)
+            d.kind == PlanDayKind.EXAM -> Text("ТСЦ", fontSize = 8.sp, fontWeight = FontWeight.Black, color = if (chosen) c.onPrimary else fg)
             d.kind == PlanDayKind.DONE -> Icon(painterResource(DsR.drawable.ph_check), contentDescription = null, tint = c.success, modifier = Modifier.size(10.dp))
-            dot != null -> Box(Modifier.padding(top = 3.dp).size(5.dp).clip(CircleShape).background(dot))
+            dot != null -> Box(Modifier.padding(top = 3.dp).size(5.dp).clip(CircleShape).background(if (chosen) c.onPrimary else dot))
             else -> Box(Modifier.size(8.dp))
         }
     }
 }
 
 @Composable
-private fun TodayCard(p: ProfileState, onOpenRepetition: () -> Unit) {
+private fun TodayTasks(p: ProfileState, hasTopic: Boolean, practice: () -> Unit, review: () -> Unit, mock: () -> Unit) {
     val c = ZnakyTheme.colors
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.surface)) {
-        val what = when (p.todayKind) {
-            PlanDayKind.MISTAKES -> "Сьогодні за планом: повтор помилок"
-            PlanDayKind.MOCK -> "Сьогодні за планом: пробні іспити"
-            PlanDayKind.REST -> "Сьогодні вихідний, день для відпочинку"
-            PlanDayKind.EXAM -> "Сьогодні іспит. Успіху!"
-            else -> "Сьогодні за планом: нові питання"
-        }
-        Text(what, style = ZnakyType.subhead, color = c.textSecondary, modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp))
-        ProgressRow("Нові питання", null, p.newToday, p.newTarget, c.primary)
-        HorizontalDivider(Modifier.padding(start = 52.dp), color = c.separator)
-        ProgressRow("Повторення", "черга на сьогодні", 0, p.dueToday, c.accent, onClick = onOpenRepetition)
+    val isMock = p.todayKind == PlanDayKind.MOCK
+    val rest = p.todayKind == PlanDayKind.REST || p.todayKind == PlanDayKind.EXAM
+    val repeatDue = p.dueToday > 0 && !isMock && !rest
+    val goalReached = p.newToday >= p.newTarget
+    val label = when {
+        isMock -> "Почати пробний іспит"
+        rest -> "Практика за бажанням"
+        repeatDue -> "Повторити помилки"
+        !hasTopic -> "Перейти до пробного іспиту"
+        goalReached -> "Додаткова практика"
+        else -> "Продовжити навчання"
     }
-}
-
-@Composable
-private fun ProgressRow(title: String, subtitle: String?, done: Int, target: Int, color: Color, onClick: (() -> Unit)? = null) {
-    val c = ZnakyTheme.colors
-    val fraction = if (target <= 0) 1f else (done.toFloat() / target).coerceIn(0f, 1f)
-    Row(
-        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier).padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Canvas(Modifier.size(26.dp)) {
-            val stroke = 4.dp.toPx()
-            drawArc(color.copy(alpha = 0.2f), 0f, 360f, false, topLeft = Offset(stroke / 2, stroke / 2), size = Size(size.width - stroke, size.height - stroke), style = Stroke(stroke))
-            drawArc(color, -90f, 360f * fraction, false, topLeft = Offset(stroke / 2, stroke / 2), size = Size(size.width - stroke, size.height - stroke), style = Stroke(stroke, cap = StrokeCap.Round))
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface)) {
+            when {
+                rest -> Text(if (p.todayKind == PlanDayKind.EXAM) "Сьогодні іспит. Успіху!" else "Сьогодні заплановано відпочинок.",
+                    style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.padding(16.dp))
+                isMock -> PlanLink("Пробний іспит", DsR.drawable.ph_calendar_check, mock)
+                else -> Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = practice).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(painterResource(DsR.drawable.ph_book_open_text), null, tint = c.link, modifier = Modifier.size(22.dp))
+                        Text(if (goalReached) "Ціль виконано" else "Питання за день", style = ZnakyType.bodyStrong,
+                            color = c.textPrimary, modifier = Modifier.weight(1f))
+                        Text("${p.newToday} із ${p.newTarget}", style = ZnakyType.footnote, color = c.textSecondary)
+                    }
+                    LinearBar((p.newToday.toFloat() / p.newTarget.coerceAtLeast(1)).coerceIn(0f, 1f),
+                        Modifier.fillMaxWidth(), color = if (goalReached) c.success else c.primary)
+                }
+            }
+            if (p.dueToday > 0) {
+                HorizontalDivider(color = c.separator)
+                PlanLink("Повторити помилки · ${p.dueToday}", DsR.drawable.ph_arrows_clockwise, review)
+            }
         }
-        Column(Modifier.weight(1f)) {
-            Text(title, style = ZnakyType.bodyStrong, color = c.textPrimary, textDecoration = if (target > 0 && done >= target) TextDecoration.LineThrough else null)
-            if (subtitle != null) Text(subtitle, style = ZnakyType.caption.copy(fontWeight = FontWeight.SemiBold), color = c.textTertiary)
-        }
-        Text(if (onClick != null) "$target" else "$done / $target", style = ZnakyType.bodyStrong, color = color)
+        ZButton(label, onClick = when {
+            isMock -> mock
+            repeatDue -> review
+            else -> practice
+        }, modifier = Modifier.fillMaxWidth())
     }
 }
 

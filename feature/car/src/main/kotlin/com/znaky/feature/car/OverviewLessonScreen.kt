@@ -166,9 +166,12 @@ internal fun OverviewLessonScreen(
                 }
             }
         }
-        item(key = "quiz:${lesson?.title}") {
-            val quiz = remember(systemId, lesson) { makeQuiz(system, lesson) }
-            if (quiz != null) QuizCard(quiz, systemId in done) { viewModel.markDone(systemId) }
+        item(key = "finish") {
+            ZButton(
+                if (systemId in done) "Повернутися до огляду" else "Готово",
+                onClick = { viewModel.markDone(systemId); onBack() },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            )
         }
     }
 }
@@ -459,63 +462,4 @@ private fun DrawScope.fourCylinders(angle: Float, dark: Boolean) {
         if (phase in 355f..410f) drawCircle(Color(0xFFFFC53D), 9.dp.toPx(), Offset(x + bore / 2, top + 6.dp.toPx()))
     }
     drawLine(metal, Offset(start, h * 0.86f), Offset(start + 4 * bore + 3 * gap, h * 0.86f), 8.dp.toPx(), StrokeCap.Round)
-}
-
-private class Quiz(val question: String, val quote: String?, val options: List<String>, val answer: String, val explain: String)
-
-private fun makeQuiz(system: OverviewSystem, lesson: OverviewLesson?): Quiz? {
-    if (lesson != null && lesson.steps.size >= 2) {
-        val s = lesson.steps.random()
-        val opts = lesson.steps.map { it.label }.distinct().shuffled().take(4).let { if (s.label in it) it else it.dropLast(1) + s.label }.shuffled()
-        return Quiz("Про який етап ідеться?", s.text, opts, s.label, "Так, це «${s.label}».")
-    }
-    val card = system.card ?: return null
-    return Quiz(card.q, null, card.options.shuffled(), card.options.first(), card.text)
-}
-
-@Composable
-private fun QuizCard(quiz: Quiz, alreadyDone: Boolean, onPassed: () -> Unit) {
-    val c = ZnakyTheme.colors
-    var picked by remember(quiz) { mutableStateOf<String?>(null) }
-    var open by remember(quiz) { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (!open) {
-            ZButton(if (alreadyDone) "Міні-тест ще раз" else "Міні-тест", onClick = { open = true }, modifier = Modifier.fillMaxWidth())
-        }
-        AnimatedVisibility(open) {
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c.surface).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text("Міні-тест", style = ZnakyType.footnote, color = c.textTertiary)
-                Text(quiz.question, style = ZnakyType.headline, color = c.textPrimary)
-                if (quiz.quote != null) Text("«${quiz.quote}»", style = ZnakyType.callout, color = c.textSecondary)
-                quiz.options.forEachIndexed { i, o ->
-                    val isPicked = picked == o
-                    val right = o == quiz.answer
-                    val (bg, fg) = when {
-                        picked != null && right -> c.successTint to c.success
-                        isPicked -> c.errorTint to c.error
-                        else -> c.surfaceMuted to c.textPrimary
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(bg)
-                            .clickable(enabled = picked == null || !(picked == quiz.answer), role = Role.Button) {
-                                picked = o
-                                if (right) onPassed()
-                            }.padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("${"АБВГ"[i]}  ", style = ZnakyType.footnote, color = c.textTertiary)
-                        Text(o, style = ZnakyType.bodyStrong, color = fg, modifier = Modifier.weight(1f))
-                        if (picked != null && right) Icon(painterResource(DsR.drawable.ph_check_circle), contentDescription = "Правильно", tint = c.success, modifier = Modifier.size(20.dp))
-                    }
-                }
-                when {
-                    picked == quiz.answer -> Text(if (quiz.quote != null) quiz.explain else "Так! Систему вивчено.", style = ZnakyType.subhead, color = c.success)
-                    picked != null -> Text("Не зовсім. Ще одна спроба", style = ZnakyType.subhead, color = c.error)
-                }
-            }
-        }
-    }
 }

@@ -1,6 +1,18 @@
 package com.znaky.feature.visual.situations
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.runtime.key
+import androidx.compose.ui.platform.LocalDensity
+import com.znaky.core.art.Traffic3D
+import com.znaky.core.designsystem.art.drawArt
+import com.znaky.core.designsystem.art.rememberArtCanvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -96,6 +108,7 @@ private val all get() = Situations3D.all
 /** The situations [set] stands for: "" all, "t:<TOPIC>" one topic, "mistakes" those answered wrong. */
 internal fun situationSet(set: String, results: Map<String, Boolean>): List<Situations3D.Situation> = when {
     set.startsWith("t:") -> all.filter { it.topic.name == set.removePrefix("t:") }
+    set.startsWith("wrong:") -> all.filter { it.topic.name == set.removePrefix("wrong:") && results[it.id] == false }
     set == "mistakes" -> all.filter { results[it.id] == false }
     else -> all
 }.ifEmpty { all }
@@ -113,71 +126,124 @@ internal fun SituationsHubScreen(
     val done = all.count { it.id in results }
     val mistakes = all.filter { results[it.id] == false }
     val next = all.firstOrNull { it.id !in results } ?: all.first()
+    val topics = remember { Situations3D.topics() }
+    var filter by rememberSaveable { mutableIntStateOf(0) }
+    val visible = topics.filter { (_, list) ->
+        when (filter) {
+            1 -> list.any { it.id in results } && list.any { it.id !in results }
+            2 -> list.any { results[it.id] == false }
+            else -> true
+        }
+    }
+    val resume = when (filter) {
+        1 -> visible.firstOrNull()?.second?.firstOrNull { it.id !in results }
+        2 -> mistakes.firstOrNull()
+        else -> next
+    }
     Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding()) {
-        TopBar(onBack = onBack, backLabel = "Головна")
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            LargeTitle(
-                "Ситуації в 3D",
-                subtitle = "${all.size} дорожніх ситуацій як 3D-сцени: огляд з трьох боків, відповідь, а потім розбір з анімацією й голосом.",
-            )
-            // Opens the voiced tour again, over the next situation.
+        TopBar(onBack = onBack, backLabel = "Головна") {
             Row(
-                Modifier
-                    .padding(horizontal = 20.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(c.primaryTint)
+                Modifier.clip(CircleShape).background(c.primaryTint)
                     .clickable(role = Role.Button) { viewModel.setTourSeen(false); onOpen(next.id, "") }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(painterResource(R.drawable.ph_speaker_high), contentDescription = null, tint = c.onPrimaryTint, modifier = Modifier.size(16.dp))
                 Text("Як це працює", style = ZnakyType.footnote, color = c.onPrimaryTint)
             }
-            ZCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Розібрано ${if (all.isEmpty()) 0 else done * 100 / all.size}%", style = ZnakyType.headline, color = c.textPrimary)
-                        val right = results.count { it.value }
-                        Text(
-                            if (done == 0) "Почати варто з перехресть: там найбільше помилок" else "Правильно з першого разу: $right",
-                            style = ZnakyType.footnote, color = c.textTertiary,
-                        )
+        }
+        Text("Ситуації в 3D", style = ZnakyType.largeTitle, color = c.textPrimary,
+            modifier = Modifier.padding(horizontal = 16.dp).semantics { heading() })
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            listOf("Усі", "У процесі", "Помилки · ${mistakes.size}").forEachIndexed { index, label ->
+                val active = filter == index
+                Text(
+                    label, style = ZnakyType.subhead, color = if (active) c.onPrimary else c.textPrimary,
+                    modifier = Modifier.clip(CircleShape).background(if (active) c.primary else c.surfaceMuted)
+                        .selectable(selected = active, role = Role.Tab, onClick = { filter = index })
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                )
+            }
+        }
+        if (visible.isEmpty()) {
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(if (filter == 2) "Немає помилок для повторення" else "Немає незавершених тем",
+                    style = ZnakyType.headline, color = c.textPrimary)
+                ZButton("Усі теми", onClick = { filter = 0 })
+            }
+        } else key(filter) {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(if (LocalDensity.current.fontScale > 1.3f) 1 else 2),
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(visible, key = { it.first.name }) { (topic, list) ->
+                    val wrong = list.filter { results[it.id] == false }
+                    val sample = (if (filter == 2) wrong else list).first()
+                    TopicPreview(sample, list.count { it.id in results }, list.size, wrong.size) {
+                        if (filter == 2) onOpen(sample.id, "wrong:${topic.name}") else onOpenTopic(topic.name)
                     }
-                    Icon(painterResource(R.drawable.ph_path), contentDescription = null, tint = Coral, modifier = Modifier.size(30.dp))
-                }
-                LinearBar(done / all.size.toFloat(), Modifier.padding(vertical = 12.dp), color = Coral)
-                ZButton(if (done == 0) "Почати" else if (done < all.size) "Продовжити" else "Пройти ще раз", onClick = { onOpen(next.id, "") }, modifier = Modifier.fillMaxWidth())
-            }
-            if (mistakes.isNotEmpty()) {
-                GroupedList(Modifier.padding(horizontal = 16.dp)) {
-                    ListRow(
-                        "Помилки",
-                        subtitle = "${mistakes.size} ${plural(mistakes.size, "ситуація", "ситуації", "ситуацій")}, де відповідь була неправильна",
-                        onClick = { onOpen(mistakes.first().id, "mistakes") },
-                        leading = { StatusDot(c.error, Icons.Rounded.Close) },
-                    )
                 }
             }
-            GroupedList(Modifier.padding(horizontal = 16.dp), header = "Теми") {
-                Situations3D.topics().forEachIndexed { i, (topic, list) ->
-                    val d = list.count { it.id in results }
-                    val wrong = list.count { results[it.id] == false }
-                    ListRow(
-                        topic.title,
-                        subtitle = if (wrong > 0) "Помилок: $wrong" else null,
-                        showDivider = i > 0,
-                        onClick = { onOpenTopic(topic.name) },
-                        leading = {
-                            if (d == list.size) StatusDot(if (wrong == 0) c.success else c.accent, Icons.Rounded.Check)
-                            else NumberBadge("${list.size}", c.surfaceMuted, c.textSecondary, Modifier.size(32.dp))
-                        },
-                    )
-                }
+        }
+        if (resume != null) {
+            val label = when {
+                filter == 2 -> "Повторити помилки"
+                done == 0 -> "Почати"
+                done == all.size -> "Пройти ще раз"
+                else -> "Продовжити"
             }
+            ZButton(label, onClick = {
+                val set = when (filter) {
+                    1 -> "t:${resume.topic.name}"
+                    2 -> "mistakes"
+                    else -> ""
+                }
+                onOpen(resume.id, set)
+            }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
+        }
+    }
+}
+
+private val topicTints = listOf(
+    Color(0xFFE1F1FF), Color(0xFFFFF1D8), Color(0xFFEDE6FF),
+    Color(0xFFF0E8FF), Color(0xFFDCF5EB), Color(0xFFFFE9E1),
+    Color(0xFFFFE8EF), Color(0xFFE4F3F4), Color(0xFFE3EBFF),
+)
+
+/** Static first frame from the actual exercise. No animation clock or gestures per tile. */
+@Composable
+private fun TopicPreview(sample: Situations3D.Situation, done: Int, total: Int, wrong: Int, open: () -> Unit) {
+    val c = ZnakyTheme.colors
+    val art = rememberArtCanvas()
+    val camera = remember(sample.id) { Traffic3D.camera(sample.stage, Traffic3D.View.CITY, sample.right.play) }
+    val tint = topicTints[sample.topic.ordinal % topicTints.size]
+    val background = if (c.isDark) androidx.compose.ui.graphics.lerp(c.surface, tint, 0.09f) else tint
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(background)
+            .clickable(role = Role.Button, onClick = open).padding(8.dp),
+    ) {
+        Canvas(Modifier.fillMaxWidth().aspectRatio(1.55f).clip(RoundedCornerShape(14.dp))) {
+            drawArt(art) {
+                Traffic3D.draw(this, sample.stage, sample.right.play, 0f, camera, c.isDark,
+                    paths = false, blinkPhase = 0f, labels = false)
+            }
+        }
+        Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(sample.topic.title, style = ZnakyType.bodyStrong, minLines = 2, color = c.textPrimary)
+            Text(if (wrong == 0) "$done із $total" else "$done із $total · Помилок: $wrong",
+                style = ZnakyType.caption, color = c.textSecondary)
+            LinearBar(done.toFloat() / total, Modifier.fillMaxWidth(), color = c.primary)
         }
     }
 }
@@ -327,52 +393,67 @@ internal fun SituationScreen(
 
     val isSaved = s.id in saved
     val sceneKey = remember(s.id) { SceneKey.of(s) }
+    var expanded by rememberSaveable(index) { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = expanded) { expanded = false }
     var keySheet by rememberSaveable(index) { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().background(c.background)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            // Header: back, title with the situation number (opens the list), save.
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                RoundButton(R.drawable.ph_caret_left, "Назад", c.surface, c.textPrimary, onClick = onBack)
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .padding(horizontal = 8.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable(role = Role.Button) { menu = true }
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                        .semantics { contentDescription = "Ситуація ${index + 1} з ${items.size}. Вибрати іншу" },
+            if (expanded) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        if (answered) "Розбір" else "Ситуації в 3D",
-                        style = ZnakyType.title2, color = c.textPrimary, maxLines = 1,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Ситуація ${index + 1} з ${items.size}", style = ZnakyType.footnote, color = c.textTertiary)
-                        Icon(painterResource(R.drawable.ph_caret_down), contentDescription = null, tint = c.textTertiary, modifier = Modifier.padding(start = 2.dp).size(14.dp))
+                    Text(if (answered) "Розбір" else "Ситуація ${index + 1} з ${items.size}",
+                        style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f))
+                    Text("Згорнути", style = ZnakyType.bodyStrong, color = c.link,
+                        modifier = Modifier.clip(CircleShape).background(c.primaryTint)
+                            .clickable(role = Role.Button) { expanded = false }.padding(horizontal = 16.dp, vertical = 14.dp))
+                }
+            } else {
+                // Header: back, title with the situation number (opens the list), save.
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RoundButton(R.drawable.ph_caret_left, "Назад", c.surface, c.textPrimary, onClick = onBack)
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .padding(horizontal = 8.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(role = Role.Button) { menu = true }
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                            .semantics { contentDescription = "Ситуація ${index + 1} з ${items.size}. Вибрати іншу" },
+                    ) {
+                        Text(
+                            if (answered) "Розбір" else "Ситуації в 3D",
+                            style = ZnakyType.title2, color = c.textPrimary, maxLines = 1,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Ситуація ${index + 1} з ${items.size}", style = ZnakyType.footnote, color = c.textTertiary)
+                            Icon(painterResource(R.drawable.ph_caret_down), contentDescription = null, tint = c.textTertiary, modifier = Modifier.padding(start = 2.dp).size(14.dp))
+                        }
+                    }
+                    RoundButton(
+                        if (sound) R.drawable.ph_speaker_high else R.drawable.ph_speaker_slash,
+                        if (sound) "Вимкнути голос" else "Увімкнути голос",
+                        c.primaryTint, c.link,
+                        Modifier.tourTarget(TourTarget.SOUND, targets),
+                    ) {
+                        viewModel.setSound(!sound)
+                        if (sound) narrator.stop()
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    RoundButton(
+                        R.drawable.ph_bookmark_simple, if (isSaved) "Прибрати зі збереженого" else "Зберегти",
+                        if (isSaved) c.accentTint else c.surface, c.accent, filled = isSaved,
+                    ) {
+                        viewModel.setSaved(s.id, !isSaved)
+                        toast.show(!isSaved)
                     }
                 }
-                RoundButton(
-                    if (sound) R.drawable.ph_speaker_high else R.drawable.ph_speaker_slash,
-                    if (sound) "Вимкнути голос" else "Увімкнути голос",
-                    c.primaryTint, c.link,
-                    Modifier.tourTarget(TourTarget.SOUND, targets),
-                ) {
-                    viewModel.setSound(!sound)
-                    if (sound) narrator.stop()
-                }
-                Spacer(Modifier.width(8.dp))
-                RoundButton(
-                    R.drawable.ph_bookmark_simple, if (isSaved) "Прибрати зі збереженого" else "Зберегти",
-                    if (isSaved) c.accentTint else c.surface, c.accent, filled = isSaved,
-                ) {
-                    viewModel.setSaved(s.id, !isSaved)
-                    toast.show(!isSaved)
-                }
+    
             }
-
-            // The scene stays on screen while the text below scrolls. Nothing is drawn over it.
+            // Keep the same scene and player mounted while the available height changes.
             SituationScene(
                 situation = s,
                 version = version,
@@ -383,7 +464,8 @@ internal fun SituationScreen(
                 // Smaller on short phones so the breakdown text keeps room.
                 height = minOf(236.dp, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.32f),
                 pins = true,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp).tourTarget(TourTarget.SCENE, targets),
+                modifier = (if (expanded) Modifier.weight(1f).fillMaxWidth() else Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp))
+                    .tourTarget(TourTarget.SCENE, targets),
             )
             // On narrow phones the view switch moves to its own line instead of being cut off.
             FlowRow(
@@ -401,6 +483,9 @@ internal fun SituationScreen(
                     )
                 }
                 ViewSwitch(view, Modifier.align(Alignment.CenterVertically).tourTarget(TourTarget.VIEWS, targets)) { view = it }
+                if (!expanded) {
+                    RoundButton(R.drawable.ph_arrows_out_simple, "На весь екран", c.primaryTint, c.link) { expanded = true }
+                }
             }
             if (answered) {
                 Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -416,7 +501,9 @@ internal fun SituationScreen(
                 }
             }
 
-            Column(
+            if (expanded) {
+                Spacer(Modifier.height(8.dp))
+            } else Column(
                 Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {

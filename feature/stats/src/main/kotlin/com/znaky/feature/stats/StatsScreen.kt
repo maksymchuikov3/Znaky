@@ -83,6 +83,7 @@ fun NavGraphBuilder.statsScreen(
     onOpenRepetition: () -> Unit = {},
     onOpenPlanOverview: () -> Unit = {},
     onOpenTopics: () -> Unit = {},
+    onMock: () -> Unit = {},
 ) {
     composable<StatsRoute> {
         ProfileScreen(
@@ -93,7 +94,7 @@ fun NavGraphBuilder.statsScreen(
             onOpenTopics = onOpenTopics,
         )
     }
-    composable<PlanRoute> { PlanScreen(onBack, onTrainTopic, onOpenPlan, onOpenSaved, onOpenRepetition) }
+    composable<PlanRoute> { PlanScreen(onBack, onTrainTopic, onOpenPlan, onOpenSaved, onOpenRepetition, onMock) }
     composable<PlanSettingsRoute> { PlanSettingsScreen(onBack) }
 }
 
