@@ -55,20 +55,21 @@ internal fun VehicleExplorer(
     kind: String, data: AnatomyData, selected: String?, onClose: () -> Unit, onPart: (String) -> Unit,
 ) {
     val vehicle = if (kind == "ice") "car" else kind
-    val scene = remember(vehicle) { Scene() }
+    var attempt by rememberSaveable { mutableIntStateOf(0) }
+    val scene = remember(vehicle, attempt) { Scene() }
     val groups = remember(kind) { sceneGroups(kind) }
     val info = data.kinds.getValue(kind)
     var focus by rememberSaveable(kind) { mutableStateOf(groups.entries.find { selected != null && selected in it.value }?.key) }
     var apart by rememberSaveable(kind) { mutableStateOf(focus != null) }
-    var timeout by remember { mutableStateOf(false) }
+    var timeout by remember(scene) { mutableStateOf(false) }
     val shown = info.parts.filter { focus == null || it in focus?.let { groups[it] }.orEmpty() }
-    LaunchedEffect(scene.ready) {
+    LaunchedEffect(scene, scene.ready) {
         if (!scene.ready) {
-            delay(7000)
+            delay(20000)
             timeout = true
         } else scene.set("{theme:'dark'}")
     }
-    LaunchedEffect(scene.ready, focus, apart) {
+    LaunchedEffect(scene, scene.ready, focus, apart) {
         if (scene.ready) {
             val hue = focus
             scene.set(if (hue != null) "{focus:'$hue'}" else "{focus:null,explode:${if (apart) 1 else 0},animate:true}")
@@ -78,13 +79,14 @@ internal fun VehicleExplorer(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onClose) { Text("Назад", color = Color.White) }
             Text(info.title, color = Color.White, modifier = Modifier.weight(1f), maxLines = 1)
-            TextButton(onClick = {
+            if (scene.ready) TextButton(onClick = {
                 focus = null
                 apart = !apart
                 scene.view?.let { it.scaleX = 1f; it.scaleY = 1f }
             }) { Text(if (apart) "Зібрати" else "Розібрати", color = Color(0xFFAACAFF)) }
         }
         Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
+            key(scene) {
             AndroidView(
                 modifier = Modifier.fillMaxSize().semantics { contentDescription = "3D-модель. Проведіть убік для обертання, двома пальцями змінюйте масштаб." },
                 factory = { ctx ->
@@ -92,7 +94,9 @@ internal fun VehicleExplorer(
                         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
                         settings.javaScriptEnabled = true
-                        settings.blockNetworkLoads = true
+                        webChromeClient = android.webkit.WebChromeClient()
+                        isVerticalScrollBarEnabled = false
+                        isHorizontalScrollBarEnabled = false
                         addJavascriptInterface(Bridge(ready = { scene.ready = true }, pick = { hue ->
                             focus = hue.takeIf { it in groups }
                             if (focus != null) apart = true
@@ -111,10 +115,16 @@ internal fun VehicleExplorer(
                 },
                 onRelease = { it.removeJavascriptInterface("Android"); it.destroy(); scene.view = null },
             )
-            if (!scene.ready) Text(
-                if (timeout) "Модель недоступна. Вибери деталь унизу." else "Завантаження моделі…",
-                color = Color.White, modifier = Modifier.padding(16.dp),
-            )
+            }
+            if (!scene.ready) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(if (timeout) "Модель завантажується довше, ніж зазвичай" else "Завантаження моделі…",
+                        color = Color.White, modifier = Modifier.padding(16.dp))
+                    if (timeout) TextButton(onClick = { attempt++ }) {
+                        Text("Спробувати ще раз", color = Color(0xFFAACAFF))
+                    }
+                }
+            }
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 12.dp)) {
             Text(if (focus == null) "Торкнися системи або вибери деталь" else "Деталі системи · ${shown.size}",
