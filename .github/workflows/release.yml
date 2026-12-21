@@ -6,12 +6,18 @@ name: Release APK
 # "Latest", with only the debug APK «Rushai Test» (com.znaky.app.debug), which
 # installs next to the stable Rushai instead of replacing it. The tag must match
 # versionName in app/build.gradle.kts, so tag, PR title and APK all say the same.
-# "Run workflow" on the Actions tab does the same by hand.
+# "Run workflow" on the Actions tab does the same by hand; pick the branch and
+# type the version (0.1.47-rc2) to publish a test build without a tag push.
 on:
   push:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Версія, напр. 0.1.47-rc2 (з -rc → тестовий pre-release). Порожньо → 0.1.<номер запуску>'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -37,9 +43,13 @@ jobs:
 
       - name: Work out version
         id: ver
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
         run: |
           CODE=$((100 + GITHUB_RUN_NUMBER))
-          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+          if [[ -n "$INPUT_VERSION" ]]; then
+            NAME="${INPUT_VERSION#v}"
+          elif [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
             NAME="${GITHUB_REF_NAME#v}"
           else
             NAME="0.1.${GITHUB_RUN_NUMBER}"
