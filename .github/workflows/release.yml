@@ -2,6 +2,10 @@ name: Release APK
 
 # Every push to main publishes a new APK on the Releases page.
 # A pushed tag like v0.2.0 publishes that exact version.
+# A tag with -rc (v0.1.47-rc2) publishes a TEST build: a pre-release, never
+# "Latest", with only the debug APK «Rushai Test» (com.znaky.app.debug), which
+# installs next to the stable Rushai instead of replacing it. The tag must match
+# versionName in app/build.gradle.kts, so tag, PR title and APK all say the same.
 # "Run workflow" on the Actions tab does the same by hand.
 on:
   push:
@@ -40,9 +44,21 @@ jobs:
           else
             NAME="0.1.${GITHUB_RUN_NUMBER}"
           fi
+          RC=false
+          [[ "$NAME" == *-rc* ]] && RC=true
+          echo "rc=$RC" >> "$GITHUB_OUTPUT"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "tag=v$NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Check test build version
+        if: steps.ver.outputs.rc == 'true'
+        run: |
+          GRADLE=$(grep -oP 'versionName = .*\?: "\K[^"]+' app/build.gradle.kts)
+          if [[ "$GRADLE" != "${{ steps.ver.outputs.name }}" ]]; then
+            echo "::error::Tag ${{ steps.ver.outputs.tag }} does not match versionName $GRADLE in app/build.gradle.kts"
+            exit 1
+          fi
 
       - name: Restore signing key
         env:
@@ -59,6 +75,7 @@ jobs:
         run: ./gradlew test --stacktrace
 
       - name: Assemble release APK
+        if: steps.ver.outputs.rc != 'true'
         env:
           ZNAKY_KEYSTORE_PASSWORD: ${{ secrets.ZNAKY_KEYSTORE_PASSWORD }}
           ZNAKY_KEY_ALIAS: ${{ secrets.ZNAKY_KEY_ALIAS }}
@@ -69,7 +86,32 @@ jobs:
             -PversionName=${{ steps.ver.outputs.name }}
           cp app/build/outputs/apk/release/*.apk "rushai-${{ steps.ver.outputs.name }}.apk"
 
+      - name: Assemble test APK (Rushai Test)
+        if: steps.ver.outputs.rc == 'true'
+        run: |
+          ./gradlew :app:assembleDebug --stacktrace \
+            -PversionCode=${{ steps.ver.outputs.code }} \
+            -PversionName=${{ steps.ver.outputs.name }}
+          cp app/build/outputs/apk/debug/*.apk "rushai-test-${{ steps.ver.outputs.name }}.apk"
+
+      - name: Publish test pre-release
+        if: steps.ver.outputs.rc == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: Rushai Test ${{ steps.ver.outputs.name }}
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
+          body: |
+            Тестова збірка, не для щоденного користування.
+            Завантажте `rushai-test-${{ steps.ver.outputs.name }}.apk` нижче і відкрийте його на телефоні.
+            «Rushai Test» встановлюється поруч зі стабільним Rushai і не замінює його; дані в них окремі.
+          prerelease: true
+          make_latest: false
+          files: rushai-test-${{ steps.ver.outputs.name }}.apk
+
       - name: Publish release
+        if: steps.ver.outputs.rc != 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
