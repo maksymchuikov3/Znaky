@@ -295,9 +295,9 @@ internal fun ReaderPiece(piece: Piece, metrics: PageMetrics, colors: ReaderColor
             else -> BasicText(piece.text, style = metrics.styles.of(piece.kind).copy(color = colors.text))
         }
         is Piece.Pic -> Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val h = with(LocalDensity.current) { metrics.pictureHeight.toDp() }
+            val h = with(LocalDensity.current) { metrics.pictureHeight(piece.ill.caption).toDp() }
             AssetPicture("pdr/ill/${piece.ill.file}_${if (dark) "D" else "L"}.webp", piece.ill.caption, Modifier.align(Alignment.CenterHorizontally).height(h).aspectRatio(PICTURE_RATIO))
-            BasicText(piece.ill.caption, style = metrics.styles.caption.copy(color = colors.muted), maxLines = 1)
+            BasicText(piece.ill.caption, style = metrics.styles.caption.copy(color = colors.muted))
         }
         is Piece.Signs -> SignMarkingPicture(33, piece.point, dark, colors.muted, Modifier.padding(top = 6.dp))
         is Piece.Marking -> SignMarkingPicture(34, piece.point, dark, colors.muted, Modifier.padding(top = 6.dp))
