@@ -38,10 +38,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.znaky.core.designsystem.R as DsR
@@ -68,6 +65,8 @@ internal fun OverviewScreen(
     val learned = systems.count { it.id in done }
     val animations = systems.count { it.lesson != null }
     val next = last?.let { id -> systems.firstOrNull { it.id == id && id !in done } } ?: systems.firstOrNull { it.id !in done }
+    val config = androidx.compose.ui.platform.LocalConfiguration.current
+    val columns = if (config.screenWidthDp >= 640 * config.fontScale.coerceAtLeast(1f)) 2 else 1
     LazyColumn(
         Modifier.fillMaxSize().background(c.background).statusBarsPadding(),
         contentPadding = PaddingValues(bottom = 24.dp),
@@ -188,7 +187,7 @@ internal fun OverviewScreen(
                 }
                 Column(Modifier.weight(1f)) {
                     Text(if (learned == 0 && last == null) "Почати" else "Продовжити", style = ZnakyType.footnote, color = c.textTertiary)
-                    Text(next.title, style = ZnakyType.bodyStrong, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(next.title, style = ZnakyType.bodyStrong, color = c.textPrimary)
                 }
                 Icon(painterResource(DsR.drawable.ph_caret_right), contentDescription = null, tint = c.textTertiary, modifier = Modifier.size(18.dp))
             }
@@ -204,11 +203,11 @@ internal fun OverviewScreen(
                     Text("${g.systems.size}", style = ZnakyType.footnote, color = c.textTertiary)
                 }
             }
-            g.systems.chunked(2).forEachIndexed { ri, row ->
+            g.systems.chunked(columns).forEachIndexed { ri, row ->
                 item(key = "r:${vehicle.id}:$gi:$ri") {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { s -> SystemTile(s, viewModel.book.lessons[s.lesson], s.id in done, tint, Modifier.weight(1f)) { onOpenSystem(s.id) } }
-                        if (row.size == 1) Box(Modifier.weight(1f))
+                        row.forEach { s -> SystemTile(s, viewModel.book.lessons[s.lesson], s.id in done, tint, ink, Modifier.weight(1f)) { onOpenSystem(s.id) } }
+                        if (row.size < columns) Box(Modifier.weight(1f))
                     }
                 }
             }
@@ -217,28 +216,31 @@ internal fun OverviewScreen(
 }
 
 @Composable
-private fun SystemTile(s: OverviewSystem, lesson: OverviewLesson?, done: Boolean, tint: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun SystemTile(s: OverviewSystem, lesson: OverviewLesson?, done: Boolean, tint: Color, ink: Color, modifier: Modifier, onClick: () -> Unit) {
     val c = ZnakyTheme.colors
-    Column(
-        modifier.heightIn(min = 118.dp).clip(RoundedCornerShape(18.dp)).background(tint).clickable(role = Role.Button, onClick = onClick).padding(12.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+    val count = lesson?.steps?.size ?: 0
+    val (icon, label) = when {
+        done -> DsR.drawable.ph_check_circle to "Вивчено"
+        count > 0 -> DsR.drawable.ph_play to "Анімація · $count ${stepsWord(count)}"
+        else -> DsR.drawable.ph_book_open_text to "Картка"
+    }
+    Row(
+        modifier.clip(RoundedCornerShape(18.dp)).background(c.surface)
+            .clickable(role = Role.Button, onClick = onClick).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(s.title, style = ZnakyType.footnote.copy(fontSize = 14.sp), color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val blurb = s.card?.text ?: lesson?.steps?.firstOrNull()?.text
-            if (!blurb.isNullOrBlank()) {
-                Text(blurb.substringBefore(". ").trimEnd('.'), fontSize = 12.sp, color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp))
+            .background(if (done) c.successTint else tint), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), contentDescription = null,
+                tint = if (done) c.success else ink, modifier = Modifier.size(21.dp))
         }
-        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            val (icon, label, color) = when {
-                done -> Triple(DsR.drawable.ph_check_circle, "вивчено", c.success)
-                s.lesson != null -> Triple(DsR.drawable.ph_play, "${lesson?.steps?.size ?: 0} ${stepsWord(lesson?.steps?.size ?: 0)}", c.success)
-                else -> Triple(DsR.drawable.ph_book_open_text, "картка", c.success)
-            }
-            Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(13.dp))
-            Text(" $label", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = c.textSecondary)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(s.title, style = ZnakyType.bodyStrong, color = c.textPrimary)
+            Text(label, style = ZnakyType.footnote, color = if (done) c.success else c.textSecondary)
         }
+        Icon(painterResource(DsR.drawable.ph_caret_right), contentDescription = null,
+            tint = c.textTertiary, modifier = Modifier.size(18.dp))
     }
 }
 
