@@ -120,11 +120,12 @@ internal fun OverviewLessonScreen(
                         add(ViewChip("Один циліндр", !fullEngine) { fullEngine = false })
                         add(ViewChip("Весь двигун", fullEngine) { fullEngine = true })
                     } else {
-                        add(ViewChip(lesson?.views?.firstOrNull() ?: "Картка", true) {})
+                        val title = lesson?.views?.firstOrNull() ?: "Картка"
+                        add(ViewChip(if (title == "Схема") "Анімація" else title, true) {})
                     }
                     add(ViewChip("Схема", false) { onOpenAnatomy(anatomyKind(vehicle.id)) })
                 }
-                items(views, key = { it.label }) { (label, on, action) ->
+                items(views) { (label, on, action) ->
                     Text(
                         label,
                         style = ZnakyType.footnote,
