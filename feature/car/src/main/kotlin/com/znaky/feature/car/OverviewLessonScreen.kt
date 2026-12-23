@@ -250,14 +250,19 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
     val local = time % lesson.period
     val step = (local / stepLen).toInt().coerceIn(0, n - 1)
     val frac = (local - step * stepLen) / stepLen
+    var unavailable by remember(lesson) { mutableStateOf(false) }
     var tts by remember(voice, lesson) { mutableStateOf<TextToSpeech?>(null) }
     if (voice) DisposableEffect(lesson) {
         var active = true
         lateinit var engine: TextToSpeech
         engine = TextToSpeech(context) { status ->
-            if (active && status == TextToSpeech.SUCCESS) {
-                engine.language = Locale("uk", "UA")
-                tts = engine
+            if (active) {
+                if (status == TextToSpeech.SUCCESS && engine.setLanguage(Locale("uk", "UA")) >= 0) {
+                    tts = engine
+                } else {
+                    unavailable = true
+                    voice = false
+                }
             }
         }
         onDispose {
@@ -334,10 +339,23 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
             }
             RoundIcon(DsR.drawable.ph_caret_right, "Наступний крок") { time = ((step + 1) % n) * stepLen + 0.01f }
             RoundIcon(if (voice) DsR.drawable.ph_speaker_high else DsR.drawable.ph_speaker_slash, if (voice) "Вимкнути озвучення" else "Увімкнути озвучення") {
+                unavailable = false
                 voice = !voice
                 if (voice) playing = true else tts?.stop()
             }
         }
+        Text(
+            when {
+                unavailable -> "Українське озвучення недоступне"
+                !voice -> "Озвучення вимкнено"
+                tts == null -> "Підготовка озвучення…"
+                !playing -> "Озвучення призупинено"
+                else -> "Озвучення увімкнено"
+            },
+            style = ZnakyType.footnote,
+            color = c.textSecondary,
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        )
     }
 }
 
