@@ -139,7 +139,7 @@ internal fun OverviewLessonScreen(
             }
         }
         if (lesson != null) {
-            item(key = "player:${lesson.title}:$fullEngine") { LessonPlayer(lesson, system.lesson!!, fullEngine, group.icon, tint) }
+            item(key = "player:$systemId:${lesson.title}:$fullEngine") { LessonPlayer(lesson, system.lesson!!, fullEngine, group.icon, tint) }
             lesson.parts?.let { parts ->
                 item(key = "parts") {
                     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -235,7 +235,7 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
     var time by remember { mutableFloatStateOf(0f) }
     var playing by remember { mutableStateOf(true) }
     var speed by remember { mutableIntStateOf(1) }
-    var voice by rememberSaveable { mutableStateOf(true) }
+    var voice by remember(lesson) { mutableStateOf(false) }
     val n = lesson.steps.size
     val stepLen = lesson.period / n
     LaunchedEffect(playing, speed) {
@@ -250,23 +250,26 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
     val local = time % lesson.period
     val step = (local / stepLen).toInt().coerceIn(0, n - 1)
     val frac = (local - step * stepLen) / stepLen
-    var tts by remember { mutableStateOf<TextToSpeech?>(null) }
-    DisposableEffect(Unit) {
+    var tts by remember(voice, lesson) { mutableStateOf<TextToSpeech?>(null) }
+    if (voice) DisposableEffect(lesson) {
+        var active = true
         lateinit var engine: TextToSpeech
         engine = TextToSpeech(context) { status ->
-            if (status == TextToSpeech.SUCCESS) {
+            if (active && status == TextToSpeech.SUCCESS) {
                 engine.language = Locale("uk", "UA")
                 tts = engine
             }
         }
         onDispose {
+            active = false
             engine.stop()
             engine.shutdown()
         }
     }
     LaunchedEffect(step, voice, playing, tts) {
+        if (!voice) return@LaunchedEffect
         val engine = tts ?: return@LaunchedEffect
-        if (voice && playing) engine.speak(lesson.steps[step].text, TextToSpeech.QUEUE_FLUSH, null, "step$step") else engine.stop()
+        if (playing) engine.speak(lesson.steps[step].text, TextToSpeech.QUEUE_FLUSH, null, "step$step") else engine.stop()
     }
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1.3f).clip(RoundedCornerShape(24.dp)).background(c.surface)) {
@@ -285,25 +288,19 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
                     tint = stepColor(lesson.steps[step].color),
                     modifier = Modifier.align(Alignment.Center).size(84.dp).rotate(sin(local * 2f) * 6f),
                 )
-                Text(
-                    lesson.steps[step].label,
-                    style = ZnakyType.headline,
-                    color = stepColor(lesson.steps[step].color),
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
-                )
             }
-            lesson.pill?.let {
-                Text(it, style = ZnakyType.caption, color = c.textSecondary, modifier = Modifier.align(Alignment.BottomStart).padding(10.dp).clip(CircleShape).background(c.surfaceMuted).padding(horizontal = 10.dp, vertical = 4.dp))
-            }
+        }
+        lesson.pill?.let {
+            Text(it, style = ZnakyType.caption, color = c.textSecondary)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             lesson.steps.forEachIndexed { i, s ->
-                Column(Modifier.weight(1f).clickable(role = Role.Button) { time = i * stepLen + 0.01f }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button) { time = i * stepLen + 0.01f }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(c.surfaceMuted)) {
                         val w = if (i < step) 1f else if (i == step) frac else 0f
                         Box(Modifier.fillMaxWidth(w.coerceIn(0f, 1f)).height(5.dp).clip(CircleShape).background(stepColor(s.color)))
                     }
-                    Text(s.label, style = ZnakyType.caption, color = if (i == step) c.textPrimary else c.textTertiary, maxLines = 1)
+                    Text(s.label, style = ZnakyType.caption, color = if (i == step) c.textPrimary else c.textTertiary)
                 }
             }
         }
@@ -311,11 +308,11 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
             Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surface).padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(stepColor(lesson.steps[step].color).copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-                Icon(painterResource(if (voice) DsR.drawable.ph_bell else DsR.drawable.ph_x), contentDescription = null, tint = stepColor(lesson.steps[step].color), modifier = Modifier.size(18.dp))
+            Box(Modifier.size(34.dp).clip(CircleShape).background(stepColor(lesson.steps[step].color).copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                Text("${step + 1}", style = ZnakyType.headline, color = c.textPrimary)
             }
             Column(Modifier.weight(1f)) {
-                Text("${step + 1}. ${lesson.steps[step].label}", style = ZnakyType.footnote, color = c.textTertiary)
+                Text(lesson.steps[step].label, style = ZnakyType.headline, color = c.textPrimary)
                 Text(lesson.steps[step].text, style = ZnakyType.callout, color = c.textPrimary)
             }
         }
@@ -336,7 +333,10 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
                 }
             }
             RoundIcon(DsR.drawable.ph_caret_right, "Наступний крок") { time = ((step + 1) % n) * stepLen + 0.01f }
-            RoundIcon(if (voice) DsR.drawable.ph_speaker_high else DsR.drawable.ph_speaker_slash, if (voice) "Озвучка увімкнена" else "Озвучка вимкнена") { voice = !voice }
+            RoundIcon(if (voice) DsR.drawable.ph_speaker_high else DsR.drawable.ph_speaker_slash, if (voice) "Вимкнути озвучення" else "Увімкнути озвучення") {
+                voice = !voice
+                if (voice) playing = true else tts?.stop()
+            }
         }
     }
 }
@@ -345,7 +345,7 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
 private fun SmallButton(text: String, label: String, onClick: () -> Unit) {
     val c = ZnakyTheme.colors
     Box(
-        Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(12.dp)).background(c.surface).clickable(role = Role.Button, onClickLabel = label, onClick = onClick).padding(horizontal = 12.dp),
+        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(c.surface).clickable(role = Role.Button, onClickLabel = label, onClick = onClick).padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, style = ZnakyType.footnote, color = c.textSecondary) }
 }
@@ -353,7 +353,7 @@ private fun SmallButton(text: String, label: String, onClick: () -> Unit) {
 @Composable
 private fun RoundIcon(icon: Int, label: String, onClick: () -> Unit) {
     val c = ZnakyTheme.colors
-    Box(Modifier.size(44.dp).clip(CircleShape).background(c.surface).clickable(role = Role.Button, onClickLabel = label, onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(48.dp).clip(CircleShape).background(c.surface).clickable(role = Role.Button, onClickLabel = label, onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(painterResource(icon), contentDescription = label, tint = c.textSecondary, modifier = Modifier.size(20.dp))
     }
 }
