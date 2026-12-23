@@ -158,8 +158,10 @@ for step in sys.argv[3:] or DEFAULT_STEPS:
     elif step == "TOP":
         # Back to the top of a scrolling screen.
         w, h = screen_size()
+        # Stay in the side padding to avoid hitting the 3D viewer on slow devices.
+        x = "6"
         for _ in range(5):
-            adb("shell", "input", "swipe", str(w // 2), str(h // 4), str(w // 2), str(h * 9 // 10), "300", check=False)
+            adb("shell", "input", "swipe", x, str(h // 4), x, str(h * 9 // 10), "300", check=False)
         time.sleep(2)
     elif step.startswith("SWIPE:"):
         # Scrolls the content up by about this many pixels.
