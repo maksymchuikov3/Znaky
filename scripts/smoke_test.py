@@ -17,7 +17,7 @@ APK, PACKAGE = sys.argv[1], sys.argv[2]
 def adb(*args, check=True):
     out = subprocess.run(["adb", *args], capture_output=True, text=True)
     if check and out.returncode != 0:
-        raise SystemExit(f"adb {' '.join(args)} failed: {out.stderr}")
+        raise SystemExit(f"adb {' '.join(args)} failed ({out.returncode}): {out.stderr} {out.stdout[:500]}")
     return out.stdout
 
 
@@ -112,6 +112,11 @@ DEFAULT_STEPS = [
     "Продовжити навчання", "BACK",
     "Мото", "Авто",
     "Пробний іспит", "BACK",
+    "TAB:Профіль", "SHOT:progress-home", "План до іспиту", "SHOT:plan-today", "Весь план", "SHOT:plan-calendar", "BACK",
+    # Start in the margin so the primary action cannot intercept the gesture on a short screen.
+    "SWIPE:180", "SHOT:plan-actions", "Змінити навантаження", "SHOT:progress-settings", "BACK", "BACK",
+    "TOP", "Налаштування", "SHOT:profile-settings", "Прогрес", "SCROLL", "SHOT:progress-week", "TOP",
+    "TAB:Головна",
     # «Ситуації в 3D»: open the first scene, walk through the voiced tour (4 steps),
     # switch views, answer, watch both animations.
     "Ситуації в 3D", "SHOT:situations-gallery", "Почати", "Далі", "Далі", "Далі", "Почати", "SHOT:ticket", "На весь екран", "Схема", "SHOT:situation-full", "Білет", "Згорнути", "Легковий, що наближається праворуч",
@@ -138,11 +143,6 @@ DEFAULT_STEPS = [
     "Трансмісія", "WAIT:3", "SHOT:overview-dark-3", "SCROLL", "SHOT:overview-dark-4",
     "BACK", "Огляд ТЗ", "TOP", "Мото", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-dark-2",
     "TOP", "Човен", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-boat-dark-2", "TOP", "Авто", "BACK", "NIGHT:no",
-    "TAB:Профіль", "SHOT:progress-home", "План до іспиту", "SHOT:plan-today", "Весь план", "SHOT:plan-calendar", "BACK",
-    # Start in the margin so the primary action cannot intercept the gesture on a short screen.
-    "PLAN_SCROLL", "SHOT:plan-actions", "Змінити навантаження", "SHOT:progress-settings", "BACK", "BACK",
-    "TOP", "Налаштування", "SHOT:profile-settings", "Прогрес", "SCROLL", "SHOT:progress-week", "TOP",
-    "TAB:Головна",
     # «Словник водія» screenshots for review (light and dark), saved to shots/ and uploaded by CI.
     "Словник водія", "SHOT:1-slovnyk-light", "Абсорбер", "SHOT:2-absorber-light", "BACK",
     "Мото", "SHOT:6-slovnyk-moto-light", "Човен", "SHOT:7-slovnyk-choven-light", "Авто",
@@ -165,10 +165,6 @@ for step in sys.argv[3:] or DEFAULT_STEPS:
         x = "6"
         for _ in range(5):
             adb("shell", "input", "swipe", x, str(h // 4), x, str(h * 9 // 10), "300", check=False)
-        time.sleep(2)
-    elif step == "PLAN_SCROLL":
-        w, h = screen_size()
-        adb("shell", "input", "swipe", "10", str(h * 4 // 5), "10", str(h // 2), "650")
         time.sleep(2)
     elif step.startswith("SWIPE:"):
         # Scrolls the content up by about this many pixels.
