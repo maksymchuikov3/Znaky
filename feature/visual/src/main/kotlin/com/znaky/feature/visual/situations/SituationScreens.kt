@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -86,10 +87,8 @@ import com.znaky.core.designsystem.R
 import com.znaky.core.designsystem.component.AnswerOption
 import com.znaky.core.designsystem.component.AnswerState
 import com.znaky.core.designsystem.component.ButtonKind
-import com.znaky.core.designsystem.component.GroupedList
 import com.znaky.core.designsystem.component.LargeTitle
 import com.znaky.core.designsystem.component.LinearBar
-import com.znaky.core.designsystem.component.ListRow
 import com.znaky.core.designsystem.component.NumberBadge
 import com.znaky.core.designsystem.component.TopBar
 import com.znaky.core.designsystem.component.SavedToastHost
@@ -189,15 +188,7 @@ internal fun SituationsHubScreen(
             ) {
                 items(visible, key = { it.first.name }) { (topic, list) ->
                     val wrong = list.filter { results[it.id] == false }
-                    // A topic keeps its landmark even after the learner answers a question.
-                    val sample = remember(topic) {
-                        when (topic) {
-                            Situations3D.Topic.EQUAL -> list[1.coerceAtMost(list.lastIndex)]
-                            Situations3D.Topic.MANOEUVRES -> list.firstOrNull { it.stage.yardZ != null } ?: list.first()
-                            else -> list.first()
-                        }
-                    }
-                    TopicPreview(sample, list.count { it.id in results }, list.size, wrong.size) {
+                    TopicPreview(topic, list.count { it.id in results }, list.size, wrong.size) {
                         if (filter == 2) onOpen(wrong.first().id, "wrong:${topic.name}") else onOpenTopic(topic.name)
                     }
                 }
@@ -228,41 +219,37 @@ private val topicTints = listOf(
     Color(0xFFFFE8EF), Color(0xFFE4F3F4), Color(0xFFE3EBFF),
 )
 
-/** Static first frame from the actual exercise. No animation clock or gestures per tile. */
+/** Stable editorial artwork for the gallery. The interactive exercise uses its own geometry. */
+@DrawableRes
+private fun topicCover(topic: Situations3D.Topic, dark: Boolean): Int = when (topic) {
+    Situations3D.Topic.EQUAL -> if (dark) R.drawable.road_equal_night else R.drawable.road_equal
+    Situations3D.Topic.PRIORITY -> if (dark) R.drawable.road_priority_night else R.drawable.road_priority
+    Situations3D.Topic.MAIN_BENDS -> if (dark) R.drawable.road_main_bends_night else R.drawable.road_main_bends
+    Situations3D.Topic.TRAM -> if (dark) R.drawable.road_tram_night else R.drawable.road_tram
+    Situations3D.Topic.ROUNDABOUT -> if (dark) R.drawable.road_roundabout_night else R.drawable.road_roundabout
+    Situations3D.Topic.LIGHTS -> if (dark) R.drawable.road_lights_night else R.drawable.road_lights
+    Situations3D.Topic.OFFICER -> if (dark) R.drawable.road_officer_night else R.drawable.road_officer
+    Situations3D.Topic.OVERTAKING -> if (dark) R.drawable.road_overtaking_night else R.drawable.road_overtaking
+    Situations3D.Topic.MANOEUVRES -> if (dark) R.drawable.road_manoeuvres_night else R.drawable.road_manoeuvres
+}
+
 @Composable
-private fun TopicPreview(sample: Situations3D.Situation, done: Int, total: Int, wrong: Int, open: () -> Unit) {
+private fun TopicPreview(topic: Situations3D.Topic, done: Int, total: Int, wrong: Int, open: () -> Unit) {
     val c = ZnakyTheme.colors
-    val art = rememberArtCanvas()
-    val camera = remember(sample.id) {
-        val stage = sample.stage
-        // Each cover uses the actual road, signs and vehicles from its exercise.
-        val (yaw, pitch, distance) = when (sample.topic) {
-            Situations3D.Topic.EQUAL -> Triple(36f, 42f, 50f)
-            Situations3D.Topic.PRIORITY -> Triple(-32f, 38f, 51f)
-            Situations3D.Topic.MAIN_BENDS -> Triple(52f, 51f, 54f)
-            Situations3D.Topic.TRAM -> Triple(21f, 39f, 58f)
-            Situations3D.Topic.ROUNDABOUT -> Triple(32f, 56f, 65f)
-            Situations3D.Topic.LIGHTS -> Triple(-25f, 35f, 49f)
-            Situations3D.Topic.OFFICER -> Triple(42f, 52f, 46f)
-            Situations3D.Topic.OVERTAKING -> Triple(54f, 40f, 64f)
-            Situations3D.Topic.MANOEUVRES -> Triple(27f, 44f, 49f)
-        }
-        Traffic3D.fitCity(Traffic3D.Camera(stage.focusX, 0f, stage.focusZ + 2f, yaw, pitch, distance), sample.right.play)
-    }
-    val tint = topicTints[sample.topic.ordinal % topicTints.size]
+    val tint = topicTints[topic.ordinal % topicTints.size]
     val background = if (c.isDark) androidx.compose.ui.graphics.lerp(c.surface, tint, 0.055f) else androidx.compose.ui.graphics.lerp(c.surface, tint, 0.24f)
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(background)
             .clickable(role = Role.Button, onClick = open).padding(8.dp),
     ) {
-        Canvas(Modifier.fillMaxWidth().aspectRatio(1.35f).clip(RoundedCornerShape(14.dp))) {
-            drawArt(art) {
-                Traffic3D.draw(this, sample.stage, sample.right.play, 0f, camera, c.isDark,
-                    paths = false, blinkPhase = 0f, labels = false)
-            }
-        }
+        androidx.compose.foundation.Image(
+            painter = painterResource(topicCover(topic, c.isDark)),
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = Modifier.fillMaxWidth().aspectRatio(1.35f).clip(RoundedCornerShape(14.dp)),
+        )
         Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(sample.topic.title, style = ZnakyType.bodyStrong, minLines = 2, color = c.textPrimary)
+            Text(topic.title, style = ZnakyType.bodyStrong, minLines = 2, color = c.textPrimary)
             Text(if (wrong == 0) "$done із $total" else "$done із $total · Помилок: $wrong",
                 style = ZnakyType.caption, color = c.textSecondary)
             LinearBar(done.toFloat() / total, Modifier.fillMaxWidth(), color = c.primary)
@@ -288,31 +275,47 @@ internal fun SituationsTopicScreen(
     val next = list.firstOrNull { it.id !in results } ?: list.first()
     Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding()) {
         TopBar(onBack = onBack, backLabel = "Ситуації в 3D")
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            LargeTitle(title)
-            ZButton(
-                if (done == 0) "Почати" else if (done < list.size) "Продовжити" else "Пройти ще раз",
-                onClick = { onOpen(next.id, set) },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            )
-            GroupedList(Modifier.padding(horizontal = 16.dp)) {
-                list.forEachIndexed { i, s ->
-                    ListRow(
-                        s.title,
-                        subtitle = "п. ${s.point} ПДР" + if (s.id in saved) " · у «Збереженому»" else "",
-                        showDivider = i > 0,
-                        onClick = { onOpen(s.id, set) },
-                        leading = {
-                            when (results[s.id]) {
-                                true -> StatusDot(c.success, Icons.Rounded.Check)
-                                false -> StatusDot(c.error, Icons.Rounded.Close)
-                                null -> NumberBadge("${i + 1}", c.surfaceMuted, c.textSecondary, Modifier.size(32.dp))
-                            }
-                        },
-                    )
+            item(key = "heading") { LargeTitle(title) }
+            item(key = "resume") {
+                ZButton(
+                    if (done == 0) "Почати" else if (done < list.size) "Продовжити" else "Пройти ще раз",
+                    onClick = { onOpen(next.id, set) },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                )
+            }
+            items(count = list.size, key = { list[it].id }) { i ->
+                val s = list[i]
+                val art = rememberArtCanvas()
+                val camera = remember(s.id) { Traffic3D.camera(s.stage, Traffic3D.View.CITY, s.right.play) }
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                        .clip(RoundedCornerShape(18.dp)).background(c.surface)
+                        .clickable(role = Role.Button) { onOpen(s.id, set) }.padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Canvas(Modifier.width(80.dp).height(64.dp).clip(RoundedCornerShape(12.dp))) {
+                        drawArt(art) {
+                            Traffic3D.draw(this, s.stage, s.right.play, 0f, camera, c.isDark,
+                                paths = false, blinkPhase = 0f, labels = false)
+                        }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("${i + 1}. ${s.title}", style = ZnakyType.bodyStrong, color = c.textPrimary)
+                        Text("п. ${s.point} ПДР" + if (s.id in saved) " · Збережено" else "",
+                            style = ZnakyType.caption, color = c.textSecondary)
+                    }
+                    when (results[s.id]) {
+                        true -> StatusDot(c.success, Icons.Rounded.Check)
+                        false -> StatusDot(c.error, Icons.Rounded.Close)
+                        null -> Icon(painterResource(R.drawable.ph_caret_right), null,
+                            tint = c.textSecondary, modifier = Modifier.size(16.dp))
+                    }
                 }
             }
         }
