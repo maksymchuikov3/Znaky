@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -66,6 +65,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.znaky.core.designsystem.R as DsR
+import com.znaky.core.designsystem.component.ScrollTopButton
 import com.znaky.core.designsystem.component.TopBar
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
@@ -280,23 +280,6 @@ internal fun SectionSearch(query: String, onQuery: (String) -> Unit) {
                 modifier = Modifier.size(20.dp).clip(CircleShape).clickable(role = Role.Button) { onQuery("") },
             )
         }
-    }
-}
-
-/** Round «нагору» button over long lists. */
-@Composable
-internal fun ScrollTopButton(onClick: () -> Unit) {
-    val c = ZnakyTheme.colors
-    Box(
-        Modifier
-            .size(52.dp)
-            .clip(CircleShape)
-            .background(c.scrollButton)
-            .clickable(role = Role.Button, onClickLabel = "Нагору", onClick = onClick)
-            .semantics { contentDescription = "Нагору" },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = null, tint = c.onScrollButton, modifier = Modifier.size(30.dp))
     }
 }
 
