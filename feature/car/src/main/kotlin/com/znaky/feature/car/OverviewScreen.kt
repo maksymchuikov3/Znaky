@@ -38,10 +38,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.znaky.core.designsystem.R as DsR
@@ -56,6 +53,7 @@ internal fun OverviewScreen(
     onBack: () -> Unit,
     onOpenSystem: (String) -> Unit,
     onOpen3D: (String) -> Unit = {},
+    onFullscreen: (String) -> Unit,
     viewModel: OverviewViewModel = hiltViewModel(),
 ) {
     val c = ZnakyTheme.colors
@@ -67,22 +65,17 @@ internal fun OverviewScreen(
     val learned = systems.count { it.id in done }
     val animations = systems.count { it.lesson != null }
     val next = last?.let { id -> systems.firstOrNull { it.id == id && id !in done } } ?: systems.firstOrNull { it.id !in done }
+    val config = androidx.compose.ui.platform.LocalConfiguration.current
+    val columns = if (config.screenWidthDp >= 640 * config.fontScale.coerceAtLeast(1f)) 2 else 1
     LazyColumn(
         Modifier.fillMaxSize().background(c.background).statusBarsPadding(),
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "top") { TopBar(onBack = onBack) }
-        item(key = "title") {
-            Column(Modifier.padding(horizontal = 20.dp)) {
-                Text("Будова, робота й догляд", style = ZnakyType.footnote, color = c.textTertiary)
-                Text("Огляд ТЗ", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.semantics { heading() })
-                Text(
-                    "Як це працює простими словами. Схеми спрощені, а рух уповільнений, щоб його було видно: це наочний посібник, а не інструкція з ремонту.",
-                    style = ZnakyType.footnote,
-                    color = c.textSecondary,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
+        item(key = "top") {
+            TopBar(onBack = onBack) {
+                Text("Огляд ТЗ", style = ZnakyType.title2, color = c.textPrimary,
+                    modifier = Modifier.weight(1f).semantics { heading() })
             }
         }
         if (!hasExplodedModel(vehicle.id)) item(key = "hero:${vehicleId}") {
@@ -112,27 +105,53 @@ internal fun OverviewScreen(
             ) {
                 viewModel.book.vehicles.forEach { v ->
                     val on = v.id == vehicle.id
-                    val bg by animateColorAsState(if (on) c.slate else Color.Transparent, label = "tab")
+                    val bg by animateColorAsState(if (on) c.primary else Color.Transparent, label = "tab")
                     BoxWithConstraints(
-                        Modifier.weight(1f).heightIn(min = 40.dp).clip(RoundedCornerShape(14.dp)).background(bg)
+                        Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(bg)
                             .selectable(on, role = Role.Tab) { vehicleId = v.id },
                         contentAlignment = Alignment.Center,
                     ) {
-                        val fg = if (on) c.surface else c.textSecondary
+                        val fg = if (on) c.onPrimary else c.textSecondary
                         // On narrow phones the icon gives way, so the name («Електро») is never cut off.
-                        val wide = maxWidth >= 78.dp
+                        val wide = maxWidth >= 106.dp
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (wide) {
                                 Icon(painterResource(vehicleIcon(v.id)), contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                             }
-                            Text(v.name, style = ZnakyType.footnote, color = fg, maxLines = 1, softWrap = false)
+                            Text(v.name, style = ZnakyType.footnote, color = fg, softWrap = true)
                         }
                     }
                 }
             }
         }
-        if (hasExplodedModel(vehicle.id)) explodedStage(vehicle, onOpenSystem) { onOpen3D(anatomyKind(vehicle.id)) }
+        if (hasExplodedModel(vehicle.id)) {
+            item(key = "vehicle-actions") {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        Modifier.weight(1.4f).clip(RoundedCornerShape(16.dp)).background(c.primary)
+                            .clickable(role = Role.Button) { onFullscreen(anatomyKind(vehicle.id)) }
+                            .heightIn(min = 52.dp).padding(8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(painterResource(DsR.drawable.ph_arrows_out_simple), null, tint = c.onPrimary, modifier = Modifier.size(18.dp))
+                            Text("На весь екран · 3D", style = ZnakyType.footnote, color = c.onPrimary)
+                        }
+                    }
+                    Box(
+                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(c.primaryTint)
+                            .clickable(role = Role.Button) { onOpen3D(anatomyKind(vehicle.id)) }
+                            .heightIn(min = 52.dp).padding(8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("Схема й деталі", style = ZnakyType.footnote, color = c.onPrimaryTint) }
+                }
+            }
+            explodedStage(vehicle, onOpenSystem)
+        }
         item(key = "progress:${vehicle.id}") {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(22.dp))
@@ -168,7 +187,7 @@ internal fun OverviewScreen(
                 }
                 Column(Modifier.weight(1f)) {
                     Text(if (learned == 0 && last == null) "Почати" else "Продовжити", style = ZnakyType.footnote, color = c.textTertiary)
-                    Text(next.title, style = ZnakyType.bodyStrong, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(next.title, style = ZnakyType.bodyStrong, color = c.textPrimary)
                 }
                 Icon(painterResource(DsR.drawable.ph_caret_right), contentDescription = null, tint = c.textTertiary, modifier = Modifier.size(18.dp))
             }
@@ -184,11 +203,11 @@ internal fun OverviewScreen(
                     Text("${g.systems.size}", style = ZnakyType.footnote, color = c.textTertiary)
                 }
             }
-            g.systems.chunked(2).forEachIndexed { ri, row ->
+            g.systems.chunked(columns).forEachIndexed { ri, row ->
                 item(key = "r:${vehicle.id}:$gi:$ri") {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { s -> SystemTile(s, viewModel.book.lessons[s.lesson], s.id in done, tint, Modifier.weight(1f)) { onOpenSystem(s.id) } }
-                        if (row.size == 1) Box(Modifier.weight(1f))
+                        row.forEach { s -> SystemTile(s, viewModel.book.lessons[s.lesson], s.id in done, tint, ink, Modifier.weight(1f)) { onOpenSystem(s.id) } }
+                        if (row.size < columns) Box(Modifier.weight(1f))
                     }
                 }
             }
@@ -197,28 +216,31 @@ internal fun OverviewScreen(
 }
 
 @Composable
-private fun SystemTile(s: OverviewSystem, lesson: OverviewLesson?, done: Boolean, tint: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun SystemTile(s: OverviewSystem, lesson: OverviewLesson?, done: Boolean, tint: Color, ink: Color, modifier: Modifier, onClick: () -> Unit) {
     val c = ZnakyTheme.colors
-    Column(
-        modifier.heightIn(min = 118.dp).clip(RoundedCornerShape(18.dp)).background(tint).clickable(role = Role.Button, onClick = onClick).padding(12.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+    val count = lesson?.steps?.size ?: 0
+    val (icon, label) = when {
+        done -> DsR.drawable.ph_check_circle to "Вивчено"
+        count > 0 -> DsR.drawable.ph_play to "Анімація · $count ${stepsWord(count)}"
+        else -> DsR.drawable.ph_book_open_text to "Картка"
+    }
+    Row(
+        modifier.clip(RoundedCornerShape(18.dp)).background(c.surface)
+            .clickable(role = Role.Button, onClick = onClick).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(s.title, style = ZnakyType.footnote.copy(fontSize = 14.sp), color = c.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val blurb = s.card?.text ?: lesson?.steps?.firstOrNull()?.text
-            if (!blurb.isNullOrBlank()) {
-                Text(blurb.substringBefore(". ").trimEnd('.'), fontSize = 12.sp, color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp))
+            .background(if (done) c.successTint else tint), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), contentDescription = null,
+                tint = if (done) c.success else ink, modifier = Modifier.size(21.dp))
         }
-        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            val (icon, label, color) = when {
-                done -> Triple(DsR.drawable.ph_check_circle, "вивчено", c.success)
-                s.lesson != null -> Triple(DsR.drawable.ph_play, "${lesson?.steps?.size ?: 0} ${stepsWord(lesson?.steps?.size ?: 0)} + тест", c.success)
-                else -> Triple(DsR.drawable.ph_book_open_text, "картка + тест", c.success)
-            }
-            Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(13.dp))
-            Text(" $label", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = c.textSecondary)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(s.title, style = ZnakyType.bodyStrong, color = c.textPrimary)
+            Text(label, style = ZnakyType.footnote, color = if (done) c.success else c.textSecondary)
         }
+        Icon(painterResource(DsR.drawable.ph_caret_right), contentDescription = null,
+            tint = c.textTertiary, modifier = Modifier.size(18.dp))
     }
 }
 

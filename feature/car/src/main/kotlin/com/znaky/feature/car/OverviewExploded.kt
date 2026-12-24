@@ -12,7 +12,13 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +29,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -49,7 +54,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -74,7 +78,11 @@ internal fun groupPastel(hue: String, dark: Boolean): Color = when (hue) {
 private const val TAG = "Rushai3D"
 
 /** Calls from the page; they arrive on a background thread and are passed to the main one. */
-private class Bridge(private val ready: () -> Unit, private val pick: (String) -> Unit) {
+internal class Bridge(
+    private val ready: () -> Unit,
+    private val pick: (String) -> Unit,
+    private val firstFrame: (() -> Unit)? = null,
+) {
     private val main = Handler(Looper.getMainLooper())
 
     @JavascriptInterface
@@ -86,6 +94,7 @@ private class Bridge(private val ready: () -> Unit, private val pick: (String) -
     @JavascriptInterface
     fun log(message: String) {
         Log.i(TAG, message)
+        if (message.startsWith("first frame ")) firstFrame?.let { callback -> main.post { callback() } }
     }
 
     @JavascriptInterface
@@ -95,7 +104,7 @@ private class Bridge(private val ready: () -> Unit, private val pick: (String) -
 }
 
 /** Holds the scene's WebView and forwards state to it once the page is ready. */
-private class Scene {
+internal class Scene {
     var view: WebView? = null
     var ready by mutableStateOf(false)
     fun set(js: String) {
@@ -111,14 +120,13 @@ private class Scene {
 internal fun androidx.compose.foundation.lazy.LazyListScope.explodedStage(
     vehicle: OverviewVehicle,
     onOpenSystem: (String) -> Unit,
-    onOpen3D: () -> Unit,
 ) {
-    item(key = "exploded:${vehicle.id}") { ExplodedStage(vehicle, onOpenSystem, onOpen3D) }
+    item(key = "exploded:${vehicle.id}") { ExplodedStage(vehicle, onOpenSystem) }
 }
 
 @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
 @Composable
-private fun ExplodedStage(vehicle: OverviewVehicle, onOpenSystem: (String) -> Unit, onOpen3D: () -> Unit) {
+private fun ExplodedStage(vehicle: OverviewVehicle, onOpenSystem: (String) -> Unit) {
     val c = ZnakyTheme.colors
     val dark = c.isDark
     val scene = remember(vehicle.id) { Scene() }
@@ -196,10 +204,6 @@ private fun ExplodedStage(vehicle: OverviewVehicle, onOpenSystem: (String) -> Un
             if (!scene.ready) {
                 Text("Завантаження моделі…", style = ZnakyType.footnote, color = c.textTertiary, modifier = Modifier.align(Alignment.Center))
             }
-            Box(
-                Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = 4.dp).clip(CircleShape).background(c.surface)
-                    .clickable(role = Role.Button, onClick = onOpen3D).padding(horizontal = 12.dp, vertical = 7.dp),
-            ) { Text("Будова в 3D", style = ZnakyType.caption, color = c.textSecondary) }
         }
 
         // Slider: assembled ↔ apart. The middle label is also a button that does the whole move.
@@ -232,31 +236,63 @@ private fun ExplodedStage(vehicle: OverviewVehicle, onOpenSystem: (String) -> Un
             )
         }
 
-        // Group chips: «Усе» and one per group, in the group's colour.
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Chip("Усе", null, focus == null) { setFocus(null) }
-            groups.forEach { g -> Chip(g.name, groupPastel(g.hue, dark), focus == g.hue) { setFocus(if (focus == g.hue) null else g.hue) } }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Системи", style = ZnakyType.title2, color = c.textPrimary, modifier = Modifier.weight(1f))
+            Box(
+                Modifier.clip(CircleShape).background(if (focus == null) c.primary else c.primaryTint)
+                    .selectable(focus == null, role = Role.RadioButton) { setFocus(null) }
+                    .heightIn(min = 48.dp).padding(horizontal = 20.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text("Усі", color = if (focus == null) c.onPrimary else c.onPrimaryTint, style = ZnakyType.bodyStrong) }
         }
-
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            val columns = if (maxWidth < 300.dp || LocalDensity.current.fontScale > 1.25f) 1 else 2
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                groups.chunked(columns).forEach { pair ->
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        pair.forEach { group ->
+                            SystemGroupTile(group, focus == group.hue, Modifier.weight(1f).fillMaxHeight()) {
+                                setFocus(if (focus == group.hue) null else group.hue)
+                            }
+                        }
+                    }
+                }
+            }
+        }
         val g = groups.firstOrNull { it.hue == focus }
         if (g != null) GroupCard(g, dark, onOpenSystem, onAll = { setFocus(null) }, onAssemble = { animateTo(0f) })
     }
 }
 
 @Composable
-private fun Chip(label: String, dot: Color?, on: Boolean, onClick: () -> Unit) {
+private fun SystemGroupTile(group: OverviewGroup, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = ZnakyTheme.colors
-    Row(
-        Modifier.heightIn(min = 36.dp).clip(CircleShape).background(if (on) c.textPrimary else c.surface)
-            .clickable(role = Role.Tab, onClick = onClick).padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    val (tint, ink) = hueColors(group.hue, c.isDark)
+    val shape = RoundedCornerShape(18.dp)
+    val fill by animateColorAsState(if (active) tint else ink.copy(alpha = 0.035f), label = "groupFill")
+    val icon = when {
+        group.icon == "boat" && group.hue == "green" -> DsR.drawable.ph_shield_check
+        group.hue == "yellow" -> DsR.drawable.ph_lightning
+        else -> groupIcon(group.icon)
+    }
+    Column(
+        modifier.clip(shape).background(c.surface).background(fill)
+            .border(if (active) 2.dp else 1.dp, if (active) c.primary else c.separator, shape)
+            .selectable(active, role = Role.RadioButton, onClick = onClick).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        if (dot != null) Box(Modifier.size(9.dp).clip(CircleShape).background(dot))
-        Text(label, fontSize = 13.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (on) c.surface else c.textSecondary, maxLines = 1)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(tint), contentAlignment = Alignment.Center) {
+                Icon(painterResource(icon), null, tint = if (c.isDark) groupPastel(group.hue, true) else ink, modifier = Modifier.size(21.dp))
+            }
+            if (active) {
+                Box(Modifier.size(22.dp).clip(CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(DsR.drawable.ph_check), null, tint = c.onPrimary, modifier = Modifier.size(15.dp))
+                }
+            }
+        }
+        Text(group.name, style = ZnakyType.bodyStrong, color = c.textPrimary)
+        Text("${group.systems.size} ${systemsWord(group.systems.size)}", style = ZnakyType.footnote, color = c.textSecondary)
     }
 }
 
@@ -275,9 +311,9 @@ private fun GroupCard(g: OverviewGroup, dark: Boolean, onOpenSystem: (String) ->
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(22.dp).clip(CircleShape).background(groupPastel(g.hue, dark)), contentAlignment = Alignment.Center) {
-                    Text("${i + 1}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("${i + 1}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF172139))
                 }
-                Text(s.title, style = ZnakyType.bodyStrong, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 10.dp))
+                Text(s.title, style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f).padding(start = 10.dp))
                 Text(if (s.lesson != null) "анімація" else "картка", style = ZnakyType.caption, color = c.textTertiary)
                 Icon(painterResource(DsR.drawable.ph_caret_right), contentDescription = null, tint = c.textTertiary, modifier = Modifier.padding(start = 6.dp).size(16.dp))
             }

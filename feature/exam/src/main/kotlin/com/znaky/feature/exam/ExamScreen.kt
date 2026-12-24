@@ -53,7 +53,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.znaky.core.designsystem.component.ButtonKind
 import com.znaky.core.designsystem.component.LoadingBox
-import com.znaky.core.designsystem.component.QuestionContent
+import com.znaky.core.designsystem.component.ExamQuestionContent
 import com.znaky.core.designsystem.component.TopBar
 import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.theme.ZnakyTheme
@@ -115,24 +115,40 @@ private fun RunningExam(
     }
     // The choice is only committed with "Відповісти", like in the service-centre software.
     var selected by rememberSaveable(question.id) { mutableStateOf<String?>(null) }
+    var showNumbers by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         TopBar(onBack = { confirmExit = true }, close = true) {
-            Row(
-                Modifier.weight(1f).padding(start = 4.dp).clip(RoundedCornerShape(14.dp)).background(c.surface)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Питання ${session.currentIndex + 1} / ${session.questions.size}", style = ZnakyType.footnote, color = c.textPrimary, modifier = Modifier.weight(1f))
-                TimerText(remainingSeconds)
+            Text("${session.currentIndex + 1} / ${session.questions.size} " + if (showNumbers) "▴" else "▾",
+                style = ZnakyType.bodyStrong, color = c.onPrimaryTint,
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(c.primaryTint)
+                    .clickable(role = Role.Button) { showNumbers = !showNumbers }
+                    .semantics { contentDescription = "Питання ${session.currentIndex + 1} з ${session.questions.size}. Список питань" }
+                    .padding(horizontal = 10.dp, vertical = 12.dp))
+            Text("${session.mistakes} ${mistakesWord(session.mistakes)}",
+                style = ZnakyType.footnote, color = if (session.mistakes > 0) c.error else c.textSecondary,
+                textAlign = TextAlign.Center, modifier = Modifier.weight(1f)
+                    .semantics { contentDescription = "Помилок ${session.mistakes} з ${session.rules.maxMistakes} дозволених" })
+            TimerText(remainingSeconds)
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            session.questions.forEachIndexed { index, item ->
+                val color = when {
+                    index == session.currentIndex -> c.link
+                    item.id in session.answers -> c.primary.copy(alpha = 0.55f)
+                    else -> c.separator
+                }
+                Box(Modifier.weight(1f).height(5.dp).clip(CircleShape).background(color))
             }
         }
-        MistakeCounter(session.mistakes, session.rules.maxMistakes)
-        QuestionStrip(session, onGoTo)
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            QuestionContent(question, selectedAnswerId = selected, revealed = false, onAnswer = { selected = it }, enabled = true)
+        if (showNumbers) QuestionStrip(session) { showNumbers = false; onGoTo(it) }
+        androidx.compose.runtime.key(question.id) {
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                ExamQuestionContent(question, selected) { selected = it }
+            }
         }
         Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ZButton("Пропустити", onClick = { onGoTo(nextIndex(session)) }, kind = ButtonKind.Tinted, modifier = Modifier.weight(1f))
@@ -148,21 +164,6 @@ private fun nextIndex(session: ExamSession): Int {
         if (session.questions[i].id !in session.answers) return i
     }
     return session.currentIndex
-}
-
-/** «Помилки: ▢▢▢» — free slots outlined, used ones filled; the last square is the exam-ending one. */
-@Composable
-private fun MistakeCounter(mistakes: Int, max: Int) {
-    val c = ZnakyTheme.colors
-    Row(
-        Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 8.dp)
-            .semantics(mergeDescendants = true) { contentDescription = "Помилок $mistakes з $max дозволених" },
-        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("Помилки:", style = ZnakyType.footnote, color = c.textSecondary, modifier = Modifier.padding(end = 2.dp))
-        repeat(max + 1) { i -> MistakeSquare(used = i < mistakes) }
-    }
 }
 
 @Composable
@@ -191,7 +192,7 @@ private fun QuestionStrip(session: ExamSession, onGoTo: (Int) -> Unit) {
             val current = i == session.currentIndex
             Box(
                 Modifier
-                    .size(34.dp)
+                    .size(46.dp)
                     .clip(CircleShape)
                     .background(if (answered) c.primary else c.surface)
                     .then(if (current) Modifier.border(2.dp, c.link, CircleShape) else Modifier)

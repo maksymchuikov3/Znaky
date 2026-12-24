@@ -15,7 +15,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class GlossaryCardsRoute(val chapter: String? = null)
 
 /** «Будова авто»: [kind] is ice, ev, moto or boat. */
-@Serializable data class AnatomyRoute(val kind: String = "ice")
+@Serializable data class AnatomyRoute(val kind: String = "ice", val fullscreen: Boolean = false)
 
 /** A theory course outside the car programme: «moto» (A, A1) or «boat» (судноводій). */
 @Serializable data class CourseRoute(val id: String)
@@ -53,7 +53,9 @@ fun NavGraphBuilder.carScreens(
     composable<GlossaryQuizRoute> { entry -> GlossaryQuizScreen(entry.toRoute<GlossaryQuizRoute>().chapter, onBack = back) }
     composable<GlossaryCardsRoute> { entry -> GlossaryCardsScreen(entry.toRoute<GlossaryCardsRoute>().chapter, onBack = back) }
     composable<OverviewRoute> { entry ->
-        OverviewScreen(entry.toRoute<OverviewRoute>().vehicle, onBack = back, onOpenSystem = { navController.navigate(OverviewSystemRoute(it)) }, onOpen3D = { navController.navigate(AnatomyRoute(it)) })
+        OverviewScreen(entry.toRoute<OverviewRoute>().vehicle, onBack = back, onOpenSystem = { navController.navigate(OverviewSystemRoute(it)) }, onOpen3D = { navController.navigate(AnatomyRoute(it)) },
+            onFullscreen = { navController.navigate(AnatomyRoute(it, fullscreen = true)) },
+        )
     }
     composable<OverviewSystemRoute> { entry ->
         OverviewLessonScreen(entry.toRoute<OverviewSystemRoute>().id, onBack = back, onOpenAnatomy = { navController.navigate(AnatomyRoute(it)) })
@@ -80,6 +82,7 @@ fun NavGraphBuilder.carScreens(
         )
     }
     composable<AnatomyRoute> { entry ->
-        AnatomyScreen(entry.toRoute<AnatomyRoute>().kind, onBack = back, onOpenLessons = { kind -> if (kind == "moto" || kind == "boat") navController.navigate(CourseRoute(kind)) else navController.navigate(CarHubRoute) })
+        val route = entry.toRoute<AnatomyRoute>()
+        AnatomyScreen(route.kind, startFullscreen = route.fullscreen, onBack = back, onOpenLessons = { kind -> if (kind == "moto" || kind == "boat") navController.navigate(CourseRoute(kind)) else navController.navigate(CarHubRoute) })
     }
 }

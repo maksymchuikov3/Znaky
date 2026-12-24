@@ -75,7 +75,6 @@ internal class PageMetrics(
     val gap = with(density) { GAP.roundToPx() }
     private val picTop = with(density) { 6.dp.roundToPx() }
     private val capGap = with(density) { 6.dp.roundToPx() }
-    private val captionHeight = measurer.measure(AnnotatedString("Мал. 8"), styles.caption).size.height
 
     /** Height of a caption that may wrap («Мал. 1.1 · Знак 1.1 «…»»). */
     private fun captionOf(text: String) =
@@ -85,13 +84,14 @@ internal class PageMetrics(
         measurer.measure(AnnotatedString(text), styles.of(kind), constraints = Constraints(maxWidth = width.coerceAtLeast(1)))
 
     /** Picture height: full width, but never taller than one page (then it is drawn narrower). */
-    val pictureHeight: Int get() = minOf((width / PICTURE_RATIO).roundToInt(), pageHeight - picTop - capGap - captionHeight).coerceAtLeast(1)
+    fun pictureHeight(caption: String): Int =
+        minOf((width / PICTURE_RATIO).roundToInt(), pageHeight - picTop - capGap - captionOf(caption)).coerceAtLeast(1)
 
     fun signSize(point: PdrPoint): Int = if (point.linkedSigns().size > 4) 64 else 88
 
     fun height(p: Piece): Int = when (p) {
         is Piece.Txt -> layout(p.text, p.kind).size.height
-        is Piece.Pic -> picTop + pictureHeight + capGap + captionHeight
+        is Piece.Pic -> picTop + pictureHeight(p.ill.caption) + capGap + captionOf(p.ill.caption)
         is Piece.Signs -> with(density) {
             val n = p.point.linkedSigns().size
             val s = signSize(p.point).dp.roundToPx()
