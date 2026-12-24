@@ -112,11 +112,6 @@ DEFAULT_STEPS = [
     "Продовжити навчання", "BACK",
     "Мото", "Авто",
     "Пробний іспит", "BACK",
-    "TAB:Профіль", "SHOT:progress-home", "План до іспиту", "SHOT:plan-today", "Весь план", "SHOT:plan-calendar", "BACK", "SHOT:plan-return",
-    # Bring workload settings into view on short screens.
-    "SWIPE:180", "SHOT:plan-actions", "Змінити навантаження", "SHOT:progress-settings", "BACK", "BACK",
-    "TOP", "Налаштування", "SHOT:profile-settings", "Прогрес", "SCROLL", "SHOT:progress-week", "TOP",
-    "TAB:Головна",
     # «Ситуації в 3D»: open the first scene, walk through the voiced tour (4 steps),
     # switch views, answer, watch both animations.
     "Ситуації в 3D", "SHOT:situations-gallery", "Почати", "Далі", "Далі", "Далі", "Почати", "SHOT:ticket", "Місто", "SHOT:city", "На весь екран", "Схема", "SHOT:situation-full", "Білет", "Згорнути", "Легковий, що наближається праворуч",
@@ -148,6 +143,12 @@ DEFAULT_STEPS = [
     "Мото", "SHOT:6-slovnyk-moto-light", "Човен", "SHOT:7-slovnyk-choven-light", "Авто",
     "ПДР 1.10", "Автобус", "SHOT:3-avtobus-light", "NIGHT:yes", "SHOT:4-avtobus-dark", "BACK",
     "SHOT:5-slovnyk-pdr-dark", "Мото", "SHOT:8-slovnyk-moto-dark", "Човен", "SHOT:9-slovnyk-choven-dark", "Авто", "NIGHT:no", "BACK",
+    "TAB:Профіль", "SHOT:progress-home", "План до іспиту", "SHOT:plan-today",
+    "Налаштування плану", "SHOT:progress-settings", "BACK",
+    "Весь план", "SHOT:plan-calendar", "BACK", "SHOT:plan-return", "BACK",
+    "TOP", "Налаштування", "SHOT:profile-settings", "Прогрес", "SCROLL", "SHOT:progress-week", "TOP",
+    "План до іспиту", "SWIPE:180", "SHOT:plan-actions", "Змінити навантаження", "BACK", "BACK",
+    "TAB:Головна",
     "Пробний іспит", "Почати іспит", "SHOT:exam-first", "Пропустити", "SHOT:exam-next",
 ]
 for step in sys.argv[3:] or DEFAULT_STEPS:
