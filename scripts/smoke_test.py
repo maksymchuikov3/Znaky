@@ -96,12 +96,22 @@ def check(step):
 
 adb("install", "-r", APK)
 adb("logcat", "-c", check=False)
+if os.environ.get("GITHUB_ACTIONS") == "true" and adb("shell", "getprop", "ro.kernel.qemu").strip() == "1":
+    # Keep Android UI rendering on GLES on the software-rendered CI emulator.
+    adb("shell", "setprop", "debug.hwui.renderer", "skiagl")
 adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/com.znaky.app.MainActivity")
 time.sleep(6)
 check("launch")
 DEFAULT_STEPS = [
     # First launch: onboarding (welcome, category, exam date, reminder).
     "Далі", "Далі", "Далі", "Не зараз",
+    # Exercise both paths to plan settings before any WebView or theme switches.
+    "TAB:Профіль", "SHOT:progress-home", "План до іспиту", "SHOT:plan-today",
+    "Налаштування плану", "SHOT:progress-settings", "BACK", "PLAN_SCROLL", "SHOT:before-calendar",
+    "Весь план", "SHOT:plan-calendar", "BACK", "SHOT:plan-return", "BACK",
+    "TOP", "Налаштування", "SHOT:profile-settings", "Прогрес", "SCROLL", "SHOT:progress-week", "TOP",
+    "План до іспиту", "PLAN_SCROLL", "SHOT:plan-actions", "Змінити навантаження", "BACK", "BACK",
+    "TAB:Головна",
     # Home: the vehicle card opens the theory; the button then says «Продовжити навчання».
     "Почати вчитись", "Дорожні знаки", "BACK",
     # The reference cards of the theory: markings, the traffic officer and first aid.
@@ -143,12 +153,6 @@ DEFAULT_STEPS = [
     "Мото", "SHOT:6-slovnyk-moto-light", "Човен", "SHOT:7-slovnyk-choven-light", "Авто",
     "ПДР 1.10", "Автобус", "SHOT:3-avtobus-light", "NIGHT:yes", "SHOT:4-avtobus-dark", "BACK",
     "SHOT:5-slovnyk-pdr-dark", "Мото", "SHOT:8-slovnyk-moto-dark", "Човен", "SHOT:9-slovnyk-choven-dark", "Авто", "NIGHT:no", "BACK",
-    "TAB:Профіль", "SHOT:progress-home", "План до іспиту", "SHOT:plan-today",
-    "Налаштування плану", "SHOT:progress-settings", "BACK", "PLAN_SCROLL", "SHOT:before-calendar",
-    "Весь план", "SHOT:plan-calendar", "BACK", "SHOT:plan-return", "BACK",
-    "TOP", "Налаштування", "SHOT:profile-settings", "Прогрес", "SCROLL", "SHOT:progress-week", "TOP",
-    "План до іспиту", "PLAN_SCROLL", "SHOT:plan-actions", "Змінити навантаження", "BACK", "BACK",
-    "TAB:Головна",
     "Пробний іспит", "Почати іспит", "SHOT:exam-first", "Пропустити", "SHOT:exam-next",
 ]
 for step in sys.argv[3:] or DEFAULT_STEPS:
@@ -158,6 +162,7 @@ for step in sys.argv[3:] or DEFAULT_STEPS:
     elif step == "PLAN_SCROLL":
         # Use the same gutter as TOP. A centre swipe can start on the large primary action.
         w, h = screen_size()
+        print(f"Plan scroll on {w}x{h}", flush=True)
         adb("shell", "input", "swipe", "6", str(h * 7 // 8), "6", str(h // 2), "550")
         time.sleep(2)
     elif step == "SCROLL":
