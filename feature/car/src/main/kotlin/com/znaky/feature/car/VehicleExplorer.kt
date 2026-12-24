@@ -122,14 +122,15 @@ internal fun VehicleExplorer(
                         })
                         setOnTouchListener { _, e -> pinch.onTouchEvent(e); false }
                         scene.view = this
-                        loadUrl("file:///android_asset/overview3d/index.html#$vehicle")
+                        loadUrl("file:///android_asset/overview3d/index.html?dark#$vehicle")
                     }
                 },
                 onRelease = { it.removeJavascriptInterface("Android"); it.destroy(); scene.view = null },
             )
             }
             if (!scene.ready) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                VehiclePreview(vehicle, true, Color(0xFF0B162A))
+                Column(Modifier.align(Alignment.BottomCenter).background(Color(0xFF0B162A)), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(if (timeout) "Модель завантажується довше, ніж зазвичай" else "Завантаження моделі…",
                         color = Color.White, modifier = Modifier.padding(16.dp))
                     if (timeout) TextButton(onClick = { attempt++ }) {

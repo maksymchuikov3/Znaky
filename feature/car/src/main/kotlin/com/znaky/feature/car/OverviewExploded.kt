@@ -107,6 +107,15 @@ internal class Bridge(
 internal class Scene {
     var view: WebView? = null
     var ready by mutableStateOf(false)
+    fun firstFrame() {
+        val current = view ?: return
+        current.postVisualStateCallback(1L, object : WebView.VisualStateCallback() {
+            override fun onComplete(requestId: Long) {
+                if (view === current) ready = true
+            }
+        })
+    }
+
     fun set(js: String) {
         if (ready) view?.evaluateJavascript("window.rz&&rz.set($js)", null)
     }
@@ -184,7 +193,7 @@ private fun ExplodedStage(vehicle: OverviewVehicle, onOpenSystem: (String) -> Un
                         }
                         isVerticalScrollBarEnabled = false
                         isHorizontalScrollBarEnabled = false
-                        addJavascriptInterface(Bridge(ready = { scene.ready = true }, pick = { setFocus(it.ifEmpty { null }) }), "Android")
+                        addJavascriptInterface(Bridge(ready = scene::firstFrame, pick = { setFocus(it.ifEmpty { null }) }), "Android")
                         // A sideways drag turns the car; an upright one scrolls the page.
                         var x0 = 0f
                         var y0 = 0f
@@ -196,13 +205,15 @@ private fun ExplodedStage(vehicle: OverviewVehicle, onOpenSystem: (String) -> Un
                             false
                         }
                         scene.view = this
-                        loadUrl("file:///android_asset/overview3d/index.html#${vehicle.id}")
+                        loadUrl("file:///android_asset/overview3d/index.html?${if (dark) "dark" else "light"}#${vehicle.id}")
                     }
                 },
-                onRelease = { it.destroy(); scene.view = null },
+                onRelease = { scene.view = null; it.removeJavascriptInterface("Android"); it.destroy() },
             )
             if (!scene.ready) {
-                Text("Завантаження моделі…", style = ZnakyType.footnote, color = c.textTertiary, modifier = Modifier.align(Alignment.Center))
+                VehiclePreview(vehicle.id, dark, c.background)
+                Text("Завантаження моделі…", style = ZnakyType.footnote, color = c.textSecondary,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
             }
         }
 
@@ -336,4 +347,17 @@ private fun systemsWord(n: Int) = when {
     n % 10 == 1 -> "система"
     n % 10 in 2..4 -> "системи"
     else -> "систем"
+}
+
+@Composable
+internal fun VehiclePreview(vehicle: String, dark: Boolean, background: Color) {
+    val kind = if (vehicle == "car") "ice" else vehicle
+    val theme = if (dark) "dark" else "light"
+    val preview = rememberAssetImage("anatomy/schema/${kind}_xr_${theme}.webp")
+    Box(Modifier.fillMaxSize().background(background).padding(24.dp)) {
+        if (preview != null) androidx.compose.foundation.Image(
+            preview, contentDescription = null, modifier = Modifier.fillMaxSize(),
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+        )
+    }
 }
