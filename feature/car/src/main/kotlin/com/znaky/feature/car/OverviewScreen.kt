@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -67,8 +68,11 @@ internal fun OverviewScreen(
     val next = last?.let { id -> systems.firstOrNull { it.id == id && id !in done } } ?: systems.firstOrNull { it.id !in done }
     val config = androidx.compose.ui.platform.LocalConfiguration.current
     val columns = if (config.screenWidthDp >= 640 * config.fontScale.coerceAtLeast(1f)) 2 else 1
+    val catalog = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     LazyColumn(
         Modifier.fillMaxSize().background(c.background).statusBarsPadding(),
+        state = catalog,
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -76,6 +80,13 @@ internal fun OverviewScreen(
             TopBar(onBack = onBack) {
                 Text("Огляд ТЗ", style = ZnakyType.title2, color = c.textPrimary,
                     modifier = Modifier.weight(1f).semantics { heading() })
+                if (hasExplodedModel(vehicle.id)) {
+                    Text("До уроків", style = ZnakyType.bodyStrong, color = c.primary,
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) {
+                            // The progress card follows the title, tabs, shortcuts and 3D stage.
+                            scope.launch { catalog.scrollToItem(4) }
+                        }.padding(horizontal = 12.dp, vertical = 14.dp))
+                }
             }
         }
         if (!hasExplodedModel(vehicle.id)) item(key = "hero:${vehicleId}") {

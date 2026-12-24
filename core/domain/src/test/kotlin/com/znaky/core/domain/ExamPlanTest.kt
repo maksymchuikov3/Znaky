@@ -42,4 +42,16 @@ class ExamPlanTest {
     }
 
     @Test fun nothingLeftMeansZero() = assertEquals(0, ExamPlanner.newPerDay(0, monday, monday + 10, plan))
+
+    @Test fun dailyTargetsAgreeWithCalendarAcrossWeekBoundaries() {
+        for (days in 3..7) for (offset in 0..6) for (span in 0..35) {
+            val start = monday + offset
+            val end = start + span
+            val settings = StudyPlan(days, 25)
+            val expected = (start until end).count {
+                ExamPlanner.kind(it, start, end, settings, emptySet()) == PlanDayKind.NEW
+            }
+            assertEquals(expected, ExamPlanner.newQuestionDays(start, end, settings))
+        }
+    }
 }

@@ -76,6 +76,7 @@ internal fun ProfileScreen(
     onOpenPlanOverview: () -> Unit,
     onOpenRepetition: () -> Unit,
     onOpenTopics: () -> Unit,
+    onQuickReview: () -> Unit,
     viewModel: StatsViewModel = hiltViewModel(),
 ) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
@@ -85,6 +86,7 @@ internal fun ProfileScreen(
     val p = profile ?: return LoadingBox()
     val c = ZnakyTheme.colors
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    androidx.activity.compose.BackHandler(enabled = tab == 1) { tab = 0 }
     Box(Modifier.fillMaxSize()) {
         HomeBackdrop.Draw(Modifier.matchParentSize())
         LazyColumn(
@@ -93,20 +95,19 @@ internal fun ProfileScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "title") {
-                Text(
-                    "Профіль",
-                    style = ZnakyType.largeTitle,
-                    color = c.textPrimary,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp).semantics { heading() },
-                )
-            }
-            item(key = "tabs") {
-                SegmentedControl(listOf("Прогрес", "Налаштування"), tab, { tab = it }, Modifier.padding(horizontal = 16.dp))
+                Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (tab == 0) "Профіль" else "Налаштування", style = ZnakyType.largeTitle,
+                        color = c.textPrimary, modifier = Modifier.weight(1f).semantics { heading() })
+                    Icon(painterResource(if (tab == 0) DsR.drawable.ph_gear_six else DsR.drawable.ph_chart_bar),
+                        if (tab == 0) "Налаштування" else "Прогрес", tint = c.link,
+                        modifier = Modifier.size(48.dp).clip(CircleShape).background(c.surface)
+                            .clickable(role = Role.Button) { tab = 1 - tab }.padding(12.dp))
+                }
             }
             item(key = "content") {
                 Crossfade(tab, label = "profileTab") { t ->
                     if (t == 0) {
-                        ProgressTab(p, stats, onTrainTopic, onOpenPlan, onOpenPlanOverview, onOpenRepetition, onOpenTopics)
+                        ProgressTab(p, stats, onTrainTopic, onOpenPlan, onOpenPlanOverview, onOpenRepetition, onOpenTopics, onQuickReview)
                     } else {
                         SettingsTab(p, theme, settings, viewModel, onOpenPlan)
                     }
@@ -127,13 +128,48 @@ private fun ProgressTab(
     onOpenPlanOverview: () -> Unit,
     onOpenRepetition: () -> Unit,
     onOpenTopics: () -> Unit,
+    onQuickReview: () -> Unit,
 ) {
     val c = ZnakyTheme.colors
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         StudySummary(p, stats, onOpenPlan)
         Label("Сьогодні")
-        NextStep(p, onTrainTopic, onOpenPlanOverview, onOpenRepetition)
-        val practice = (p.weak + p.learning).sortedBy { it.completion }.take(3)
+        NextStep(p, onTrainTopic, onOpenPlanOverview, onOpenRepetition, onQuickReview)
+        Label("Мій прогрес")
+        Group {
+            LinkRow(
+                DsR.drawable.ph_calendar_blank, c.purple, c.purpleTint, "План до іспиту",
+                value = p.daysLeft?.let { "$it ${daysWord(it)}" } ?: "Обрати дату",
+                onClick = onOpenPlanOverview,
+            )
+            Divider()
+            LinkRow(
+                DsR.drawable.ph_chart_bar, c.link, c.primaryTint, "Розділи ПДР",
+                value = "${p.strong.size + p.learning.size + p.weak.size + p.notStarted.size}",
+                onClick = onOpenTopics,
+            )
+        }
+        stats?.let { state ->
+            Label("Мій тиждень")
+            Group {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Активність · ${state.week.count { it.active }} із 7 днів", style = ZnakyType.subhead, color = c.textPrimary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        state.week.forEach { day ->
+                            Box(Modifier.weight(1f).heightIn(min = 38.dp).clip(CircleShape)
+                                .background(if (day.active) c.successTint else c.surfaceMuted)
+                                .semantics { contentDescription = day.label + if (day.active) ", було заняття" else ", без заняття" },
+                                contentAlignment = Alignment.Center) {
+                                Text(day.label, style = ZnakyType.footnote, color = if (day.active) c.success else c.textPrimary,
+                                    fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal)
+                            }
+                        }
+                    }
+                    Text("Серія · ${p.streak} ${daysWord(p.streak)} поспіль", style = ZnakyType.footnote, color = c.textSecondary)
+                }
+            }
+        }
+        val practice = (p.weak.sortedBy { it.completion } + p.learning.sortedBy { it.completion }).take(3)
         if (practice.isNotEmpty()) {
             Label("Варто повторити")
             Group {
@@ -150,20 +186,22 @@ private fun ProgressTab(
                 }
             }
         }
-        Label("Мій прогрес")
+        Label("Результати іспитів")
         Group {
-            LinkRow(
-                DsR.drawable.ph_calendar_blank, c.purple, c.purpleTint, "План до іспиту",
-                value = p.daysLeft?.let { "$it ${daysWord(it)}" } ?: "Обрати дату",
-                onClick = onOpenPlanOverview,
-            )
-            Divider()
-            LinkRow(
-                DsR.drawable.ph_chart_bar, c.link, c.primaryTint, "Розділи ПДР",
-                value = "${p.strong.size + p.learning.size + p.weak.size + p.notStarted.size}",
-                onClick = onOpenTopics,
-            )
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (p.examsTaken == 0) "Поки немає завершених іспитів" else "Складено ${p.examsPassed} із ${p.examsTaken}",
+                    style = ZnakyType.bodyStrong, color = c.textPrimary)
+                stats?.recentExams?.sortedByDescending { it.finishedAtMillis }?.forEach { exam ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(java.text.SimpleDateFormat("dd.MM · HH:mm", java.util.Locale.ROOT).format(java.util.Date(exam.finishedAtMillis)),
+                            style = ZnakyType.footnote, color = c.textSecondary, modifier = Modifier.weight(1f))
+                        Text((if (exam.passed) "Складено" else "Не складено") + " · ${exam.correctAnswers}/${exam.totalQuestions}",
+                            style = ZnakyType.footnote, color = if (exam.passed) c.success else c.textPrimary)
+                    }
+                }
+            }
         }
+
     }
 }
 
@@ -173,56 +211,50 @@ private fun StudySummary(p: ProfileState, stats: StatsUiState?, onOpenPlan: () -
     var explain by rememberSaveable { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(24.dp))
-            .background(c.primaryTint).padding(18.dp),
+            .background(c.surface).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpenPlan).padding(vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            val days = p.daysLeft
-            Text(when (days) {
-                null -> "Обрати дату іспиту"
-                0 -> "Іспит сьогодні"
-                else -> "До іспиту $days ${daysWord(days)}"
-            }, style = ZnakyType.title2, color = c.textPrimary, modifier = Modifier.weight(1f))
-            Icon(painterResource(DsR.drawable.ph_calendar_check), "Змінити дату", tint = c.link, modifier = Modifier.size(30.dp))
-        }
-        stats?.let { state ->
-            val score = state.readiness.score
-            Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { explain = !explain }.padding(vertical = 6.dp)) {
-                Text("Готовність · $score%", style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f))
-                Text(if (explain) "Згорнути" else "Як рахуємо?", style = ZnakyType.footnote, color = c.link)
-            }
-            LinearBar(score / 100f, Modifier.fillMaxWidth(), color = c.primary)
-            if (explain) {
-                Text("60% оцінки дає середній результат останніх п’яти пробних іспитів або всіх, якщо їх менше. Ще 40% — частка правильно опрацьованих питань з усієї бази. Це орієнтир для навчання.",
-                    style = ZnakyType.subhead, color = c.textPrimary)
-            }
-            Text("Активність за тиждень · ${state.week.count { it.active }} із 7 днів",
-                style = ZnakyType.subhead, color = c.textPrimary)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                state.week.forEach { day ->
-                    Box(Modifier.weight(1f).height(32.dp).clip(RoundedCornerShape(10.dp))
-                        .background(if (day.active) c.primary else c.surface)
-                        .semantics { contentDescription = day.label + if (day.active) ", було заняття" else ", без заняття" },
-                        contentAlignment = Alignment.Center) {
-                        Text(day.label, style = ZnakyType.footnote, color = if (day.active) c.onPrimary else c.textPrimary,
-                            fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal)
-                    }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            val score = stats?.readiness?.score
+            val progress by androidx.compose.animation.core.animateFloatAsState((score ?: 0) / 100f, label = "readiness")
+            val track = c.primary.copy(alpha = 0.16f)
+            val active = c.primary
+            Box(Modifier.size(92.dp), contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.Canvas(Modifier.size(80.dp)) {
+                    val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawArc(track, 140f, 260f, false, style = stroke)
+                    if (progress > 0f) drawArc(active, 140f, 260f * progress, false, style = stroke)
                 }
+                Text(score?.let { "$it%" } ?: "—", style = ZnakyType.headline, color = c.textPrimary)
+            }
+            Column(Modifier.weight(1f)) {
+                Text("Готовність", style = ZnakyType.title2, color = c.textPrimary)
+                Text(when (val days = p.daysLeft) {
+                    null -> "Обрати дату іспиту"
+                    0 -> "Іспит сьогодні"
+                    else -> "До іспиту $days ${daysWord(days)}"
+                }, style = ZnakyType.subhead, color = c.textPrimary,
+                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpenPlan).padding(vertical = 12.dp))
+                Text(if (explain) "Згорнути" else "Як рахуємо?", style = ZnakyType.footnote, color = c.link,
+                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { explain = !explain }.padding(vertical = 12.dp))
             }
         }
+        if (explain) Text("60% оцінки дають результати останніх п’яти пробних іспитів або всіх, якщо їх менше. 40% — охоплення бази питань. Це орієнтир для навчання.",
+            style = ZnakyType.subhead, color = c.textSecondary)
     }
 }
 
+internal fun quickLabel(due: Int): String = if (due >= 10) "Повторити 10 питань" else "Почати повторення"
+
 /** One clear next step: what is due first, otherwise the first section not yet started. */
 @Composable
-private fun NextStep(p: ProfileState, onTrainTopic: (String) -> Unit, onOpenPlanOverview: () -> Unit, onOpenRepetition: () -> Unit) {
+private fun NextStep(p: ProfileState, onTrainTopic: (String) -> Unit, onOpenPlanOverview: () -> Unit, onOpenRepetition: () -> Unit, onQuickReview: () -> Unit) {
     val c = ZnakyTheme.colors
     val next = p.notStarted.firstOrNull() ?: p.weak.firstOrNull() ?: p.learning.firstOrNull()
     val step: Pair<String, () -> Unit> = when {
         p.todayKind == PlanDayKind.EXAM -> "Іспит сьогодні" to onOpenPlanOverview
         p.todayKind == PlanDayKind.REST -> "Сьогодні заплановано відпочинок" to onOpenPlanOverview
-        p.dueToday > 0 -> "${p.dueToday} на повтор · ~${p.plan.minutesPerDay} хв" to onOpenRepetition
+        p.dueToday > 0 && p.todayKind != PlanDayKind.MOCK -> "У черзі · ${p.dueToday}" to onQuickReview
         p.todayKind == PlanDayKind.MOCK -> "У плані пробний іспит" to onOpenPlanOverview
         p.newToday >= p.newTarget -> "Денну ціль виконано" to onOpenPlanOverview
         next != null -> "Розділ ${next.number} · ${next.title}" to { onTrainTopic(next.id) }
@@ -231,11 +263,11 @@ private fun NextStep(p: ProfileState, onTrainTopic: (String) -> Unit, onOpenPlan
     val (subtitle, action) = step
     val title = when {
         action === onOpenPlanOverview -> "Відкрити план"
-        action === onOpenRepetition -> "Повторити помилки"
+        action === onQuickReview -> quickLabel(p.dueToday)
         else -> "Продовжити навчання"
     }
     Group {
-        LinkRow(DsR.drawable.ph_check, c.success, c.successTint, "Питання за сьогодні",
+        LinkRow(DsR.drawable.ph_check, c.success, c.successTint, "Відповіді сьогодні",
             value = "${p.newToday} із ${p.newTarget}", onClick = onOpenPlanOverview)
         if (p.dueToday > 0) {
             Divider()

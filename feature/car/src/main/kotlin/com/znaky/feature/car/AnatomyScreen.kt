@@ -112,6 +112,7 @@ internal fun AnatomyScreen(startKind: String, startFullscreen: Boolean = false, 
     }
     val c = ZnakyTheme.colors
     var kindIndex by rememberSaveable { mutableIntStateOf(Kinds.indexOf(startKind).coerceAtLeast(0)) }
+    var query by rememberSaveable(kindIndex) { mutableStateOf("") }
     var selected by rememberSaveable(kindIndex) { mutableStateOf<String?>(null) }
     var full by rememberSaveable { mutableStateOf(startFullscreen) }
     var direct by rememberSaveable { mutableStateOf(startFullscreen) }
@@ -125,6 +126,7 @@ internal fun AnatomyScreen(startKind: String, startFullscreen: Boolean = false, 
         key(kindKey) {
             VehicleExplorer(kindKey, d, selected, onClose = exitViewer) {
                 direct = false
+                query = ""
                 selected = it
                 viewIndex = 1
                 full = false
@@ -149,12 +151,17 @@ internal fun AnatomyScreen(startKind: String, startFullscreen: Boolean = false, 
         }
         val info = d.kinds.getValue(kindKey)
         val ids = info.parts.filter { it in d.parts }
+        val visible = ids.filter { id ->
+            val part = d.parts.getValue(id)
+            query.isBlank() || part.name.contains(query.trim(), ignoreCase = true) ||
+                part.kid.contains(query.trim(), ignoreCase = true)
+        }
         val prefs = remember(context) { context.getSharedPreferences("anatomy_steps", android.content.Context.MODE_PRIVATE) }
         val completed = ids.count { prefs.getBoolean("$kindKey.$it.done", false) }
         val listState = key(kindKey) { rememberLazyListState() }
-        LaunchedEffect(kindKey, selected) {
-            val i = ids.indexOf(selected)
-            if (i >= 0) listState.animateScrollToItem(HEADER_ITEMS + i)
+        LaunchedEffect(kindKey, selected, query) {
+            val i = visible.indexOf(selected)
+            if (i >= 0) listState.animateScrollToItem(HEADER_ITEMS + i) else listState.scrollToItem(0)
         }
         Text(when (Kinds[kindIndex]) { "moto" -> "Будова мотоцикла"; "boat" -> "Будова катера"; "ev" -> "Будова електромобіля"; else -> "Будова авто" }, style = ZnakyType.title2, color = c.textPrimary, modifier = Modifier.padding(horizontal = 20.dp))
         SegmentedControl(
@@ -165,10 +172,10 @@ internal fun AnatomyScreen(startKind: String, startFullscreen: Boolean = false, 
         )
         // The model stays pinned while the list of parts scrolls under it.
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            key(kindKey, viewIndex) { ModelView(kindKey, selected, viewIndex, onSelect = { selected = if (selected == it) null else it }) }
+            key(kindKey, viewIndex) { ModelView(kindKey, selected, viewIndex, onSelect = { query = ""; selected = if (selected == it) null else it }) }
         }
         SegmentedControl(
-            listOf("Зовні", "Рентген", "Схема"),
+            listOf("Зовні", "Розріз", "Схема"),
             selectedIndex = viewIndex,
             onSelect = { viewIndex = it },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -181,16 +188,25 @@ internal fun AnatomyScreen(startKind: String, startFullscreen: Boolean = false, 
         ) {
             item(key = "lead") {
                 Text("Вивчено $completed із ${ids.size}", style = ZnakyType.bodyStrong, color = c.primary, modifier = Modifier.padding(horizontal = 20.dp))
-                Text(info.lead, style = ZnakyType.callout, color = c.textSecondary, modifier = Modifier.padding(horizontal = 20.dp))
+                androidx.compose.material3.OutlinedTextField(
+                    value = query, onValueChange = { query = it; selected = null },
+                    placeholder = { Text("Знайти деталь", color = c.textSecondary) },
+                    textStyle = ZnakyType.bodyStrong.copy(color = c.textPrimary),
+                    singleLine = true, shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                    trailingIcon = if (query.isEmpty()) null else { { TextButton(onClick = { query = "" }) { Text("Стерти") } } },
+                )
+                if (visible.isEmpty()) Text("Деталей не знайдено", color = c.textSecondary, modifier = Modifier.padding(horizontal = 20.dp))
+                else if (query.isBlank() && selected == null) Text(info.lead, style = ZnakyType.footnote, color = c.textSecondary, modifier = Modifier.padding(horizontal = 20.dp))
             }
-            itemsIndexed(ids, key = { _, id -> "$kindKey-$id" }) { i, id ->
+            itemsIndexed(visible, key = { _, id -> "$kindKey-$id" }) { i, id ->
                 val part = d.parts.getValue(id)
                 PartRow(
-                    number = i + 1,
+                    number = ids.indexOf(id) + 1,
                     part = part,
                     expanded = selected == id,
                     first = i == 0,
-                    last = i == ids.lastIndex,
+                    last = i == visible.lastIndex,
                     onStudy = { studying = true },
                     onClick = {
                         selected = if (selected == id) null else id
@@ -252,18 +268,18 @@ internal fun ModelView(kindKey: String, selected: String?, viewIndex: Int, onSel
     val line = if (c.isDark) Color(0xFFA9ACB3) else Color(0xFF655C54)
     Box(
         Modifier
-            .heightIn(max = (availableHeight * 0.35f).dp)
+            .heightIn(max = (availableHeight * (if (availableHeight < 500) 0.22f else 0.35f)).dp)
             .aspectRatio(1.2f)
             .clip(RoundedCornerShape(26.dp))
             .background(SchemaArt.card(c.isDark))
-            .semantics { contentDescription = if (onSelect == null) "Схема з виділеною деталлю" else "Схема з пронумерованими частинами. Дотик до номера відкриває опис частини." }
-            .pointerInput(badges) {
+            .semantics { contentDescription = if (onSelect == null) "Схема з виділеною деталлю" else "Торкніться точки або виберіть деталь зі списку." }
+            .pointerInput(badges, selected) {
                 detectTapGestures { pos ->
-                    val reach = 18.dp.toPx()
+                    val reach = 24.dp.toPx()
                     badges.minByOrNull { b ->
-                        minOf(hypot(b.bx * size.width - pos.x, b.by * size.height - pos.y), hypot(b.ax * size.width - pos.x, b.ay * size.height - pos.y))
+                        minOf(if (b.id != selected) Float.MAX_VALUE else hypot(b.bx * size.width - pos.x, b.by * size.height - pos.y), hypot(b.ax * size.width - pos.x, b.ay * size.height - pos.y))
                     }?.takeIf { b ->
-                        minOf(hypot(b.bx * size.width - pos.x, b.by * size.height - pos.y), hypot(b.ax * size.width - pos.x, b.ay * size.height - pos.y)) < reach
+                        minOf(if (b.id != selected) Float.MAX_VALUE else hypot(b.bx * size.width - pos.x, b.by * size.height - pos.y), hypot(b.ax * size.width - pos.x, b.ay * size.height - pos.y)) < reach
                     }?.let { handleTap?.invoke(it.id) }
                 }
             },
@@ -275,7 +291,15 @@ internal fun ModelView(kindKey: String, selected: String?, viewIndex: Int, onSel
             // Selected last, so its leader and badge lie on top.
             badges.sortedBy { it.id == selected }.forEach { b ->
                 val on = b.id == selected
-                val alpha = if (selected == null || on) 1f else 0.4f
+                if (!on) {
+                    val pos = Offset(b.ax * size.width, b.ay * size.height)
+                    if (selected == null) {
+                        drawCircle(card, 4.dp.toPx(), pos)
+                        drawCircle(c.primary, 2.6.dp.toPx(), pos)
+                    }
+                    return@forEach
+                }
+                val alpha = 1f
                 val hue = if (on) c.accent else SchemaArt.hue(b.hue, c.isDark)
                 val a = Offset(b.ax * size.width, b.ay * size.height)
                 val p = Offset(b.bx * size.width, b.by * size.height)
@@ -315,7 +339,7 @@ private fun PartRow(number: Int, part: AnatomyPart, expanded: Boolean, first: Bo
             Text(
                 buildAnnotatedString {
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = c.textPrimary)) { append(part.name) }
-                    append(" — ${part.kid}")
+                    if (expanded) append(" — ${part.kid}")
                 },
                 style = ZnakyType.subhead,
                 color = c.textSecondary,

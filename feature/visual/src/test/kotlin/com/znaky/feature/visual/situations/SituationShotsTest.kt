@@ -85,9 +85,9 @@ class SituationShotsTest {
             }
         }
         val out = File("build/situation-shots").apply { mkdirs() }
-        for ((sid, tag) in listOf("x-osie-L-NSWR" to "officer", "x-mew-S-ERWL" to "sign", "x-lg-L-NSWR" to "light")) {
+        for ((sid, tag) in listOf("right-hand" to "equal", "x-osie-L-NSWR" to "officer", "x-mew-S-ERWL" to "sign", "x-lg-L-NSWR" to "light")) {
             for (ans in listOf(false, true)) {
-                if (ans && tag != "officer") continue
+                if (ans && tag != "officer" && tag != "equal") continue
                 for (night in listOf(false, true)) {
                     id = sid; answered = ans; dark = night
                     repeat(3) { Thread.sleep(150); rule.waitForIdle() }

@@ -15,9 +15,9 @@ APK, PACKAGE = sys.argv[1], sys.argv[2]
 
 
 def adb(*args, check=True):
-    out = subprocess.run(["adb", *args], capture_output=True, text=True)
+    out = subprocess.run(["adb", *args], capture_output=True, text=True, timeout=90)
     if check and out.returncode != 0:
-        raise SystemExit(f"adb {' '.join(args)} failed: {out.stderr}")
+        raise SystemExit(f"adb {' '.join(args)} failed ({out.returncode}): {out.stderr} {out.stdout[:500]}")
     return out.stdout
 
 
@@ -77,10 +77,13 @@ def tap_text(text, last=False):
         if not up and still >= 3:
             up = True
         prev = xml
+        x = str(w // 2)
+        if text == "Трансмісія":
+            x = str(w // 6)
         if up:
-            adb("shell", "input", "swipe", str(w // 2), str(h * 2 // 5), str(w // 2), str(h * 3 // 4), "400", check=False)
+            adb("shell", "input", "swipe", x, str(h * 2 // 5), x, str(h * 3 // 4), "400", check=False)
         else:
-            adb("shell", "input", "swipe", str(w // 2), str(h * 3 // 4), str(w // 2), str(h * 2 // 5), "400", check=False)
+            adb("shell", "input", "swipe", x, str(h * 9 // 10), x, str(h * 11 // 20), "400", check=False)
         time.sleep(1)
     seen = [n.get("text") or n.get("content-desc") for n in root.iter("node") if n.get("text") or n.get("content-desc")]
     raise SystemExit(f"'{text}' not found on screen. Visible: {seen}")
@@ -91,7 +94,7 @@ def check(step):
     if log or not alive():
         print(log)
         raise SystemExit(f"App crashed after: {step}")
-    print(f"ok: {step}")
+    print(f"ok: {step}", flush=True)
 
 
 adb("install", "-r", APK)
@@ -102,6 +105,13 @@ check("launch")
 DEFAULT_STEPS = [
     # First launch: onboarding (welcome, category, exam date, reminder).
     "Далі", "Далі", "Далі", "Не зараз",
+    # Exercise both paths to plan settings before any WebView or theme switches.
+    "TAB:Профіль", "SHOT:progress-home", "План до іспиту", "SHOT:plan-today",
+    "Налаштування плану", "SHOT:progress-settings", "BACK", "PLAN_SCROLL", "SHOT:before-calendar",
+    "Весь план", "SHOT:plan-calendar", "BACK", "SHOT:plan-return", "BACK",
+    "TOP", "Налаштування", "SHOT:profile-settings", "Прогрес", "SCROLL", "SHOT:progress-week", "TOP",
+    "План до іспиту", "PLAN_SCROLL", "SHOT:plan-actions", "Змінити навантаження", "BACK", "BACK",
+    "TAB:Головна",
     # Home: the vehicle card opens the theory; the button then says «Продовжити навчання».
     "Почати вчитись", "Дорожні знаки", "BACK",
     # The reference cards of the theory: markings, the traffic officer and first aid.
@@ -114,8 +124,8 @@ DEFAULT_STEPS = [
     "Пробний іспит", "BACK",
     # «Ситуації в 3D»: open the first scene, walk through the voiced tour (4 steps),
     # switch views, answer, watch both animations.
-    "Ситуації в 3D", "SHOT:situations-gallery", "Почати", "Далі", "Далі", "Далі", "Почати", "SHOT:ticket", "На весь екран", "Схема", "SHOT:situation-full", "Білет", "Згорнути", "Легковий, що наближається праворуч",
-    "На весь екран", "SHOT:review-full", "Згорнути",
+    "Ситуації в 3D", "SHOT:situations-gallery", "Рівнозначні перехрестя", "SHOT:topic-preview", "BACK", "Почати", "Далі", "Далі", "Далі", "Почати", "SHOT:ticket", "Місто", "SHOT:city", "На весь екран", "Схема", "SHOT:situation-full", "Білет", "Згорнути", "Легковий, що наближається праворуч",
+    "На весь екран", "SHOT:review-full", "Згорнути", "SHOT:review-summary",
     "Приклад ДТП", "Правильний проїзд", "BACK", "BACK",
     "Збережене", "BACK",
     "Повторення", "BACK",
@@ -123,11 +133,12 @@ DEFAULT_STEPS = [
     # «Словник водія»: the «Вгадати термін» game and the flashcards, then back home.
     "Словник водія", "Вгадати термін", "BACK", "Картки", "BACK", "BACK",
     "Огляд ТЗ", "SHOT:overview-actions", "На весь екран · 3D", "WAIT:18", "SHOT:vehicle-ready", "Розібрати", "WAIT:15", "SHOT:vehicle-fullscreen", "Зібрати", "BACK",
-    "Схема й деталі", "SHOT:vehicle-parts", "BACK", "Двигун", "BACK",
+    "Схема й деталі", "SHOT:vehicle-parts", "BACK", "TOP", "До уроків", "SHOT:lessons", "Двигун", "BACK",
     # Both lessons used to render two tabs keyed by the same caption.
     "Мащення", "SHOT:oil-open", "Анімація", "BACK",
     "Охолодження", "SHOT:cooling-open", "Анімація", "BACK",
-    "Акумулятор", "BACK", "BACK",
+    "Механічна КПП", "SHOT:gearbox-open", "1-ша", "SHOT:gearbox-first", "CHECK_MUTED", "BACK",
+    "Механічна КПП", "CHECK_MUTED", "BACK", "Акумулятор", "BACK", "BACK",
     # «Огляд ТЗ» 3D: x-ray, taken apart, one group in focus; screenshots in light and dark.
     "Огляд ТЗ", "WAIT:5", "SWIPE:240", "WAIT:15", "SHOT:overview-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-light-2", "LOG:Rushai3D",
     "TOP", "Мото", "WAIT:5", "SWIPE:240", "SHOT:overview-moto-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-light-2",
@@ -138,8 +149,6 @@ DEFAULT_STEPS = [
     "Трансмісія", "WAIT:3", "SHOT:overview-dark-3", "SCROLL", "SHOT:overview-dark-4",
     "BACK", "Огляд ТЗ", "TOP", "Мото", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-dark-2",
     "TOP", "Човен", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-boat-dark-2", "TOP", "Авто", "BACK", "NIGHT:no",
-    "TAB:Профіль", "План до іспиту", "SHOT:plan-today", "Весь план", "SHOT:plan-calendar", "BACK", "Змінити навантаження", "BACK", "BACK", "TOP", "Налаштування", "Прогрес",
-    "TAB:Головна",
     # «Словник водія» screenshots for review (light and dark), saved to shots/ and uploaded by CI.
     "Словник водія", "SHOT:1-slovnyk-light", "Абсорбер", "SHOT:2-absorber-light", "BACK",
     "Мото", "SHOT:6-slovnyk-moto-light", "Човен", "SHOT:7-slovnyk-choven-light", "Авто",
@@ -150,6 +159,24 @@ DEFAULT_STEPS = [
 for step in sys.argv[3:] or DEFAULT_STEPS:
     if step == "BACK":
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        time.sleep(2)
+    elif step == "CHECK_MUTED":
+        # Read accessibility state without starting narration or the animation.
+        for _ in range(5):
+            adb("shell", "uiautomator", "dump", "/sdcard/lesson.xml")
+            xml = adb("shell", "cat", "/sdcard/lesson.xml")
+            if 'content-desc="Увімкнути озвучення"' in xml and 'content-desc="Грати"' in xml:
+                break
+            w, h = screen_size()
+            adb("shell", "input", "swipe", "8", str(h*3//4), "8", str(h//2), "450")
+            time.sleep(1)
+        else:
+            raise SystemExit("Lesson did not open paused and muted")
+    elif step == "PLAN_SCROLL":
+        # Use the same gutter as TOP. A centre swipe can start on the large primary action.
+        w, h = screen_size()
+        print(f"Plan scroll on {w}x{h}", flush=True)
+        adb("shell", "input", "swipe", "6", str(h * 7 // 8), "6", str(h // 2), "550")
         time.sleep(2)
     elif step == "SCROLL":
         w, h = screen_size()
@@ -167,7 +194,7 @@ for step in sys.argv[3:] or DEFAULT_STEPS:
         # Scrolls the content up by about this many pixels.
         w, h = screen_size()
         dy = int(step[6:])
-        adb("shell", "input", "swipe", str(w // 2), str(h * 4 // 5), str(w // 2), str(h * 4 // 5 - dy), "600", check=False)
+        adb("shell", "input", "swipe", str(w // 5), str(h * 9 // 10), str(w // 5), str(h * 9 // 10 - dy), "600", check=False)
         time.sleep(2)
     elif step.startswith("LOG:"):
         # Prints the app's log lines with this tag (diagnostics of WebView screens).
@@ -179,7 +206,7 @@ for step in sys.argv[3:] or DEFAULT_STEPS:
         os.makedirs("shots", exist_ok=True)
         time.sleep(2)
         with open(f"shots/{step[5:]}.png", "wb") as f:
-            f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+            f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout)
     elif step.startswith("NIGHT:"):
         adb("shell", "cmd", "uimode", "night", step[6:], check=False)
         time.sleep(4)

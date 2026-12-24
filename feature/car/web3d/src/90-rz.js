@@ -9,6 +9,10 @@ if(KIND==='moto'||KIND==='boat'){const b=KIND==='moto'?buildMoto():buildBoat();s
 else{shell=buildCar(EV);carGroup.add(shell.group);
  for(const wx of AXLES)for(const side of [1,-1]){const w=realWheel();w.position.set(wx,WCY,side*TRACK);if(side<0)w.rotation.y=Math.PI;carGroup.add(w);tag(w,'wheels')}
  buildParts();buildExtras(shell,EV);carGroup.add(EV?kindGroups.ev:kindGroups.ice,kindGroups.shared)}
+// Frame the assembled model around its actual geometry on every vehicle.
+const bounds = new THREE.Box3().setFromObject(carGroup);
+const center3 = bounds.getCenter(new THREE.Vector3());
+const extent = bounds.getSize(new THREE.Vector3());
 const interior=new THREE.Group();
 carGroup.traverse(o=>{if(o.isMesh)o.castShadow=true});
 
@@ -61,7 +65,8 @@ const DEF=KIND==='moto'?{az:32,el:12,dist:470,tx:0,ty:12,tz:0}:KIND==='boat'?{az
 const EXP=KIND==='moto'?{az:46,el:20,dist:760,tx:-6,ty:24,tz:0}:KIND==='boat'?{az:46,el:26,dist:500,tx:-8,ty:6,tz:0}:{az:52,el:24,dist:900,tx:4,ty:42,tz:0};
 // Big dark parts (tyres) take only a hint of their group colour.
 const SOFT=new Set(['wheels','motoTyres']);
-const SHELL_OP=KIND==='moto'?0.4:KIND==='boat'?0.32:0.10;
+Object.assign(DEF,{tx:center3.x,ty:center3.y,tz:center3.z});
+const SHELL_OP=KIND==='moto'?0.76:KIND==='boat'?0.42:0.31;
 const LIFT=KIND==='moto'?70:KIND==='boat'?-30:95;
 const cur={...DEF,explode:0,focusAmt:0};let goal={...cur};let focus=null,theme='light',from=null,t0=0,dur=600;
 const col=new THREE.Color(),hue=new THREE.Color();
@@ -75,12 +80,17 @@ function applyLook(){
   if(shellMeshes.has(o)){o.userData.ms.forEach(m=>{const u=m.userData,paint=m===shell.paint;m.color.copy(paint?hue.setHex(P.body):u.c0);
    m.transparent=true;m.opacity=(paint?SHELL_OP:Math.min(u.op0,Math.max(0.12,SHELL_OP*0.8)))*(1-0.15*e)*(1-0.7*fa);m.depthWrite=false;m.needsUpdate=true});return}
   const g=GROUP[o.userData.pid];const inF=!focus||g===focus;
-  o.userData.ms.forEach(m=>{const u=m.userData;col.copy(u.c0);col.lerp(hue.setHex(P[g||'none']),g?(SOFT.has(o.userData.pid)?0.4:0.85):0.55);
-   if(!inF&&fa>0)col.lerp(hue.setHex(theme==='dark'?0x3A3F4A:0xD9DDE6),0.8*fa);m.color.copy(col);
-   if(m.emissive){if(inF&&focus&&fa>0){m.emissive.setHex(P[g]);m.emissiveIntensity=0.28*fa}else{m.emissive.copy(u.e0);m.emissiveIntensity=u.ei0}}
+  o.userData.ms.forEach(m=>{const u=m.userData;col.copy(u.c0);col.lerp(hue.setHex(P[g||'none']),g?(SOFT.has(o.userData.pid)?0.025:0.12+0.48*fa):0.03);
+   if(!inF&&fa>0)col.lerp(hue.setHex(theme==='dark'?0x252b38:0xD9DDE6),0.8*fa);m.color.copy(col);
+   if(m.emissive){if(inF&&focus&&fa>0){m.emissive.setHex(0xff832c);m.emissiveIntensity=0.38*fa}else{m.emissive.copy(u.e0);m.emissiveIntensity=u.ei0}}
    const ghost=!inF&&fa>0;m.transparent=ghost||u.tr0;m.opacity=ghost?u.op0*(1-0.82*fa):u.op0;m.depthWrite=ghost&&fa>0.5?false:u.dw0;m.needsUpdate=true})});
  // Narrow stages (small phones) step the camera back so the whole model and its labels fit.
- const a=cur.az*Math.PI/180,b=cur.el*Math.PI/180,d=cur.dist*Math.max(1,0.95/camera.aspect);
+ const a=cur.az*Math.PI/180,b=cur.el*Math.PI/180,baseDist=cur.dist*Math.max(1,0.95/camera.aspect);
+ const width=Math.abs(Math.sin(a))*extent.x+Math.abs(Math.cos(a))*extent.z;
+ const depth=Math.abs(Math.cos(a))*extent.x+Math.abs(Math.sin(a))*extent.z;
+ const height=Math.cos(b)*extent.y+Math.abs(Math.sin(b))*depth;
+ const fit=Math.max(width/camera.aspect,height)*0.55/Math.tan(camera.fov*Math.PI/360)+depth*0.32;
+ const d=baseDist+(Math.max(fit,baseDist*0.68)-baseDist)*(1-e)*(1-fa);
  camera.position.set(cur.tx+d*Math.cos(b)*Math.cos(a),cur.ty+d*Math.sin(b),cur.tz+d*Math.cos(b)*Math.sin(a));camera.lookAt(cur.tx,cur.ty,cur.tz);
  ground.visible=shadow.visible=cur.el>-2;
 }
