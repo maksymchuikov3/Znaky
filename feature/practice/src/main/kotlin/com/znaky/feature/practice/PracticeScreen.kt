@@ -56,7 +56,8 @@ import com.znaky.core.designsystem.component.Pill
 import com.znaky.core.designsystem.component.ProgressRing
 import com.znaky.core.designsystem.component.QuestionImage
 import com.znaky.core.designsystem.component.RuleQuoteBlock
-import com.znaky.core.designsystem.component.ruleLabel
+import com.znaky.core.designsystem.component.RuleTarget
+import com.znaky.core.designsystem.component.ruleQuotes
 import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.component.answerState
 import com.znaky.core.designsystem.theme.ZnakyTheme
@@ -65,7 +66,7 @@ import com.znaky.core.model.Question
 import com.znaky.core.model.ReviewCard
 
 @Composable
-internal fun PracticeScreen(onBack: () -> Unit, viewModel: PracticeViewModel = hiltViewModel()) {
+internal fun PracticeScreen(onBack: () -> Unit, onOpenTheory: (RuleTarget) -> Unit = {}, viewModel: PracticeViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val c = ZnakyTheme.colors
@@ -91,7 +92,7 @@ internal fun PracticeScreen(onBack: () -> Unit, viewModel: PracticeViewModel = h
             total == 0 -> Message(emptyText(state.mode))
             state.isFinished -> Finished(state.correctCount, total, state.mode, onBack)
             question != null -> QuestionPage(
-                state, question, question.id in bookmarks, viewModel::answer, viewModel::next,
+                state, question, question.id in bookmarks, viewModel::answer, viewModel::next, onOpenTheory,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -167,6 +168,7 @@ private fun QuestionPage(
     bookmarked: Boolean,
     onAnswer: (String) -> Unit,
     onNext: () -> Unit,
+    onOpenTheory: (RuleTarget) -> Unit,
     modifier: Modifier,
 ) {
     val c = ZnakyTheme.colors
@@ -206,7 +208,7 @@ private fun QuestionPage(
                     if (state.mode == PracticeMode.REVIEW) RepetitionResult(correct, state.cardAfter)
                     // The explanation is a clause of the Rules word for word; a question that cites none gets no card
                     // (the marked answers already show the correct one). The mock exam shows nothing until the end.
-                    ExplanationCard(question, state.rules)
+                    ExplanationCard(question, state.rules, onOpenTheory)
                 }
             }
         }
@@ -246,17 +248,14 @@ internal fun daysWord(n: Int): String {
     }
 }
 
-/** Cited clauses that have their text in the pack, as (label, clause) pairs, in the order the question cites them. */
-internal fun explanationQuotes(q: Question, rules: Map<String, String>): List<Pair<String, String>> =
-    q.ruleRefs.mapNotNull { ref -> rules[ref]?.takeIf { it.isNotBlank() }?.let { ruleLabel(ref) to it } }
-
 /**
- * «ПОЯСНЕННЯ»: the correct answer and under it each cited clause of the Rules word for word.
+ * «ПОЯСНЕННЯ»: the correct answer and under it each cited clause of the Rules word for word
+ * with the link that opens it in the theory.
  * Shown only when there is a clause to quote: never the bare answer, never text of our own.
  */
 @Composable
-internal fun ExplanationCard(question: Question, rules: Map<String, String>) {
-    val quotes = explanationQuotes(question, rules)
+internal fun ExplanationCard(question: Question, rules: Map<String, String>, onOpenTheory: (RuleTarget) -> Unit) {
+    val quotes = ruleQuotes(question.ruleRefs, rules)
     if (quotes.isEmpty()) return
     val c = ZnakyTheme.colors
     Column(
@@ -271,7 +270,7 @@ internal fun ExplanationCard(question: Question, rules: Map<String, String>) {
         // Neutral grey: the test itself already shows whether the answer was right.
         Text("ПОЯСНЕННЯ", style = ZnakyType.caption, color = c.textTertiary)
         Text(question.meaningfulExplanation ?: correctAnswerText(question), style = ZnakyType.callout, color = c.textSecondary)
-        quotes.forEach { (label, clause) -> RuleQuoteBlock(label, clause) }
+        quotes.forEach { RuleQuoteBlock(it, onOpen = onOpenTheory) }
     }
 }
 

@@ -20,12 +20,16 @@ internal object PdrQuote {
             val out = HashMap<String, List<String>>()
             val sections = root.getJSONArray("sections")
             for (i in 0 until sections.length()) {
+                // Sections 33 and 34 number signs and markings («3.2»), which must not replace the points of the Rules.
+                if (sections.getJSONObject(i).optInt("n") >= 33) continue
                 val ps = sections.getJSONObject(i).optJSONArray("points") ?: continue
                 for (j in 0 until ps.length()) {
                     val p = ps.getJSONObject(j)
                     val blocks = p.optJSONArray("blocks") ?: continue
                     out[p.getString("n")] = (0 until blocks.length()).mapNotNull { k ->
-                        blocks.getJSONObject(k).optString("text").takeIf { it.isNotBlank() }
+                        blocks.getJSONObject(k).let { b ->
+                            b.optString("text").takeIf { it.isNotBlank() }?.let { listOf(b.optString("mark"), it).filter(String::isNotBlank).joinToString(" ") }
+                        }
                     }
                 }
             }

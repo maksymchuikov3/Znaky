@@ -58,12 +58,14 @@ fun NavGraphBuilder.practiceScreens(
     onOpenSituation: (String) -> Unit = {},
     /** Opens a theory page saved in the reader: book, section, page. */
     onOpenPage: (String, Int, Int) -> Unit = { _, _, _ -> },
+    /** Opens a clause quoted in an explanation: ПДР section and point (null = the whole section). */
+    onOpenTheory: (section: Int, point: String?) -> Unit = { _, _ -> },
 ) {
     composable<TopicsRoute> {
         TopicsScreen(onTopicClick = { navController.navigateToTopic(it) }, onBack = onBack)
     }
     composable<PracticeRoute> {
-        PracticeScreen(onBack = onBack)
+        PracticeScreen(onBack = onBack, onOpenTheory = { onOpenTheory(it.section, it.point) })
     }
     composable<RepetitionRoute> {
         RepetitionScreen(

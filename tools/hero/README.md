@@ -18,6 +18,10 @@ python3 day_layers.py            # day repaint (needs day.py next to it)
 
 and crop / convert the PNGs to WebP as described in `HeroScene.kt` (vehicle offsets are listed there).
 
+Trees, the pier and the reeds were painted out of the backgrounds with `clean_scroll.py` (2026-12-24):
+the trees run past in code (`drawTrees`), the vehicle stays in the middle. The motorcyclist is drawn
+in code too (`MotoRider.kt`).
+
 ## Car (variant F, 2026-12-05)
 
 The car body is drawn in `car/cars2.js` (own SVG, variant F «Кросовер LED»). `node car/layer.js` in

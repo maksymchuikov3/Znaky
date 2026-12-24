@@ -28,7 +28,7 @@ KEEP = {
     ("o-48-48", "Знак 3.3"),  # the sign shows the mass (8 т): «якщо на знаку не зазначена маса»
 }
 # Checked by hand in tools/content/manual_refs.txt: every listed reference is kept.
-KEEP |= {(line.split(" ", 1)[0], k.strip())
+KEEP |= {(line.split(" ", 1)[0].lstrip("!"), k.strip())
          for line in (pathlib.Path(__file__).with_name("manual_refs.txt").read_text().splitlines())
          if line.strip() and not line.startswith("#") for k in line.split(" ", 1)[1].split(";")}
 # Checked by hand: wrong clause although words repeat.
@@ -82,6 +82,10 @@ def main():
         for ref in refs:
             new = ref
             # 1. Kind of the cited code.
+            by_hand = q["id"] in OVERRIDE or (q["id"], ref) in KEEP
+            if by_hand:
+                kept.append(ref)
+                continue
             if topic.startswith("tr-33") and new.startswith("Розмітка "):
                 new = "Знак " + new.removeprefix("Розмітка ")
             elif topic == "tr-34" and new.startswith("Знак "):
@@ -120,8 +124,7 @@ def main():
             qa = toks(q["text"] + " " + answer)
             cover = len(qa & toks(text)) / max(1, len(qa))
             missing = numbers(answer) - numbers(text)
-            by_hand = q["id"] in OVERRIDE or (q["id"], new) in KEEP
-            if (q["id"], new) in DROP or (not by_hand and (cover < MIN_COVER or missing)):
+            if (q["id"], new) in DROP or cover < MIN_COVER or missing:
                 report["dropped (quote does not support the answer)"].append((q["id"], new, round(cover, 2), sorted(missing)))
                 continue
             if new != ref and not new[0].isdigit():

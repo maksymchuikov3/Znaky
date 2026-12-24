@@ -112,6 +112,8 @@ DEFAULT_STEPS = [
     "TOP", "Налаштування", "SHOT:profile-settings", "Прогрес", "SCROLL", "SHOT:progress-week", "TOP",
     "План до іспиту", "PLAN_SCROLL", "SHOT:plan-actions", "Змінити навантаження", "BACK", "BACK",
     "TAB:Головна",
+    # The gear on the home screen opens the settings, not the profile.
+    "Налаштування", "Дата іспиту і план", "BACK", "SHOT:home-settings", "BACK",
     # Home: the vehicle card opens the theory; the button then says «Продовжити навчання».
     "Почати вчитись", "Дорожні знаки", "BACK",
     # The reference cards of the theory: markings, the traffic officer and first aid.
@@ -151,6 +153,7 @@ DEFAULT_STEPS = [
     "TOP", "Човен", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-boat-dark-2", "TOP", "Авто", "BACK", "NIGHT:no",
     # «Словник водія» screenshots for review (light and dark), saved to shots/ and uploaded by CI.
     "Словник водія", "SHOT:1-slovnyk-light", "Абсорбер", "SHOT:2-absorber-light", "BACK",
+    "Актуатор зчеплення", "SHOT:10-aktuator-light", "BACK", "SWIPE:900", "SWIPE:900", "SHOT:11-slovnyk-nahoru", "Нагору", "SHOT:12-slovnyk-top",
     "Мото", "SHOT:6-slovnyk-moto-light", "Човен", "SHOT:7-slovnyk-choven-light", "Авто",
     "ПДР 1.10", "Автобус", "SHOT:3-avtobus-light", "NIGHT:yes", "SHOT:4-avtobus-dark", "BACK",
     "SHOT:5-slovnyk-pdr-dark", "Мото", "SHOT:8-slovnyk-moto-dark", "Човен", "SHOT:9-slovnyk-choven-dark", "Авто", "NIGHT:no", "BACK",

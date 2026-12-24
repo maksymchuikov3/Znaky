@@ -2,7 +2,6 @@ package com.znaky.feature.exam
 
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.border
@@ -36,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -55,10 +56,12 @@ import com.znaky.core.designsystem.component.ButtonKind
 import com.znaky.core.designsystem.component.LoadingBox
 import com.znaky.core.designsystem.component.ExamQuestionContent
 import com.znaky.core.designsystem.component.TopBar
+import com.znaky.core.designsystem.component.RuleTarget
 import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.domain.exam.ExamSession
+import com.znaky.core.model.Question
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -130,17 +133,7 @@ private fun RunningExam(
                     .semantics { contentDescription = "Помилок ${session.mistakes} з ${session.rules.maxMistakes} дозволених" })
             TimerText(remainingSeconds)
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            session.questions.forEachIndexed { index, item ->
-                val color = when {
-                    index == session.currentIndex -> c.link
-                    item.id in session.answers -> c.primary.copy(alpha = 0.55f)
-                    else -> c.separator
-                }
-                Box(Modifier.weight(1f).height(5.dp).clip(CircleShape).background(color))
-            }
-        }
+        ExamProgress(session)
         if (showNumbers) QuestionStrip(session) { showNumbers = false; onGoTo(it) }
         androidx.compose.runtime.key(question.id) {
             Column(
@@ -181,26 +174,50 @@ private fun TimerText(seconds: Int) {
     }
 }
 
+/** One segment per question: current, answered, red for a mistake, muted while not answered (skipped too). */
 @Composable
-private fun QuestionStrip(session: ExamSession, onGoTo: (Int) -> Unit) {
+internal fun ExamProgress(session: ExamSession) {
+    val c = ZnakyTheme.colors
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        session.questions.forEachIndexed { index, item ->
+            val color = when {
+                session.isMistake(item) -> c.error
+                index == session.currentIndex -> c.link
+                item.id in session.answers -> c.primary.copy(alpha = 0.55f)
+                else -> c.separator
+            }
+            Box(Modifier.weight(1f).height(5.dp).clip(CircleShape).background(color))
+        }
+    }
+}
+
+private fun ExamSession.isMistake(question: Question): Boolean =
+    answers[question.id]?.let { !question.isCorrect(it) } ?: false
+
+@Composable
+internal fun QuestionStrip(session: ExamSession, onGoTo: (Int) -> Unit) {
     val c = ZnakyTheme.colors
     val listState = rememberLazyListState()
     LaunchedEffect(session.currentIndex) { listState.animateScrollToItem((session.currentIndex - 3).coerceAtLeast(0)) }
     LazyRow(state = listState, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         itemsIndexed(session.questions, key = { _, q -> q.id }) { i, q ->
             val answered = q.id in session.answers
+            val mistake = session.isMistake(q)
             val current = i == session.currentIndex
             Box(
                 Modifier
                     .size(46.dp)
                     .clip(CircleShape)
-                    .background(if (answered) c.primary else c.surface)
+                    .background(if (mistake) c.error else if (answered) c.primary else c.surface)
                     .then(if (current) Modifier.border(2.dp, c.link, CircleShape) else Modifier)
                     .clickable(enabled = !answered, role = Role.Button) { onGoTo(i) }
-                    .semantics { contentDescription = "Питання ${i + 1}" + if (answered) ", є відповідь" else "" },
+                    .semantics { contentDescription = "Питання ${i + 1}" + if (mistake) ", помилка" else if (answered) ", є відповідь" else "" },
                 contentAlignment = Alignment.Center,
             ) {
-                Text("${i + 1}", style = ZnakyType.footnote, color = if (answered) c.onPrimary else c.textSecondary)
+                Text("${i + 1}", style = ZnakyType.footnote, color = if (mistake) (if (c.isDark) c.background else Color.White) else if (answered) c.onPrimary else c.textSecondary)
             }
         }
     }
@@ -216,7 +233,7 @@ private fun ExamResultContent(
     review: ReviewData,
     onExit: () -> Unit,
     onRetry: () -> Unit,
-    onOpenTheory: (TheoryLink) -> Unit,
+    onOpenTheory: (RuleTarget) -> Unit,
 ) {
     val c = ZnakyTheme.colors
     val passed = session.isPassed
@@ -227,8 +244,18 @@ private fun ExamResultContent(
     // The first mistake is open from the start: its explanation is what the screen is for.
     var open by rememberSaveable { mutableStateOf(wrong.firstOrNull()?.value?.id) }
     val shown = if (showAll) answered else wrong
+    val listState = rememberLazyListState()
+    // Set by a tap on a numbered cell; handled after the list already holds that row.
+    var scrollTo by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(scrollTo) {
+        val row = shown.indexOfFirst { (_, q) -> q.id == scrollTo }
+        // The ticket and the filter come before the rows.
+        if (row >= 0) listState.animateScrollToItem(row + 2)
+        scrollTo = null
+    }
     LazyColumn(
         Modifier.fillMaxSize(),
+        state = listState,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -253,7 +280,11 @@ private fun ExamResultContent(
                     style = ZnakyType.subhead,
                     color = c.textSecondary,
                 )
-                AnswerStrip(session, Modifier.padding(top = 14.dp))
+                AnswerStrip(session, Modifier.padding(top = 14.dp)) { q ->
+                    if (q.isCorrect(session.answers.getValue(q.id))) showAll = true
+                    open = q.id
+                    scrollTo = q.id
+                }
                 Text(reasonText(session), style = ZnakyType.footnote.copy(fontWeight = FontWeight.Normal), color = c.textSecondary, modifier = Modifier.padding(top = 10.dp))
             }
         }
@@ -305,21 +336,37 @@ private fun mistakesWord(n: Int): String {
     }
 }
 
-/** 20 squares in question order: green correct, red wrong, muted not answered. */
+/** 20 numbered cells in question order: green correct, red wrong, muted not answered. A tap opens the answer's review. */
 @Composable
-private fun AnswerStrip(session: ExamSession, modifier: Modifier = Modifier) {
+internal fun AnswerStrip(session: ExamSession, modifier: Modifier = Modifier, onOpen: (Question) -> Unit) {
     val c = ZnakyTheme.colors
-    Column(modifier.clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        session.questions.chunked(10).forEach { row ->
+    // The cells keep their size, so the number ignores the system font scale instead of being cut off.
+    val numberSize = with(LocalDensity.current) { 13.dp.toSp() }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        session.questions.withIndex().chunked(10).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                row.forEach { q ->
-                    val a = session.answers[q.id]
-                    val color = when {
-                        a == null -> c.surfaceMuted
-                        q.isCorrect(a) -> c.success
-                        else -> c.error
+                row.forEach { (index, q) ->
+                    val answered = q.id in session.answers
+                    val mistake = session.isMistake(q)
+                    val status = if (mistake) "помилка" else if (answered) "правильно" else "без відповіді"
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(30.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (mistake) c.error else if (answered) c.success else c.surfaceMuted)
+                            .clickable(enabled = answered, role = Role.Button) { onOpen(q) }
+                            .semantics { contentDescription = "Питання ${index + 1}, $status" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            "${index + 1}",
+                            style = ZnakyType.footnote.copy(fontSize = numberSize, fontFeatureSettings = "tnum"),
+                            color = if (!answered) c.textTertiary else if (c.isDark) c.background else Color.White,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
                     }
-                    Box(Modifier.weight(1f).height(16.dp).clip(RoundedCornerShape(5.dp)).background(color))
                 }
                 repeat(10 - row.size) { Spacer(Modifier.weight(1f)) }
             }

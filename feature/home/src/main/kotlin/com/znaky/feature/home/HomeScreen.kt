@@ -118,6 +118,8 @@ enum class HomeSection {
     /** The mock exam rules screen with a start button. */
     EXAM_INTRO,
     TOPICS, PROGRESS, LEARN, TRAINING,
+    /** Theme, reminders and exam category: the gear in the home header. */
+    SETTINGS,
     /** «Повторення» with the spaced-repetition track. */
     REPETITION,
     /** Practice the questions whose latest answer was wrong. */
@@ -255,7 +257,7 @@ internal fun HomeScreen(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item(key = "header") { Header(surface, onSettings = { onOpenSection(HomeSection.PROGRESS) }) }
+                    item(key = "header") { Header(surface, onSettings = { onOpenSection(HomeSection.SETTINGS) }) }
                     item(key = "tabs") { VehicleTabs(vehicle, surface, onCategory) }
                     item(key = "hero") {
                         Hero(vehicle, state.started, surface) {

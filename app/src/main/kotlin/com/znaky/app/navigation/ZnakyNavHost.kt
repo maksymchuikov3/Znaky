@@ -89,6 +89,7 @@ import com.znaky.feature.practice.navigateToTopic
 import com.znaky.feature.practice.practiceScreens
 import com.znaky.feature.stats.StatsRoute
 import com.znaky.feature.stats.PlanSettingsRoute
+import com.znaky.feature.stats.SettingsRoute
 import com.znaky.feature.stats.PlanRoute
 import com.znaky.feature.stats.statsScreen
 import com.znaky.feature.visual.ExplainRoute
@@ -143,6 +144,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                     HomeSection.EXAM_INTRO -> navController.navigate(ExamIntroRoute)
                     HomeSection.TOPICS -> navController.navigate(TopicsRoute) { launchSingleTop = true }
                     HomeSection.PROGRESS -> navController.openTab(Tab.PROFILE)
+                    HomeSection.SETTINGS -> navController.navigate(SettingsRoute) { launchSingleTop = true }
                     HomeSection.LEARN -> navController.navigate(LearnHubRoute) { launchSingleTop = true }
                     HomeSection.TRAINING -> navController.navigate(TrainingRoute) { launchSingleTop = true }
                     HomeSection.SIGNS -> navController.navigate(SignsRoute)
@@ -185,6 +187,9 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 }
             }
             val openReview: () -> Unit = { navController.navigateToReview() }
+            val openTheory: (Int, String?) -> Unit = { section, point ->
+                navController.navigate(if (point != null) ReaderRoute(section, point = point) else RuleSectionRoute(section))
+            }
             onboardingScreen(
                 onDone = {
                     navController.navigate(HomeRoute) { popUpTo(OnboardingRoute) { inclusive = true } }
@@ -201,15 +206,14 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 onOpenPage = { book, section, page -> navController.navigate(com.znaky.feature.learn.ReaderRoute(section, book, page)) },
                 onBack = { navController.popBackStack() },
                 onOpenTopics = { navController.navigate(TopicsRoute) { launchSingleTop = true } },
+                onOpenTheory = openTheory,
             )
             examScreens(
                 onStart = { navController.navigateToExam() },
                 onExit = { navController.popBackStack() },
                 // Replace the finished exam with a fresh one instead of stacking attempts.
                 onRetry = { navController.navigateToExam(navOptions { popUpTo(ExamRoute) { inclusive = true } }) },
-                onOpenTheory = { section, point ->
-                    navController.navigate(if (point != null) ReaderRoute(section, point = point) else RuleSectionRoute(section))
-                },
+                onOpenTheory = openTheory,
             )
             statsScreen(
                 onMock = { navController.navigate(ExamIntroRoute) { launchSingleTop = true } },

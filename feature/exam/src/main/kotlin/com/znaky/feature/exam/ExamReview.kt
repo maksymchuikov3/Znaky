@@ -35,15 +35,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.znaky.core.designsystem.component.QuestionImage
 import com.znaky.core.designsystem.component.RuleQuoteBlock
+import com.znaky.core.designsystem.component.RuleTarget
+import com.znaky.core.designsystem.component.ruleQuotes
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.model.Question
@@ -62,7 +61,7 @@ internal fun ReviewRow(
     review: ReviewData,
     expanded: Boolean,
     onToggle: () -> Unit,
-    onOpenTheory: (TheoryLink) -> Unit,
+    onOpenTheory: (RuleTarget) -> Unit,
 ) {
     val c = ZnakyTheme.colors
     val correct = chosenId == question.correctAnswerId
@@ -140,14 +139,17 @@ private fun AnswerLine(label: String, text: String, icon: ImageVector, color: Co
     }
 }
 
-/** Verbatim clauses of the Rules (only those the question cites) and the links into the theory. */
+/**
+ * Every cited clause of the Rules word for word, each with the link to its own point. A question that
+ * cites none gets a link to its section.
+ */
 @Composable
-private fun Explanation(question: Question, review: ReviewData, onOpenTheory: (TheoryLink) -> Unit) {
+private fun Explanation(question: Question, review: ReviewData, onOpenTheory: (RuleTarget) -> Unit) {
     val c = ZnakyTheme.colors
-    val quotes = ruleQuotes(question, review.rules)
-    val links = theoryLinks(question, review.topicTitles)
+    val quotes = ruleQuotes(question.ruleRefs, review.rules)
+    val section = if (quotes.isEmpty()) sectionLink(question, review.topicTitles) else null
     val official = question.meaningfulExplanation
-    if (quotes.isEmpty() && links.isEmpty() && official == null) return
+    if (quotes.isEmpty() && section == null && official == null) return
     Text(
         if (quotes.isEmpty() && official == null) "ТЕОРІЯ" else "ПОЯСНЕННЯ",
         style = ZnakyType.caption.copy(letterSpacing = 1.sp),
@@ -155,25 +157,17 @@ private fun Explanation(question: Question, review: ReviewData, onOpenTheory: (T
         modifier = Modifier.padding(top = 4.dp),
     )
     official?.let { Text(it, style = ZnakyType.subhead, color = c.textSecondary) }
-    quotes.forEach { q -> RuleQuoteBlock(q.label, q.text) }
-    links.forEach { link ->
+    quotes.forEach { RuleQuoteBlock(it, onOpen = onOpenTheory) }
+    section?.let { link ->
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.primaryTint)
-                .clickable(role = Role.Button) { onOpenTheory(link) }
+                .clickable(role = Role.Button) { onOpenTheory(RuleTarget(link.section, null)) }
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null, tint = c.link, modifier = Modifier.size(18.dp))
-            Text(
-                buildAnnotatedString {
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(link.label) }
-                    if (link.point != null) append(" · відкрити в теорії")
-                },
-                style = ZnakyType.subhead,
-                color = c.link,
-                modifier = Modifier.weight(1f),
-            )
+            Text(link.label, style = ZnakyType.subhead.copy(fontWeight = FontWeight.Bold), color = c.link, modifier = Modifier.weight(1f))
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = c.link, modifier = Modifier.size(20.dp))
         }
     }
