@@ -239,3 +239,88 @@ def moto(t, hi=None, col=None):
     o += f'<path d="M100 84 L140 80 L140 88 L104 90 Z" fill="{t.ink}"/>'
     o += f'<path d="M214 116 L200 66" stroke="{c("fork", t.ink)}" stroke-width="5"/><path d="M196 64 L214 60" stroke="{t.ink}" stroke-width="4"/>'
     return o
+
+
+# ---------- short primitives for waves 6–7 ----------
+def rct(x, y, w, h, col, r=4, op=1, stroke=None, sw=2):
+    """Rectangle by its top-left corner."""
+    line = f' stroke="{stroke}" stroke-width="{sw}"' if stroke else ""
+    return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}" fill="{col}" opacity="{op}"{line}/>'
+
+
+def dot(x, y, r, col, op=1, stroke=None, sw=2):
+    line = f' stroke="{stroke}" stroke-width="{sw}"' if stroke else ""
+    return f'<circle cx="{x}" cy="{y}" r="{r}" fill="{col}" opacity="{op}"{line}/>'
+
+
+def ln(d, col, w=3, dash=None, op=1):
+    da = f' stroke-dasharray="{dash}"' if dash else ""
+    return f'<path d="{d}" stroke="{col}" stroke-width="{w}" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="{op}"{da}/>'
+
+
+def shp(d, col, op=1):
+    return f'<path d="{d}" fill="{col}" opacity="{op}"/>'
+
+
+def tx(x, y, text, size=10, col="#FFFFFF", anchor="middle", w=800):
+    return f'<text x="{x}" y="{y}" text-anchor="{anchor}" font-size="{size}" font-weight="{w}" fill="{col}">{text}</text>'
+
+
+def at(x, y, inner, s=1.0, rot=0):
+    return f'<g transform="translate({x},{y}) rotate({rot}) scale({s})">{inner}</g>'
+
+
+def note(t, x, y, text, size=9):
+    """Neutral caption."""
+    return label(t, x, y, text, t.card, t.ink, size)
+
+
+def hub(t, x, y, r, col, n=10):
+    """Gear wheel."""
+    teeth = "".join(f'<rect x="{x-3}" y="{y-r-5}" width="6" height="8" rx="1" fill="{col}" transform="rotate({360/n*i} {x} {y})"/>' for i in range(n))
+    return teeth + dot(x, y, r, col) + dot(x, y, max(3, r * .25), t.sky)
+
+
+def tick(x, y, col=GREEN, s=1.0):
+    return dot(x, y, 9 * s, col) + ln(f"M{x-4*s} {y} L{x-1*s} {y+3.5*s} L{x+4.5*s} {y-3.5*s}", "#FFFFFF", 2.4 * s)
+
+
+def cross(x, y, col=RED, s=1.0):
+    return dot(x, y, 9 * s, col) + ln(f"M{x-3.5*s} {y-3.5*s} L{x+3.5*s} {y+3.5*s} M{x+3.5*s} {y-3.5*s} L{x-3.5*s} {y+3.5*s}", "#FFFFFF", 2.4 * s)
+
+
+def bolt(x, y, col=AMBER, s=1.0):
+    return at(x, y, shp("M2 -12 L-8 2 L-1 2 L-3 12 L8 -3 L1 -3 Z", col), s)
+
+
+def snow(x, y, col=BLUE, s=1.0):
+    return at(x, y, ln("M0 -10 L0 10 M-9 -5 L9 5 M-9 5 L9 -5", col, 2.5), s)
+
+
+def drop(x, y, col=AMBER, s=1.0):
+    return at(x, y, shp("M0 -10 Q9 2 6 7 A7 7 0 0 1 -6 7 Q-9 2 0 -10 Z", col), s)
+
+
+def sheet(t, x, y, w, h, lines=4, head=None):
+    """Paper document."""
+    paper = "#F6F2E8" if not t.dark else "#D8D3C6"
+    o = rct(x, y, w, h, paper, 6, 1, t.ink2, 1.5)
+    if head:
+        o += rct(x, y, w, 20, head, 6)
+    return o + "".join(rct(x + 12, y + 32 + i * 13, (w - 24) * (1 if i % 2 == 0 else .7), 4, "#8E939B", 2) for i in range(lines))
+
+
+def shield(x, y, col, s=1.0, mark=None):
+    m = ln("M-7 0 L-2 6 L8 -6", "#FFFFFF", 3.5) if mark else ""
+    return at(x, y, shp("M0 -20 L17 -13 L17 2 Q15 15 0 22 Q-15 15 -17 2 L-17 -13 Z", col) + m, s)
+
+
+def wheelchair(t, x, y, col=BLUE, s=1.0):
+    """Person in a wheelchair, side view, wheels on y."""
+    return at(x, y, dot(-4, -13, 13, "none", 1, t.ink, 3) + dot(16, -4, 4, "none", 1, t.ink, 2.5) + ln("M-12 -40 L-10 -20 L10 -20 L16 -6 L24 -6", t.ink2, 3)
+              + dot(0, -52, 7, col) + ln("M0 -40 L1 -25 L13 -25 L18 -11", col, 8), s)
+
+
+def gears_side(t, x, y, ws, col):
+    """Shaft with gears seen from the side: ws = [(offset, half-height)]."""
+    return "".join(rct(x + dx, y - h, 16, 2 * h, col, 3) for dx, h in ws)
