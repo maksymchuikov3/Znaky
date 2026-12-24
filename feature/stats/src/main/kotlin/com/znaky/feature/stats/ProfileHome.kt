@@ -135,6 +135,20 @@ private fun ProgressTab(
         StudySummary(p, stats, onOpenPlan)
         Label("Сьогодні")
         NextStep(p, onTrainTopic, onOpenPlanOverview, onOpenRepetition, onQuickReview)
+        Label("Мій прогрес")
+        Group {
+            LinkRow(
+                DsR.drawable.ph_calendar_blank, c.purple, c.purpleTint, "План до іспиту",
+                value = p.daysLeft?.let { "$it ${daysWord(it)}" } ?: "Обрати дату",
+                onClick = onOpenPlanOverview,
+            )
+            Divider()
+            LinkRow(
+                DsR.drawable.ph_chart_bar, c.link, c.primaryTint, "Розділи ПДР",
+                value = "${p.strong.size + p.learning.size + p.weak.size + p.notStarted.size}",
+                onClick = onOpenTopics,
+            )
+        }
         stats?.let { state ->
             Label("Мій тиждень")
             Group {
@@ -187,20 +201,7 @@ private fun ProgressTab(
                 }
             }
         }
-        Label("Мій прогрес")
-        Group {
-            LinkRow(
-                DsR.drawable.ph_calendar_blank, c.purple, c.purpleTint, "План до іспиту",
-                value = p.daysLeft?.let { "$it ${daysWord(it)}" } ?: "Обрати дату",
-                onClick = onOpenPlanOverview,
-            )
-            Divider()
-            LinkRow(
-                DsR.drawable.ph_chart_bar, c.link, c.primaryTint, "Розділи ПДР",
-                value = "${p.strong.size + p.learning.size + p.weak.size + p.notStarted.size}",
-                onClick = onOpenTopics,
-            )
-        }
+
     }
 }
 
@@ -266,7 +267,7 @@ private fun NextStep(p: ProfileState, onTrainTopic: (String) -> Unit, onOpenPlan
         else -> "Продовжити навчання"
     }
     Group {
-        LinkRow(DsR.drawable.ph_check, c.success, c.successTint, "Нові питання",
+        LinkRow(DsR.drawable.ph_check, c.success, c.successTint, "Відповіді сьогодні",
             value = "${p.newToday} із ${p.newTarget}", onClick = onOpenPlanOverview)
         if (p.dueToday > 0) {
             Divider()

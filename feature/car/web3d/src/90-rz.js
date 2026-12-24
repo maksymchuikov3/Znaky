@@ -66,7 +66,7 @@ const EXP=KIND==='moto'?{az:46,el:20,dist:760,tx:-6,ty:24,tz:0}:KIND==='boat'?{a
 // Big dark parts (tyres) take only a hint of their group colour.
 const SOFT=new Set(['wheels','motoTyres']);
 Object.assign(DEF,{tx:center3.x,ty:center3.y,tz:center3.z});
-const SHELL_OP=KIND==='moto'?0.56:KIND==='boat'?0.42:0.24;
+const SHELL_OP=KIND==='moto'?0.76:KIND==='boat'?0.42:0.31;
 const LIFT=KIND==='moto'?70:KIND==='boat'?-30:95;
 const cur={...DEF,explode:0,focusAmt:0};let goal={...cur};let focus=null,theme='light',from=null,t0=0,dur=600;
 const col=new THREE.Color(),hue=new THREE.Color();
