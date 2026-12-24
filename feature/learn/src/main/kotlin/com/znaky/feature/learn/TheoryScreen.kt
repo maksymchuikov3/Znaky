@@ -1,7 +1,5 @@
 package com.znaky.feature.learn
 
-import com.znaky.core.designsystem.theme.onScrollButton
-import com.znaky.core.designsystem.theme.scrollButton
 import androidx.compose.foundation.background
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn

@@ -17,6 +17,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.znaky.core.designsystem.theme.ZnakyTheme
+import com.znaky.core.designsystem.theme.onScrollButton
+import com.znaky.core.designsystem.theme.scrollButton
 
 /** Round «нагору» button over long lists. */
 @Composable
