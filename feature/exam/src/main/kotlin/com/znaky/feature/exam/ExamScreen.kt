@@ -55,6 +55,7 @@ import com.znaky.core.designsystem.component.ButtonKind
 import com.znaky.core.designsystem.component.LoadingBox
 import com.znaky.core.designsystem.component.ExamQuestionContent
 import com.znaky.core.designsystem.component.TopBar
+import com.znaky.core.designsystem.component.RuleTarget
 import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
@@ -216,7 +217,7 @@ private fun ExamResultContent(
     review: ReviewData,
     onExit: () -> Unit,
     onRetry: () -> Unit,
-    onOpenTheory: (TheoryLink) -> Unit,
+    onOpenTheory: (RuleTarget) -> Unit,
 ) {
     val c = ZnakyTheme.colors
     val passed = session.isPassed

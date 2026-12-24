@@ -185,6 +185,9 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 }
             }
             val openReview: () -> Unit = { navController.navigateToReview() }
+            val openTheory: (Int, String?) -> Unit = { section, point ->
+                navController.navigate(if (point != null) ReaderRoute(section, point = point) else RuleSectionRoute(section))
+            }
             onboardingScreen(
                 onDone = {
                     navController.navigate(HomeRoute) { popUpTo(OnboardingRoute) { inclusive = true } }
@@ -201,15 +204,14 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 onOpenPage = { book, section, page -> navController.navigate(com.znaky.feature.learn.ReaderRoute(section, book, page)) },
                 onBack = { navController.popBackStack() },
                 onOpenTopics = { navController.navigate(TopicsRoute) { launchSingleTop = true } },
+                onOpenTheory = openTheory,
             )
             examScreens(
                 onStart = { navController.navigateToExam() },
                 onExit = { navController.popBackStack() },
                 // Replace the finished exam with a fresh one instead of stacking attempts.
                 onRetry = { navController.navigateToExam(navOptions { popUpTo(ExamRoute) { inclusive = true } }) },
-                onOpenTheory = { section, point ->
-                    navController.navigate(if (point != null) ReaderRoute(section, point = point) else RuleSectionRoute(section))
-                },
+                onOpenTheory = openTheory,
             )
             statsScreen(
                 onMock = { navController.navigate(ExamIntroRoute) { launchSingleTop = true } },

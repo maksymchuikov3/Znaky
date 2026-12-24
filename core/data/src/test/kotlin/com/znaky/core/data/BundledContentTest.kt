@@ -4,6 +4,10 @@ import com.znaky.core.data.content.ContentPack
 import com.znaky.core.data.content.ContentPackValidator
 import com.znaky.core.domain.exam.ExamRules
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,6 +29,33 @@ class BundledContentTest {
     fun `every cited clause has its text and a key without a comma`() {
         // The explanation card quotes the clause word for word; a question without one shows no card.
         val bad = pack.questions.flatMap { q -> q.ruleRefs.filter { ',' in it || pack.rules[it].isNullOrBlank() }.map { "${q.id}: $it" } }
+        assertEquals(emptyList<String>(), bad)
+    }
+
+    @Test
+    fun `every question of the ПДР sections cites a clause`() {
+        // Maks: an explanation with a reference everywhere. The exception waits for his decision (doubtful picture).
+        val doubtful = setOf("o-14-52")
+        val bad = pack.questions
+            .filter { q -> Regex("""tr-(\d+).*""").matchEntire(q.topicId)?.groupValues?.get(1)?.toInt()?.let { it <= 34 } == true }
+            .filter { it.ruleRefs.isEmpty() && it.id !in doubtful }
+        assertEquals(emptyList<String>(), bad.map { it.id })
+    }
+
+    @Test
+    fun `cited clauses are word for word from the Rules`() {
+        fun norm(s: String) = s.replace(Regex("""\s+"""), " ").trim()
+        val sections = Json.parseToJsonElement(File("../../feature/learn/src/main/assets/pdr/pdr.json").readText()).jsonObject.getValue("sections").jsonArray
+        val official = norm(
+            sections.flatMap { it.jsonObject.getValue("points").jsonArray }.flatMap { it.jsonObject.getValue("blocks").jsonArray }
+                .joinToString(" ") { b ->
+                    listOf("mark", "text").mapNotNull { b.jsonObject[it]?.jsonPrimitive?.contentOrNull }.joinToString(" ")
+                },
+        )
+        val cited = pack.questions.flatMapTo(HashSet()) { it.ruleRefs }
+        // Rows of the size table (22.5 а)) are checked by tools/content/manual_refs.py.
+        val bad = cited.filterNot { it.startsWith("22.5 а) (") }
+            .filter { key -> pack.rules.getValue(key).split(" … ").any { norm(it) !in official } }
         assertEquals(emptyList<String>(), bad)
     }
 

@@ -42,6 +42,14 @@ class ReviewShotsTest {
         text = text,
         answers = listOf(Answer("a", "Не має права: виїзд на смугу йому заборонено"), Answer("b", "Має право")),
         correctAnswerId = "b",
+        ruleRefs = listOf("17.1", "15.9 е)"),
+    )
+
+    private val review = ReviewData(
+        rules = mapOf(
+            "17.1" to "На дорозі із смугою для маршрутних транспортних засобів, позначеній дорожнім знаком 5.8 або 5.11 забороняються рух і зупинка інших транспортних засобів на цій смузі.",
+            "15.9 е)" to "Зупинка забороняється: … е) ближче 30 м від посадкових майданчиків для зупинки маршрутних транспортних засобів;",
+        ),
     )
 
     @Test
@@ -51,7 +59,7 @@ class ReviewShotsTest {
             ZnakyTheme(darkTheme = dark) {
                 val c = ZnakyTheme.colors
                 Column(Modifier.fillMaxSize().background(c.background).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ReviewRow(8, long, "a", ReviewData(), expanded = true, onToggle = {}, onOpenTheory = {})
+                    ReviewRow(8, long, "a", review, expanded = true, onToggle = {}, onOpenTheory = {})
                     ReviewRow(12, long, "b", ReviewData(), expanded = false, onToggle = {}, onOpenTheory = {})
                     ReviewRow(19, long, "a", ReviewData(), expanded = false, onToggle = {}, onOpenTheory = {})
                 }
