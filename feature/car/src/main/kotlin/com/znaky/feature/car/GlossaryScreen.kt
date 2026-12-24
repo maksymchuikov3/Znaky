@@ -1,14 +1,22 @@
 package com.znaky.feature.car
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,13 +26,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -32,27 +37,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
-import com.znaky.core.domain.repository.SettingsRepository
-import com.znaky.core.model.Vehicle
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -62,13 +58,27 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import com.znaky.core.designsystem.R as DsR
+import com.znaky.core.designsystem.component.ScrollTopButton
 import com.znaky.core.designsystem.component.SearchField
 import com.znaky.core.designsystem.component.TopBar
 import com.znaky.core.designsystem.component.ZSheet
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
+import com.znaky.core.domain.repository.SettingsRepository
+import com.znaky.core.model.Vehicle
+import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Locale
+import javax.inject.Inject
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /**
  * «Словник водія» (variant A, 2026-12-13): search first, chapter chips, both games in one row and a plain
@@ -102,75 +112,88 @@ internal fun GlossaryScreen(
         if (query.isBlank()) results.groupBy { it.term.first().uppercaseChar().toString() } else mapOf("" to results)
     }
 
-    LazyColumn(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
-        item(key = "top") { TopBar(onBack = onBack) }
-        item(key = "title") {
-            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Словник водія", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.semantics { heading() })
-                Text("${termsCount(GlossaryTerms.size)} · ${GlossaryTerms.count { it.official }} з офіційних правил дослівно", style = ZnakyType.callout, color = c.textSecondary)
-            }
-        }
-        item(key = "search") {
-            SearchField(query, { query = it }, "Термін, скорочення або синонім", Modifier.padding(top = 14.dp), outlined = true)
-        }
-        item(key = "shelves") {
-            ShelfTabs(shelf) {
-                chosenShelf = it.name
-                chapterName = null
-            }
-        }
-        if (shelf == GlossaryShelf.CAR) item(key = "chips") { ChapterChips(chapter) { chapterName = it?.name } }
-        if (query.isBlank()) {
-            item(key = "games") {
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GameButton("Вгадати термін", DsR.drawable.ph_seal_question, Modifier.weight(1f)) { onQuiz(chapterKey) }
-                    GameButton("Картки", DsR.drawable.ph_cards, Modifier.weight(1f)) { onCards(chapterKey) }
+    val list = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val showTop by remember { derivedStateOf { list.firstVisibleItemIndex > 8 } }
+    Box(Modifier.fillMaxSize().background(c.background)) {
+        LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), state = list) {
+            item(key = "top") { TopBar(onBack = onBack) }
+            item(key = "title") {
+                Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Словник водія", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.semantics { heading() })
+                    Text("${termsCount(GlossaryTerms.size)} · ${GlossaryTerms.count { it.official }} з офіційних правил дослівно", style = ZnakyType.callout, color = c.textSecondary)
                 }
             }
-        }
-        if (chapter != null && query.isBlank()) {
-            item(key = "intro:${chapter.name}") {
-                Text(chapter.intro, style = ZnakyType.subhead, color = c.textSecondary, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp))
+            item(key = "search") {
+                SearchField(query, { query = it }, "Термін, скорочення або синонім", Modifier.padding(top = 14.dp), outlined = true)
             }
-        }
-        if (query.isNotBlank()) {
-            item(key = "count") {
-                Text(
-                    if (results.isEmpty()) "Нічого не знайдено. Пошук розуміє скорочення (ABS, ESP), синоніми й помилку в одну літеру." else matchSummary(results, query),
-                    style = ZnakyType.footnote,
-                    color = c.textTertiary,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
-                )
+            item(key = "shelves") {
+                ShelfTabs(shelf) {
+                    chosenShelf = it.name
+                    chapterName = null
+                }
             }
-        }
-        grouped.forEach { (letter, terms) ->
-            if (letter.isNotEmpty()) {
-                item(key = "L-$letter") {
+            if (shelf == GlossaryShelf.CAR) item(key = "chips") { ChapterChips(chapter) { chapterName = it?.name } }
+            if (query.isBlank()) {
+                item(key = "games") {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GameButton("Вгадати термін", DsR.drawable.ph_seal_question, Modifier.weight(1f)) { onQuiz(chapterKey) }
+                        GameButton("Картки", DsR.drawable.ph_cards, Modifier.weight(1f)) { onCards(chapterKey) }
+                    }
+                }
+            }
+            if (chapter != null && query.isBlank()) {
+                item(key = "intro:${chapter.name}") {
+                    Text(chapter.intro, style = ZnakyType.subhead, color = c.textSecondary, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp))
+                }
+            }
+            if (query.isNotBlank()) {
+                item(key = "count") {
                     Text(
-                        letter,
-                        style = ZnakyType.caption.copy(fontWeight = FontWeight.Bold),
+                        if (results.isEmpty()) "Нічого не знайдено. Пошук розуміє скорочення (ABS, ESP), синоніми й помилку в одну літеру." else matchSummary(results, query),
+                        style = ZnakyType.footnote,
                         color = c.textTertiary,
-                        modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 2.dp).semantics { heading() },
+                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
                     )
                 }
             }
-            items(terms, key = { "T-${it.term}" }) { t -> TermRow(t, query) { openedTerm = t.term } }
-        }
-        if (query.isNotBlank() && results.isNotEmpty()) {
-            item(key = "hint") {
-                Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("НЕМАЄ ПОТРІБНОГО?", style = ZnakyType.caption.copy(fontWeight = FontWeight.Bold), color = c.textTertiary)
-                    Text("Пошук розуміє скорочення (ABS, ESP), синоніми й помилки в одну літеру.", style = ZnakyType.subhead, color = c.textSecondary)
+            grouped.forEach { (letter, terms) ->
+                if (letter.isNotEmpty()) {
+                    item(key = "L-$letter") {
+                        Text(
+                            letter,
+                            style = ZnakyType.caption.copy(fontWeight = FontWeight.Bold),
+                            color = c.textTertiary,
+                            modifier = Modifier.padding(start = 20.dp, top = 14.dp, bottom = 2.dp).semantics { heading() },
+                        )
+                    }
+                }
+                items(terms, key = { "T-${it.term}" }) { t -> TermRow(t, query) { openedTerm = t.term } }
+            }
+            if (query.isNotBlank() && results.isNotEmpty()) {
+                item(key = "hint") {
+                    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("НЕМАЄ ПОТРІБНОГО?", style = ZnakyType.caption.copy(fontWeight = FontWeight.Bold), color = c.textTertiary)
+                        Text("Пошук розуміє скорочення (ABS, ESP), синоніми й помилки в одну літеру.", style = ZnakyType.subhead, color = c.textSecondary)
+                    }
                 }
             }
+            item(key = "note") {
+                Text(
+                    "Терміни Правил і поняття з інших розділів ПДР наведені дослівно з чинної редакції Правил дорожнього руху України. Терміни для малих суден з позначкою ПСВВШУ чи «Правила» — дослівно з Правил судноплавства на внутрішніх водних шляхах України та типової форми правил плавання. Решта — довідка Rushai, вона не є офіційним текстом. Малюнки власні.",
+                    style = ZnakyType.footnote,
+                    color = c.textTertiary,
+                    modifier = Modifier.padding(20.dp).navigationBarsPadding(),
+                )
+            }
         }
-        item(key = "note") {
-            Text(
-                "Терміни Правил і поняття з інших розділів ПДР наведені дослівно з чинної редакції Правил дорожнього руху України. Терміни для малих суден з позначкою ПСВВШУ чи «Правила» — дослівно з Правил судноплавства на внутрішніх водних шляхах України та типової форми правил плавання. Решта — довідка Rushai, вона не є офіційним текстом. Малюнки власні.",
-                style = ZnakyType.footnote,
-                color = c.textTertiary,
-                modifier = Modifier.padding(20.dp).navigationBarsPadding(),
-            )
+        AnimatedVisibility(
+            showTop,
+            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(20.dp),
+            enter = fadeIn() + scaleIn(),
+            exit = fadeOut() + scaleOut(),
+        ) {
+            ScrollTopButton { scope.launch { list.animateScrollToItem(0) } }
         }
     }
 

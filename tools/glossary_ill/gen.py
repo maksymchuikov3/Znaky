@@ -712,9 +712,9 @@ PICS = {
 
 # Waves 2–4 (2026-12-14): the rest of the plan from the variant A mockup, drawn with kit.py.
 def _all_pics():
-    import wave_a, wave_b, wave_c, wave_d, wave_e
+    import wave_a, wave_b, wave_c, wave_d, wave_e, wave_f, wave_g
     pics = dict(PICS)
-    for w in (wave_a, wave_b, wave_c, wave_d, wave_e):
+    for w in (wave_a, wave_b, wave_c, wave_d, wave_e, wave_f, wave_g):
         for pid, v in w.PICS.items():
             assert pid not in pics, pid
             pics[pid] = v
