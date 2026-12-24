@@ -5,7 +5,7 @@ import android.view.ScaleGestureDetector
 import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
@@ -144,11 +144,11 @@ internal fun VehicleExplorer(
             if (focus != null) TextButton(onClick = { focus = null }) { Text("Усі деталі", color = Color(0xFFAACAFF)) }
         }
         key(focus) {
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(8.dp)) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 148.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
                 shown.forEach { id ->
-                    TextButton(onClick = { onPart(id) }) {
+                    TextButton(onClick = { onPart(id) }, modifier = Modifier.fillMaxWidth()) {
                         Text("${info.parts.indexOf(id) + 1} · ${data.parts.getValue(id).name}",
-                            color = if (selected == id) Color(0xFFFFBD70) else Color(0xFFB6D2FF))
+                            modifier = Modifier.fillMaxWidth(), color = if (selected == id) Color(0xFFFFBD70) else Color(0xFFB6D2FF))
                     }
                 }
             }

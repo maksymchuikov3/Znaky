@@ -115,7 +115,7 @@ DEFAULT_STEPS = [
     # «Ситуації в 3D»: open the first scene, walk through the voiced tour (4 steps),
     # switch views, answer, watch both animations.
     "Ситуації в 3D", "SHOT:situations-gallery", "Почати", "Далі", "Далі", "Далі", "Почати", "SHOT:ticket", "На весь екран", "Схема", "SHOT:situation-full", "Білет", "Згорнути", "Легковий, що наближається праворуч",
-    "На весь екран", "SHOT:review-full", "Згорнути",
+    "На весь екран", "SHOT:review-full", "Згорнути", "SHOT:review-summary",
     "Приклад ДТП", "Правильний проїзд", "BACK", "BACK",
     "Збережене", "BACK",
     "Повторення", "BACK",
@@ -138,7 +138,7 @@ DEFAULT_STEPS = [
     "Трансмісія", "WAIT:3", "SHOT:overview-dark-3", "SCROLL", "SHOT:overview-dark-4",
     "BACK", "Огляд ТЗ", "TOP", "Мото", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-dark-2",
     "TOP", "Човен", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-boat-dark-2", "TOP", "Авто", "BACK", "NIGHT:no",
-    "TAB:Профіль", "План до іспиту", "SHOT:plan-today", "Весь план", "SHOT:plan-calendar", "BACK", "Змінити навантаження", "BACK", "BACK", "TOP", "Налаштування", "Прогрес",
+    "TAB:Профіль", "SHOT:progress-home", "План до іспиту", "SHOT:plan-today", "Весь план", "SHOT:plan-calendar", "BACK", "Змінити навантаження", "SHOT:progress-settings", "BACK", "BACK", "TOP", "Налаштування", "Прогрес",
     "TAB:Головна",
     # «Словник водія» screenshots for review (light and dark), saved to shots/ and uploaded by CI.
     "Словник водія", "SHOT:1-slovnyk-light", "Абсорбер", "SHOT:2-absorber-light", "BACK",

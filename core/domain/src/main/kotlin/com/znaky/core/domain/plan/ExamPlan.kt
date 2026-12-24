@@ -40,7 +40,10 @@ object ExamPlanner {
     fun newQuestionDays(todayEpochDay: Long, examEpochDay: Long?, plan: StudyPlan): Int {
         val end = (examEpochDay ?: (todayEpochDay + 30)) - MOCK_DAYS - 1
         if (end < todayEpochDay) return 0
-        return (todayEpochDay..end).count { !isRestDay(it, plan) && kind(it, todayEpochDay, examEpochDay, plan, emptySet()) == PlanDayKind.NEW }
+        val span = (end - todayEpochDay + 1).toInt()
+        val study = span / 7 * plan.daysPerWeek.coerceIn(1, 7) +
+            (0 until span % 7).count { !isRestDay(todayEpochDay + it, plan) }
+        return study - study / 3
     }
 
     /** New questions to take each study day so the whole bank is covered before the mock-exam days. */

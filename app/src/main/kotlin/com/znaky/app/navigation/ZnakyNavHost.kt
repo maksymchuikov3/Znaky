@@ -217,6 +217,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 onOpenPlan = { navController.navigate(PlanSettingsRoute) },
                 onBack = { navController.popBackStack() },
                 onOpenSaved = { navController.navigate(BookmarksRoute) { launchSingleTop = true } },
+                onQuickReview = { navController.navigate(PracticeRoute(mode = PracticeMode.REVIEW, count = 10)) },
                 onOpenRepetition = { navController.navigate(RepetitionRoute) { launchSingleTop = true } },
                 onOpenPlanOverview = { navController.navigate(PlanRoute) { launchSingleTop = true } },
                 onOpenTopics = { navController.navigate(TopicsRoute) { launchSingleTop = true } },

@@ -181,7 +181,7 @@ internal fun SituationsHubScreen(
             }
         } else key(filter) {
             LazyVerticalGrid(
-                columns = GridCells.Fixed(if (LocalDensity.current.fontScale > 1.3f) 1 else 2),
+                columns = GridCells.Adaptive((148 * LocalDensity.current.fontScale.coerceAtLeast(1f)).dp),
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -189,7 +189,7 @@ internal fun SituationsHubScreen(
             ) {
                 items(visible, key = { it.first.name }) { (topic, list) ->
                     val wrong = list.filter { results[it.id] == false }
-                    val sample = (if (filter == 2) wrong else list).first()
+                    val sample = if (filter == 2) wrong.first() else list.firstOrNull { it.id !in results } ?: list.first()
                     TopicPreview(sample, list.count { it.id in results }, list.size, wrong.size) {
                         if (filter == 2) onOpen(sample.id, "wrong:${topic.name}") else onOpenTopic(topic.name)
                     }
@@ -228,12 +228,12 @@ private fun TopicPreview(sample: Situations3D.Situation, done: Int, total: Int, 
     val art = rememberArtCanvas()
     val camera = remember(sample.id) { Traffic3D.camera(sample.stage, Traffic3D.View.CITY, sample.right.play) }
     val tint = topicTints[sample.topic.ordinal % topicTints.size]
-    val background = if (c.isDark) androidx.compose.ui.graphics.lerp(c.surface, tint, 0.09f) else tint
+    val background = if (c.isDark) androidx.compose.ui.graphics.lerp(c.surface, tint, 0.055f) else androidx.compose.ui.graphics.lerp(c.surface, tint, 0.24f)
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(background)
             .clickable(role = Role.Button, onClick = open).padding(8.dp),
     ) {
-        Canvas(Modifier.fillMaxWidth().aspectRatio(1.55f).clip(RoundedCornerShape(14.dp))) {
+        Canvas(Modifier.fillMaxWidth().aspectRatio(1.35f).clip(RoundedCornerShape(14.dp))) {
             drawArt(art) {
                 Traffic3D.draw(this, sample.stage, sample.right.play, 0f, camera, c.isDark,
                     paths = false, blinkPhase = 0f, labels = false)
@@ -404,11 +404,9 @@ internal fun SituationScreen(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(if (answered) "Розбір" else "Ситуація ${index + 1} з ${items.size}",
-                        style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f))
-                    Text("Згорнути", style = ZnakyType.bodyStrong, color = c.link,
-                        modifier = Modifier.clip(CircleShape).background(c.primaryTint)
-                            .clickable(role = Role.Button) { expanded = false }.padding(horizontal = 16.dp, vertical = 14.dp))
+                    Text("Ситуація ${index + 1} з ${items.size}", style = ZnakyType.footnote, color = c.textPrimary,
+                        modifier = Modifier.clip(CircleShape).background(c.surface)
+                            .clickable(role = Role.Button) { menu = true }.padding(horizontal = 14.dp, vertical = 8.dp))
                 }
             } else {
                 // Header: back, title with the situation number (opens the list), save.
@@ -424,13 +422,13 @@ internal fun SituationScreen(
                             .semantics { contentDescription = "Ситуація ${index + 1} з ${items.size}. Вибрати іншу" },
                     ) {
                         Text(
-                            if (answered) "Розбір" else "Ситуації в 3D",
+                            if (answered) "Розбір" else "Ситуація",
                             style = ZnakyType.title2, color = c.textPrimary, maxLines = 1,
                             modifier = Modifier.semantics { heading() },
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Ситуація ${index + 1} з ${items.size}", style = ZnakyType.footnote, color = c.textTertiary)
-                            Icon(painterResource(R.drawable.ph_caret_down), contentDescription = null, tint = c.textTertiary, modifier = Modifier.padding(start = 2.dp).size(14.dp))
+                            Text("${index + 1} з ${items.size}", style = ZnakyType.footnote, color = c.textSecondary)
+                            Icon(painterResource(R.drawable.ph_list), contentDescription = null, tint = c.link, modifier = Modifier.padding(start = 5.dp).size(18.dp))
                         }
                     }
                     RoundButton(
@@ -485,6 +483,17 @@ internal fun SituationScreen(
                 ViewSwitch(view, Modifier.align(Alignment.CenterVertically).tourTarget(TourTarget.VIEWS, targets)) { view = it }
                 if (!expanded) {
                     RoundButton(R.drawable.ph_arrows_out_simple, "На весь екран", c.primaryTint, c.link) { expanded = true }
+                } else {
+                    androidx.compose.foundation.Canvas(Modifier.size(48.dp).clip(CircleShape).background(c.surface)
+                        .clickable(role = Role.Button) { expanded = false }.semantics { contentDescription = "Згорнути" }) {
+                        val w = size.width
+                        val ink = c.textPrimary
+                        for (i in listOf(-1f, 1f)) for (j in listOf(-1f, 1f)) {
+                            val corner = androidx.compose.ui.geometry.Offset(w * (0.5f + i * 0.08f), w * (0.5f + j * 0.08f))
+                            drawLine(ink, corner, corner.copy(x = corner.x + i * w * 0.16f), 2.dp.toPx())
+                            drawLine(ink, corner, corner.copy(y = corner.y + j * w * 0.16f), 2.dp.toPx())
+                        }
+                    }
                 }
             }
             if (answered) {
@@ -507,10 +516,7 @@ internal fun SituationScreen(
                 Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                SceneLegend(s)
                 if (!answered) {
-                    sceneKey?.let { k -> SceneKeyRow(k, onOpen = { keySheet = true }) }
-                    Text("${s.topic.title.uppercase()} · ${s.title.substringBefore(" · ").uppercase()}", style = ZnakyType.caption, color = c.textTertiary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Column(
                         Modifier.tourTarget(TourTarget.ANSWERS, targets).bringIntoViewRequester(answersInView),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -527,14 +533,13 @@ internal fun SituationScreen(
                         scope.launch { scroll.scrollTo(0) }
                     }
                     }
-                    Text(
-                        if (isScheme(view)) "Пунктир показує, хто куди їде" else "Після відповіді — розбір з анімацією",
-                        style = ZnakyType.footnote, color = c.textTertiary,
-                        modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    )
+                    SceneLegend(s)
+                    sceneKey?.let {
+                        Text("Як читати схему?", style = ZnakyType.bodyStrong, color = c.link,
+                            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { keySheet = true }.padding(vertical = 12.dp))
+                    }
                 } else {
                     Verdict(s, selected!!)
-                    sceneKey?.let { SceneKeyCard(it) }
                     WhyCard(s.explanation)
                     RuleCard(s.point, s.explanation + " " + s.answers[s.correct], onOpen = { narrator.stop(); onOpenRule(s.section, s.point) })
                     var open by rememberSaveable(index) { mutableStateOf(false) }
@@ -550,6 +555,7 @@ internal fun SituationScreen(
                             )
                         }
                         if (open) {
+                            SceneLegend(s)
                             Text(s.question, style = ZnakyType.headline, color = c.textPrimary, modifier = Modifier.padding(top = 10.dp, bottom = 10.dp))
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Answers(s, selected) {} }
                         }
@@ -559,9 +565,9 @@ internal fun SituationScreen(
             if (answered) {
                 val last = index == items.size - 1
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ZButton("До списку", onClick = { narrator.stop(); onBack() }, kind = ButtonKind.Tinted, modifier = Modifier.weight(1f))
+                    RoundButton(R.drawable.ph_list, "До списку", c.primaryTint, c.link) { menu = true }
                     ZButton(
-                        if (last) "Готово" else "Далі",
+                        if (last) "Готово" else "Наступна ситуація",
                         onClick = {
                             narrator.stop()
                             if (last) onBack() else { index++; scope.launch { scroll.scrollTo(0) } }
@@ -586,7 +592,7 @@ internal fun SituationScreen(
                             val fg = when (ok) { true -> c.success; false -> c.error; null -> c.textSecondary }
                             Box(
                                 Modifier
-                                    .size(46.dp)
+                                    .size(48.dp)
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(bg)
                                     .then(if (i == index) Modifier.border(2.dp, c.primary, RoundedCornerShape(14.dp)) else Modifier)
@@ -594,7 +600,7 @@ internal fun SituationScreen(
                                         menu = false; narrator.stop(); index = i
                                         scope.launch { scroll.scrollTo(0) }
                                     }
-                                    .semantics { contentDescription = "Ситуація ${i + 1}: ${item.title}" },
+                                    .semantics { contentDescription = "Ситуація ${i + 1}: ${item.title}, " + when (ok) { true -> "правильно"; false -> "помилка"; null -> "без відповіді" } },
                                 contentAlignment = Alignment.Center,
                             ) { Text("${i + 1}", style = ZnakyType.bodyStrong, color = fg) }
                         }
@@ -660,7 +666,7 @@ internal fun Verdict(s: Situations3D.Situation, selected: Int) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Icon(Icons.Rounded.Check, contentDescription = null, tint = c.success, modifier = Modifier.size(16.dp))
-            Text(if (right) "ПРАВИЛЬНО" else "ПРАВИЛЬНА ВІДПОВІДЬ", style = ZnakyType.caption, color = c.success)
+            Text(if (right) "Правильно!" else "Правильна відповідь", style = ZnakyType.caption, color = c.success)
         }
         Text(s.answers[s.correct], style = ZnakyType.headline, color = c.textPrimary, modifier = Modifier.padding(top = 4.dp))
         if (!right) {
@@ -683,8 +689,8 @@ internal fun Verdict(s: Situations3D.Situation, selected: Int) {
 private fun WhyCard(explanation: String) {
     val c = ZnakyTheme.colors
     val steps = remember(explanation) { explanationSteps(explanation) }
-    ZCard(Modifier.fillMaxWidth()) {
-        Text("ЧОМУ ТАК", style = ZnakyType.caption, color = c.textTertiary, modifier = Modifier.padding(bottom = 10.dp).semantics { heading() })
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.primaryTint).padding(16.dp)) {
+        Text("Чому так?", style = ZnakyType.headline, color = c.textPrimary, modifier = Modifier.padding(bottom = 10.dp).semantics { heading() })
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             steps.forEachIndexed { i, step ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -712,7 +718,7 @@ private fun RuleCard(point: String, context: String, onOpen: () -> Unit) {
     val paragraphs by androidx.compose.runtime.produceState<List<String>?>(null, point) { value = PdrQuote.point(ctx, point) }
     var full by rememberSaveable(point) { mutableStateOf(false) }
     ZCard(Modifier.fillMaxWidth()) {
-        Text("ПРАВИЛО · П. $point ПДР", style = ZnakyType.caption, color = c.textTertiary, modifier = Modifier.padding(bottom = 10.dp).semantics { heading() })
+        Text("Пункт $point ПДР", style = ZnakyType.bodyStrong, color = c.link, modifier = Modifier.padding(bottom = 10.dp).semantics { heading() })
         val list = paragraphs
         if (!list.isNullOrEmpty()) {
             val shown = if (full) list else listOf(list[bestParagraph(list, context)])
@@ -820,12 +826,12 @@ internal fun ViewSwitch(selected: Int, modifier: Modifier = Modifier, onSelect: 
                     .heightIn(min = 36.dp)
                     .then(if (on) Modifier.shadow(1.dp, RoundedCornerShape(11.dp)) else Modifier)
                     .clip(RoundedCornerShape(11.dp))
-                    .background(if (on) c.surface else Color.Transparent)
+                    .background(if (on) c.primary else Color.Transparent)
                     .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) })
                     .padding(horizontal = 9.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, style = ZnakyType.footnote.copy(fontWeight = FontWeight.SemiBold), color = if (on) c.textPrimary else c.textTertiary, maxLines = 1)
+                Text(label, style = ZnakyType.footnote.copy(fontWeight = FontWeight.SemiBold), color = if (on) c.onPrimary else c.textSecondary, maxLines = 1)
             }
         }
     }

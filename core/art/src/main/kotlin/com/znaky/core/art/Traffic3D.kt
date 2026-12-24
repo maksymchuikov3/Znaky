@@ -496,6 +496,11 @@ object Traffic3D {
                     m.box(2.2f, 0.74f, z, 0.06f, 0.16f, 0.42f, HEAD)
                     m.box(-2.21f, 0.74f, z, 0.06f, 0.16f, 0.42f, TAIL)
                 }
+                m.box(2.2f, 0.57f, 0f, 0.06f, 0.22f, 0.72f, TYRE)
+                for (side in floatArrayOf(-1f, 1f)) {
+                    m.box(0.54f, 1.07f, side * 0.96f, 0.22f, 0.14f, 0.2f, roof)
+                    m.box(-0.46f, 1.28f, side * 0.81f, 0.085f, 0.52f, 0.035f, TYRE)
+                }
                 wheels(m, floatArrayOf(1.35f, -1.35f), 0.82f, 0.36f, 0.26f)
             }
             Kind.AMBULANCE -> {
@@ -585,10 +590,10 @@ object Traffic3D {
     private class Palette(dark: Boolean) {
         val sky = if (dark) 0xFF1D2530 else 0xFFF3EBE0
         val ground = if (dark) 0xFF262E36 else 0xFFF0E8DA
-        val grass = if (dark) 0xFF2E3B33 else 0xFFCFE3C8
+        val grass = if (dark) 0xFF213F38 else 0xFFB8D6A6
         val walk = if (dark) 0xFF3A424A else 0xFFF7F0E4
         val curb = if (dark) 0xFF4A535C else 0xFFF1EFE6
-        val road = if (dark) 0xFF44524E else 0xFF9AA6BA
+        val road = if (dark) 0xFF303B50 else 0xFF8796A7
         val paint = if (dark) 0xFFD8DCD6 else 0xFFFFFFFF
         val rail = if (dark) 0xFF8B949C else 0xFF9AA3A9
         val tree = if (dark) longArrayOf(0xFF4B6B4E, 0xFF527353, 0xFF5A7A55) else longArrayOf(0xFFA9C99A, 0xFF9DBF9C, 0xFFB5CF9E)
@@ -597,7 +602,7 @@ object Traffic3D {
         else longArrayOf(0xFFF3D8C7, 0xFFF2E6C9, 0xFFDCE6F0, 0xFFF5E1E4, 0xFFE3EEDB, 0xFFF1DFC6)
         val roofs = if (dark) longArrayOf(0xFF7A4F44, 0xFF6E5442, 0xFF4E5B6E, 0xFF74545A, 0xFF4F6249, 0xFF6C5643)
         else longArrayOf(0xFFC9876E, 0xFFB98962, 0xFF7F93AE, 0xFFC98A92, 0xFF88A77C, 0xFFB58B67)
-        val window = if (dark) 0xFFFFD98A else 0xFFCFE0EC
+        val window = if (dark) 0xFFFFCF78 else 0xFFA6C1D7
         val lamp = if (dark) 0xFFFFE6A0 else 0xFFFFF6D8
         val metal = if (dark) 0xFF7D868F else 0xFF8E979F
         val ambient = if (dark) 0.62f else 0.74f
@@ -633,6 +638,8 @@ object Traffic3D {
             mesh.box(x, h / 2, z, w, h, d, wall, rot)
             mesh.layer = 1
             mesh.roof(x, h, z, w + 0.4f, d + 0.4f, 2.4f, p.roofs[i % p.roofs.size], rot)
+            mesh.box(x, h - 0.14f, z, w + 0.28f, 0.24f, d + 0.28f, p.curb, rot)
+            mesh.box(x, 0.28f, z, w + 0.16f, 0.56f, d + 0.16f, Ink.shade(wall, 0.78f), rot)
             // Windows on the two long sides.
             val r = (rot * PI / 180).toFloat(); val c = cos(r); val s = sin(r)
             for (f in 0 until floors) {
@@ -650,10 +657,13 @@ object Traffic3D {
         fun tree(x: Float, z: Float, s: Float = 1f) {
             mesh.begin(x, 2f * s, z)
             mesh.pole(x, z, 0f, 1.8f * s, 0.22f * s, p.trunk)
+            mesh.crown(x + 0.52f * s, 2.12f * s, z - 0.62f * s, 1.04f * s, p.tree[1])
             mesh.crown(x, 2.7f * s, z, 1.5f * s, p.tree[abs((x * 7 + z * 3).toInt()) % 3])
         }
         fun lamp(x: Float, z: Float) {
             mesh.begin(x, 2f, z)
+            mesh.box(x, 0.26f, z, 0.34f, 0.52f, 0.34f, p.metal)
+            mesh.box(x, 4.82f, z, 0.64f, 0.14f, 0.64f, p.metal)
             mesh.pole(x, z, 0f, 4.5f, 0.09f, p.metal)
             lamps += floatArrayOf(x, 4.65f, z)
         }
@@ -916,6 +926,13 @@ object Traffic3D {
             if (n >= 3) c.polygon(xs, ys, n, fill(f.color))
         }
 
+        // Pools of light follow lamp positions, beneath vehicles and signs.
+        if (dark) for (lamp in b.lamps) {
+            val depth = pr.depth(lamp[0], 0f, lamp[2])
+            if (depth < NEAR || !pr.project(lamp[0], 0f, lamp[2], xs, ys, 0)) continue
+            val radius = pr.size(3.2f, depth)
+            for (k in 5 downTo 1) c.circle(xs[0], ys[0], radius * k / 5f, fill(0xFFFFBA5B, 0.038f))
+        }
         // Vehicle shadows on the road.
         val states = vehicleStates(play, t)
         play.actors.forEachIndexed { i, a ->
@@ -1010,7 +1027,7 @@ object Traffic3D {
             items += Item(d, 2, d) {
                 if (pr.project(l[0], l[1], l[2], xs, ys, 0)) {
                     val r = pr.size(0.32f, d)
-                    if (dark) c.circle(xs[0], ys[0], r * 4f, fill(p.lamp, 0.16f))
+                    if (dark) for (k in 6 downTo 2) c.circle(xs[0], ys[0], r * k, fill(p.lamp, 0.055f))
                     c.circle(xs[0], ys[0], r, fill(p.lamp))
                 }
             }

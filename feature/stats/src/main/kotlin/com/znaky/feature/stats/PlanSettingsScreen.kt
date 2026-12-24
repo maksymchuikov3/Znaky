@@ -76,7 +76,7 @@ internal fun PlanSettingsScreen(onBack: () -> Unit, viewModel: StatsViewModel = 
         ) {
             item { TopBar(onBack = onBack, backLabel = "Профіль") }
             item {
-                Text("Мій план", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() })
+                Text("Налаштування плану", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() })
             }
             item {
                 Row(
@@ -141,30 +141,51 @@ internal fun PlanSettingsScreen(onBack: () -> Unit, viewModel: StatsViewModel = 
                 val perDay = ExamPlanner.newPerDay(remaining, today, date, plan)
                 val newDays = ExamPlanner.newQuestionDays(today, date, plan)
                 Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.successTint).padding(16.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.surface).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(painterResource(DsR.drawable.ph_sparkle), contentDescription = null, tint = c.success, modifier = Modifier.size(20.dp))
-                        Text("Розрахунок", style = ZnakyType.headline, color = c.success)
+                        Text("Щоб встигнути до іспиту", style = ZnakyType.headline, color = c.textPrimary)
                     }
-                    Text(
-                        when {
-                            date == null -> "Після вибору дати іспиту план розрахує, скільки нових питань проходити щодня"
-                            remaining == 0 -> "Усі питання вже пройдені. До іспиту лишаються помилки і пробні іспити."
-                            else -> "Щодня $perDay нових питань і повторення помилок кожен третій день навчання. Усі $remaining питань буде пройдено за $newDays ${daysWord(newDays)}, потім ${ExamPlanner.MOCK_DAYS} дні пробних іспитів."
-                        },
-                        style = ZnakyType.body,
-                        color = c.textPrimary,
-                    )
-                    if (date != null && remaining > 0 && perDay * 1.2f > minutes) {
-                        Text("Це більше, ніж ~$minutes хв на день. Варто додати днів або хвилин", style = ZnakyType.subhead, color = c.red)
+                    when {
+                        remaining == 0 -> Text("Усі питання пройдено. Далі — повторення та пробні іспити.", color = c.textPrimary)
+                        date == null -> Text("Оберіть дату іспиту для розрахунку.", color = c.textPrimary)
+                        else -> {
+                            val needed = (perDay * 6 + 4) / 5
+                            if (newDays > 0) {
+                                Text("Нових питань на день · $perDay", style = ZnakyType.bodyStrong, color = c.textPrimary)
+                                Text("Днів на нові питання · $newDays", color = c.textSecondary)
+                                Text("Днів на пробні іспити · ${ExamPlanner.MOCK_DAYS}", color = c.textSecondary)
+                                Text("Орієнтир · 1,2 хв на питання без повторень", style = ZnakyType.footnote, color = c.textSecondary)
+                            }
+                            if (newDays == 0 || needed > minutes) {
+                                val option = (days..7).firstNotNullOfOrNull { d ->
+                                    val candidate = StudyPlan(d, minutes)
+                                    val count = ExamPlanner.newQuestionDays(today, date, candidate)
+                                    val required = ((ExamPlanner.newPerDay(remaining, today, date, candidate) * 6 + 24) / 25) * 5
+                                    if (count > 0 && required <= 60) d to maxOf(minutes, required) else null
+                                }
+                                Text(if (newDays == 0) "Не залишилось днів для нових питань." else "За планом — $minutes хв, потрібно близько $needed хв.",
+                                    style = ZnakyType.subhead, color = c.sand)
+                                if (option == null) {
+                                    Text("Навіть за 60 хв на день можна не встигнути. Перегляньте дату іспиту.", color = c.textSecondary)
+                                } else {
+                                    Text("Підібрати оптимальний план · ${option.first} дн. × ${option.second} хв",
+                                        style = ZnakyType.bodyStrong, color = c.link,
+                                        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                                            days = option.first
+                                            minutes = option.second
+                                        }.padding(vertical = 14.dp))
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
         Box(
-            Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 54.dp).clip(CircleShape).background(PlanGradient)
+            Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 54.dp).clip(CircleShape).background(c.primary)
                 .clickable(role = Role.Button) {
                     viewModel.saveExamDate(date)
                     viewModel.savePlan(StudyPlan(days, minutes))
@@ -172,7 +193,7 @@ internal fun PlanSettingsScreen(onBack: () -> Unit, viewModel: StatsViewModel = 
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Text("Зберегти план", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            Text("Зберегти план", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = c.onPrimary)
         }
     }
     if (picking) {

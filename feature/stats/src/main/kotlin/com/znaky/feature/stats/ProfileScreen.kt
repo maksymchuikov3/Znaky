@@ -97,6 +97,7 @@ internal fun PlanScreen(
     onOpenSaved: () -> Unit,
     onOpenRepetition: () -> Unit,
     onMock: () -> Unit,
+    onQuickReview: () -> Unit,
     viewModel: StatsViewModel = hiltViewModel(),
 ) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
@@ -138,8 +139,12 @@ internal fun PlanScreen(
         }
         item(key = "daily") {
             if (date == today) {
-                Header("План на сьогодні", trailing = if (p.todayKind in listOf(PlanDayKind.REST, PlanDayKind.EXAM)) null else "≈ ${p.plan.minutesPerDay} хв")
-                TodayTasks(p, next != null, practice, onOpenRepetition, onMock)
+                Header("План на сьогодні", trailing = if (p.todayKind in listOf(PlanDayKind.REST, PlanDayKind.EXAM)) null else "${p.plan.minutesPerDay} хв за планом")
+                TodayTasks(p, next != null, practice, onOpenRepetition, onMock, onQuickReview)
+                if (p.todayKind == PlanDayKind.NEW && p.newTarget * 1.2f > p.plan.minutesPerDay) {
+                    Text("На нові питання потрібно більше часу. Переглянути план →", color = c.sand, style = ZnakyType.subhead,
+                        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpenPlan).padding(16.dp))
+                }
             } else {
                 val kind = planKind(p, today, date)
                 Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surface).padding(16.dp),
@@ -343,7 +348,7 @@ private fun DayCell(d: PlanDay, modifier: Modifier, chosen: Boolean) {
 }
 
 @Composable
-private fun TodayTasks(p: ProfileState, hasTopic: Boolean, practice: () -> Unit, review: () -> Unit, mock: () -> Unit) {
+private fun TodayTasks(p: ProfileState, hasTopic: Boolean, practice: () -> Unit, review: () -> Unit, mock: () -> Unit, quickReview: () -> Unit) {
     val c = ZnakyTheme.colors
     val isMock = p.todayKind == PlanDayKind.MOCK
     val rest = p.todayKind == PlanDayKind.REST || p.todayKind == PlanDayKind.EXAM
@@ -352,7 +357,7 @@ private fun TodayTasks(p: ProfileState, hasTopic: Boolean, practice: () -> Unit,
     val label = when {
         isMock -> "Почати пробний іспит"
         rest -> "Практика за бажанням"
-        repeatDue -> "Повторити помилки"
+        repeatDue -> quickLabel(p.dueToday)
         !hasTopic -> "Перейти до пробного іспиту"
         goalReached -> "Додаткова практика"
         else -> "Продовжити навчання"
@@ -377,12 +382,12 @@ private fun TodayTasks(p: ProfileState, hasTopic: Boolean, practice: () -> Unit,
             }
             if (p.dueToday > 0) {
                 HorizontalDivider(color = c.separator)
-                PlanLink("Повторити помилки · ${p.dueToday}", DsR.drawable.ph_arrows_clockwise, review)
+                PlanLink("Уся черга повторення · ${p.dueToday}", DsR.drawable.ph_arrows_clockwise, review)
             }
         }
         ZButton(label, onClick = when {
             isMock -> mock
-            repeatDue -> review
+            repeatDue -> quickReview
             else -> practice
         }, modifier = Modifier.fillMaxWidth())
     }
@@ -399,11 +404,9 @@ private fun StatCards(p: ProfileState, readiness: Int) {
         StatCard("${p.examsPassed}/${p.examsTaken}", "пробних складено", "щоб скласти: до 2 помилок", c.purple, c.purpleTint, if (p.examsTaken == 0) 0f else p.examsPassed.toFloat() / p.examsTaken),
         StatCard("$readiness%", "готовність", "іспити + покриття тем", c.red, c.redTint, readiness / 100f),
     )
-    val cardsState = androidx.compose.foundation.lazy.rememberLazyListState()
-    LazyRow(state = cardsState, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(cards.size) { i -> cards[i].Draw() }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        cards.forEach { it.Draw() }
     }
-    com.znaky.core.designsystem.component.ScrollTrack(cardsState)
 }
 
 private class StatCard(val value: String, val label: String, val note: String, val fg: Color, val bg: Color, val fraction: Float) {
@@ -411,11 +414,11 @@ private class StatCard(val value: String, val label: String, val note: String, v
     fun Draw() {
         val c = ZnakyTheme.colors
         Row(
-            Modifier.width(260.dp).height(104.dp).clip(RoundedCornerShape(22.dp)).background(bg).padding(14.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(bg).padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Canvas(Modifier.size(64.dp)) {
+            Canvas(Modifier.size(44.dp)) {
                 val stroke = 8.dp.toPx()
                 val tl = Offset(stroke / 2, stroke / 2)
                 val sz = Size(size.width - stroke, size.height - stroke)

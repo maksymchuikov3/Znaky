@@ -87,7 +87,7 @@ class PracticeViewModel @Inject constructor(
         viewModelScope.launch {
             questions.ensureContentLoaded()
             val list: List<Question> = when (route.mode) {
-                PracticeMode.REVIEW -> questions.getQuestions(progress.observeDueForReview().first())
+                PracticeMode.REVIEW -> questions.getQuestions(progress.observeDueForReview().first().let { ids -> route.count?.let { ids.take(it.coerceAtLeast(1)) } ?: ids })
                 PracticeMode.RANDOM -> questions.getQuestionPool(settings.licenseCategory.first()).shuffled().take(RANDOM_COUNT)
                 PracticeMode.MISTAKES -> {
                     // Only the mistakes that belong to the chosen vehicle's question pool.
