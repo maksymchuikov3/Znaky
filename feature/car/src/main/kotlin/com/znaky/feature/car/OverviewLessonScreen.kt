@@ -49,7 +49,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -82,7 +81,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** One system of «Огляд ТЗ»: an animated lesson with captions and voice, or a card; both end with a mini-test. */
+/** One system of «Огляд ТЗ»: an animated lesson with captions and voice, or a card; playback requires an explicit action. */
 @Composable
 internal fun OverviewLessonScreen(
     systemId: String,
@@ -120,7 +119,7 @@ internal fun OverviewLessonScreen(
                         add(ViewChip("Один циліндр", !fullEngine) { fullEngine = false })
                         add(ViewChip("Весь двигун", fullEngine) { fullEngine = true })
                     } else {
-                        val title = lesson?.views?.firstOrNull() ?: "Картка"
+                        val title = if (system.lesson == "moto") "2 такти" else lesson?.views?.firstOrNull() ?: "Картка"
                         add(ViewChip(if (title == "Схема") "Анімація" else title, true) {})
                     }
                     add(ViewChip("Схема", false) { onOpenAnatomy(anatomyKind(vehicle.id)) })
@@ -140,7 +139,7 @@ internal fun OverviewLessonScreen(
             }
         }
         if (lesson != null) {
-            item(key = "player:$systemId:${lesson.title}:$fullEngine") { LessonPlayer(lesson, system.lesson!!, fullEngine, group.icon, tint) }
+            item(key = "player:$systemId:${lesson.title}:$fullEngine") { LessonPlayer(lesson, system.lesson!!, fullEngine) }
             lesson.parts?.let { parts ->
                 item(key = "parts") {
                     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -230,11 +229,11 @@ private fun CardArt(systemId: String, icon: String, tint: Color, ink: Color) {
 
 /** Plays a lesson: picture, step bars, spoken caption, and controls. Steps advance on a timer. */
 @Composable
-private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolean, icon: String, tint: Color) {
+private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolean) {
     val c = ZnakyTheme.colors
     val context = LocalContext.current
     var time by remember { mutableFloatStateOf(0f) }
-    var playing by remember { mutableStateOf(true) }
+    var playing by remember(lesson) { mutableStateOf(false) }
     var speed by remember { mutableIntStateOf(1) }
     var voice by remember(lesson) { mutableStateOf(false) }
     val n = lesson.steps.size
@@ -253,6 +252,17 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
     val frac = (local - step * stepLen) / stepLen
     var unavailable by remember(lesson) { mutableStateOf(false) }
     var tts by remember(voice, lesson) { mutableStateOf<TextToSpeech?>(null) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(owner, lesson) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) {
+                voice = false
+                playing = false
+            }
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
     if (voice) DisposableEffect(lesson) {
         var active = true
         lateinit var engine: TextToSpeech
@@ -275,7 +285,7 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
     LaunchedEffect(step, voice, playing, tts) {
         if (!voice) return@LaunchedEffect
         val engine = tts ?: return@LaunchedEffect
-        if (playing) engine.speak(lesson.steps[step].text, TextToSpeech.QUEUE_FLUSH, null, "step$step") else engine.stop()
+        if (playing && owner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) engine.speak(lesson.steps[step].text, TextToSpeech.QUEUE_FLUSH, null, "step$step") else engine.stop()
     }
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1.3f).clip(RoundedCornerShape(24.dp)).background(c.surface)) {
@@ -284,20 +294,12 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
                 when {
                     key == "ice" && fullEngine -> fourCylinders(angle + 360f, c.isDark)
                     key == "ice" -> singleCylinder(angle, c.isDark)
-                    else -> genericStage(step, n, frac, stepColor(lesson.steps[step].color), local)
+                    else -> mechanism(key, step, frac, c.isDark)
                 }
-            }
-            if (key != "ice") {
-                Icon(
-                    painterResource(groupIcon(icon)),
-                    contentDescription = null,
-                    tint = stepColor(lesson.steps[step].color),
-                    modifier = Modifier.align(Alignment.Center).size(84.dp).rotate(sin(local * 2f) * 6f),
-                )
             }
         }
         lesson.pill?.let {
-            Text(it, style = ZnakyType.caption, color = c.textSecondary)
+            Text(if (key == "gearbox") "Синій — вхідний вал · Зелений — вихідний" else it, style = ZnakyType.caption, color = c.textSecondary)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             lesson.steps.forEachIndexed { i, s ->
@@ -326,7 +328,7 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
             SmallButton("${speed}×", "Швидкість") { speed = if (speed == 1) 2 else 1 }
             RoundIcon(DsR.drawable.ph_caret_left, "Попередній крок") { time = ((step - 1 + n) % n) * stepLen + 0.01f }
             Box(
-                Modifier.size(60.dp).clip(CircleShape).background(c.success).clickable(role = Role.Button, onClickLabel = if (playing) "Пауза" else "Грати") { playing = !playing },
+                Modifier.size(60.dp).clip(CircleShape).background(c.success).clickable(role = Role.Button, onClickLabel = if (playing) "Пауза" else "Грати") { playing = !playing }.semantics { contentDescription = if (playing) "Пауза" else "Грати" },
                 contentAlignment = Alignment.Center,
             ) {
                 if (playing) {
@@ -375,21 +377,6 @@ private fun RoundIcon(icon: Int, label: String, onClick: () -> Unit) {
     Box(Modifier.size(48.dp).clip(CircleShape).background(c.surface).clickable(role = Role.Button, onClickLabel = label, onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(painterResource(icon), contentDescription = label, tint = c.textSecondary, modifier = Modifier.size(20.dp))
     }
-}
-
-/** Ring of step dots with a moving highlight, for lessons without a drawn mechanism. */
-private fun DrawScope.genericStage(step: Int, n: Int, frac: Float, color: Color, time: Float) {
-    val center = Offset(size.width / 2, size.height / 2 - 8.dp.toPx())
-    val r = size.minDimension * 0.34f
-    drawCircle(color.copy(alpha = 0.08f), r * (1.05f + 0.05f * sin(time * 3f)), center)
-    drawCircle(color.copy(alpha = 0.35f), r, center, style = Stroke(3.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f), -time * 40f)))
-    repeat(n) { i ->
-        val a = (-90f + 360f * i / n) * PI.toFloat() / 180f
-        val p = Offset(center.x + cos(a) * r, center.y + sin(a) * r)
-        drawCircle(if (i <= step) color else Color.Gray.copy(alpha = 0.3f), if (i == step) 9.dp.toPx() else 6.dp.toPx(), p)
-    }
-    val a0 = (-90f + 360f * (step + frac) / n) * PI.toFloat() / 180f
-    drawCircle(color, 4.dp.toPx(), Offset(center.x + cos(a0) * r, center.y + sin(a0) * r))
 }
 
 /** Piston height from top dead centre for crank angle [deg]: 0 at TDC, 1 at BDC (rod = 1.8 × stroke). */

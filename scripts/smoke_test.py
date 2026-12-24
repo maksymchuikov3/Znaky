@@ -77,10 +77,11 @@ def tap_text(text, last=False):
         if not up and still >= 3:
             up = True
         prev = xml
+        x = "6" if text in {"Двигун", "Мащення", "Охолодження", "Механічна КПП", "Акумулятор", "Трансмісія"} else str(w // 2)
         if up:
-            adb("shell", "input", "swipe", str(w // 2), str(h * 2 // 5), str(w // 2), str(h * 3 // 4), "400", check=False)
+            adb("shell", "input", "swipe", x, str(h * 2 // 5), x, str(h * 3 // 4), "400", check=False)
         else:
-            adb("shell", "input", "swipe", str(w // 2), str(h * 3 // 4), str(w // 2), str(h * 2 // 5), "400", check=False)
+            adb("shell", "input", "swipe", x, str(h * 3 // 4), x, str(h * 2 // 5), "400", check=False)
         time.sleep(1)
     seen = [n.get("text") or n.get("content-desc") for n in root.iter("node") if n.get("text") or n.get("content-desc")]
     raise SystemExit(f"'{text}' not found on screen. Visible: {seen}")
@@ -130,11 +131,12 @@ DEFAULT_STEPS = [
     # «Словник водія»: the «Вгадати термін» game and the flashcards, then back home.
     "Словник водія", "Вгадати термін", "BACK", "Картки", "BACK", "BACK",
     "Огляд ТЗ", "SHOT:overview-actions", "На весь екран · 3D", "WAIT:18", "SHOT:vehicle-ready", "Розібрати", "WAIT:15", "SHOT:vehicle-fullscreen", "Зібрати", "BACK",
-    "Схема й деталі", "SHOT:vehicle-parts", "BACK", "Двигун", "BACK",
+    "Схема й деталі", "SHOT:vehicle-parts", "BACK", "TOP", "Двигун", "BACK",
     # Both lessons used to render two tabs keyed by the same caption.
     "Мащення", "SHOT:oil-open", "Анімація", "BACK",
     "Охолодження", "SHOT:cooling-open", "Анімація", "BACK",
-    "Акумулятор", "BACK", "BACK",
+    "Механічна КПП", "SHOT:gearbox-open", "1-ша", "SHOT:gearbox-first", "CHECK_MUTED", "BACK",
+    "Механічна КПП", "CHECK_MUTED", "BACK", "Акумулятор", "BACK", "BACK",
     # «Огляд ТЗ» 3D: x-ray, taken apart, one group in focus; screenshots in light and dark.
     "Огляд ТЗ", "WAIT:5", "SWIPE:240", "WAIT:15", "SHOT:overview-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-light-2", "LOG:Rushai3D",
     "TOP", "Мото", "WAIT:5", "SWIPE:240", "SHOT:overview-moto-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-light-2",
@@ -156,6 +158,18 @@ for step in sys.argv[3:] or DEFAULT_STEPS:
     if step == "BACK":
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
         time.sleep(2)
+    elif step == "CHECK_MUTED":
+        # Read accessibility state without starting narration or the animation.
+        for _ in range(5):
+            adb("shell", "uiautomator", "dump", "/sdcard/lesson.xml")
+            xml = adb("shell", "cat", "/sdcard/lesson.xml")
+            if 'content-desc="Увімкнути озвучення"' in xml and 'content-desc="Грати"' in xml:
+                break
+            w, h = screen_size()
+            adb("shell", "input", "swipe", "8", str(h*3//4), "8", str(h//2), "450")
+            time.sleep(1)
+        else:
+            raise SystemExit("Lesson did not open paused and muted")
     elif step == "PLAN_SCROLL":
         # Use the same gutter as TOP. A centre swipe can start on the large primary action.
         w, h = screen_size()
