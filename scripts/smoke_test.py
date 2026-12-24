@@ -96,9 +96,6 @@ def check(step):
 
 adb("install", "-r", APK)
 adb("logcat", "-c", check=False)
-if os.environ.get("GITHUB_ACTIONS") == "true" and adb("shell", "getprop", "ro.kernel.qemu").strip() == "1":
-    # Keep Android UI rendering on GLES on the software-rendered CI emulator.
-    adb("shell", "setprop", "debug.hwui.renderer", "skiagl")
 adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/com.znaky.app.MainActivity")
 time.sleep(6)
 check("launch")
