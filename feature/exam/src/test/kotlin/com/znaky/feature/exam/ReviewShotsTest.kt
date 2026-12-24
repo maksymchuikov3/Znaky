@@ -64,6 +64,7 @@ class ReviewShotsTest {
                 Column(Modifier.fillMaxSize().background(c.background).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ExamProgress(running)
                     QuestionStrip(running) {}
+                    AnswerStrip(running) {}
                     ReviewRow(8, long, "a", ReviewData(), expanded = true, onToggle = {}, onOpenTheory = {})
                     ReviewRow(12, long, "b", ReviewData(), expanded = false, onToggle = {}, onOpenTheory = {})
                     ReviewRow(19, long, "a", ReviewData(), expanded = false, onToggle = {}, onOpenTheory = {})
