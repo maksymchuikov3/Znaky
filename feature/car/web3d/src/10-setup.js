@@ -1,30 +1,31 @@
 /* ------------------------------------------------------------------ */
-/* Three.js setup: physically based rendering with studio reflections   */
+/* Three.js setup: direct lighting and a shared contact shadow   */
 /* ------------------------------------------------------------------ */
 const canvas=document.getElementById('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene();
-{const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(renderer),0.04).texture;pm.dispose()}
 const camera=new THREE.PerspectiveCamera(30,4/3,1,5000);
 camera.position.set(270,140,330);
-scene.add(new THREE.HemisphereLight(0xffffff,0x6b7686,0.55));
-const sun=new THREE.DirectionalLight(0xffffff,1.8);sun.position.set(140,320,180);sun.castShadow=true;
-sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-190,right:190,top:190,bottom:-190,near:50,far:900});sun.shadow.bias=-0.0004;sun.shadow.radius=6;scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xffffff,0xa6b1cb,2.1));
+const sun=new THREE.DirectionalLight(0xffffff,1.8);sun.position.set(140,320,180);scene.add(sun);
 const rim=new THREE.DirectionalLight(0xdfe8ff,0.7);rim.position.set(-260,120,-200);scene.add(rim);
 const GROUND=-42.5;
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(2000,2000),new THREE.ShadowMaterial({opacity:0.16}));
-ground.rotation.x=-Math.PI/2;ground.position.y=GROUND;ground.receiveShadow=true;scene.add(ground);
 function shadowTex(){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');const r=g.createRadialGradient(128,128,10,128,128,128);r.addColorStop(0,'rgba(0,0,0,.55)');r.addColorStop(.55,'rgba(0,0,0,.25)');r.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=r;g.fillRect(0,0,256,256);return new THREE.CanvasTexture(c)}
 const shadow=new THREE.Mesh(new THREE.PlaneGeometry(300,150),new THREE.MeshBasicMaterial({map:shadowTex(),transparent:true,depthWrite:false}));
 shadow.rotation.x=-Math.PI/2;shadow.position.y=GROUND+0.05;scene.add(shadow);
 
 /* materials and shape helpers */
-const M=(color,o={})=>new THREE.MeshStandardMaterial({color,roughness:o.r??0.55,metalness:o.m??0.15,transparent:o.op!=null,opacity:o.op??1,depthWrite:o.op==null||o.op>0.6,emissive:o.e??0x000000,emissiveIntensity:o.ei??1,side:o.ds?THREE.DoubleSide:THREE.FrontSide});
-const PM=(color,o={})=>new THREE.MeshPhysicalMaterial({color,roughness:o.r??0.45,metalness:o.m??0,clearcoat:o.cc??0,clearcoatRoughness:o.ccr??0.06,transparent:o.op!=null,opacity:o.op??1,depthWrite:o.op==null||o.op>0.6,emissive:o.e??0x000000,emissiveIntensity:o.ei??1,side:o.ds?THREE.DoubleSide:THREE.FrontSide,envMapIntensity:o.env??1,map:o.map??null,bumpMap:o.bump??null,bumpScale:o.bs??1});
+// One lighting model for all systems. No runtime environment convolution or shadow-map pass.
+const PM=(color,o={})=>new THREE.MeshPhongMaterial({
+ color, shininess:8+80*(1-(o.r??0.45)), specular:new THREE.Color(0x383838).multiplyScalar(1+3*(o.m??0)+(o.cc??0)),
+ transparent:o.op!=null,opacity:o.op??1,depthWrite:o.op==null||o.op>0.6,
+ emissive:o.e??0,emissiveIntensity:o.ei??1,side:o.ds?THREE.DoubleSide:THREE.FrontSide,
+ map:o.map??null,bumpMap:o.bump??null,bumpScale:o.bs??1
+});
+const M=PM;
 const MAT={
  chrome:()=>PM(0xF2F4F7,{m:1,r:.06}),
  alu:()=>PM(0xC9CED4,{m:1,r:.28}),
@@ -43,10 +44,10 @@ const MAT={
 };
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const box=(l,h,w,mat)=>new THREE.Mesh(new THREE.BoxGeometry(l,h,w),mat);
-const rb=(l,h,w,r,mat,seg=3)=>new THREE.Mesh(new RoundedBoxGeometry(l,h,w,seg,Math.min(r,l/2-0.01,h/2-0.01,w/2-0.01)),mat);
-const cyl=(r,h,mat,seg=32,r2)=>new THREE.Mesh(new THREE.CylinderGeometry(r2??r,r,h,seg),mat);
+const rb=(l,h,w,r,mat,seg=1)=>new THREE.Mesh(new RoundedBoxGeometry(l,h,w,seg,Math.min(r,l/2-0.01,h/2-0.01,w/2-0.01)),mat);
+const cyl=(r,h,mat,seg=24,r2)=>new THREE.Mesh(new THREE.CylinderGeometry(r2??r,r,h,seg),mat);
 const lathe=(pts,mat,seg=64)=>new THREE.Mesh(new THREE.LatheGeometry(pts.map(p=>new THREE.Vector2(p[0],p[1])),seg),mat);
-function tube(points,r,mat,closed=false,seg=64){return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p=>p.isVector3?p:new THREE.Vector3(...p)),closed,'catmullrom',0.2),seg,r,12,closed),mat)}
+function tube(points,r,mat,closed=false,seg=64){return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p=>p.isVector3?p:new THREE.Vector3(...p)),closed,'catmullrom',0.2),Math.min(seg,64),r,8,closed),mat)}
 /** Puts [obj] at [p] with its local +y axis along [dir]. */
 function orient(obj,p,dir){obj.position.copy(p);obj.quaternion.setFromUnitVectors(V(0,1,0),dir.clone().normalize());return obj}
 /** A rod (cylinder) from a to b. */

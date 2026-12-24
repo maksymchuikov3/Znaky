@@ -13,8 +13,8 @@ else{shell=buildCar(EV);carGroup.add(shell.group);
 const bounds = new THREE.Box3().setFromObject(carGroup);
 const center3 = bounds.getCenter(new THREE.Vector3());
 const extent = bounds.getSize(new THREE.Vector3());
-const interior=new THREE.Group();
-carGroup.traverse(o=>{if(o.isMesh)o.castShadow=true});
+
+
 
 // Which overview group (by its hue) each part belongs to.
 const GROUP=KIND==='moto'?{motoEngine:'orange',motoRadiator:'orange',motoTank:'orange',motoExhaust:'orange',chain:'purple',wetClutch:'purple',seqBox:'purple',
@@ -68,22 +68,22 @@ const SOFT=new Set(['wheels','motoTyres']);
 Object.assign(DEF,{tx:center3.x,ty:center3.y,tz:center3.z});
 const SHELL_OP=KIND==='moto'?0.76:KIND==='boat'?0.42:0.31;
 const LIFT=KIND==='moto'?70:KIND==='boat'?-30:95;
-const cur={...DEF,explode:0,focusAmt:0};let goal={...cur};let focus=null,theme='light',from=null,t0=0,dur=600;
+const cur={...DEF,explode:0,focusAmt:0};let goal={...cur};let focus=null,theme=document.body.dataset.theme||'light',from=null,t0=0,dur=600;
 const col=new THREE.Color(),hue=new THREE.Color();
 function applyLook(){
  const e=cur.explode,P=HUE[theme];
  for(const id in partMeshes){const ex=EX[id]||[0,0,0];partMeshes[id].forEach(obj=>{const p=obj.userData.p0;let dx=ex[0],dy=ex[1],dz=ex[2];
   if(ex[3]==='zs')dz+=Math.sign(p.z||1)*ex[4];if(ex[3]==='xs')dx+=Math.sign(p.x||1)*ex[4];obj.position.set(p.x+dx*e,p.y+dy*e,p.z+dz*e)})}
- shell.group.position.y=e*LIFT;interior.visible=false;
+ shell.group.position.y=e*LIFT;
  const fa=cur.focusAmt;
  ALL.forEach(o=>{
   if(shellMeshes.has(o)){o.userData.ms.forEach(m=>{const u=m.userData,paint=m===shell.paint;m.color.copy(paint?hue.setHex(P.body):u.c0);
-   m.transparent=true;m.opacity=(paint?SHELL_OP:Math.min(u.op0,Math.max(0.12,SHELL_OP*0.8)))*(1-0.15*e)*(1-0.7*fa);m.depthWrite=false;m.needsUpdate=true});return}
+   if(!m.transparent){m.transparent=true;m.needsUpdate=true}m.opacity=(paint?SHELL_OP:Math.min(u.op0,Math.max(0.12,SHELL_OP*0.8)))*(1-0.15*e)*(1-0.7*fa);m.depthWrite=false});return}
   const g=GROUP[o.userData.pid];const inF=!focus||g===focus;
   o.userData.ms.forEach(m=>{const u=m.userData;col.copy(u.c0);col.lerp(hue.setHex(P[g||'none']),g?(SOFT.has(o.userData.pid)?0.025:0.12+0.48*fa):0.03);
    if(!inF&&fa>0)col.lerp(hue.setHex(theme==='dark'?0x252b38:0xD9DDE6),0.8*fa);m.color.copy(col);
    if(m.emissive){if(inF&&focus&&fa>0){m.emissive.setHex(0xff832c);m.emissiveIntensity=0.38*fa}else{m.emissive.copy(u.e0);m.emissiveIntensity=u.ei0}}
-   const ghost=!inF&&fa>0;m.transparent=ghost||u.tr0;m.opacity=ghost?u.op0*(1-0.82*fa):u.op0;m.depthWrite=ghost&&fa>0.5?false:u.dw0;m.needsUpdate=true})});
+   const ghost=!inF&&fa>0;const transparent=ghost||u.tr0;if(m.transparent!==transparent){m.transparent=transparent;m.needsUpdate=true}m.opacity=ghost?u.op0*(1-0.82*fa):u.op0;m.depthWrite=ghost&&fa>0.5?false:u.dw0})});
  // Narrow stages (small phones) step the camera back so the whole model and its labels fit.
  const a=cur.az*Math.PI/180,b=cur.el*Math.PI/180,baseDist=cur.dist*Math.max(1,0.95/camera.aspect);
  const width=Math.abs(Math.sin(a))*extent.x+Math.abs(Math.cos(a))*extent.z;
@@ -92,19 +92,19 @@ function applyLook(){
  const fit=Math.max(width/camera.aspect,height)*0.55/Math.tan(camera.fov*Math.PI/360)+depth*0.32;
  const d=baseDist+(Math.max(fit,baseDist*0.68)-baseDist)*(1-e)*(1-fa);
  camera.position.set(cur.tx+d*Math.cos(b)*Math.cos(a),cur.ty+d*Math.sin(b),cur.tz+d*Math.cos(b)*Math.sin(a));camera.lookAt(cur.tx,cur.ty,cur.tz);
- ground.visible=shadow.visible=cur.el>-2;
+ shadow.visible=cur.el>-2;
 }
 function resize(){const r=canvas.getBoundingClientRect();if(!r.width)return;renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 // After any change a few more frames are drawn: a WebView can drop a single frame drawn while it was
 // being laid out or scrolled into view, and the model would stay blank until the next change.
-let raf=0,extra=0;function kick(){extra=12;if(!raf)raf=requestAnimationFrame(frame)}
+let raf=0,extra=0;function kick(){extra=2;if(!raf)raf=requestAnimationFrame(frame)}
 function frame(now){raf=0;let moving=false;
  if(from){const k=Math.min(1,(now-t0)/dur),q=ease(k);for(const key in goal)cur[key]=from[key]+(goal[key]-from[key])*q;if(k<1)moving=true;else from=null}
  if(cur.focusAmt<0.01&&goal.focusAmt===0&&!from)focus=null;
  applyLook();renderer.render(scene,camera);labels(moving?0:1);if(moving)kick();else if(extra-->0)raf=requestAnimationFrame(frame);
- if(!logged&&window.Android&&Android.log){logged=true;const gl=renderer.getContext(),r=canvas.getBoundingClientRect();
-  Android.log(`first frame ${KIND}: canvas ${canvas.width}x${canvas.height}, box ${Math.round(r.width)}x${Math.round(r.height)}, dpr ${devicePixelRatio}, gl ${gl.getParameter(gl.VERSION)} / ${gl.getParameter(gl.RENDERER)}`)}}
+ if(!logged&&window.Android&&Android.log){logged=true;Android.onReady();const gl=renderer.getContext(),r=canvas.getBoundingClientRect();
+  Android.log(`first frame ${KIND}: ${Math.round(performance.now())}ms, canvas ${canvas.width}x${canvas.height}, box ${Math.round(r.width)}x${Math.round(r.height)}, dpr ${devicePixelRatio}, gl ${gl.getParameter(gl.VERSION)} / ${gl.getParameter(gl.RENDERER)}`)}}
 let logged=false;
 window.addEventListener('error',e=>{if(window.Android&&Android.log)Android.log('error: '+e.message+' @'+e.lineno)});
 function go(next,ms=600){from={...cur};goal={...cur,...next};t0=performance.now();dur=reduceMotion?1:ms;kick()}
@@ -155,4 +155,4 @@ window.rz={
 rz.views=()=>({DEF,EXP,group:groupView});
 rz.pose=(o,f)=>{from=null;Object.assign(cur,o);goal={...cur};focus=f||null;kick()};
 new ResizeObserver(()=>{resize();kick()}).observe(canvas);resize();kick();
-if(window.Android)Android.onReady();
+

@@ -36,7 +36,19 @@ const ghPoint=(x,t,out,grow=0)=>{const v=Math.PI*t,c=Math.cos(v),s=Math.sin(v);c
  const belt=BELT(x),hwB=ghWidth(x),hwT=Math.min(hwB,HW(x)*0.70);return out.set(x,belt+(ROOF(x)-belt)*cy+grow,cz*(hwB+(hwT-hwB)*cy)*(1+grow*0.02))};
 
 const _rc=new THREE.Raycaster();
-function hit(mesh,o,d){_rc.set(o,d.clone().normalize());const h=_rc.intersectObject(mesh,false)[0];if(!h)return null;const n=h.face.normal.clone();if(n.dot(d)>0)n.negate();return{p:h.point.clone(),n}}
+// The loft index buffer is ordered by longitudinal rings. For a side or
+// overhead probe only the two adjacent spans can contain the intersection.
+function hit(mesh,o,d){
+ const geo=mesh.geometry, ring=geo.userData.ringSize;
+ if(ring && !d.x){
+  const pos=geo.attributes.position;
+  let lo=0,hi=geo.userData.spans;
+  while(hi-lo>1){const mid=(lo+hi)>>1;if(pos.getX(mid*ring)<o.x)lo=mid;else hi=mid}
+  geo.setDrawRange(Math.max(0,lo-1)*ring*6,3*ring*6);
+ }
+ try{return surfaceHit(mesh,o,d)}finally{if(ring&&!d.x)geo.setDrawRange(0,Infinity)}
+}
+function surfaceHit(mesh,o,d){_rc.set(o,d.clone().normalize());const h=_rc.intersectObject(mesh,false)[0];if(!h)return null;const n=h.face.normal.clone();if(n.dot(d)>0)n.negate();return{p:h.point.clone(),n}}
 const onSide=(m,x,y,side)=>hit(m,V(x,y,side*200),V(0,0,-side));
 const onEnd=(m,y,z,end)=>hit(m,V(end*300,y,z),V(-end,0,0));
 const onTop=(m,x,z)=>hit(m,V(x,200,z),V(0,-1,0));
@@ -80,12 +92,13 @@ function buildCar(ev){
  const g=new THREE.Group();const paintColor=ev?0xE9ECEF:0x2E5C9E;
  const paint=MATP(ev?0xEDEFF2:0x2B5797);const black=MAT.gloss(),matte=MAT.matte(),chrome=MAT.chrome(),glass=MAT.glass();
  const shellMats=[paint,black,matte,chrome,glass];const refs={lights:[],mirrors:[]};const L=o=>{refs.lights.push(o);return o};
- const bodyGeo=loft(180,128,XR,XF,(x,u,p)=>bodyPoint(x,u*Math.PI*2,p),{caps:true});
+ const bodyGeo=loft(100,72,XR,XF,(x,u,p)=>bodyPoint(x,u*Math.PI*2,p),{caps:true});
+ Object.assign(bodyGeo.userData,{ringSize:72,spans:100});
  {const p=bodyGeo.attributes.position,col=new Float32Array(p.count*3);for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);let k=1;
    if(x<40&&x>-100&&y>BELT(x)-0.4&&Math.abs(z)<ghWidth(x)-0.6)k=0.06;col[i*3]=col[i*3+1]=col[i*3+2]=k}bodyGeo.setAttribute('color',new THREE.BufferAttribute(col,3))}
  paint.vertexColors=true;
  const bodyMesh=new THREE.Mesh(bodyGeo,paint);g.add(bodyMesh);bodyMesh.updateMatrixWorld();
- const gh=new THREE.Mesh(loft(120,64,-101,41.5,(x,u,p)=>ghPoint(x,u,p),{closeV:false,cosSpacing:false}),glass);g.add(gh);
+ const gh=new THREE.Mesh(loft(80,40,-101,41.5,(x,u,p)=>ghPoint(x,u,p),{closeV:false,cosSpacing:false}),glass);g.add(gh);
  const ev2=ev?black:paint;
  // Window frames: roof rails + A/C pillars along the glass edge, B-pillars, waist chrome.
  for(const t of [0.17,0.83]){const pts=[];for(let x=41;x>=-101;x-=2)pts.push(ghPoint(x,t,V(),0.35));g.add(tube(pts,0.95,black,false,160))}
