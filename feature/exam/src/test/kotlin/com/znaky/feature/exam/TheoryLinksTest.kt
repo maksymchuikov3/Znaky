@@ -1,67 +1,62 @@
 package com.znaky.feature.exam
 
+import com.znaky.core.designsystem.component.RuleQuote
+import com.znaky.core.designsystem.component.RuleTarget
+import com.znaky.core.designsystem.component.ruleQuotes
+import com.znaky.core.designsystem.component.ruleTarget
 import com.znaky.core.model.Answer
 import com.znaky.core.model.ExamBlock
 import com.znaky.core.model.Question
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TheoryLinksTest {
-    private fun q(topic: String, refs: List<String> = emptyList()) = Question(
+    private fun q(topic: String) = Question(
         id = "o-1-1", topicId = topic, block = ExamBlock.values().first(), text = "Питання",
-        answers = listOf(Answer("a", "Так"), Answer("b", "Ні")), correctAnswerId = "b", ruleRefs = refs,
+        answers = listOf(Answer("a", "Так"), Answer("b", "Ні")), correctAnswerId = "b",
     )
 
-    private val rules = mapOf(
-        "9.4" to "Подавання попереджувального сигналу не дає водієві переваги.",
-        // Same key for ПДР 3.2 and sign 3.2: the map holds the sign.
-        "3.2" to "3.2 «Рух механічних транспортних засобів заборонено».",
-        "5.16" to "5.16 «Напрямки руху по смугах». Показує кількість смуг.",
-        "1.10" to "Мопед — двоколісний транспортний засіб.",
-    )
-
-    @Test fun pointOpensInReader() {
-        assertEquals(listOf(TheoryLink("ПДР 9.4", 9, "9.4")), theoryLinks(q("tr-09", listOf("9.4")), emptyMap()))
-        assertEquals(listOf(RuleQuote("ПДР 9.4", rules.getValue("9.4"))), ruleQuotes(q("tr-09", listOf("9.4")), rules))
-    }
-
-    @Test fun subPointLinksToItsPoint() {
-        assertEquals(TheoryLink("ПДР 2.10 ґ)", 2, "2.10"), theoryLinks(q("tr-02", listOf("2.10 ґ)")), emptyMap()).single())
-    }
-
-    @Test fun noRefLinksToTopicSection() {
+    @Test fun quoteHasItsNameTextAndPoint() {
+        val rules = mapOf("9.4" to "Подавання попереджувального сигналу не дає водієві переваги.", "Знак 3.2" to "3.2 «Рух заборонено».")
         assertEquals(
-            listOf(TheoryLink("Розділ 9 · Попереджувальні сигнали", 9, null)),
-            theoryLinks(q("tr-09"), mapOf("tr-09" to "Попереджувальні сигнали")),
+            listOf(
+                RuleQuote("ПДР п. 9.4", rules.getValue("9.4"), RuleTarget(9, "9.4")),
+                RuleQuote("ПДР, розділ 33 · Знак 3.2", rules.getValue("Знак 3.2"), RuleTarget(33, "3.2")),
+            ),
+            ruleQuotes(listOf("9.4", "Знак 3.2"), rules),
         )
-        assertEquals(33, theoryLinks(q("tr-33-3"), emptyMap()).single().section)
     }
 
-    @Test fun nonRulesTopicWithoutRefHasNoLink() {
-        assertTrue(theoryLinks(q("fa-37"), emptyMap()).isEmpty())
-        assertTrue(theoryLinks(q("rs-35"), emptyMap()).isEmpty())
+    @Test fun referenceWithoutTextIsNotShown() {
+        assertTrue(ruleQuotes(listOf("8.3"), emptyMap()).isEmpty())
+        assertTrue(ruleQuotes(emptyList(), mapOf("8.3" to "Сигнали регулювальника")).isEmpty())
     }
 
-    @Test fun signCodesGoToSignsSection() {
-        assertEquals(TheoryLink("Знак 5.16", 33, "5.16"), theoryLinks(q("tr-33-5", listOf("5.16")), emptyMap()).single())
-        assertEquals("Знак 5.16", ruleQuotes(q("tr-33-5", listOf("5.16")), rules).single().label)
+    @Test fun partsOfAPointOpenThatPoint() {
+        assertEquals(RuleTarget(2, "2.10"), ruleTarget("2.10 ґ)"))
+        assertEquals(RuleTarget(16, "16.12"), ruleTarget("16.12 абз. 3"))
+        assertEquals(RuleTarget(12, "12.10"), ruleTarget("12.10-1"))
+        assertEquals(RuleTarget(1, "1.10"), ruleTarget("1.10 «мопед»"))
+        assertEquals(RuleTarget(31, "31.4.7"), ruleTarget("31.4.7 є)"))
     }
 
-    @Test fun prefixedSignAndMarkingKeys() {
-        val r = mapOf("Знак 5.16" to "5.16 «Напрямки руху по смугах».", "Розмітка 1.12" to "1.12 (стоп-лінія) - позначає місце.")
-        assertEquals(TheoryLink("Знак 5.16", 33, "5.16"), theoryLinks(q("tr-33-5", listOf("Знак 5.16")), emptyMap()).single())
-        assertEquals(TheoryLink("Розмітка 1.12", 34, "1.12"), theoryLinks(q("tr-34", listOf("Розмітка 1.12")), emptyMap()).single())
-        assertEquals("Знак 5.16", ruleQuotes(q("cat-c-48", listOf("Знак 5.16")), r).single().label)
-        // A definition of point 1.10 keyed by its term.
-        assertEquals(TheoryLink("ПДР 1.10 «мопед»", 1, "1.10"), theoryLinks(q("tr-01", listOf("1.10 «мопед»")), emptyMap()).single())
+    @Test fun signsAndMarkingsOpenTheirSections() {
+        assertEquals(RuleTarget(33, "5.11"), ruleTarget("Знак 5.11 абз. 2"))
+        assertEquals(RuleTarget(34, "1.12"), ruleTarget("Розмітка 1.12"))
+        // General paragraphs are printed under the last sign of the group.
+        assertEquals(RuleTarget(33, "3.45"), ruleTarget("33.3 (бік дороги)"))
+        assertEquals(RuleTarget(34, "1.40"), ruleTarget("34.1 (лінія 1.2)"))
     }
 
-    @Test fun clauseOfTheWrongKindIsNotQuoted() {
-        // ПДР 3.2 question must not quote sign 3.2, and a sign question must not quote ПДР 1.10.
-        assertTrue(ruleQuotes(q("tr-03", listOf("3.2")), rules).isEmpty())
-        assertTrue(ruleQuotes(q("tr-33-1", listOf("1.10")), rules).isEmpty())
-        // The link to the point stays.
-        assertEquals(TheoryLink("ПДР 3.2", 3, "3.2"), theoryLinks(q("tr-03", listOf("3.2")), emptyMap()).single())
+    @Test fun questionWithoutPointLinksToItsSection() {
+        assertEquals(
+            SectionLink("Розділ 9 · Попереджувальні сигнали", 9),
+            sectionLink(q("tr-09"), mapOf("tr-09" to "Попереджувальні сигнали")),
+        )
+        assertEquals(33, sectionLink(q("tr-33-3"), emptyMap())?.section)
+        assertNull(sectionLink(q("fa-37"), emptyMap()))
+        assertNull(sectionLink(q("rs-35"), emptyMap()))
     }
 }
