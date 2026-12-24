@@ -77,11 +77,13 @@ def tap_text(text, last=False):
         if not up and still >= 3:
             up = True
         prev = xml
-        x = "6" if text in {"Двигун", "Мащення", "Охолодження", "Механічна КПП", "Акумулятор", "Трансмісія"} else str(w // 2)
+        x = str(w // 2)
+        if text == "Трансмісія":
+            x = str(w // 6)
         if up:
             adb("shell", "input", "swipe", x, str(h * 2 // 5), x, str(h * 3 // 4), "400", check=False)
         else:
-            adb("shell", "input", "swipe", x, str(h * 3 // 4), x, str(h * 2 // 5), "400", check=False)
+            adb("shell", "input", "swipe", x, str(h * 9 // 10), x, str(h * 11 // 20), "400", check=False)
         time.sleep(1)
     seen = [n.get("text") or n.get("content-desc") for n in root.iter("node") if n.get("text") or n.get("content-desc")]
     raise SystemExit(f"'{text}' not found on screen. Visible: {seen}")
@@ -131,7 +133,7 @@ DEFAULT_STEPS = [
     # «Словник водія»: the «Вгадати термін» game and the flashcards, then back home.
     "Словник водія", "Вгадати термін", "BACK", "Картки", "BACK", "BACK",
     "Огляд ТЗ", "SHOT:overview-actions", "На весь екран · 3D", "WAIT:18", "SHOT:vehicle-ready", "Розібрати", "WAIT:15", "SHOT:vehicle-fullscreen", "Зібрати", "BACK",
-    "Схема й деталі", "SHOT:vehicle-parts", "BACK", "TOP", "Двигун", "BACK",
+    "Схема й деталі", "SHOT:vehicle-parts", "BACK", "TOP", "До уроків", "SHOT:lessons", "Двигун", "BACK",
     # Both lessons used to render two tabs keyed by the same caption.
     "Мащення", "SHOT:oil-open", "Анімація", "BACK",
     "Охолодження", "SHOT:cooling-open", "Анімація", "BACK",
@@ -192,7 +194,7 @@ for step in sys.argv[3:] or DEFAULT_STEPS:
         # Scrolls the content up by about this many pixels.
         w, h = screen_size()
         dy = int(step[6:])
-        adb("shell", "input", "swipe", str(w // 2), str(h * 4 // 5), str(w // 2), str(h * 4 // 5 - dy), "600", check=False)
+        adb("shell", "input", "swipe", str(w // 5), str(h * 9 // 10), str(w // 5), str(h * 9 // 10 - dy), "600", check=False)
         time.sleep(2)
     elif step.startswith("LOG:"):
         # Prints the app's log lines with this tag (diagnostics of WebView screens).
