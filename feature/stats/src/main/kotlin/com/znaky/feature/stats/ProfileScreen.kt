@@ -119,61 +119,65 @@ internal fun PlanScreen(
     val practice: () -> Unit = { if (next != null) onTrainTopic(next.id) else onMock() }
     Box(Modifier.fillMaxSize()) {
     HomeBackdrop.Draw(Modifier.matchParentSize())
-    LazyColumn(
-        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
-        state = if (calendar) calendarList else homeList,
-        contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item(key = "bar") {
-            TopBar(onBack = goBack) {
-                Text(if (calendar) "Весь план" else "План до іспиту", style = ZnakyType.title2,
-                    color = c.textPrimary, modifier = Modifier.weight(1f).semantics { heading() })
-                Icon(painterResource(DsR.drawable.ph_gear_six), "Налаштування плану", tint = c.link,
-                    modifier = Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onOpenPlan).padding(12.dp))
-            }
-        }
-        item(key = "countdown") { Countdown(p, settings?.category, calendar, onOpenPlan) }
-        item(key = if (calendar) "month" else "week") {
-            PlanDates(p, today, end, date, calendar) { selected = it.toEpochDay() }
-        }
-        item(key = "daily") {
-            if (date == today) {
-                Header("План на сьогодні", trailing = if (p.todayKind in listOf(PlanDayKind.REST, PlanDayKind.EXAM)) null else "${p.plan.minutesPerDay} хв за планом")
-                TodayTasks(p, next != null, practice, onOpenRepetition, onMock, onQuickReview)
-                if (p.todayKind == PlanDayKind.NEW && p.newTarget * 1.2f > p.plan.minutesPerDay) {
-                    Text("На нові питання потрібно більше часу. Переглянути план →", color = c.sand, style = ZnakyType.subhead,
-                        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpenPlan).padding(16.dp))
-                }
-            } else {
-                val kind = planKind(p, today, date)
-                Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surface).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("${date.dayOfMonth} ${MonthsGen[date.monthValue - 1]}", style = ZnakyType.headline, color = c.textPrimary)
-                    Text(dayTitle(kind), style = ZnakyType.bodyStrong, color = c.link)
-                    if (kind == PlanDayKind.MISSED) Text("Невиконані питання враховано в наступних навчальних днях.", style = ZnakyType.subhead, color = c.textSecondary)
-                    ZButton("До сьогодні", onClick = { selected = today.toEpochDay() }, modifier = Modifier.fillMaxWidth())
+    // Keep a separate list composition for the month and the daily view. In particular
+    // do not attach a new scroll state to a list that is handling back navigation.
+    androidx.compose.runtime.key(calendar) {
+        LazyColumn(
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
+            state = if (calendar) calendarList else homeList,
+            contentPadding = PaddingValues(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "bar") {
+                TopBar(onBack = goBack) {
+                    Text(if (calendar) "Весь план" else "План до іспиту", style = ZnakyType.title2,
+                        color = c.textPrimary, modifier = Modifier.weight(1f).semantics { heading() })
+                    Icon(painterResource(DsR.drawable.ph_gear_six), "Налаштування плану", tint = c.link,
+                        modifier = Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onOpenPlan).padding(12.dp))
                 }
             }
-        }
-        item(key = "actions") {
-            Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(18.dp)).background(c.surface)) {
-                PlanLink(if (calendar) "План на сьогодні" else "Весь план", DsR.drawable.ph_calendar_blank) {
-                    if (calendar) goBack() else calendar = true
-                }
-                HorizontalDivider(color = c.separator)
-                PlanLink("Змінити навантаження", DsR.drawable.ph_gear_six, onOpenPlan)
+            item(key = "countdown") { Countdown(p, settings?.category, calendar, onOpenPlan) }
+            item(key = if (calendar) "month" else "week") {
+                PlanDates(p, today, end, date, calendar) { selected = it.toEpochDay() }
             }
-        }
-        item(key = "statsTitle") { Header("Статистика") }
-        item(key = "stats") { StatCards(p, readiness) }
-        item(key = "sectionsTitle") { Header("Розділи ПДР") }
-        item(key = "sections") { SectionsCard(p, onTrainTopic) }
-        item(key = "savedTitle") { Header("Збережене і помилки") }
-        item(key = "saved") {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SavedTile(p.bookmarks, "збережених", DsR.drawable.ph_bookmark_simple, c.purple, c.purpleTint, Modifier.weight(1f), onOpenSaved)
-                SavedTile(p.dueToday, "на повтор", DsR.drawable.ph_arrows_clockwise, c.sand, c.sandTint, Modifier.weight(1f), onOpenRepetition)
+            item(key = "daily") {
+                if (date == today) {
+                    Header("План на сьогодні", trailing = if (p.todayKind in listOf(PlanDayKind.REST, PlanDayKind.EXAM)) null else "${p.plan.minutesPerDay} хв за планом")
+                    TodayTasks(p, next != null, practice, onOpenRepetition, onMock, onQuickReview)
+                    if (p.todayKind == PlanDayKind.NEW && p.newTarget * 1.2f > p.plan.minutesPerDay) {
+                        Text("На нові питання потрібно більше часу. Переглянути план →", color = c.sand, style = ZnakyType.subhead,
+                            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpenPlan).padding(16.dp))
+                    }
+                } else {
+                    val kind = planKind(p, today, date)
+                    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surface).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("${date.dayOfMonth} ${MonthsGen[date.monthValue - 1]}", style = ZnakyType.headline, color = c.textPrimary)
+                        Text(dayTitle(kind), style = ZnakyType.bodyStrong, color = c.link)
+                        if (kind == PlanDayKind.MISSED) Text("Невиконані питання враховано в наступних навчальних днях.", style = ZnakyType.subhead, color = c.textSecondary)
+                        ZButton("До сьогодні", onClick = { selected = today.toEpochDay() }, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
+            item(key = "actions") {
+                Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(18.dp)).background(c.surface)) {
+                    PlanLink(if (calendar) "План на сьогодні" else "Весь план", DsR.drawable.ph_calendar_blank) {
+                        if (calendar) goBack() else calendar = true
+                    }
+                    HorizontalDivider(color = c.separator)
+                    PlanLink("Змінити навантаження", DsR.drawable.ph_gear_six, onOpenPlan)
+                }
+            }
+            item(key = "statsTitle") { Header("Статистика") }
+            item(key = "stats") { StatCards(p, readiness) }
+            item(key = "sectionsTitle") { Header("Розділи ПДР") }
+            item(key = "sections") { SectionsCard(p, onTrainTopic) }
+            item(key = "savedTitle") { Header("Збережене і помилки") }
+            item(key = "saved") {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SavedTile(p.bookmarks, "збережених", DsR.drawable.ph_bookmark_simple, c.purple, c.purpleTint, Modifier.weight(1f), onOpenSaved)
+                    SavedTile(p.dueToday, "на повтор", DsR.drawable.ph_arrows_clockwise, c.sand, c.sandTint, Modifier.weight(1f), onOpenRepetition)
+                }
             }
         }
     }

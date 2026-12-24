@@ -15,7 +15,7 @@ APK, PACKAGE = sys.argv[1], sys.argv[2]
 
 
 def adb(*args, check=True):
-    out = subprocess.run(["adb", *args], capture_output=True, text=True)
+    out = subprocess.run(["adb", *args], capture_output=True, text=True, timeout=90)
     if check and out.returncode != 0:
         raise SystemExit(f"adb {' '.join(args)} failed ({out.returncode}): {out.stderr} {out.stdout[:500]}")
     return out.stdout
@@ -91,7 +91,7 @@ def check(step):
     if log or not alive():
         print(log)
         raise SystemExit(f"App crashed after: {step}")
-    print(f"ok: {step}")
+    print(f"ok: {step}", flush=True)
 
 
 adb("install", "-r", APK)
@@ -112,7 +112,7 @@ DEFAULT_STEPS = [
     "Продовжити навчання", "BACK",
     "Мото", "Авто",
     "Пробний іспит", "BACK",
-    "TAB:Профіль", "SHOT:progress-home", "План до іспиту", "SHOT:plan-today", "Весь план", "SHOT:plan-calendar", "BACK",
+    "TAB:Профіль", "SHOT:progress-home", "План до іспиту", "SHOT:plan-today", "Весь план", "SHOT:plan-calendar", "BACK", "SHOT:plan-return",
     # Bring workload settings into view on short screens.
     "SWIPE:180", "SHOT:plan-actions", "Змінити навантаження", "SHOT:progress-settings", "BACK", "BACK",
     "TOP", "Налаштування", "SHOT:profile-settings", "Прогрес", "SCROLL", "SHOT:progress-week", "TOP",
@@ -182,7 +182,7 @@ for step in sys.argv[3:] or DEFAULT_STEPS:
         os.makedirs("shots", exist_ok=True)
         time.sleep(2)
         with open(f"shots/{step[5:]}.png", "wb") as f:
-            f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+            f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout)
     elif step.startswith("NIGHT:"):
         adb("shell", "cmd", "uimode", "night", step[6:], check=False)
         time.sleep(4)
