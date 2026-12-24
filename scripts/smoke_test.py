@@ -144,16 +144,21 @@ DEFAULT_STEPS = [
     "ПДР 1.10", "Автобус", "SHOT:3-avtobus-light", "NIGHT:yes", "SHOT:4-avtobus-dark", "BACK",
     "SHOT:5-slovnyk-pdr-dark", "Мото", "SHOT:8-slovnyk-moto-dark", "Човен", "SHOT:9-slovnyk-choven-dark", "Авто", "NIGHT:no", "BACK",
     "TAB:Профіль", "SHOT:progress-home", "План до іспиту", "SHOT:plan-today",
-    "Налаштування плану", "SHOT:progress-settings", "BACK",
+    "Налаштування плану", "SHOT:progress-settings", "BACK", "PLAN_SCROLL", "SHOT:before-calendar",
     "Весь план", "SHOT:plan-calendar", "BACK", "SHOT:plan-return", "BACK",
     "TOP", "Налаштування", "SHOT:profile-settings", "Прогрес", "SCROLL", "SHOT:progress-week", "TOP",
-    "План до іспиту", "SWIPE:180", "SHOT:plan-actions", "Змінити навантаження", "BACK", "BACK",
+    "План до іспиту", "PLAN_SCROLL", "SHOT:plan-actions", "Змінити навантаження", "BACK", "BACK",
     "TAB:Головна",
     "Пробний іспит", "Почати іспит", "SHOT:exam-first", "Пропустити", "SHOT:exam-next",
 ]
 for step in sys.argv[3:] or DEFAULT_STEPS:
     if step == "BACK":
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        time.sleep(2)
+    elif step == "PLAN_SCROLL":
+        # Use the same gutter as TOP. A centre swipe can start on the large primary action.
+        w, h = screen_size()
+        adb("shell", "input", "swipe", "6", str(h * 7 // 8), "6", str(h // 2), "550")
         time.sleep(2)
     elif step == "SCROLL":
         w, h = screen_size()
