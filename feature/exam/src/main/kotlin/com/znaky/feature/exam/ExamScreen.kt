@@ -59,6 +59,7 @@ import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.domain.exam.ExamSession
+import com.znaky.core.model.Question
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -130,17 +131,7 @@ private fun RunningExam(
                     .semantics { contentDescription = "Помилок ${session.mistakes} з ${session.rules.maxMistakes} дозволених" })
             TimerText(remainingSeconds)
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            session.questions.forEachIndexed { index, item ->
-                val color = when {
-                    index == session.currentIndex -> c.link
-                    item.id in session.answers -> c.primary.copy(alpha = 0.55f)
-                    else -> c.separator
-                }
-                Box(Modifier.weight(1f).height(5.dp).clip(CircleShape).background(color))
-            }
-        }
+        ExamProgress(session)
         if (showNumbers) QuestionStrip(session) { showNumbers = false; onGoTo(it) }
         androidx.compose.runtime.key(question.id) {
             Column(
@@ -181,26 +172,50 @@ private fun TimerText(seconds: Int) {
     }
 }
 
+/** One segment per question: current, answered, red for a mistake, muted while not answered (skipped too). */
 @Composable
-private fun QuestionStrip(session: ExamSession, onGoTo: (Int) -> Unit) {
+internal fun ExamProgress(session: ExamSession) {
+    val c = ZnakyTheme.colors
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        session.questions.forEachIndexed { index, item ->
+            val color = when {
+                session.isMistake(item) -> c.error
+                index == session.currentIndex -> c.link
+                item.id in session.answers -> c.primary.copy(alpha = 0.55f)
+                else -> c.separator
+            }
+            Box(Modifier.weight(1f).height(5.dp).clip(CircleShape).background(color))
+        }
+    }
+}
+
+private fun ExamSession.isMistake(question: Question): Boolean =
+    answers[question.id]?.let { !question.isCorrect(it) } ?: false
+
+@Composable
+internal fun QuestionStrip(session: ExamSession, onGoTo: (Int) -> Unit) {
     val c = ZnakyTheme.colors
     val listState = rememberLazyListState()
     LaunchedEffect(session.currentIndex) { listState.animateScrollToItem((session.currentIndex - 3).coerceAtLeast(0)) }
     LazyRow(state = listState, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         itemsIndexed(session.questions, key = { _, q -> q.id }) { i, q ->
             val answered = q.id in session.answers
+            val mistake = session.isMistake(q)
             val current = i == session.currentIndex
             Box(
                 Modifier
                     .size(46.dp)
                     .clip(CircleShape)
-                    .background(if (answered) c.primary else c.surface)
+                    .background(if (mistake) c.error else if (answered) c.primary else c.surface)
                     .then(if (current) Modifier.border(2.dp, c.link, CircleShape) else Modifier)
                     .clickable(enabled = !answered, role = Role.Button) { onGoTo(i) }
-                    .semantics { contentDescription = "Питання ${i + 1}" + if (answered) ", є відповідь" else "" },
+                    .semantics { contentDescription = "Питання ${i + 1}" + if (mistake) ", помилка" else if (answered) ", є відповідь" else "" },
                 contentAlignment = Alignment.Center,
             ) {
-                Text("${i + 1}", style = ZnakyType.footnote, color = if (answered) c.onPrimary else c.textSecondary)
+                Text("${i + 1}", style = ZnakyType.footnote, color = if (mistake) c.surface else if (answered) c.onPrimary else c.textSecondary)
             }
         }
     }

@@ -16,6 +16,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.znaky.core.designsystem.theme.ZnakyTheme
+import com.znaky.core.domain.exam.ExamRules
+import com.znaky.core.domain.exam.ExamSession
 import com.znaky.core.model.Answer
 import com.znaky.core.model.ExamBlock
 import com.znaky.core.model.Question
@@ -26,7 +28,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
-/** Pictures of the review rows (number badge) in both themes, saved to build/review-shots for the pull request. */
+/** Pictures of the review rows (number badge) and the running exam's progress in both themes, saved to build/review-shots for the pull request. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "w393dp-h851dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -44,6 +46,15 @@ class ReviewShotsTest {
         correctAnswerId = "b",
     )
 
+    /** Question 6 of 20: 1 and 3 are mistakes, 2 and 4 are right, 5 is skipped. */
+    private val running = ExamSession(
+        rules = ExamRules.Default,
+        questions = List(20) { q("e$it", "Питання") },
+        startedAtMillis = 0,
+        answers = mapOf("e0" to "a", "e1" to "b", "e2" to "a", "e3" to "b"),
+        currentIndex = 5,
+    )
+
     @Test
     fun saveShots() {
         val long = q("q8", "Чи має право водій білого автомобіля в даній ситуації виїхати і зупинитися на смузі для маршрутних транспортних засобів для посадки пасажира?")
@@ -51,6 +62,8 @@ class ReviewShotsTest {
             ZnakyTheme(darkTheme = dark) {
                 val c = ZnakyTheme.colors
                 Column(Modifier.fillMaxSize().background(c.background).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ExamProgress(running)
+                    QuestionStrip(running) {}
                     ReviewRow(8, long, "a", ReviewData(), expanded = true, onToggle = {}, onOpenTheory = {})
                     ReviewRow(12, long, "b", ReviewData(), expanded = false, onToggle = {}, onOpenTheory = {})
                     ReviewRow(19, long, "a", ReviewData(), expanded = false, onToggle = {}, onOpenTheory = {})
