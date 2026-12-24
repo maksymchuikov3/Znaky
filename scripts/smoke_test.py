@@ -112,6 +112,8 @@ DEFAULT_STEPS = [
     "TOP", "Налаштування", "SHOT:profile-settings", "Прогрес", "SCROLL", "SHOT:progress-week", "TOP",
     "План до іспиту", "PLAN_SCROLL", "SHOT:plan-actions", "Змінити навантаження", "BACK", "BACK",
     "TAB:Головна",
+    # The gear on the home screen opens the settings, not the profile.
+    "Налаштування", "Дата іспиту і план", "BACK", "SHOT:home-settings", "BACK",
     # Home: the vehicle card opens the theory; the button then says «Продовжити навчання».
     "Почати вчитись", "Дорожні знаки", "BACK",
     # The reference cards of the theory: markings, the traffic officer and first aid.

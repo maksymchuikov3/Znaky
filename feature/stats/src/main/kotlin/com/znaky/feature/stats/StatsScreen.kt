@@ -75,6 +75,10 @@ data object PlanRoute
 @Serializable
 data object PlanSettingsRoute
 
+/** «Налаштування» opened from the gear on the home screen. */
+@Serializable
+data object SettingsRoute
+
 fun NavGraphBuilder.statsScreen(
     onTrainTopic: (String) -> Unit,
     onOpenPlan: () -> Unit = {},
@@ -98,6 +102,7 @@ fun NavGraphBuilder.statsScreen(
     }
     composable<PlanRoute> { PlanScreen(onBack, onTrainTopic, onOpenPlan, onOpenSaved, onOpenRepetition, onMock, onQuickReview) }
     composable<PlanSettingsRoute> { PlanSettingsScreen(onBack) }
+    composable<SettingsRoute> { SettingsScreen(onBack, onOpenPlan) }
 }
 
 @Composable

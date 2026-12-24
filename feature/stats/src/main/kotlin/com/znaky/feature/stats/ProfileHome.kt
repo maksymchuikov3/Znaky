@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -63,6 +64,7 @@ import com.znaky.core.designsystem.component.LinearBar
 import com.znaky.core.domain.plan.PlanDayKind
 import androidx.compose.runtime.mutableStateOf
 import com.znaky.core.designsystem.component.SegmentedControl
+import com.znaky.core.designsystem.component.TopBar
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.domain.repository.ThemeMode
@@ -113,6 +115,30 @@ internal fun ProfileScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+/** The profile's settings as a screen of their own, for the gear on the home screen. */
+@Composable
+internal fun SettingsScreen(onBack: () -> Unit, onOpenPlan: () -> Unit, viewModel: StatsViewModel = hiltViewModel()) {
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val theme by viewModel.themeMode.collectAsStateWithLifecycle()
+    val settings by viewModel.profileSettings.collectAsStateWithLifecycle()
+    val p = profile ?: return LoadingBox()
+    Box(Modifier.fillMaxSize()) {
+        HomeBackdrop.Draw(Modifier.matchParentSize())
+        LazyColumn(
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
+            contentPadding = PaddingValues(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "bar") { TopBar(onBack = onBack, backLabel = "Головна") }
+            item(key = "title") {
+                Text("Налаштування", style = ZnakyType.largeTitle, color = ZnakyTheme.colors.textPrimary,
+                    modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() })
+            }
+            item(key = "content") { SettingsTab(p, theme, settings, viewModel, onOpenPlan) }
         }
     }
 }
