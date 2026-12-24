@@ -1,6 +1,8 @@
 package com.znaky.feature.car
 
+import android.provider.Settings
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -39,7 +41,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -227,31 +228,41 @@ private fun CardArt(systemId: String, icon: String, tint: Color, ink: Color) {
     }
 }
 
-/** Plays a lesson: picture, step bars, spoken caption, and controls. Steps advance on a timer. */
+/** Plays a lesson: picture, step bars, spoken caption, and controls. A step ends when the voice has read it out, or, without voice, after the time it takes to read. */
 @Composable
 private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolean) {
     val c = ZnakyTheme.colors
     val context = LocalContext.current
-    var time by remember { mutableFloatStateOf(0f) }
     var playing by remember(lesson) { mutableStateOf(false) }
     var speed by remember { mutableIntStateOf(1) }
     var voice by remember(lesson) { mutableStateOf(false) }
     val n = lesson.steps.size
-    val stepLen = lesson.period / n
-    LaunchedEffect(playing, speed) {
+    val clock = remember(lesson) { LessonClock(lesson.steps.map { it.text }, lesson.period / n) }
+    val step = clock.step
+    val frac = clock.frac
+    var unavailable by remember(lesson) { mutableStateOf(false) }
+    var tts by remember(voice, lesson) { mutableStateOf<TextToSpeech?>(null) }
+    // The step start being read out, its utterance, and the utterances the engine has finished or failed to say.
+    var spokenRun by remember(lesson) { mutableIntStateOf(-1) }
+    var utterance by remember(lesson) { mutableStateOf<String?>(null) }
+    var finished by remember(lesson) { mutableStateOf<String?>(null) }
+    var failed by remember(lesson) { mutableStateOf<String?>(null) }
+    LaunchedEffect(clock, playing, speed) {
         var last = 0L
         while (playing) {
             withFrameNanos { now ->
-                if (last != 0L) time = (time + (now - last) / 1e9f * speed * if (voice) 0.6f else 1f) % (lesson.period * 100)
+                val speech = when {
+                    !voice -> Speech.Off
+                    utterance == null || spokenRun != clock.run -> Speech.Waiting
+                    failed == utterance -> Speech.Off
+                    finished == utterance -> Speech.Done
+                    else -> Speech.Speaking
+                }
+                if (last != 0L) clock.tick((now - last) / 1e9f, speed, speech)
                 last = now
             }
         }
     }
-    val local = time % lesson.period
-    val step = (local / stepLen).toInt().coerceIn(0, n - 1)
-    val frac = (local - step * stepLen) / stepLen
-    var unavailable by remember(lesson) { mutableStateOf(false) }
-    var tts by remember(voice, lesson) { mutableStateOf<TextToSpeech?>(null) }
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(owner, lesson) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -269,6 +280,12 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
         engine = TextToSpeech(context) { status ->
             if (active) {
                 if (status == TextToSpeech.SUCCESS && engine.setLanguage(Locale("uk", "UA")) >= 0) {
+                    engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(utteranceId: String?) = Unit
+                        override fun onDone(utteranceId: String?) { finished = utteranceId }
+                        @Deprecated("Deprecated in Java")
+                        override fun onError(utteranceId: String?) { failed = utteranceId }
+                    })
                     tts = engine
                 } else {
                     unavailable = true
@@ -282,14 +299,25 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
             engine.shutdown()
         }
     }
-    LaunchedEffect(step, voice, playing, tts) {
+    LaunchedEffect(clock.run, voice, playing, speed, tts) {
+        utterance = null
         if (!voice) return@LaunchedEffect
         val engine = tts ?: return@LaunchedEffect
-        if (playing && owner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) engine.speak(lesson.steps[step].text, TextToSpeech.QUEUE_FLUSH, null, "step$step") else engine.stop()
+        if (playing && owner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) {
+            val id = "step$step-${System.nanoTime()}"
+            // 1× is the speech rate chosen in the phone's settings.
+            engine.setSpeechRate(speed * Settings.Secure.getInt(context.contentResolver, Settings.Secure.TTS_DEFAULT_RATE, 100) / 100f)
+            clock.rewind()
+            spokenRun = clock.run
+            utterance = id
+            if (engine.speak(lesson.steps[step].text, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) failed = id
+        } else {
+            engine.stop()
+        }
     }
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1.3f).clip(RoundedCornerShape(24.dp)).background(c.surface)) {
-            val angle = local / lesson.period * 720f
+            val angle = (step + frac) / n * 720f
             Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Анімація: ${lesson.steps[step].label}" }) {
                 when {
                     key == "ice" && fullEngine -> fourCylinders(angle + 360f, c.isDark)
@@ -303,7 +331,7 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             lesson.steps.forEachIndexed { i, s ->
-                Column(Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button) { time = i * stepLen + 0.01f }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button) { clock.goTo(i) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(c.surfaceMuted)) {
                         val w = if (i < step) 1f else if (i == step) frac else 0f
                         Box(Modifier.fillMaxWidth(w.coerceIn(0f, 1f)).height(5.dp).clip(CircleShape).background(stepColor(s.color)))
@@ -326,7 +354,7 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             SmallButton("${speed}×", "Швидкість") { speed = if (speed == 1) 2 else 1 }
-            RoundIcon(DsR.drawable.ph_caret_left, "Попередній крок") { time = ((step - 1 + n) % n) * stepLen + 0.01f }
+            RoundIcon(DsR.drawable.ph_caret_left, "Попередній крок") { clock.goTo(step - 1) }
             Box(
                 Modifier.size(60.dp).clip(CircleShape).background(c.success).clickable(role = Role.Button, onClickLabel = if (playing) "Пауза" else "Грати") { playing = !playing }.semantics { contentDescription = if (playing) "Пауза" else "Грати" },
                 contentAlignment = Alignment.Center,
@@ -340,7 +368,7 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
                     Icon(painterResource(DsR.drawable.ph_play), contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
                 }
             }
-            RoundIcon(DsR.drawable.ph_caret_right, "Наступний крок") { time = ((step + 1) % n) * stepLen + 0.01f }
+            RoundIcon(DsR.drawable.ph_caret_right, "Наступний крок") { clock.goTo(step + 1) }
             RoundIcon(if (voice) DsR.drawable.ph_speaker_high else DsR.drawable.ph_speaker_slash, if (voice) "Вимкнути озвучення" else "Увімкнути озвучення") {
                 unavailable = false
                 voice = !voice
