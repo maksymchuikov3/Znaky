@@ -590,13 +590,13 @@ object Traffic3D {
     private class Palette(dark: Boolean) {
         val sky = if (dark) 0xFF1D2530 else 0xFFF3EBE0
         val ground = if (dark) 0xFF262E36 else 0xFFF0E8DA
-        val grass = if (dark) 0xFF213F38 else 0xFFB8D6A6
-        val walk = if (dark) 0xFF3A424A else 0xFFF7F0E4
-        val curb = if (dark) 0xFF4A535C else 0xFFF1EFE6
-        val road = if (dark) 0xFF303B50 else 0xFF8796A7
+        val grass = if (dark) 0xFF213E39 else 0xFFC8D9B9
+        val walk = if (dark) 0xFF3A424A else 0xFFF5F2E8
+        val curb = if (dark) 0xFF4A535C else 0xFFD8D6C6
+        val road = if (dark) 0xFF33474B else 0xFF647F78
         val paint = if (dark) 0xFFD8DCD6 else 0xFFFFFFFF
         val rail = if (dark) 0xFF8B949C else 0xFF9AA3A9
-        val tree = if (dark) longArrayOf(0xFF4B6B4E, 0xFF527353, 0xFF5A7A55) else longArrayOf(0xFFA9C99A, 0xFF9DBF9C, 0xFFB5CF9E)
+        val tree = if (dark) longArrayOf(0xFF4B6B4E, 0xFF527353, 0xFF5A7A55) else longArrayOf(0xFF77AA80, 0xFF649681, 0xFF97BB79)
         val trunk = if (dark) 0xFF6B5644 else 0xFF9C7A5B
         val walls = if (dark) longArrayOf(0xFF6E6159, 0xFF6C6A5C, 0xFF5B6470, 0xFF6C5F63, 0xFF5D6858, 0xFF6C6152)
         else longArrayOf(0xFFF3D8C7, 0xFFF2E6C9, 0xFFDCE6F0, 0xFFF5E1E4, 0xFFE3EEDB, 0xFFF1DFC6)
@@ -617,12 +617,15 @@ object Traffic3D {
 
     private class Built(val flats: List<Flat>, val mesh: Mesh, val lamps: List<FloatArray>, val signs: List<SignPost>, val lights: List<TrafficLight>)
 
-    private val built = HashMap<String, Built>()
+    // Limit retained city meshes when browsing many different exercises.
+    private val built = object : LinkedHashMap<Pair<Stage, Boolean>, Built>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<Stage, Boolean>, Built>) = size > 16
+    }
 
     private fun rect(x0: Float, z0: Float, x1: Float, z1: Float) = listOf(floatArrayOf(x0, z0), floatArrayOf(x1, z0), floatArrayOf(x1, z1), floatArrayOf(x0, z1))
     private fun disc(cx: Float, cz: Float, r: Float, n: Int = 48) = List(n) { i -> val a = (2 * PI * i / n).toFloat(); floatArrayOf(cx + r * cos(a), cz + r * sin(a)) }
 
-    private fun build(stage: Stage, dark: Boolean): Built = built.getOrPut("${System.identityHashCode(stage)}:$dark") {
+    @Synchronized private fun build(stage: Stage, dark: Boolean): Built = built.getOrPut(stage to dark) {
         val p = Palette(dark)
         val flats = ArrayList<Flat>()
         val mesh = Mesh()
@@ -640,6 +643,12 @@ object Traffic3D {
             mesh.roof(x, h, z, w + 0.4f, d + 0.4f, 2.4f, p.roofs[i % p.roofs.size], rot)
             mesh.box(x, h - 0.14f, z, w + 0.28f, 0.24f, d + 0.28f, p.curb, rot)
             mesh.box(x, 0.28f, z, w + 0.16f, 0.56f, d + 0.16f, Ink.shade(wall, 0.78f), rot)
+            // Recessed entrance and projecting awning.
+            val entrance = if (z > 0) -1f else 1f
+            if (rot == 0f) {
+                mesh.box(x, 1.1f, z + entrance * (d / 2 + 0.09f), 1.9f, 2.2f, 0.18f, p.metal)
+                mesh.box(x, 2.5f, z + entrance * (d / 2 + 0.59f), 3.1f, 0.25f, 1.24f, p.roofs[i % p.roofs.size])
+            }
             // Windows on the two long sides.
             val r = (rot * PI / 180).toFloat(); val c = cos(r); val s = sin(r)
             for (f in 0 until floors) {
@@ -659,6 +668,22 @@ object Traffic3D {
             mesh.pole(x, z, 0f, 1.8f * s, 0.22f * s, p.trunk)
             mesh.crown(x + 0.52f * s, 2.12f * s, z - 0.62f * s, 1.04f * s, p.tree[1])
             mesh.crown(x, 2.7f * s, z, 1.5f * s, p.tree[abs((x * 7 + z * 3).toInt()) % 3])
+        }
+        // Planted borders, paving joints and street furniture stay outside the carriageway.
+        fun garden(x: Float, z: Float, sx: Float, sz: Float) {
+            val shade = if (dark) 0xFF172F2C else 0xFFA7C19F
+            flats += Flat(disc(x + sx * 0.55f, z + sz * 0.35f, 1.92f, 12), shade)
+            tree(x, z, 0.86f)
+            val bx = x + sx * 3.6f
+            mesh.begin(bx, 0.4f, z)
+            mesh.box(bx, 0.22f, z, 2.7f, 0.44f, 1.1f, p.curb)
+            mesh.box(bx, 0.59f, z, 2.5f, 0.5f, 0.92f, p.tree[1])
+            for (k in -1..1) mesh.crown(bx + k * 0.72f, 0.85f, z, 0.35f, p.tree[2])
+            val bz = z + sz * 3.6f
+            mesh.begin(x, 0.45f, bz)
+            for (k in listOf(-1, 1)) mesh.box(x + k * 0.83f, 0.25f, bz, 0.15f, 0.5f, 0.57f, p.metal)
+            mesh.box(x, 0.53f, bz, 2.25f, 0.14f, 0.66f, 0xFFB68259)
+            mesh.box(x, 0.9f, bz + sz * 0.32f, 2.25f, 0.43f, 0.09f, 0xFFBD9064)
         }
         fun lamp(x: Float, z: Float) {
             mesh.begin(x, 2f, z)
@@ -709,6 +734,14 @@ object Traffic3D {
                 if (stage.tramEastWest) {
                     for (z in floatArrayOf(-0.72f, 0.72f)) flats += Flat(rect(-far, z - 0.09f, far, z + 0.09f), p.rail, 0.03f)
                 }
+                for (sx in listOf(-1f, 1f)) for (sz in listOf(-1f, 1f)) {
+                    garden(sx * 9.3f, sz * 9.3f, sx, sz)
+                    for (k in 0..6) {
+                        val d = 8f + k * 2.5f
+                        flats += Flat(rect(sx * 4.3f, sz * d, sx * 7.12f, sz * (d + 0.055f)), p.curb)
+                        flats += Flat(rect(sx * d, sz * 4.3f, sx * (d + 0.055f), sz * 7.12f), p.curb)
+                    }
+                }
                 if (stage.tee) house(0f, -20f, 13f, 9f, 3, 1)
                 house(-19f, -18f, 12f, 9f, 4, 0); house(-19f, -32f, 10f, 8f, 3, 1)
                 house(19f, -18f, 10f, 10f, 5, 2); house(33f, -19f, 9f, 8f, 3, 3)
@@ -750,6 +783,14 @@ object Traffic3D {
                             else -> Flat(rect(-y - 0.15f, a, -y + 0.15f, a + 0.6f), p.paint, 0.02f)
                         }
                     }
+                }
+                flats += Flat(disc(0f, 0f, 5.8f), p.walk, 0.03f)
+                flats += Flat(disc(0f, 0f, 5.25f), p.grass, 0.04f)
+                for (k in 0 until 12) {
+                    val a = (PI * k / 6).toFloat()
+                    val x = 4.6f * cos(a); val z = 4.6f * sin(a)
+                    mesh.begin(x, 0.4f, z)
+                    mesh.crown(x, 0.44f, z, 0.65f, p.tree[k % 3])
                 }
                 tree(0f, 0f, 1.3f); tree(-3f, 2.5f, 0.8f); tree(3f, -2f, 0.9f)
                 house(-27f, -27f, 12f, 9f, 4, 0); house(27f, -27f, 10f, 10f, 5, 2)
@@ -852,8 +893,10 @@ object Traffic3D {
                     val skipYard = (stage.yardZ?.let { abs(z - it) < 14f } ?: false) || railNear(z) || (stage.busBayZ?.let { abs(z - it) < 14f } ?: false)
                     // Nothing tall on the east side between the camera and the road.
                     val front = z > stage.focusZ - 4f
+                    if (!skipYard && !front) garden(rw + walkW + 2.5f, z, 1f, -1f)
                     if (!skipYard && !front) house(rw + walkW + 12f, z, 9f, 11f, 3 + i % 3, i, 90f)
                     val skipWest = (stage.westYardZ?.let { abs(z + 9f - it) < 14f } ?: false) || railNear(z + 9f)
+                    if (!skipWest) garden(-rw - walkW - 2.5f, z + 9f, -1f, 1f)
                     if (!skipWest) house(-rw - walkW - 12f, z + 9f, 9f, 11f, 3 + (i + 1) % 3, i + 3, 90f)
                     if (z + 7f < stage.focusZ + 2f && !railNear(z + 7f)) tree(rw + walkW + 3.5f, z + 7f, 0.9f)
                     if (!railNear(z + 2f)) tree(-rw - walkW - 3.5f, z + 2f, 1f)

@@ -113,13 +113,13 @@ DEFAULT_STEPS = [
     "Мото", "Авто",
     "Пробний іспит", "BACK",
     "TAB:Профіль", "SHOT:progress-home", "План до іспиту", "SHOT:plan-today", "Весь план", "SHOT:plan-calendar", "BACK",
-    # Start in the margin so the primary action cannot intercept the gesture on a short screen.
+    # Bring workload settings into view on short screens.
     "SWIPE:180", "SHOT:plan-actions", "Змінити навантаження", "SHOT:progress-settings", "BACK", "BACK",
     "TOP", "Налаштування", "SHOT:profile-settings", "Прогрес", "SCROLL", "SHOT:progress-week", "TOP",
     "TAB:Головна",
     # «Ситуації в 3D»: open the first scene, walk through the voiced tour (4 steps),
     # switch views, answer, watch both animations.
-    "Ситуації в 3D", "SHOT:situations-gallery", "Почати", "Далі", "Далі", "Далі", "Почати", "SHOT:ticket", "На весь екран", "Схема", "SHOT:situation-full", "Білет", "Згорнути", "Легковий, що наближається праворуч",
+    "Ситуації в 3D", "SHOT:situations-gallery", "Почати", "Далі", "Далі", "Далі", "Почати", "SHOT:ticket", "Місто", "SHOT:city", "На весь екран", "Схема", "SHOT:situation-full", "Білет", "Згорнути", "Легковий, що наближається праворуч",
     "На весь екран", "SHOT:review-full", "Згорнути", "SHOT:review-summary",
     "Приклад ДТП", "Правильний проїзд", "BACK", "BACK",
     "Збережене", "BACK",

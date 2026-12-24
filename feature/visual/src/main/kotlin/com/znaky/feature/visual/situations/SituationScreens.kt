@@ -181,17 +181,24 @@ internal fun SituationsHubScreen(
             }
         } else key(filter) {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive((148 * LocalDensity.current.fontScale.coerceAtLeast(1f)).dp),
+                columns = GridCells.Adaptive((136 * LocalDensity.current.fontScale.coerceAtLeast(1f)).dp),
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(visible, key = { it.first.name }) { (topic, list) ->
                     val wrong = list.filter { results[it.id] == false }
-                    val sample = if (filter == 2) wrong.first() else list.firstOrNull { it.id !in results } ?: list.first()
+                    // A topic keeps its landmark even after the learner answers a question.
+                    val sample = remember(topic) {
+                        when (topic) {
+                            Situations3D.Topic.EQUAL -> list[1.coerceAtMost(list.lastIndex)]
+                            Situations3D.Topic.MANOEUVRES -> list.firstOrNull { it.stage.yardZ != null } ?: list.first()
+                            else -> list.first()
+                        }
+                    }
                     TopicPreview(sample, list.count { it.id in results }, list.size, wrong.size) {
-                        if (filter == 2) onOpen(sample.id, "wrong:${topic.name}") else onOpenTopic(topic.name)
+                        if (filter == 2) onOpen(wrong.first().id, "wrong:${topic.name}") else onOpenTopic(topic.name)
                     }
                 }
             }
@@ -226,7 +233,22 @@ private val topicTints = listOf(
 private fun TopicPreview(sample: Situations3D.Situation, done: Int, total: Int, wrong: Int, open: () -> Unit) {
     val c = ZnakyTheme.colors
     val art = rememberArtCanvas()
-    val camera = remember(sample.id) { Traffic3D.camera(sample.stage, Traffic3D.View.CITY, sample.right.play) }
+    val camera = remember(sample.id) {
+        val stage = sample.stage
+        // Each cover uses the actual road, signs and vehicles from its exercise.
+        val (yaw, pitch, distance) = when (sample.topic) {
+            Situations3D.Topic.EQUAL -> Triple(36f, 42f, 50f)
+            Situations3D.Topic.PRIORITY -> Triple(-32f, 38f, 51f)
+            Situations3D.Topic.MAIN_BENDS -> Triple(52f, 51f, 54f)
+            Situations3D.Topic.TRAM -> Triple(21f, 39f, 58f)
+            Situations3D.Topic.ROUNDABOUT -> Triple(32f, 56f, 65f)
+            Situations3D.Topic.LIGHTS -> Triple(-25f, 35f, 49f)
+            Situations3D.Topic.OFFICER -> Triple(42f, 52f, 46f)
+            Situations3D.Topic.OVERTAKING -> Triple(54f, 40f, 64f)
+            Situations3D.Topic.MANOEUVRES -> Triple(27f, 44f, 49f)
+        }
+        Traffic3D.Camera(stage.focusX, 0f, stage.focusZ + 2f, yaw, pitch, distance)
+    }
     val tint = topicTints[sample.topic.ordinal % topicTints.size]
     val background = if (c.isDark) androidx.compose.ui.graphics.lerp(c.surface, tint, 0.055f) else androidx.compose.ui.graphics.lerp(c.surface, tint, 0.24f)
     Column(
@@ -356,7 +378,7 @@ internal fun SituationScreen(
     val tour = remember { tourSteps(all.size) }
     val targets = remember { mutableStateMapOf<TourTarget, Rect>() }
     val answersInView = remember { BringIntoViewRequester() }
-    fun endTour() { narrator.stop(); tourStep = -1; viewModel.setTourSeen() }
+    fun endTour() { view = 0; narrator.stop(); tourStep = -1; viewModel.setTourSeen() }
     LaunchedEffect(tourStep) {
         when (tour.getOrNull(tourStep)?.target) {
             TourTarget.ANSWERS -> answersInView.bringIntoView()
@@ -364,7 +386,7 @@ internal fun SituationScreen(
             TourTarget.VIEWS -> {
                 scroll.animateScrollTo(0)
                 // Fly the camera over the three views while the step is read.
-                for (v in listOf(1, 2, 0)) { delay(1700); view = v }
+                try { for (v in listOf(1, 2, 0)) { delay(1700); view = v } } finally { view = 0 }
             }
             null -> Unit
         }
