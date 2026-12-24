@@ -288,12 +288,37 @@ object Traffic3D {
 
     private const val HOLD_RADIUS = 17f
 
+    /** Frame the full starting footprint of visible participants, including long trams.
+     * Pull back along the view axis once, without changing the angle or tracking moving cars. */
+    fun fitCity(cam: Camera, play: Play?): Camera {
+        if (play == null) return cam
+        val pr = Proj().apply { set(cam, 1f, 0.65f) }
+        var extra = 0f
+        val pos = FloatArray(4)
+        for (a in play.actors) {
+            if (a.appearAt > 0f || !a.labelled) continue
+            a.drive.route.at(a.drive.distance(0f), pos)
+            val shape = model(a.kind, a.color)
+            for (side in -1..1 step 2) for (end in -1..1 step 2) {
+                val x = pos[0] + pos[2] * end * shape.length / 2 - pos[3] * side * 1.25f
+                val z = pos[1] + pos[3] * end * shape.length / 2 + pos[2] * side * 1.25f
+                for (y in floatArrayOf(0f, shape.height)) {
+                    val u = (x - pr.ex) * pr.rx + (z - pr.ez) * pr.rz
+                    val v = (x - pr.ex) * pr.ux + (y - pr.ey) * pr.uy + (z - pr.ez) * pr.uz
+                    val required = max(abs(u) / 0.45f, abs(v) / 0.29f) * pr.focal
+                    extra = max(extra, required - pr.depth(x, y, z))
+                }
+            }
+        }
+        return Camera(cam.tx, cam.ty, cam.tz, cam.yaw, cam.pitch, cam.dist + extra)
+    }
+
     fun camera(stage: Stage, view: View, play: Play? = null): Camera = when (view) {
-        View.CITY -> when (stage.layout) {
+        View.CITY -> fitCity(when (stage.layout) {
             Layout.ROAD -> Camera(stage.focusX, 0f, stage.focusZ, 32f, 40f, 48f)
             Layout.ROUNDABOUT -> Camera(stage.focusX, 0f, stage.focusZ + 3f, 30f, 46f, 52f)
-            Layout.CROSS -> Camera(stage.focusX + 1f, 0f, stage.focusZ + 3f, 32f, 41f, 41f)
-        }
+            Layout.CROSS -> Camera(stage.focusX + 1f, 0f, stage.focusZ + 3f, 32f, 41f, 48f)
+        }, play)
         View.SCHEME -> Camera(stage.focusX, 0f, stage.focusZ + 3f, 0f, 89.5f, if (stage.layout == Layout.ROUNDABOUT) 66f else 58f)
         View.TICKET -> {
             // From behind and above «Ви», looking along the road like the pictures in exam tickets.

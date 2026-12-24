@@ -3,7 +3,6 @@ package com.znaky.feature.stats
 import androidx.compose.animation.AnimatedVisibility
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.layout.ContentScale
 import com.znaky.core.designsystem.component.ZButton
@@ -11,14 +10,14 @@ import com.znaky.core.designsystem.component.LinearBar
 import com.znaky.core.domain.plan.ExamPlanner
 import com.znaky.core.model.LicenseCategory
 import java.time.YearMonth
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,8 +29,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -46,12 +43,8 @@ import androidx.compose.ui.Alignment
 import com.znaky.core.designsystem.component.HomeBackdrop
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -111,8 +104,8 @@ internal fun PlanScreen(
     var selected by rememberSaveable(today.toEpochDay(), p.examDate) { mutableStateOf(today.toEpochDay()) }
     val date = LocalDate.ofEpochDay(selected)
     val end = p.examDate ?: today.plusDays(29)
-    val homeList = rememberLazyListState()
-    val calendarList = rememberLazyListState()
+    val homeList = rememberScrollState()
+    val calendarList = rememberScrollState()
     val goBack: () -> Unit = { if (calendar) { calendar = false; selected = today.toEpochDay() } else onBack() }
     BackHandler(enabled = calendar, onBack = goBack)
     val next = p.notStarted.firstOrNull() ?: p.weak.minByOrNull { it.completion } ?: p.learning.firstOrNull()
@@ -122,62 +115,51 @@ internal fun PlanScreen(
     // Keep a separate list composition for the month and the daily view. In particular
     // do not attach a new scroll state to a list that is handling back navigation.
     androidx.compose.runtime.key(calendar) {
-        LazyColumn(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
-            state = if (calendar) calendarList else homeList,
-            contentPadding = PaddingValues(bottom = 24.dp),
+        Column(
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+                .verticalScroll(if (calendar) calendarList else homeList).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "bar") {
-                TopBar(onBack = goBack) {
-                    Text(if (calendar) "Весь план" else "План до іспиту", style = ZnakyType.title2,
-                        color = c.textPrimary, modifier = Modifier.weight(1f).semantics { heading() })
-                    Icon(painterResource(DsR.drawable.ph_gear_six), "Налаштування плану", tint = c.link,
-                        modifier = Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onOpenPlan).padding(12.dp))
+            TopBar(onBack = goBack) {
+                Text(if (calendar) "Весь план" else "План до іспиту", style = ZnakyType.title2,
+                    color = c.textPrimary, modifier = Modifier.weight(1f).semantics { heading() })
+                Icon(painterResource(DsR.drawable.ph_gear_six), "Налаштування плану", tint = c.link,
+                    modifier = Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onOpenPlan).padding(12.dp))
+            }
+            Countdown(p, settings?.category, calendar, onOpenPlan)
+            PlanDates(p, today, end, date, calendar) { selected = it.toEpochDay() }
+            if (date == today) {
+                Header("План на сьогодні", trailing = if (p.todayKind in listOf(PlanDayKind.REST, PlanDayKind.EXAM)) null else "${p.plan.minutesPerDay} хв за планом")
+                TodayTasks(p, next != null, practice, onOpenRepetition, onMock, onQuickReview)
+                if (p.todayKind == PlanDayKind.NEW && p.newTarget * 1.2f > p.plan.minutesPerDay) {
+                    Text("На нові питання потрібно більше часу. Переглянути план →", color = c.sand, style = ZnakyType.subhead,
+                        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpenPlan).padding(16.dp))
+                }
+            } else {
+                val kind = planKind(p, today, date)
+                Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surface).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("${date.dayOfMonth} ${MonthsGen[date.monthValue - 1]}", style = ZnakyType.headline, color = c.textPrimary)
+                    Text(dayTitle(kind), style = ZnakyType.bodyStrong, color = c.link)
+                    if (kind == PlanDayKind.MISSED) Text("Невиконані питання враховано в наступних навчальних днях.", style = ZnakyType.subhead, color = c.textSecondary)
+                    ZButton("До сьогодні", onClick = { selected = today.toEpochDay() }, modifier = Modifier.fillMaxWidth())
                 }
             }
-            item(key = "countdown") { Countdown(p, settings?.category, calendar, onOpenPlan) }
-            item(key = if (calendar) "month" else "week") {
-                PlanDates(p, today, end, date, calendar) { selected = it.toEpochDay() }
-            }
-            item(key = "daily") {
-                if (date == today) {
-                    Header("План на сьогодні", trailing = if (p.todayKind in listOf(PlanDayKind.REST, PlanDayKind.EXAM)) null else "${p.plan.minutesPerDay} хв за планом")
-                    TodayTasks(p, next != null, practice, onOpenRepetition, onMock, onQuickReview)
-                    if (p.todayKind == PlanDayKind.NEW && p.newTarget * 1.2f > p.plan.minutesPerDay) {
-                        Text("На нові питання потрібно більше часу. Переглянути план →", color = c.sand, style = ZnakyType.subhead,
-                            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpenPlan).padding(16.dp))
-                    }
-                } else {
-                    val kind = planKind(p, today, date)
-                    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surface).padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("${date.dayOfMonth} ${MonthsGen[date.monthValue - 1]}", style = ZnakyType.headline, color = c.textPrimary)
-                        Text(dayTitle(kind), style = ZnakyType.bodyStrong, color = c.link)
-                        if (kind == PlanDayKind.MISSED) Text("Невиконані питання враховано в наступних навчальних днях.", style = ZnakyType.subhead, color = c.textSecondary)
-                        ZButton("До сьогодні", onClick = { selected = today.toEpochDay() }, modifier = Modifier.fillMaxWidth())
-                    }
+            Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(18.dp)).background(c.surface)) {
+                PlanLink(if (calendar) "План на сьогодні" else "Весь план", DsR.drawable.ph_calendar_blank) {
+                    if (calendar) goBack() else calendar = true
                 }
+                HorizontalDivider(color = c.separator)
+                PlanLink("Змінити навантаження", DsR.drawable.ph_gear_six, onOpenPlan)
             }
-            item(key = "actions") {
-                Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(18.dp)).background(c.surface)) {
-                    PlanLink(if (calendar) "План на сьогодні" else "Весь план", DsR.drawable.ph_calendar_blank) {
-                        if (calendar) goBack() else calendar = true
-                    }
-                    HorizontalDivider(color = c.separator)
-                    PlanLink("Змінити навантаження", DsR.drawable.ph_gear_six, onOpenPlan)
-                }
-            }
-            item(key = "statsTitle") { Header("Статистика") }
-            item(key = "stats") { StatCards(p, readiness) }
-            item(key = "sectionsTitle") { Header("Розділи ПДР") }
-            item(key = "sections") { SectionsCard(p, onTrainTopic) }
-            item(key = "savedTitle") { Header("Збережене і помилки") }
-            item(key = "saved") {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SavedTile(p.bookmarks, "збережених", DsR.drawable.ph_bookmark_simple, c.purple, c.purpleTint, Modifier.weight(1f), onOpenSaved)
-                    SavedTile(p.dueToday, "на повтор", DsR.drawable.ph_arrows_clockwise, c.sand, c.sandTint, Modifier.weight(1f), onOpenRepetition)
-                }
+            Header("Статистика")
+            StatCards(p, readiness)
+            Header("Розділи ПДР")
+            SectionsCard(p, onTrainTopic)
+            Header("Збережене і помилки")
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SavedTile(p.bookmarks, "збережених", DsR.drawable.ph_bookmark_simple, c.purple, c.purpleTint, Modifier.weight(1f), onOpenSaved)
+                SavedTile(p.dueToday, "на повтор", DsR.drawable.ph_arrows_clockwise, c.sand, c.sandTint, Modifier.weight(1f), onOpenRepetition)
             }
         }
     }
@@ -401,38 +383,20 @@ private fun TodayTasks(p: ProfileState, hasTopic: Boolean, practice: () -> Unit,
 private fun StatCards(p: ProfileState, readiness: Int) {
     val c = ZnakyTheme.colors
     val base = if (p.totalQuestions == 0) 0 else p.answered * 100 / p.totalQuestions
-    val cards = listOf(
-        StatCard("${p.accuracy}%", "точність", "правильних відповідей", c.success, c.successTint, p.accuracy / 100f),
-        StatCard("$base%", "бази пройдено", "${p.totalQuestions} питань у базі", c.link, c.primaryTint, base / 100f),
-        StatCard("${p.streak}", "${daysWord(p.streak)} поспіль", "серія навчання без пропусків", c.onAccentTint, c.accentTint, (p.streak / 7f).coerceAtMost(1f)),
-        StatCard("${p.examsPassed}/${p.examsTaken}", "пробних складено", "щоб скласти: до 2 помилок", c.purple, c.purpleTint, if (p.examsTaken == 0) 0f else p.examsPassed.toFloat() / p.examsTaken),
-        StatCard("$readiness%", "готовність", "іспити + покриття тем", c.red, c.redTint, readiness / 100f),
+    val rows = listOf(
+        "Точність відповідей" to "${p.accuracy}%",
+        "Опрацьовано питань" to "${p.answered} із ${p.totalQuestions} · $base%",
+        "Серія занять" to "${p.streak} ${daysWord(p.streak)}",
+        "Складено іспитів" to "${p.examsPassed} із ${p.examsTaken}",
+        "Готовність" to "$readiness%",
     )
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        cards.forEach { it.Draw() }
-    }
-}
-
-private class StatCard(val value: String, val label: String, val note: String, val fg: Color, val bg: Color, val fraction: Float) {
-    @Composable
-    fun Draw() {
-        val c = ZnakyTheme.colors
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(bg).padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Canvas(Modifier.size(44.dp)) {
-                val stroke = 8.dp.toPx()
-                val tl = Offset(stroke / 2, stroke / 2)
-                val sz = Size(size.width - stroke, size.height - stroke)
-                drawArc(fg.copy(alpha = 0.18f), 0f, 360f, false, topLeft = tl, size = sz, style = Stroke(stroke))
-                drawArc(fg, -90f, 360f * fraction.coerceIn(0f, 1f), false, topLeft = tl, size = sz, style = Stroke(stroke, cap = StrokeCap.Round))
-            }
-            Column(Modifier.weight(1f)) {
-                Text(value, fontSize = 28.sp, fontWeight = FontWeight.Black, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(label, style = ZnakyType.bodyStrong, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(note, style = ZnakyType.caption.copy(fontWeight = FontWeight.SemiBold), color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.surface)) {
+        rows.forEachIndexed { index, (title, value) ->
+            if (index > 0) HorizontalDivider(color = c.separator)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(title, style = ZnakyType.subhead, color = c.textPrimary, modifier = Modifier.weight(1f))
+                Text(value, style = ZnakyType.subhead, fontWeight = FontWeight.Bold, color = c.link)
             }
         }
     }

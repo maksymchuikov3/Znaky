@@ -247,7 +247,7 @@ private fun TopicPreview(sample: Situations3D.Situation, done: Int, total: Int, 
             Situations3D.Topic.OVERTAKING -> Triple(54f, 40f, 64f)
             Situations3D.Topic.MANOEUVRES -> Triple(27f, 44f, 49f)
         }
-        Traffic3D.Camera(stage.focusX, 0f, stage.focusZ + 2f, yaw, pitch, distance)
+        Traffic3D.fitCity(Traffic3D.Camera(stage.focusX, 0f, stage.focusZ + 2f, yaw, pitch, distance), sample.right.play)
     }
     val tint = topicTints[sample.topic.ordinal % topicTints.size]
     val background = if (c.isDark) androidx.compose.ui.graphics.lerp(c.surface, tint, 0.055f) else androidx.compose.ui.graphics.lerp(c.surface, tint, 0.24f)
