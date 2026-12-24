@@ -40,12 +40,13 @@ import kotlin.math.sin
 
 /*
  * The home hero picture in layers, so it can move gently: the far landscape sways a little
- * (parallax), clouds drift, the road's posts and dashes run past the parked car or motorcycle, which stands still;
- * on water the waves roll and the boat bobs.
+ * (parallax), clouds drift, and trees, guard-rail posts and road dashes run past. The vehicle always
+ * stays in the middle of the picture with its wheels rolling; on water the waves run and the boat bobs
+ * (Maks, 2026-12-24: vehicles must not leave the picture, the background moves).
  *
  * All coordinates are in the 1200×520 pixel space of the original scene (the SVG at 2×). The
- * background images are the original scenes with the vehicle, clouds and moving road marks taken out
- * (see tools/hero/), so with everything at rest the picture is the same as before.
+ * background images are the original scenes with the vehicle, clouds, trees and moving road marks
+ * taken out (see tools/hero/).
  */
 
 private const val SCENE_W = 1200f
@@ -66,27 +67,20 @@ private val MotoGround = Offset(600f, 424f)
 private const val BOAT_SCALE = 1.15f
 private val BoatWater = Offset(560f, 440f)
 
-/** How far left and right of its resting place each vehicle drives, so it fully leaves the frame. */
-private const val CAR_TRAVEL = 1045f
-private const val MOTO_TRAVEL = 745f
-private const val BOAT_TRAVEL = 870f
-
-/** Wheel radii in scene units: the car's 17 of its 240-unit box, the motorcycle tyre before scaling. */
-private const val CAR_WHEEL_R = 17f * CAR_W / 240f
-private const val MOTO_WHEEL_R = 40.1f
+/**
+ * How far things run to the left in one loop. The road is 52 dash steps = 88 post steps, the trees and
+ * the waves one whole pattern each, so the loop is seamless. Trees are farther, so they run slower.
+ */
+private const val ROAD_RUN = 4576f
+private const val TREES_SPAN = 1560f
+private const val WAVES_SPAN = 1240f
 
 /**
- * Horizontal shift of a vehicle crossing the scene, for phase [p] (one crossing per whole number).
- * Phase 0 is the resting place in the middle, so a still scene (animations off) shows the vehicle.
- * It drives a bit slower through the middle and faster at the edges, where it is half out of frame.
+ * Wheel turn per loop in degrees: [ROAD_RUN] rolled on the car's and the motorcycle's wheels,
+ * rounded to whole spoke steps (72°) so the loop is seamless.
  */
-private fun drive(p: Float, travel: Float): Float {
-    val u = ((p + 0.5f) % 1f + 1f) % 1f - 0.5f
-    return (1.2f * u + 3.2f * u * u * u) * travel
-}
-
-/** Wheel turn in degrees after rolling [dx] scene units on a wheel of radius [r]. */
-private fun roll(dx: Float, r: Float) = dx / r * 180f / PI.toFloat()
+private const val CAR_SPIN = 72f * 106
+private const val MOTO_SPIN = 72f * 114
 
 /** One loop of the animation. Every motion repeats a whole number of times in it. */
 private const val LOOP_MS = 16_000
@@ -123,8 +117,12 @@ private class HeroInk(dark: Boolean) {
     val post = if (dark) Color(0xFFE9C9C0) else Color(0xFF99A0AC)
     val dash = if (dark) Color(0xFFF6D7C4) else Color(0xFF9DA4AF)
     val wave = if (dark) Color(0xFFFFE7D6).copy(alpha = 0.55f) else Color(0xFF80CDE8)
+    val tree = if (dark) Color(0xFF8A6186) else Color(0xFF6F9B5C)
+    val treeLight = if (dark) Color(0xFF9B7496) else Color(0xFF82AC68)
+    val trunk = if (dark) Color(0xFF7A5578) else Color(0xFF8A7560)
 }
 
+private val Shore = Color(0xFFA9C98A)
 private val Tyre = Color(0xFF2B2F3A)
 private val MotoRim = Color(0xFFC9CED6)
 
@@ -188,52 +186,86 @@ private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle
 
     when (spec.kind) {
         HeroKind.CAR, HeroKind.MOTO -> {
-            // The vehicle itself drives across the scene, left to right, twice a loop (Maks,
-            // 2026-12-19: «Транспортний засіб їхав»). The road stands; the wheels roll with it.
-            for (k in 0..24) drawRect(ink.post, Offset(k * 52f, 354f), Size(6f, 18f))
-            for (k in 0..14) drawRoundRect(ink.dash, Offset((k * 44f + 10f) * 2f, 404f), Size(44f, 6f), CornerRadius(3f))
-            val bump = sin(wave * 56f) * 1.6f
+            drawTrees(ink, t, spec.horizon)
+            val run = t * ROAD_RUN
+            for (k in 0..24) drawRect(ink.post, Offset(k * 52f - run % 52f, 354f), Size(6f, 18f))
+            for (k in 0..14) drawRoundRect(ink.dash, Offset(k * 88f + 20f - run % 88f, 404f), Size(44f, 6f), CornerRadius(3f))
+            val bump = sin(wave * 56f) * 1.2f
             if (spec.kind == HeroKind.CAR) {
-                // The onboarding sedan (Maks, 2026-12-06); the night headlight beam must leave the frame too.
-                val dx = drive(t * 2f, CAR_TRAVEL)
-                translate(spec.vehicleAt.x + dx, spec.vehicleAt.y - bump) {
-                    sideCar(width = CAR_W, wheelAngle = roll(dx, CAR_WHEEL_R), groundOffset = bump, beam = dark)
+                // The onboarding sedan (Maks, 2026-12-06).
+                translate(spec.vehicleAt.x, spec.vehicleAt.y - bump) {
+                    sideCar(width = CAR_W, wheelAngle = t * CAR_SPIN, groundOffset = bump, beam = dark)
                 }
             } else {
-                val dx = drive(t * 2f, MOTO_TRAVEL)
-                val spin = roll(dx, MOTO_WHEEL_R * MOTO_SCALE)
-                translate(dx, 0f) {
-                    scale(MOTO_SCALE, MOTO_SCALE, pivot = MotoGround) {
-                        // Shadow on the road under both wheels.
-                        drawOval(Color.Black.copy(alpha = 0.2f), Offset(440f, 416f), Size(320f, 16f))
-                        translate(0f, -bump) {
-                            drawMotoWheel(Offset(496.2f, 383.9f), spin)
-                            drawMotoWheel(Offset(708.6f, 383.9f), spin)
-                            drawImage(vehicle!!, spec.vehicleAt)
-                        }
+                scale(MOTO_SCALE, MOTO_SCALE, pivot = MotoGround) {
+                    // Shadow on the road under both wheels.
+                    drawOval(Color.Black.copy(alpha = 0.2f), Offset(440f, 416f), Size(320f, 16f))
+                    translate(0f, -bump) {
+                        drawMotoWheel(Offset(496.2f, 383.9f), t * MOTO_SPIN)
+                        drawMotoWheel(Offset(708.6f, 383.9f), t * MOTO_SPIN)
+                        drawImage(vehicle!!, spec.vehicleAt)
+                        motoRider()
                     }
                 }
             }
         }
         HeroKind.BOAT -> {
-            // Crests roll slowly to the left; one loop moves them a whole scene width.
-            val drift = t * 600f
+            // The sunny shore the trees stand on; at sunset it is already in the background.
+            if (!dark) drawRect(Shore, Offset(0f, 324f), Size(SCENE_W, spec.horizon - 324f))
+            drawTrees(ink, t, spec.horizon)
+            // Crests run to the left; one loop moves them two whole pattern widths.
+            val run = t * WAVES_SPAN * 2f
             Waves.forEachIndexed { i, (x0, y0) ->
-                val x = ((x0 - drift) % 620f + 620f) % 620f - 20f
+                val x = wrap(x0 * 2f - run, WAVES_SPAN) - 40f
                 val lift = sin(wave * 4f + i) * 1.2f
-                drawWave(ink.wave, Offset(x * 2f, y0 * 2f + lift))
+                drawWave(ink.wave, Offset(x, y0 * 2f + lift))
             }
             val bob = sin(wave * 8f) * 3f
             val tilt = sin(wave * 8f + 0.9f) * 1.3f
-            // The boat sails across once a loop, slower than the car.
-            translate(drive(t, BOAT_TRAVEL), 0f) {
-                scale(BOAT_SCALE, BOAT_SCALE, pivot = BoatWater) {
-                    rotate(tilt, pivot = Offset(580f, 400f)) {
-                        translate(0f, bob) { drawImage(vehicle!!, spec.vehicleAt) }
-                    }
+            scale(BOAT_SCALE, BOAT_SCALE, pivot = BoatWater) {
+                rotate(tilt, pivot = Offset(580f, 400f)) {
+                    translate(0f, bob) { drawImage(vehicle!!, spec.vehicleAt) }
                 }
             }
         }
+    }
+}
+
+/** [x] brought into 0 until [span]. */
+private fun wrap(x: Float, span: Float) = (x % span + span) % span
+
+/** Fir and round trees along the shore, running left behind everything near; cut at the [horizon] row. */
+private fun DrawScope.drawTrees(ink: HeroInk, t: Float, horizon: Float) {
+    fun at(x: Float) = wrap(x + 100f - t * TREES_SPAN, TREES_SPAN) - 100f
+    fun fir(x0: Float, k: Float) {
+        val x = at(x0)
+        for ((top, half, bottom) in listOf(Triple(64f, 20f, 20f), Triple(36f, 24f, 0f))) {
+            drawPath(
+                Path().apply {
+                    moveTo(x, horizon - top * k)
+                    lineTo(x + half * k, horizon - bottom * k)
+                    lineTo(x - half * k, horizon - bottom * k)
+                    close()
+                },
+                ink.tree,
+            )
+        }
+    }
+    fun round(x0: Float, k: Float) {
+        val x = at(x0)
+        drawRect(ink.trunk, Offset(x - 5f * k, horizon - 30f * k), Size(10f * k, 30f * k))
+        drawCircle(ink.tree, 29f * k, Offset(x, horizon - 45f * k))
+        drawCircle(ink.treeLight, 12f * k, Offset(x - 10f * k, horizon - 53f * k))
+    }
+    clipRect(0f, 0f, SCENE_W, horizon) {
+        fir(120f, 1f)
+        fir(172f, 0.72f)
+        round(470f, 0.75f)
+        fir(720f, 0.85f)
+        round(1080f, 1f)
+        round(1148f, 0.74f)
+        fir(1370f, 0.8f)
+        fir(1415f, 1.05f)
     }
 }
 
