@@ -174,7 +174,7 @@ private fun TimerText(seconds: Int) {
     }
 }
 
-/** One segment per question: current, answered, red for a mistake, muted while not answered (skipped too). */
+/** One segment per question: green right, red wrong, blue current, muted while not answered (skipped too). */
 @Composable
 internal fun ExamProgress(session: ExamSession) {
     val c = ZnakyTheme.colors
@@ -186,7 +186,7 @@ internal fun ExamProgress(session: ExamSession) {
             val color = when {
                 session.isMistake(item) -> c.error
                 index == session.currentIndex -> c.link
-                item.id in session.answers -> c.primary.copy(alpha = 0.55f)
+                item.id in session.answers -> c.success
                 else -> c.separator
             }
             Box(Modifier.weight(1f).height(5.dp).clip(CircleShape).background(color))
@@ -211,13 +211,13 @@ internal fun QuestionStrip(session: ExamSession, onGoTo: (Int) -> Unit) {
                 Modifier
                     .size(46.dp)
                     .clip(CircleShape)
-                    .background(if (mistake) c.error else if (answered) c.primary else c.surface)
+                    .background(if (mistake) c.error else if (answered) c.success else c.surface)
                     .then(if (current) Modifier.border(2.dp, c.link, CircleShape) else Modifier)
                     .clickable(enabled = !answered, role = Role.Button) { onGoTo(i) }
-                    .semantics { contentDescription = "Питання ${i + 1}" + if (mistake) ", помилка" else if (answered) ", є відповідь" else "" },
+                    .semantics { contentDescription = "Питання ${i + 1}" + if (mistake) ", помилка" else if (answered) ", правильно" else "" },
                 contentAlignment = Alignment.Center,
             ) {
-                Text("${i + 1}", style = ZnakyType.footnote, color = if (mistake) (if (c.isDark) c.background else Color.White) else if (answered) c.onPrimary else c.textSecondary)
+                Text("${i + 1}", style = ZnakyType.footnote, color = if (!answered) c.textSecondary else if (c.isDark) c.background else Color.White)
             }
         }
     }

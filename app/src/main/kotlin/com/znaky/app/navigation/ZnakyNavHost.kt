@@ -238,6 +238,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 navController,
                 onTrainTopic = { navController.navigateToTopic(it) },
                 onOpenRules = { course -> navController.navigate(if (course == "boat") RulesRoute(book = "boat") else RulesRoute(moto = true)) },
+                onOpenTheory = openTheory,
             )
         }
         AnimatedVisibility(

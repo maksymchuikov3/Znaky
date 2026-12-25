@@ -34,6 +34,8 @@ import com.znaky.core.designsystem.component.SearchField
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.model.ExamBlock
+import com.znaky.core.model.pluralForm
+import com.znaky.core.model.questionsCount
 
 internal fun ExamBlock.title() = when (this) {
     ExamBlock.TRAFFIC_RULES -> "Правила дорожнього руху"
@@ -60,7 +62,7 @@ internal fun TopicsScreen(onTopicClick: (String) -> Unit, onBack: () -> Unit, vi
     ) {
         item(key = "back") { TopBar(onBack = onBack) }
         item(key = "title") {
-            LargeTitle("Тести за темами", subtitle = "${list.size} тем · ${list.sumOf { it.topic.questionCount }} питань")
+            LargeTitle("Тести за темами", subtitle = "${list.size} ${pluralForm(list.size, "тема", "теми", "тем")} · ${questionsCount(list.sumOf { it.topic.questionCount })}")
         }
         item(key = "search") { SearchField(query, { query = it }, "Тема або номер розділу") }
         groups.forEach { (block, topics) ->

@@ -133,11 +133,31 @@ function groupView(g){const keep={...cur};cur.explode=1;applyLook();bb.makeEmpty
 
 // ---- numbered labels in two columns with leader lines ----
 const ov=document.getElementById('ov'),svg=document.getElementById('lines');
+// Step-by-step viewer: one callout with the name of the chosen part; the other parts stay as plain dots.
+let part=null,partName='';
+const ALIAS={tyres:'wheels'},appId=id=>id==='wheels'?'tyres':id;
+const centreOf=(id,r)=>{let best=null,bd=1e9;partMeshes[id].forEach(o=>{o.getWorldPosition(v3);const d=v3.distanceTo(camera.position);if(d<bd){bd=d;best=o}});
+ bb.makeEmpty().expandByObject(best);bb.getCenter(v3).project(camera);return{id,x:(v3.x+1)/2*r.width,y:(1-v3.y)/2*r.height}};
+// Screen y of the assembled model's highest corner: the callout sits above it.
+const modelTop=h=>{let y=1e9;for(let i=0;i<8;i++){v3.set(i&1?bounds.max.x:bounds.min.x,i&2?bounds.max.y:bounds.min.y,i&4?bounds.max.z:bounds.min.z).project(camera);y=Math.min(y,(1-v3.y)/2*h)}return y};
+function callout(alpha,anchors){
+ const r=canvas.getBoundingClientRect(),id=ALIAS[part]||part,assembled=cur.explode<0.05;ov.textContent='';
+ const inside=p=>p.x>0&&p.x<r.width&&p.y>0&&p.y<r.height;
+ const dots=(assembled?anchors:cur.explode<0.95?[]:focus?Object.keys(partMeshes).filter(k=>GROUP[k]===focus):MAIN).filter(k=>k!==id&&partMeshes[k]).map(k=>centreOf(k,r)).filter(inside);
+ let lines='';dots.forEach(p=>{lines+=`<circle cx="${p.x}" cy="${p.y}" r="5" class="${GROUP[p.id]||'none'}"/>`;
+  const hit=document.createElement('div');hit.className='hit';hit.dataset.part=appId(p.id);hit.style.left=p.x+'px';hit.style.top=p.y+'px';ov.append(hit)});
+ const p=partMeshes[id]?centreOf(id,r):null;
+ if(p&&inside(p)){const y=Math.max(22,Math.min((assembled?modelTop(r.height):0)-14,p.y-44));
+  const tag=document.createElement('div');tag.className='tag';tag.textContent=partName;tag.style.top=y+'px';ov.append(tag);
+  const w=tag.offsetWidth/2+10;tag.style.left=Math.max(w,Math.min(r.width-w,p.x))+'px';
+  lines+=`<path class="lead" d="M${p.x} ${y}V${p.y}"/><circle cx="${p.x}" cy="${p.y}" r="8" class="sel"/>`}
+ svg.innerHTML=lines;svg.style.opacity=ov.style.opacity=alpha}
 function labels(alpha){
- if(zoom>1.02){ov.innerHTML=svg.innerHTML='';return}
+ if(!part&&zoom>1.02){ov.innerHTML=svg.innerHTML='';return}
 const r=canvas.getBoundingClientRect();
  const assembled=cur.explode<0.05;
  const anchors=KIND==='moto'?['motoEngine','chain','motoBrakes']:KIND==='boat'?['outboard','console','anchor']:EV?['motor','evbattery','port']:['engine','wheels','tank'];
+ if(part)return callout(alpha,anchors);
  const ids=assembled?anchors.filter(id=>partMeshes[id]):cur.explode<0.95?[]:focus?Object.keys(partMeshes).filter(id=>GROUP[id]===focus&&NAME[id]).slice(0,7):MAIN.filter(id=>partMeshes[id]);
  let html='',lines='';const pts=[];
  ids.forEach(id=>{bb.makeEmpty();const objs=partMeshes[id];
@@ -153,6 +173,7 @@ const r=canvas.getBoundingClientRect();
  svg.innerHTML=lines;ov.innerHTML=html;svg.style.opacity=ov.style.opacity=alpha}
 
 ov.addEventListener('click',e=>{
+ if(e.target.dataset.part&&window.Android)return Android.onPart(e.target.dataset.part);
  const target=e.target.closest('[data-pick]');
  if(target && target.dataset.pick && window.Android)Android.onPick(target.dataset.pick)
 });
@@ -190,16 +211,19 @@ function release(e){fingers.delete(e.pointerId);pinch=null;const d=down;down=nul
 canvas.addEventListener('pointerup',e=>{const d=release(e);if(!d||d.moved)return;
  const r=canvas.getBoundingClientRect();
  ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera);
+ if(part&&window.Android){const h=ray.intersectObjects(ALL.filter(o=>!shellMeshes.has(o)&&o.visible),false).find(h=>h.object.userData.pid);
+  return Android.onPart(h?appId(h.object.userData.pid):'')}
  const hit=ray.intersectObjects(ALL.filter(o=>!shellMeshes.has(o)&&o.visible),false).find(h=>GROUP[h.object.userData.pid]);
  const g=hit?GROUP[hit.object.userData.pid]:'';if(window.Android)Android.onPick(g);else rz.set({focus:g||null})});
 canvas.addEventListener('pointercancel',release);
 canvas.addEventListener('lostpointercapture',e=>{if(fingers.has(e.pointerId))release(e)});
 
 window.rz={
- /** {explode: 0…1, animate: bool, focus: hue|null, theme: 'light'|'dark'} */
+ /** {explode: 0…1, animate: bool, focus: hue|null, theme: 'light'|'dark', part: id, name: part name for the callout} */
  set(o){
   if(o.studio&&!studio){studio=true;canvas.style.touchAction='none';resize()}
   if(studio&&('focus' in o||'explode' in o)){zoom=1;ox=oy=0;projectView()}
+  if('part' in o){part=o.part||null;partName=o.name||''}
   if(o.theme&&o.theme!==theme){theme=o.theme;document.body.dataset.theme=theme}
   if('focus' in o){const f=o.focus||null;if(f){focus=f;go({...groupView(f),explode:1,focusAmt:1})}else if(focus){go({...(cur.explode>0.5?EXP:DEF),focusAmt:0})}}
   if('explode' in o&&!o.focus){const e=Math.max(0,Math.min(1,o.explode));const view=e>0?{az:DEF.az+(EXP.az-DEF.az)*e,el:DEF.el+(EXP.el-DEF.el)*e,dist:DEF.dist+(EXP.dist-DEF.dist)*e,tx:DEF.tx+(EXP.tx-DEF.tx)*e,ty:DEF.ty+(EXP.ty-DEF.ty)*e,tz:0}:DEF;

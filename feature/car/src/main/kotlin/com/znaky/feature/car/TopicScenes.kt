@@ -42,9 +42,8 @@ internal fun TopicScene(kind: SceneKind, dark: Boolean, modifier: Modifier = Mod
     val time = if (duration > 0 && !reducedMotion()) loopTime(duration) else remember { mutableFloatStateOf(0.6f) }
     val art = rememberArtCanvas()
     val background = when (kind) {
-        SceneKind.REGEN, SceneKind.CHARGING, SceneKind.HIGH_VOLTAGE -> Brush.verticalGradient(listOf(Color(0xFF0F2A24), Color(0xFF12382F)))
-        else -> if (dark) Brush.verticalGradient(listOf(Color(0xFF1C2733), Color(0xFF141D27)))
-        else Brush.verticalGradient(listOf(Color.White, Color(0xFFEEF2F7)))
+        SceneKind.REGEN, SceneKind.CHARGING, SceneKind.HIGH_VOLTAGE -> Brush.verticalGradient(listOf(Color(0xFF283143), Color(0xFF10141E)))
+        else -> SchemaArt.card(dark)
     }
     Box(
         modifier

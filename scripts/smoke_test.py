@@ -97,11 +97,30 @@ def check(step):
     print(f"ok: {step}", flush=True)
 
 
+def check_portrait():
+    """Turns the display sideways: the app must stay upright."""
+    def rotation(side):
+        adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
+        adb("shell", "settings", "put", "system", "user_rotation", side)
+        time.sleep(3)
+
+    # With auto-rotate off, user_rotation is the way the phone is held for any app that allows turning.
+    rotation("1")
+    png = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout
+    width, height = int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")
+    rotation("0")
+    if width >= height:
+        raise SystemExit(f"The app turned to landscape: {width}x{height}")
+    print(f"Portrait kept: {width}x{height}", flush=True)
+
+
 adb("install", "-r", APK)
 adb("logcat", "-c", check=False)
 adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/com.znaky.app.MainActivity")
 time.sleep(6)
 check("launch")
+check_portrait()
+check("portrait lock")
 DEFAULT_STEPS = [
     # First launch: onboarding (welcome, category, exam date, reminder).
     "Далі", "Далі", "Далі", "Не зараз",
@@ -115,7 +134,9 @@ DEFAULT_STEPS = [
     # The gear on the home screen opens the settings, not the profile.
     "Налаштування", "Дата іспиту і план", "BACK", "SHOT:home-settings", "BACK",
     # Home: the vehicle card opens the theory; the button then says «Продовжити навчання».
-    "Почати вчитись", "Дорожні знаки", "BACK",
+    "Почати вчитись", "Дорожні знаки",
+    # The game is dark in the light theme too: the status bar icons must be light there.
+    "Гра", "SHOT:game-status-bar", "BACK", "BACK",
     # The reference cards of the theory: markings, the traffic officer and first aid.
     "Дорожня розмітка", "BACK",
     "Регулювальник", "Руки в сторони: усі боки", "BACK", "BACK",
@@ -134,8 +155,13 @@ DEFAULT_STEPS = [
     "20 випадкових", "BACK",
     # «Словник водія»: the «Вгадати термін» game and the flashcards, then back home.
     "Словник водія", "Вгадати термін", "BACK", "Картки", "BACK", "BACK",
-    "Огляд ТЗ", "WAIT:2", "SHOT:overview-actions", "На весь екран · 3D", "WAIT:18", "SHOT:vehicle-ready", "Розібрати", "WAIT:15", "SHOT:vehicle-fullscreen", "Зібрати", "BACK",
-    "Схема й деталі", "SHOT:vehicle-parts", "BACK", "TOP", "До уроків", "SHOT:lessons", "Двигун", "BACK",
+    "Огляд ТЗ", "WAIT:2", "SHOT:overview-actions", "На весь екран · 3D", "WAIT:18", "SHOT:vehicle-ready",
+    # The sheet over the model: the whole description, the next part, the list of parts.
+    "Повний опис", "SHOT:vehicle-sheet-full", "Наступна", "SHOT:vehicle-sheet-next", "BACK", "Усі деталі", "SHOT:vehicle-list", "Коробка передач", "SHOT:vehicle-picked",
+    "Розібрати", "WAIT:15", "SHOT:vehicle-fullscreen", "Зібрати", "BACK",
+    "Схема", "SHOT:vehicle-schema", "Список усіх деталей", "SHOT:vehicle-parts",
+    # «Будова»: a part from the list, its full description with the quoted clause, the other views, the other vehicle.
+    "Коробка передач", "SHOT:budova-part", "Повний опис", "SHOT:budova-full", "BACK", "Схема", "SHOT:budova-top", "Усі деталі", "Уроки", "SHOT:budova-lessons", "Деталі", "Авто з ДВЗ", "Мотоцикл", "SHOT:budova-moto", "BACK", "TOP", "Каталог", "До уроків", "SHOT:lessons", "Двигун", "BACK",
     # Both lessons used to render two tabs keyed by the same caption.
     "Мащення", "SHOT:oil-open", "Анімація", "BACK",
     "Охолодження", "SHOT:cooling-open", "Анімація", "BACK",
@@ -144,12 +170,15 @@ DEFAULT_STEPS = [
     # «Огляд ТЗ» 3D: x-ray, taken apart, one group in focus; screenshots in light and dark.
     "Огляд ТЗ", "WAIT:5", "SWIPE:240", "WAIT:15", "SHOT:overview-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-light-2", "LOG:Rushai3D",
     "TOP", "Мото", "WAIT:5", "SHOT:studio-moto", "3D · 360°", "SHOT:live-moto", "SWIPE:240", "SHOT:overview-moto-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-light-2",
+    "Зібрати", "SWIPE:500", "SHOT:catalog-moto-light", "Ходова й гальма", "SWIPE:400", "SHOT:catalog-moto-group-light",
+    "TOP", "Схема", "SHOT:schema-moto-light", "Каталог",
     "TOP", "Човен", "WAIT:5", "SWIPE:240", "SHOT:overview-boat-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-boat-light-2",
     "TOP", "Електро", "WAIT:5", "SHOT:studio-ev", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-ev-light-2", "TOP", "Авто", "WAIT:5",
     "SWIPE:240", "Трансмісія", "WAIT:3", "SHOT:overview-light-3", "SCROLL", "SHOT:overview-light-4", "LOG:Rushai3D", "BACK",
     "NIGHT:yes", "Огляд ТЗ", "WAIT:5", "SWIPE:240", "WAIT:15", "SHOT:overview-dark-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-dark-2",
     "Трансмісія", "WAIT:3", "SHOT:overview-dark-3", "SCROLL", "SHOT:overview-dark-4",
     "BACK", "Огляд ТЗ", "TOP", "Мото", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-dark-2",
+    "Зібрати", "SWIPE:500", "SHOT:catalog-moto-dark", "TOP", "Схема", "SHOT:schema-moto-dark", "Каталог",
     "TOP", "Човен", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-boat-dark-2", "TOP", "Авто", "BACK", "NIGHT:no",
     # «Словник водія» screenshots for review (light and dark), saved to shots/ and uploaded by CI.
     "Словник водія", "SHOT:1-slovnyk-light", "Абсорбер", "SHOT:2-absorber-light", "BACK",

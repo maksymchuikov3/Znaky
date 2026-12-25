@@ -1,6 +1,7 @@
 package com.znaky.feature.car
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
@@ -113,6 +114,18 @@ internal class OverviewViewModel @Inject constructor(@ApplicationContext context
 
     private val _last = MutableStateFlow(prefs.getString("last", null))
     val last: StateFlow<String?> = _last.asStateFlow()
+
+    // The catalogue, «Будова» and a lesson each have their own model; all of them follow the saved progress.
+    private val listener = SharedPreferences.OnSharedPreferenceChangeListener { p, _ ->
+        _done.value = p.getStringSet("done", emptySet()).orEmpty().toSet()
+        _last.value = p.getString("last", null)
+    }
+
+    init {
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    override fun onCleared() = prefs.unregisterOnSharedPreferenceChangeListener(listener)
 
     fun system(id: String): Pair<OverviewVehicle, OverviewSystem>? = book.vehicles.firstNotNullOfOrNull { v ->
         v.groups.flatMap { it.systems }.firstOrNull { it.id == id }?.let { v to it }

@@ -47,7 +47,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -361,13 +360,13 @@ internal fun SituationScreen(
     var view by rememberSaveable(index) { mutableIntStateOf(0) }
     /** 1 = «Правильний проїзд», 0 = «Приклад ДТП». */
     var tab by rememberSaveable(index) { mutableIntStateOf(1) }
-    val speed = 1f
     val answered = selected != null
     val version = if (tab == 1) s.right else s.crash
     val duration = version.play.duration
-    val time = remember(index, tab) { mutableFloatStateOf(0f) }
-    var playing by remember(index, tab) { mutableStateOf(false) }
-    var cue by remember(index, tab) { mutableIntStateOf(0) }
+    val playback = remember(index, tab) { VoicedPlayback(version.cues, duration) }
+    val time = playback.time
+    // Not tied to the tab: switching the version starts it right away.
+    var playing by remember(index) { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     val toast = rememberSavedToastState()
     val narrator = rememberNarrator()
@@ -382,39 +381,50 @@ internal fun SituationScreen(
     val targets = remember { mutableStateMapOf<TourTarget, Rect>() }
     val answersInView = remember { BringIntoViewRequester() }
     fun endTour() { view = 0; narrator.stop(); tourStep = -1; viewModel.setTourSeen() }
-    LaunchedEffect(tourStep) {
+    LaunchedEffect(tourStep, narrator.run) {
         when (tour.getOrNull(tourStep)?.target) {
             TourTarget.ANSWERS -> answersInView.bringIntoView()
             TourTarget.SCENE, TourTarget.SOUND -> scroll.animateScrollTo(0)
             TourTarget.VIEWS -> {
                 scroll.animateScrollTo(0)
-                // Fly the camera over the three views while the step is read.
-                try { for (v in listOf(1, 2, 0)) { delay(1700); view = v } } finally { view = 0 }
+                // Each view opens when the voice names its button; without voice, at reading pace.
+                val line = tour[tourStep].voice
+                try {
+                    var guess = 0f
+                    val voiced = narrator.reading
+                    while (if (voiced) narrator.reading else guess < line.length) {
+                        view = viewNamedAt(line, if (narrator.position >= 0) narrator.position else guess.toInt())
+                        delay(100)
+                        guess += CHARS_SPOKEN / 10f
+                    }
+                } finally { view = 0 }
             }
             null -> Unit
         }
     }
 
-    fun syncCue() { cue = version.cues.indexOfFirst { it.t > time.floatValue + 0.01f }.let { if (it < 0) version.cues.size else it } }
+    fun pause() {
+        if (playing) playback.pause(narrator.reading)
+        playing = false
+        narrator.stop()
+    }
 
-    LaunchedEffect(index, tab, playing, speed) {
+    LaunchedEffect(playback, playing) {
         if (!playing) return@LaunchedEffect
-        if (time.floatValue >= duration) { time.floatValue = 0f; cue = 0 }
+        if (playback.ended) playback.restart()
         var last = withFrameNanos { it }
         while (playing) {
             val now = withFrameNanos { it }
-            val t = (time.floatValue + (now - last) / 1_000_000_000f * speed).coerceAtMost(duration)
+            if (!playing) break
+            playback.tick((now - last) / 1_000_000_000f, narrator.reading)?.let { if (soundOn) narrator.say(it) }
             last = now
-            time.floatValue = t
-            while (cue < version.cues.size && version.cues[cue].t <= t) {
-                if (soundOn) narrator.say(version.cues[cue].text, speed, flush = cue == 0)
-                cue++
-            }
-            if (t >= duration) playing = false
+            if (playback.ended && !narrator.reading) playing = false
         }
     }
     // Leaving the situation stops the voice.
     LaunchedEffect(index) { narrator.stop() }
+    // So does leaving the app.
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { pause() }
 
     val isSaved = s.id in saved
     val sceneKey = remember(s.id) { SceneKey.of(s) }
@@ -424,16 +434,7 @@ internal fun SituationScreen(
 
     Box(Modifier.fillMaxSize().background(c.background)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            if (expanded) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Ситуація ${index + 1} з ${items.size}", style = ZnakyType.footnote, color = c.textPrimary,
-                        modifier = Modifier.clip(CircleShape).background(c.surface)
-                            .clickable(role = Role.Button) { menu = true }.padding(horizontal = 14.dp, vertical = 8.dp))
-                }
-            } else {
+            if (!expanded) {
                 // Header: back, title with the situation number (opens the list), save.
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     RoundButton(R.drawable.ph_caret_left, "Назад", c.surface, c.textPrimary, onClick = onBack)
@@ -483,7 +484,7 @@ internal fun SituationScreen(
                 time = time,
                 view = view,
                 showPaths = answered,
-                progress = if (answered && duration > 0f) { { (time.floatValue / duration).coerceIn(0f, 1f) } } else null,
+                progress = if (answered && duration > 0f) { { (time.value / duration).coerceIn(0f, 1f) } } else null,
                 // Smaller on short phones so the breakdown text keeps room.
                 height = minOf(236.dp, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.32f),
                 pins = true,
@@ -499,10 +500,10 @@ internal fun SituationScreen(
                 if (answered) {
                     MiniPlayer(
                         playing = playing,
-                        time = time.floatValue,
+                        time = time.value,
                         duration = duration,
-                        onToggle = { if (playing) { playing = false; narrator.stop() } else { syncCue(); playing = true } },
-                        onReplay = { narrator.stop(); time.floatValue = 0f; cue = 0; playing = true },
+                        onToggle = { if (playing) pause() else playing = true },
+                        onReplay = { narrator.stop(); playback.restart(); playing = true },
                     )
                 }
                 ViewSwitch(view, Modifier.align(Alignment.CenterVertically).tourTarget(TourTarget.VIEWS, targets)) { view = it }
@@ -552,8 +553,7 @@ internal fun SituationScreen(
                         viewModel.record(s.id, i == s.correct)
                         // The breakdown starts right away with the right way through.
                         tab = 1
-                        time.floatValue = 0f
-                        cue = 0
+                        playback.restart()
                         playing = true
                         scope.launch { scroll.scrollTo(0) }
                     }
@@ -566,7 +566,7 @@ internal fun SituationScreen(
                 } else {
                     Verdict(s, selected!!)
                     WhyCard(s.explanation)
-                    RuleCard(s.point, s.explanation + " " + s.answers[s.correct], onOpen = { narrator.stop(); onOpenRule(s.section, s.point) })
+                    RuleCard(s.point, s.explanation + " " + s.answers[s.correct], onOpen = { pause(); onOpenRule(s.section, s.point) })
                     var open by rememberSaveable(index) { mutableStateOf(false) }
                     ZCard(Modifier.fillMaxWidth()) {
                         Row(
@@ -594,7 +594,7 @@ internal fun SituationScreen(
                     ZButton(
                         if (last) "Готово" else "Наступна ситуація",
                         onClick = {
-                            narrator.stop()
+                            pause()
                             if (last) onBack() else { index++; scope.launch { scroll.scrollTo(0) } }
                         },
                         modifier = Modifier.weight(1f),
@@ -622,7 +622,7 @@ internal fun SituationScreen(
                                     .background(bg)
                                     .then(if (i == index) Modifier.border(2.dp, c.primary, RoundedCornerShape(14.dp)) else Modifier)
                                     .clickable(role = Role.Button) {
-                                        menu = false; narrator.stop(); index = i
+                                        menu = false; pause(); index = i
                                         scope.launch { scroll.scrollTo(0) }
                                     }
                                     .semantics { contentDescription = "Ситуація ${i + 1}: ${item.title}, " + when (ok) { true -> "правильно"; false -> "помилка"; null -> "без відповіді" } },
@@ -782,7 +782,7 @@ private fun RuleCard(point: String, context: String, onOpen: () -> Unit) {
 
 /** The paragraph of a point that shares most words with the explanation: the one this situation is about. */
 internal fun bestParagraph(paragraphs: List<String>, context: String): Int {
-    fun stems(t: String) = Regex("[а-яіїєґ']{5,}").findAll(t.lowercase()).map { it.value.take(5) }.toSet()
+    fun stems(t: String) = Regex("[а-яіїєґ']{5,}").findAll(t.lowercase().replace('’', '\'')).map { it.value.take(5) }.toSet()
     val ctx = stems(context)
     return paragraphs.indices.maxByOrNull { i -> stems(paragraphs[i]).count { it in ctx } * 100 - i } ?: 0
 }

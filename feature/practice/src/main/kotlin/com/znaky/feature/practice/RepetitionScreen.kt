@@ -54,6 +54,7 @@ import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.domain.repository.ProgressRepository
 import com.znaky.core.domain.repository.QuestionRepository
 import com.znaky.core.model.ReviewCard
+import com.znaky.core.model.pluralForm
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -194,7 +195,7 @@ private fun TodayCard(s: RepetitionState, onStart: () -> Unit) {
                 val minutes = (s.dueToday + 1) / 2
                 Text(
                     if (s.dueToday == 0) "Усе повторено. Нові з’являться завтра"
-                    else "${s.dueMistakes} помилок + ${s.dueToday - s.dueMistakes} на повтор · ~$minutes хв",
+                    else "${s.dueMistakes} ${pluralForm(s.dueMistakes, "помилка", "помилки", "помилок")} + ${s.dueToday - s.dueMistakes} на повтор · ~$minutes хв",
                     style = ZnakyType.subhead,
                     color = c.textSecondary,
                 )

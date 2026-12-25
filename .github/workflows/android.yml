@@ -33,10 +33,15 @@ jobs:
       - name: Lint
         run: ./gradlew lintDebug --stacktrace
 
+      - name: Read app version
+        id: ver
+        run: |
+          echo "name=$(grep -oP 'versionName = .*\?: "\K[^"]+' app/build.gradle.kts)" >> "$GITHUB_OUTPUT"
+
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
-          name: znaky-apks
+          name: znaky-apks-${{ steps.ver.outputs.name }}
           path: app/build/outputs/apk/**/*.apk
           retention-days: 14
 
@@ -61,6 +66,14 @@ jobs:
         if: always()
         run: |
           for f in feature/exam/build/review-shots/*.png; do
+            [ -f "$f" ] || continue
+            echo "SHOT $(basename "$f") $(base64 -w0 "$f")"
+          done
+
+      - name: Print 3D viewer sheet screenshots (base64)
+        if: always()
+        run: |
+          for f in feature/car/build/sheet-shots/*.png; do
             [ -f "$f" ] || continue
             echo "SHOT $(basename "$f") $(base64 -w0 "$f")"
           done
@@ -93,7 +106,8 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: znaky-apks
+          pattern: znaky-apks-*
+          merge-multiple: true
           path: apks
 
       - name: Enable KVM

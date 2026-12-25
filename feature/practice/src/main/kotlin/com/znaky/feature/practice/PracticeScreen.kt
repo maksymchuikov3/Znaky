@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -104,7 +105,7 @@ internal fun PracticeScreen(onBack: () -> Unit, onOpenTheory: (RuleTarget) -> Un
 private fun emptyText(mode: String) = when (mode) {
     PracticeMode.REVIEW -> "На сьогодні все повторено. Нові питання з’являться завтра."
     PracticeMode.MISTAKES -> "Помилок немає. Так тримати!"
-    PracticeMode.BOOKMARKS -> "Збережених питань поки немає. Зберегти питання можна значком угорі"
+    PracticeMode.BOOKMARKS -> "Збережених питань поки немає. Зберегти питання можна значком угорі."
     else -> "Тут поки немає питань"
 }
 
@@ -123,7 +124,7 @@ private fun Header(
             Icon(Icons.AutoMirrored.Rounded.ArrowBackIos, contentDescription = "Назад", tint = c.link)
         }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(title, style = ZnakyType.headline, color = c.textPrimary, maxLines = 1)
+            Text(title, style = ZnakyType.headline, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) Text(subtitle, style = ZnakyType.footnote.copy(fontWeight = FontWeight.Normal), color = c.textTertiary)
         }
         if (showBookmark) {
@@ -249,8 +250,8 @@ internal fun daysWord(n: Int): String {
 }
 
 /**
- * «ПОЯСНЕННЯ»: the correct answer and under it each cited clause of the Rules word for word
- * with the link that opens it in the theory.
+ * «ПОЯСНЕННЯ»: the correct answer and under it each cited official clause word for word
+ * with the link that opens it in the theory or on the official site.
  * Shown only when there is a clause to quote: never the bare answer, never text of our own.
  */
 @Composable
@@ -274,7 +275,8 @@ internal fun ExplanationCard(question: Question, rules: Map<String, String>, onO
     }
 }
 
-private fun correctAnswerText(q: Question): String = q.answers.first { it.id == q.correctAnswerId }.text.trimEnd('.')
+/** The official answer has no full stop on its button; as the first sentence of the explanation it gets one. */
+private fun correctAnswerText(q: Question): String = q.answers.first { it.id == q.correctAnswerId }.text.trimEnd('.') + "."
 
 /** Labels of the repetition track: box 1 is «Сьогодні», box 6 is learned. */
 internal val TrackLabels = listOf("Сьогодні", "1 д", "3 д", "7 д", "14 д", "✓")

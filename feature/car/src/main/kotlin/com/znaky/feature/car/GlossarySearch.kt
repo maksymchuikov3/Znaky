@@ -98,7 +98,7 @@ private fun withinOneEdit(a: String, b: String): Boolean {
     return edits + (a.length - i) + (b.length - j) <= 1
 }
 
-/** Items of «Пов’язані»: a reference like «ПДР, розділ 14» stays whole, a list of terms is split. */
+/** Items of «Пов’язані»: a reference like «ПДР розділ 14» stays whole, a list of terms is split. */
 internal fun relatedItems(see: String?): List<String> = when {
     see.isNullOrBlank() -> emptyList()
     see.startsWith("ПДР") -> listOf(see)

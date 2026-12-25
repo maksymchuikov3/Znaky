@@ -125,6 +125,7 @@ internal fun SignSprintScreen(onBack: () -> Unit, random: Random = Random.Defaul
         }
     }
 
+    com.znaky.core.designsystem.theme.SystemBarIcons(Color(0xFF0E141B))
     Column(Modifier.fillMaxSize().background(GameBg).statusBarsPadding().navigationBarsPadding()) {
         TopBar(onBack = onBack, close = true) {
             Row(

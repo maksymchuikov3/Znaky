@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
@@ -30,12 +31,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.znaky.core.designsystem.R
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 
@@ -152,7 +155,11 @@ fun TopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
-            IconButton(onClick = onBack) {
+            if (LocalPillStyle.current && !close) IconButton(onClick = onBack, modifier = Modifier.padding(start = 6.dp, end = 4.dp)) {
+                Box(Modifier.size(40.dp).background(ZnakyTheme.colors.surface, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ph_caret_left), "Назад", tint = ZnakyTheme.colors.textPrimary, modifier = Modifier.size(21.dp))
+                }
+            } else IconButton(onClick = onBack) {
                 Icon(
                     if (close) Icons.Rounded.Close else Icons.AutoMirrored.Rounded.ArrowBackIos,
                     contentDescription = if (close) "Закрити" else "Назад",

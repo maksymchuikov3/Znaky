@@ -1,6 +1,7 @@
 package com.znaky.feature.car
 
 import android.annotation.SuppressLint
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -8,13 +9,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.znaky.core.designsystem.R as DsR
+import com.znaky.core.designsystem.component.RuleTarget
+import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.compose.foundation.background
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -59,60 +60,78 @@ private fun sceneGroups(kind: String) = when (kind) {
 @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
 @Composable
 internal fun VehicleExplorer(
-    kind: String, data: AnatomyData, selected: String?, onClose: () -> Unit, onPart: (String) -> Unit,
+    kind: String, data: AnatomyData, selected: String?, onClose: () -> Unit, onOpenTheory: (RuleTarget) -> Unit = {}, onLesson: (String) -> Unit,
 ) {
     val vehicle = if (kind == "ice") "car" else kind
     var attempt by rememberSaveable { mutableIntStateOf(0) }
     val scene = remember(vehicle, attempt) { Scene() }
     val groups = remember(kind) { sceneGroups(kind) }
     val info = data.kinds.getValue(kind)
-    var focus by rememberSaveable(kind) { mutableStateOf(groups.entries.find { selected != null && selected in it.value }?.key) }
-    var apart by rememberSaveable(kind) { mutableStateOf(focus != null) }
+    val ids = remember(kind) { info.parts.filter { it in data.parts } }
+    var index by rememberSaveable(kind) { mutableIntStateOf(ids.indexOf(selected).coerceAtLeast(0)) }
+    var apart by rememberSaveable(kind) { mutableStateOf(false) }
+    // Close-up of the chosen part's group; only in the exploded view, after a tap on the model.
+    var near by rememberSaveable(kind) { mutableStateOf(false) }
+    var list by rememberSaveable(kind) { mutableStateOf(false) }
     var timeout by remember(scene) { mutableStateOf(false) }
-    val shown = info.parts.filter { focus == null || it in focus?.let { groups[it] }.orEmpty() }
+    val id = ids[index.coerceIn(0, ids.lastIndex)]
+    val part = data.parts.getValue(id)
+    val dark = ZnakyTheme.colors.isDark
+    val look = if (dark) DarkLook else LightLook
+    var stop by rememberSaveable { mutableStateOf(SheetStop.Half) }
+    var covered by remember { mutableStateOf(0.dp) }
+    BackHandler(enabled = stop == SheetStop.Full) { stop = SheetStop.Half }
+    BackHandler(enabled = list) { list = false }
     LaunchedEffect(scene, scene.ready) {
         if (!scene.ready) {
             delay(30000)
             timeout = true
         } else {
-            scene.set("{theme:'dark',studio:true}")
+            scene.set("{studio:true}")
             delay(600)
             scene.set("{}")
         }
     }
-    LaunchedEffect(scene, scene.ready, focus, apart) {
-        if (scene.ready) {
-            val hue = focus
-            scene.set(if (hue != null) "{focus:'$hue'}" else "{focus:null,explode:${if (apart) 1 else 0},animate:true}")
-        }
+    LaunchedEffect(scene, scene.ready, dark) {
+        scene.set("{theme:'${if (dark) "dark" else "light"}'}")
     }
-    Column(Modifier.fillMaxSize().background(Color(0xFF10141E)).statusBarsPadding().navigationBarsPadding()) {
+    LaunchedEffect(scene, scene.ready, id) {
+        scene.set("{part:'$id',name:${org.json.JSONObject.quote(part.name)}}")
+    }
+    val focus = if (apart && near) groups.entries.find { id in it.value }?.key else null
+    LaunchedEffect(scene, scene.ready, focus, apart) {
+        scene.set(if (focus != null) "{focus:'$focus'}" else "{focus:null,explode:${if (apart) 1 else 0},animate:true}")
+    }
+    Box(Modifier.fillMaxSize().background(look.stage)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onClose) {
-                Box(Modifier.size(40.dp).background(Color(0xFF222838), CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(DsR.drawable.ph_caret_left), "Назад", tint = Color.White, modifier = Modifier.size(21.dp))
+                Box(Modifier.size(40.dp).background(look.panel, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(DsR.drawable.ph_caret_left), "Назад", tint = look.ink, modifier = Modifier.size(21.dp))
                 }
             }
-            Text(info.title, color = Color.White, style = ZnakyType.headline, modifier = Modifier.weight(1f),
+            Text(info.title, color = look.ink, style = ZnakyType.headline, modifier = Modifier.weight(1f),
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             TextButton(
                 enabled = scene.ready,
                 onClick = {
-                    focus = null
+                    near = false
                     apart = !apart
                 },
-                colors = ButtonDefaults.textButtonColors(containerColor = Color(0xFF293354), contentColor = Color(0xFFD5DEFF)),
+                colors = ButtonDefaults.textButtonColors(containerColor = look.tint, contentColor = look.onTint),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             ) { Text(if (apart) "Зібрати" else "Розібрати", style = ZnakyType.footnote) }
         }
-        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+        // The model keeps the space above the sheet; the page's background runs under the sheet's rounded corners.
+        Box(Modifier.fillMaxSize().padding(bottom = (covered - 24.dp).coerceAtLeast(0.dp)), contentAlignment = Alignment.Center) {
             key(scene) {
             AndroidView(
-                modifier = Modifier.fillMaxSize().semantics { contentDescription = "3D-модель. Проведіть убік для обертання, двома пальцями змінюйте масштаб." },
+                modifier = Modifier.fillMaxSize().semantics { contentDescription = "3D-модель. Рух пальцем убік обертає її, двома пальцями змінюється масштаб." },
                 factory = { ctx ->
                     WebView(ctx).apply {
                         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -129,72 +148,44 @@ internal fun VehicleExplorer(
                                     if (scene.view != null) scene.ready = true
                                 }
                             })
-                        }, pick = { hue ->
-                            focus = hue.takeIf { it in groups }
-                            if (focus != null) apart = true
+                        }, pick = {}, part = { tapped ->
+                            val i = ids.indexOf(tapped)
+                            if (i >= 0) index = i
+                            near = i >= 0
                         }), "Android")
                         scene.view = this
-                        loadUrl("file:///android_asset/overview3d/index.html?dark#$vehicle")
+                        loadUrl("file:///android_asset/overview3d/index.html${if (dark) "?dark" else ""}#$vehicle")
                     }
                 },
                 onRelease = { it.removeJavascriptInterface("Android"); it.destroy(); scene.view = null },
             )
             }
             if (!scene.ready) {
-                VehiclePreview(vehicle)
-                Column(Modifier.align(Alignment.BottomCenter).background(Color(0xFF10141E)), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.fillMaxSize().background(look.stage)) { VehiclePreview(vehicle) }
+                Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(if (timeout) "Модель завантажується довше, ніж зазвичай" else "Завантаження моделі…",
-                        color = Color.White, modifier = Modifier.padding(16.dp))
+                        color = look.ink, modifier = Modifier.padding(16.dp))
                     if (timeout) TextButton(onClick = { attempt++ }) {
-                        Text("Спробувати ще раз", color = Color(0xFFAACAFF))
+                        Text("Спробувати ще раз", color = look.onTint)
                     }
                 }
             }
         }
-        var all by rememberSaveable(kind, focus) { mutableStateOf(false) }
-        var cursor by rememberSaveable(kind, focus) { mutableIntStateOf(0) }
-        val options = shown.ifEmpty { info.parts }
-        val index = cursor.coerceIn(0, options.lastIndex.coerceAtLeast(0))
-        val id = options.getOrNull(index)
-        val part = id?.let { data.parts[it] }
-        Column(Modifier.fillMaxWidth().heightIn(max = 216.dp)
-            .background(Color(0xFF21232D), androidx.compose.foundation.shape.RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-            .verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (all) "Усі деталі" else part?.name.orEmpty(), color = Color.White,
-                    modifier = Modifier.weight(1f), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                if (!all && options.isNotEmpty()) Text("${index + 1} із ${options.size}", color = Color(0xFFBBBBCC))
-                TextButton(onClick = { all = !all }) {
-                    Text(if (all) "Назад" else "Список", color = Color(0xFFB9BCFF))
-                }
-            }
-            if (all) {
-                info.parts.forEachIndexed { n, key ->
-                    TextButton(onClick = { onPart(key) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("${n + 1} · ${data.parts.getValue(key).name}", modifier = Modifier.fillMaxWidth(), color = Color.White)
-                    }
-                }
-            } else if (id != null && part != null) {
-                Text(part.kid.ifBlank { part.tag }, color = Color(0xFFD4D5DF), maxLines = 2,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.Button(onClick = { onPart(id) }, modifier = Modifier.weight(1f),
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF6565CE))) {
-                        Text("Як працює", color = Color.White)
-                    }
-                    for (direction in listOf(-1, 1)) {
-                        val back = direction < 0
-                        androidx.compose.material3.IconButton(onClick = {
-                            cursor = (index + direction + options.size) % options.size
-                        }, enabled = options.size > 1) {
-                            androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(
-                                if (back) com.znaky.core.designsystem.R.drawable.ph_caret_left else com.znaky.core.designsystem.R.drawable.ph_caret_right),
-                                if (back) "Попередня деталь" else "Наступна деталь", tint = Color.White)
-                        }
-                    }
-                }
-            }
+        PartSheet(
+            part = part, index = index, count = ids.size, look = look, stop = stop, onStop = { stop = it },
+            onStep = { index = (index + it).coerceIn(0, ids.lastIndex) },
+            onList = { list = true },
+            onLesson = { onLesson(id) },
+            onRest = { covered = it },
+            quotes = data.quotes(id), onOpenTheory = onOpenTheory,
+        )
         }
+    }
+    // The system bar area continues the sheet.
+    Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(WindowInsets.navigationBars).background(look.panel))
+    if (list) PartList(ids.map { data.parts.getValue(it).name }, index, look, onClose = { list = false }) {
+        index = it
+        list = false
+    }
     }
 }

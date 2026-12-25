@@ -1,402 +1,348 @@
 package com.znaky.feature.car
 
+import android.content.Context
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.runtime.key
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.material3.TextButton
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.sp
-import kotlinx.serialization.builtins.ListSerializer
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.School
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.znaky.core.designsystem.R as DsR
 import com.znaky.core.designsystem.component.LoadingBox
+import com.znaky.core.designsystem.component.RuleTarget
 import com.znaky.core.designsystem.component.SegmentedControl
-import com.znaky.core.designsystem.component.TopBar
+import com.znaky.core.designsystem.theme.LocalZnakyColors
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import kotlin.math.hypot
-
-@Serializable
-internal data class AnatomyPart(
-    val name: String,
-    val color: Long,
-    val tag: String = "",
-    val kid: String = "",
-    val how: List<String> = emptyList(),
-    val facts: List<List<String>> = emptyList(),
-    val check: List<String> = emptyList(),
-    val exam: String = "",
-) {
-    /** The colour as ARGB (the asset stores 0xRRGGBB). */
-    val argb: Long get() = 0xFF000000 or color
-}
-
-@Serializable
-internal data class AnatomyKind(val title: String, val lead: String, val parts: List<String>)
-
-@Serializable
-internal data class AnatomyData(val kinds: Map<String, AnatomyKind>, val parts: Map<String, AnatomyPart>)
-
-private val json = Json { ignoreUnknownKeys = true }
 
 private val Kinds = listOf("ice", "ev", "moto", "boat")
+private val Views = listOf("Зовні", "Розріз", "Схема")
 
+/** «Розріз»: the view that shows almost every part. */
+private const val CUTAWAY = 1
+
+/**
+ * «Будова»: the schematic on top, everything else in a sheet over it. Without a choice the sheet holds the search and the
+ * lists of parts and lessons, with one it is the same [PartSheet] as in the full-screen 3D viewer.
+ */
 @Composable
-internal fun AnatomyScreen(startKind: String, startFullscreen: Boolean = false, onBack: () -> Unit, onOpenLessons: (kind: String) -> Unit) {
-    val context = LocalContext.current
-    val data by produceState<AnatomyData?>(null) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                context.assets.open("anatomy/parts.json").bufferedReader().use { json.decodeFromString(AnatomyData.serializer(), it.readText()) }
-            }.getOrNull()
-        }
-    }
-    val c = ZnakyTheme.colors
+internal fun AnatomyScreen(
+    startKind: String, startFullscreen: Boolean = false, shelf: LessonShelf, onBack: () -> Unit,
+    onOpenLesson: (SectionLesson) -> Unit, onOpenCourse: (kind: String) -> Unit, onOpenGlossary: () -> Unit, onOpenTheory: (RuleTarget) -> Unit = {},
+) {
+    val data = rememberAnatomyData()
+    val look = sectionLook
     var kindIndex by rememberSaveable { mutableIntStateOf(Kinds.indexOf(startKind).coerceAtLeast(0)) }
     var query by rememberSaveable(kindIndex) { mutableStateOf("") }
     var selected by rememberSaveable(kindIndex) { mutableStateOf<String?>(null) }
+    var stop by rememberSaveable { mutableStateOf(SheetStop.Half) }
     var full by rememberSaveable { mutableStateOf(startFullscreen) }
     var direct by rememberSaveable { mutableStateOf(startFullscreen) }
     var studying by rememberSaveable { mutableStateOf(false) }
-    var viewIndex by rememberSaveable { mutableIntStateOf(1) }
-    val d = data
+    var viewIndex by rememberSaveable { mutableIntStateOf(CUTAWAY) }
+    var tall by rememberSaveable { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     val kindKey = Kinds[kindIndex]
-    if (d != null && full) {
+    if (data != null && full) {
         val exitViewer: () -> Unit = { if (direct) onBack() else full = false }
         BackHandler(onBack = exitViewer)
-        key(kindKey) {
-            VehicleExplorer(kindKey, d, selected, onClose = exitViewer) {
-                direct = false
-                query = ""
-                selected = it
-                viewIndex = 1
-                full = false
-            }
+        VehicleExplorer(kindKey, data, selected, onClose = exitViewer, onOpenTheory = onOpenTheory) {
+            direct = false
+            query = ""
+            selected = it
+            stop = SheetStop.Half
+            studying = true
+            viewIndex = CUTAWAY
+            full = false
         }
         return
     }
-    if (d != null && studying && selected != null) {
+    if (data != null && studying && selected != null) {
         BackHandler { studying = false }
-        PartLesson(kindKey, d, requireNotNull(selected)) { studying = false }
+        PartLesson(kindKey, data, requireNotNull(selected), onOpenTheory) { studying = false }
         return
     }
-    Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding()) {
-        TopBar(onBack = onBack) {
-            TextButton(onClick = { full = true }) {
-                Text("На весь екран · 3D", color = c.primary)
+    BackHandler(enabled = selected != null) {
+        if (stop == SheetStop.Full) stop = SheetStop.Half else selected = null
+    }
+    var covered by remember { mutableStateOf(0.dp) }
+    Box(Modifier.fillMaxSize().background(look.stage)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+            Header(
+                titles = data?.let { d -> Kinds.map { d.kinds.getValue(it).title } }.orEmpty(), current = kindIndex, look = look, onBack = onBack,
+                onKind = {
+                    kindIndex = it
+                    tall = false
+                }, on3D = { full = true },
+            )
+            if (data == null) {
+                LoadingBox()
+                return@Column
             }
-        }
-        if (d == null) {
-            LoadingBox()
-            return@Column
-        }
-        val info = d.kinds.getValue(kindKey)
-        val ids = info.parts.filter { it in d.parts }
-        val visible = ids.filter { id ->
-            val part = d.parts.getValue(id)
-            query.isBlank() || part.name.contains(query.trim(), ignoreCase = true) ||
-                part.kid.contains(query.trim(), ignoreCase = true)
-        }
-        val prefs = remember(context) { context.getSharedPreferences("anatomy_steps", android.content.Context.MODE_PRIVATE) }
-        val completed = ids.count { prefs.getBoolean("$kindKey.$it.done", false) }
-        val listState = key(kindKey) { rememberLazyListState() }
-        LaunchedEffect(kindKey, selected, query) {
-            val i = visible.indexOf(selected)
-            if (i >= 0) listState.animateScrollToItem(HEADER_ITEMS + i) else listState.scrollToItem(0)
-        }
-        Text(when (Kinds[kindIndex]) { "moto" -> "Будова мотоцикла"; "boat" -> "Будова катера"; "ev" -> "Будова електромобіля"; else -> "Будова авто" }, style = ZnakyType.title2, color = c.textPrimary, modifier = Modifier.padding(horizontal = 20.dp))
-        SegmentedControl(
-            listOf("Авто", "Електро", "Мото", "Човен"),
-            selectedIndex = kindIndex,
-            onSelect = { kindIndex = it },
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-        )
-        // The model stays pinned while the list of parts scrolls under it.
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            key(kindKey, viewIndex) { ModelView(kindKey, selected, viewIndex, onSelect = { query = ""; selected = if (selected == it) null else it }) }
-        }
-        SegmentedControl(
-            listOf("Зовні", "Розріз", "Схема"),
-            selectedIndex = viewIndex,
-            onSelect = { viewIndex = it },
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-        )
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            state = listState,
-            contentPadding = PaddingValues(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item(key = "lead") {
-                Text("Вивчено $completed із ${ids.size}", style = ZnakyType.bodyStrong, color = c.primary, modifier = Modifier.padding(horizontal = 20.dp))
-                Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)
-                    .height(5.dp).clip(CircleShape).background(c.surfaceMuted)) {
-                    Box(Modifier.fillMaxWidth(completed.toFloat() / ids.size.coerceAtLeast(1))
-                        .height(5.dp).clip(CircleShape).background(c.primary))
-                }
-                androidx.compose.material3.OutlinedTextField(
-                    value = query, onValueChange = { query = it; selected = null },
-                    placeholder = { Text("Знайти деталь", color = c.textSecondary) },
-                    textStyle = ZnakyType.bodyStrong.copy(color = c.textPrimary),
-                    singleLine = true, shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                    trailingIcon = if (query.isEmpty()) null else { { TextButton(onClick = { query = "" }) { Text("Стерти") } } },
-                )
-                if (visible.isEmpty()) Text("Деталей не знайдено", color = c.textSecondary, modifier = Modifier.padding(horizontal = 20.dp))
-
+            val ids = remember(kindKey) { data.kinds.getValue(kindKey).parts.filter { it in data.parts } }
+            val part = selected?.let { data.parts[it] }
+            // The outside view hides most parts, so a choice by name or by the arrows opens the cutaway.
+            fun pick(id: String) {
+                selected = id
+                if (viewIndex == 0) viewIndex = CUTAWAY
             }
-            itemsIndexed(visible, key = { _, id -> "$kindKey-$id" }) { i, id ->
-                val part = d.parts.getValue(id)
-                PartRow(
-                    number = ids.indexOf(id) + 1,
-                    part = part,
-                    expanded = selected == id,
-                    first = i == 0,
-                    last = i == visible.lastIndex,
-                    onStudy = { studying = true },
-                    onClick = {
-                        selected = if (selected == id) null else id
-                        if (selected != null) viewIndex = 1
-                    },
-                )
-            }
-            item(key = "lessons") {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(c.primaryTint)
-                        .clickable { onOpenLessons(kindKey) }
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+                SchemaStage(
+                    kindKey, selected, viewIndex, part?.name,
+                    Modifier.fillMaxSize().padding(top = 58.dp, bottom = (covered - 20.dp).coerceIn(0.dp, maxHeight - 118.dp)),
                 ) {
-                    Icon(Icons.Rounded.School, contentDescription = null, tint = c.link)
-                    Text(when (kindKey) { "moto" -> "Курс «Мотоцикл»: екіпіровка, швидкість, пасажир"; "boat" -> "Курс «Судноводій»: правила плавання і безпека"; else -> "3D-уроки: як працюють двигун, гальма і батарея" }, style = ZnakyType.bodyStrong, color = c.onPrimaryTint, modifier = Modifier.weight(1f))
+                    if (selected == null) stop = SheetStop.Half
+                    selected = it
                 }
+                // A raised sheet leaves no room for the switch: its ends would show at the rounded corners.
+                val raised = if (selected == null) tall else stop == SheetStop.Full
+                if (!raised) SegmentedControl(Views, viewIndex, { viewIndex = it }, Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
+                if (selected == null || part == null) {
+                    PartsSheet(
+                        kindKey, data, ids, query, look, tall, onTall = { tall = it }, tab, onTab = { tab = it }, onQuery = { query = it }, onRest = { covered = it },
+                        lessons = { lessonItems(kindKey, shelf, look, onOpenLesson, onOpenCourse, onOpenGlossary) },
+                        learned = shelf.of(kindKey).let { all -> "Вивчено ${all.count { it.id in shelf.done }} із ${all.size}" },
+                    ) {
+                        stop = SheetStop.Half
+                        tall = false
+                        pick(it)
+                    }
+                } else {
+                    val index = ids.indexOf(selected)
+                    PartSheet(
+                        part = part, index = index, count = ids.size, look = look, stop = stop, onStop = { stop = it },
+                        onStep = { pick(ids[(index + it).coerceIn(0, ids.lastIndex)]) },
+                        onList = { selected = null },
+                        onLesson = { studying = true },
+                        onRest = { covered = it },
+                        quotes = data.quotes(ids[index]), onOpenTheory = onOpenTheory, lessonFirst = true,
+                    )
+                }
+            }
+        }
+        // The system bar area continues the sheet.
+        Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(WindowInsets.navigationBars).background(look.panel))
+    }
+}
+
+/** Back, the vehicle (a tap on its name opens the choice of four) and the full-screen 3D model. */
+@Composable
+private fun Header(titles: List<String>, current: Int, look: ExplorerLook, onBack: () -> Unit, onKind: (Int) -> Unit, on3D: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onBack) {
+            Box(Modifier.size(40.dp).background(look.panel, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(painterResource(DsR.drawable.ph_caret_left), "Назад", tint = look.ink, modifier = Modifier.size(21.dp))
+            }
+        }
+        Box(Modifier.weight(1f)) {
+            Row(
+                Modifier.clip(RoundedCornerShape(14.dp)).clickable(role = Role.DropdownList, onClickLabel = "Вибрати транспорт") { open = true }
+                    .heightIn(min = 48.dp).padding(horizontal = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(titles.getOrElse(current) { "" }, style = ZnakyType.headline, color = look.ink, modifier = Modifier.weight(1f, fill = false).semantics { heading() })
+                if (titles.isNotEmpty()) Icon(painterResource(DsR.drawable.ph_caret_down), null, tint = look.ink, modifier = Modifier.size(16.dp))
+            }
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(18.dp), containerColor = look.panel) {
+                titles.forEachIndexed { i, title ->
+                    DropdownMenuItem(
+                        text = { Text(title, style = ZnakyType.callout, fontWeight = if (i == current) FontWeight.Bold else FontWeight.Medium, color = if (i == current) look.onTint else look.ink) },
+                        trailingIcon = if (i == current) ({ Icon(painterResource(DsR.drawable.ph_check), "Вибрано", tint = look.onTint, modifier = Modifier.size(18.dp)) }) else null,
+                        onClick = {
+                            open = false
+                            onKind(i)
+                        },
+                    )
+                }
+            }
+        }
+        Surface(onClick = on3D, shape = CircleShape, color = look.panel, contentColor = look.ink) {
+            Row(
+                Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp).semantics(mergeDescendants = true) { contentDescription = "3D-модель на весь екран" },
+                horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(DsR.drawable.ph_arrows_out_simple), null, Modifier.size(17.dp))
+                Text("3D", style = ZnakyType.callout, fontWeight = FontWeight.SemiBold)
             }
         }
     }
 }
 
-/** Items above the part list in the LazyColumn: the lead. */
-private const val HEADER_ITEMS = 1
-
-/** One numbered badge of a schematic: where the part is ([ax], [ay]) and where its badge sits, in 0…1 of the picture. */
-@Serializable
-internal data class SchemaBadge(val id: String, val n: Int, val hue: String, val ax: Float, val ay: Float, val bx: Float, val by: Float)
-
-private val Looks = listOf("out", "xr", "sch")
-
-/**
- * A flat schematic of the vehicle for the chosen view (Зовні: side, Наскрізь: side see-through, Схема: from above).
- * Numbers sit in a row above and below the picture with thin leaders to their parts, so they never overlap.
- * Tapping a number (or the part's dot) selects that part; the other numbers fade.
- */
+/** Two lists, the parts with a search and the lessons. It grows to the full height for typing and scrolling; the handle and a drag bring it back. */
 @Composable
-internal fun ModelView(kindKey: String, selected: String?, viewIndex: Int, onSelect: ((String) -> Unit)?) {
-    val c = ZnakyTheme.colors
+private fun BoxWithConstraintsScope.PartsSheet(
+    kind: String, data: AnatomyData, ids: List<String>, query: String, look: ExplorerLook, tall: Boolean, onTall: (Boolean) -> Unit, tab: Int, onTab: (Int) -> Unit,
+    onQuery: (String) -> Unit, onRest: (Dp) -> Unit, lessons: LazyListScope.() -> Unit, learned: String, onPick: (String) -> Unit,
+) {
     val context = LocalContext.current
-    val handleTap by rememberUpdatedState(onSelect)
-    val availableHeight = LocalConfiguration.current.screenHeightDp
-    val look = Looks[viewIndex.coerceIn(0, 2)]
-    val image = rememberAssetImage("anatomy/schema/${kindKey}_${look}_${if (c.isDark) "dark" else "light"}.webp")
-    val badges by produceState(emptyList<SchemaBadge>(), kindKey, look) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                context.assets.open("anatomy/schema/${kindKey}_$look.json").bufferedReader().use { json.decodeFromString(ListSerializer(SchemaBadge.serializer()), it.readText()) }
-            }.getOrDefault(emptyList())
-        }
+    val focus = LocalFocusManager.current
+    val rest = maxHeight * 0.5f
+    val height by animateDpAsState(if (tall) maxHeight - 8.dp else rest, label = "parts-sheet")
+    val list = rememberLazyListState()
+    val found = remember(ids, query) {
+        val q = query.trim()
+        ids.filter { id -> data.parts.getValue(id).let { q.isEmpty() || it.name.contains(q, ignoreCase = true) || it.kid.contains(q, ignoreCase = true) } }
     }
-    val measurer = rememberTextMeasurer()
-    val card = if (c.isDark) Color(0xFF222428) else Color(0xFFFFFDFA)
-    val line = if (c.isDark) Color(0xFFA9ACB3) else Color(0xFF655C54)
-    Box(
-        Modifier
-            .heightIn(max = (availableHeight * (if (availableHeight < 500) 0.22f else 0.35f)).dp)
-            .aspectRatio(1.2f)
-            .clip(RoundedCornerShape(26.dp))
-            .background(SchemaArt.card(c.isDark))
-            .semantics { contentDescription = if (onSelect == null) "Схема з виділеною деталлю" else "Торкніться точки або виберіть деталь зі списку." }
-            .pointerInput(badges, selected) {
-                detectTapGestures { pos ->
-                    val reach = 24.dp.toPx()
-                    badges.minByOrNull { b ->
-                        minOf(if (b.id != selected) Float.MAX_VALUE else hypot(b.bx * size.width - pos.x, b.by * size.height - pos.y), hypot(b.ax * size.width - pos.x, b.ay * size.height - pos.y))
-                    }?.takeIf { b ->
-                        minOf(if (b.id != selected) Float.MAX_VALUE else hypot(b.bx * size.width - pos.x, b.by * size.height - pos.y), hypot(b.ax * size.width - pos.x, b.ay * size.height - pos.y)) < reach
-                    }?.let { handleTap?.invoke(it.id) }
-                }
-            },
-    ) {
-        image?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
-        Canvas(Modifier.fillMaxSize()) {
-            val r = 9.5.dp.toPx()
-            val style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            // Selected last, so its leader and badge lie on top.
-            badges.sortedBy { it.id == selected }.forEach { b ->
-                val on = b.id == selected
-                if (!on) {
-                    val pos = Offset(b.ax * size.width, b.ay * size.height)
-                    if (selected == null) {
-                        drawCircle(card, 4.dp.toPx(), pos)
-                        drawCircle(c.primary, 2.6.dp.toPx(), pos)
-                    }
-                    return@forEach
-                }
-                val alpha = 1f
-                val hue = if (on) c.accent else SchemaArt.hue(b.hue, c.isDark)
-                val a = Offset(b.ax * size.width, b.ay * size.height)
-                val p = Offset(b.bx * size.width, b.by * size.height)
-                val mid = (a.y + p.y) / 2
-                val path = Path().apply { moveTo(p.x, p.y); lineTo(p.x, mid); lineTo(a.x, mid); lineTo(a.x, a.y) }
-                drawPath(path, if (on) hue else line.copy(alpha = 0.6f * alpha), style = Stroke(if (on) 1.6.dp.toPx() else 1.dp.toPx()))
-                drawCircle(card.copy(alpha = alpha), 3.8.dp.toPx(), a)
-                drawCircle(hue.copy(alpha = alpha), 2.6.dp.toPx(), a)
-                val rr = if (on) r * 1.25f else r
-                drawCircle(card.copy(alpha = alpha), rr + 2.dp.toPx(), p)
-                drawCircle(hue.copy(alpha = alpha), rr, p)
-                val t = measurer.measure("${b.n}", style)
-                drawText(t, color = Color.White.copy(alpha = alpha), topLeft = Offset(p.x - t.size.width / 2f, p.y - t.size.height / 2f))
-            }
-        }
+    val done = remember(kind) {
+        val prefs = context.getSharedPreferences("anatomy_steps", Context.MODE_PRIVATE)
+        ids.filterTo(HashSet()) { prefs.getBoolean("$kind.$it.done", false) }
     }
-}
-
-@Composable
-private fun PartRow(number: Int, part: AnatomyPart, expanded: Boolean, first: Boolean, last: Boolean, onStudy: () -> Unit, onClick: () -> Unit) {
-    val c = ZnakyTheme.colors
-    val top = if (first) 20.dp else 0.dp
-    val bottom = if (last) 20.dp else 0.dp
+    fun fold() {
+        focus.clearFocus()
+        onTall(false)
+    }
+    BackHandler(enabled = tall) { fold() }
+    // The keyboard shrinks the space, but the schematic behind the raised sheet stays where it was.
+    LaunchedEffect(rest, tall) { if (!tall) onRest(rest) }
+    LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress && list.canScrollBackward }.collect { if (it) onTall(true) } }
+    LaunchedEffect(query, tab) { list.scrollToItem(0) }
+    LaunchedEffect(tall) { if (!tall) list.scrollToItem(0) }
     Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom))
-            .background(if (expanded) c.primaryTint else c.surface)
-            .clickable(onClick = onClick),
+        Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(height)
+            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(look.panel)
+            .pointerInput(Unit) {}, // Taps between the rows must not reach the schematic underneath.
     ) {
-        if (!first) HorizontalDivider(Modifier.padding(start = 52.dp), thickness = 1.dp, color = c.separator)
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(26.dp).clip(CircleShape).background(if (expanded) c.accent else c.primary), contentAlignment = Alignment.Center) {
-                Text("$number", style = ZnakyType.footnote, color = c.onPrimary)
+        Column(
+            Modifier.fillMaxWidth().draggable(
+                rememberDraggableState { }, Orientation.Vertical,
+                onDragStopped = { velocity -> if (velocity < 0f) onTall(true) else if (velocity > 0f) fold() },
+            ),
+        ) {
+            Box(
+                Modifier.fillMaxWidth().clickable(onClickLabel = if (tall) "Згорнути список" else "Розгорнути список") { if (tall) fold() else onTall(true) }
+                    .padding(top = 8.dp, bottom = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) { Box(Modifier.size(36.dp, 4.dp).background(look.line, CircleShape)) }
+            CompositionLocalProvider(LocalZnakyColors provides ZnakyTheme.colors.copy(surface = look.tint.copy(alpha = 0.6f))) {
+                SegmentedControl(listOf("Деталі", "Уроки"), tab, {
+                    focus.clearFocus()
+                    onTab(it)
+                }, Modifier.padding(horizontal = 18.dp))
             }
-            Text(
-                buildAnnotatedString {
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = c.textPrimary)) { append(part.name) }
-                    if (expanded) append(" — ${part.kid}")
-                },
-                style = ZnakyType.subhead,
-                color = c.textSecondary,
-                modifier = Modifier.weight(1f),
-            )
+            if (tab == 0) {
+                SearchField(query, onQuery, look.tint.copy(alpha = 0.6f), Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp).onFocusChanged { if (it.hasFocus) onTall(true) })
+            }
+            Row(Modifier.padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                val caption = if (tab == 1) "Уроки з анімацією" else if (query.isBlank()) "Усі деталі" else "Знайдено: ${found.size}"
+                Text(caption, style = ZnakyType.headline, color = look.ink, modifier = Modifier.weight(1f).semantics { heading() })
+                Text(if (tab == 1) learned else "Вивчено ${done.size} із ${ids.size}", style = ZnakyType.footnote, color = look.muted)
+            }
         }
-        if (expanded) {
-            TextButton(onClick = onStudy, modifier = Modifier.padding(start = 42.dp)) {
-                Text("Як це працює · Мініурок", color = c.primary)
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 18.dp)) {
+            if (tab == 1) {
+                lessons()
+                return@LazyColumn
             }
-            PartDetails(part)
+            if (found.isEmpty()) item(key = "none") {
+                Text("Деталей не знайдено", style = ZnakyType.callout, color = look.muted, modifier = Modifier.padding(vertical = 14.dp))
+            }
+            items(found, key = { it }) { id ->
+                HorizontalDivider(color = look.line)
+                SheetRow(data.parts.getValue(id).name, null, id in done) {
+                    focus.clearFocus()
+                    onPick(id)
+                }
+            }
         }
     }
 }
 
-@Composable
-private fun PartDetails(part: AnatomyPart) {
-    val c = ZnakyTheme.colors
-    Column(Modifier.padding(start = 52.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (part.facts.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                part.facts.chunked(2).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        row.forEach { f ->
-                            Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(c.surface).padding(8.dp)) {
-                                Text(f.getOrElse(0) { "" }, style = ZnakyType.headline, color = c.textPrimary)
-                                Text(f.getOrElse(1) { "" }, style = ZnakyType.caption.copy(fontWeight = FontWeight.Normal), color = c.textSecondary)
-                            }
-                        }
-                        if (row.size == 1) Box(Modifier.weight(1f))
-                    }
+/** «Продовжити», every lesson that is ready for the vehicle, its course and the glossary. */
+private fun LazyListScope.lessonItems(
+    kind: String, shelf: LessonShelf, look: ExplorerLook,
+    onOpen: (SectionLesson) -> Unit, onOpenCourse: (String) -> Unit, onOpenGlossary: () -> Unit,
+) {
+    val lessons = shelf.of(kind)
+    shelf.next(kind)?.let { next ->
+        item(key = "next") {
+            LeadCard(DsR.drawable.ph_play, onClick = { onOpen(next) }, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(if (next.id == shelf.last || lessons.any { it.id in shelf.done }) "Продовжити" else "Почати", style = ZnakyType.footnote, color = look.muted)
+                    Text(next.title, style = ZnakyType.callout, fontWeight = FontWeight.SemiBold, color = look.ink)
                 }
             }
         }
-        if (part.how.isNotEmpty()) {
-            Text("ЯК ПРАЦЮЄ", style = ZnakyType.caption, color = c.textTertiary)
-            part.how.forEachIndexed { i, step ->
-                Text("${i + 1}. $step", style = ZnakyType.subhead, color = c.textPrimary)
-            }
-        }
-        if (part.check.isNotEmpty()) {
-            Text("ЩО ПЕРЕВІРЯТИ", style = ZnakyType.caption, color = c.textTertiary)
-            part.check.forEach { Text("• $it", style = ZnakyType.subhead, color = c.textPrimary) }
-        }
-        if (part.exam.isNotBlank()) {
-            Text(
-                "На іспиті: ${part.exam}",
-                style = ZnakyType.subhead,
-                color = c.onAccentTint,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.accentTint).padding(10.dp),
-            )
-        }
+    }
+    items(lessons, key = { it.id }) { lesson ->
+        HorizontalDivider(color = look.line)
+        SheetRow(lesson.title, lesson.meta, lesson.id in shelf.done) { onOpen(lesson) }
+    }
+    val course = when (kind) {
+        "moto" -> "Курс «Мотоцикл»" to "Екіпірування, швидкість, пасажир"
+        "boat" -> "Курс «Судноводій»" to "Правила плавання і безпека"
+        else -> null
+    }
+    if (course != null) item(key = "course") {
+        HorizontalDivider(color = look.line)
+        SheetRow(course.first, course.second, done = false) { onOpenCourse(kind) }
+    }
+    item(key = "glossary") {
+        HorizontalDivider(color = look.line)
+        SheetRow("Словник водія", "Терміни з поясненнями: ${GlossaryTerms.size}", done = false, onClick = onOpenGlossary)
     }
 }

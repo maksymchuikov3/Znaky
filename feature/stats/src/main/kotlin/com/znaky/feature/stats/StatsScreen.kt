@@ -133,7 +133,7 @@ internal fun StatsScreen(onTrainTopic: (String) -> Unit, viewModel: StatsViewMod
         item(key = "topics") {
             if (s.weakTopics.isEmpty()) {
                 Text(
-                    "Слабких тем поки немає. Теми з найбільшою кількістю помилок з'являться тут після відповідей на питання розділів",
+                    "Слабких тем поки немає. Теми з найбільшою кількістю помилок з’являться тут після відповідей на питання розділів",
                     style = ZnakyType.subhead,
                     color = c.textSecondary,
                     modifier = Modifier.padding(horizontal = 22.dp),
@@ -234,9 +234,9 @@ private fun ReadinessCard(s: StatsUiState) {
                 Text("Готовність до ТСЦ", style = ZnakyType.headline, color = c.textPrimary)
                 Text(
                     when {
-                        s.lastExamsCount == 0 -> "Пробний іспит: 3 поспіль без >2 помилок — і готовність підтверджено"
+                        s.lastExamsCount == 0 -> "Готовність підтверджують 3 пробні іспити поспіль, у кожному не більше 2 помилок"
                         left == 0 -> "Пробні: ${s.passedOfLast5} з останніх ${s.lastExamsCount} складено. Готовність до ТСЦ підтверджено"
-                        else -> "Пробні: ${s.passedOfLast5} з останніх ${s.lastExamsCount} складено. Ще $left поспіль без >2 помилок — і готовність підтверджено"
+                        else -> "Пробні: ${s.passedOfLast5} з останніх ${s.lastExamsCount} складено. Для підтвердження готовності потрібно ще $left поспіль, у кожному не більше 2 помилок"
                     },
                     style = ZnakyType.footnote.copy(fontWeight = FontWeight.Normal),
                     color = c.textSecondary,
@@ -265,7 +265,7 @@ private fun WeekCard(s: StatsUiState) {
                             .clip(CircleShape)
                             .background(if (d.active) c.success else c.surfaceMuted)
                             .then(if (d.isToday) Modifier.border(2.dp, c.link, CircleShape) else Modifier)
-                            .semantics { contentDescription = d.label + if (d.active) ", займалися" else "" },
+                            .semantics { contentDescription = d.label + if (d.active) ", було заняття" else "" },
                         contentAlignment = Alignment.Center,
                     ) {
                         if (d.active) Icon(Icons.Rounded.Check, contentDescription = null, tint = c.surface, modifier = Modifier.size(18.dp))

@@ -65,38 +65,44 @@ import com.znaky.core.designsystem.R
 import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
+import com.znaky.core.model.pluralForm
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.sin
 
-/** Parts of the question screen the tour points at, in the order of the steps. */
-internal enum class TourTarget { SCENE, VIEWS, ANSWERS, SOUND }
+/** Parts of the question screen the tour points at, in the order of the steps: from the top of the screen down. */
+internal enum class TourTarget { SOUND, SCENE, VIEWS, ANSWERS }
 
-internal class TourStep(val target: TourTarget, val title: String, val text: String, val voice: String)
+internal class TourStep(val target: TourTarget, val title: String, val text: String) {
+    /** Read aloud exactly as written on the card. */
+    val voice: String get() = "$title. $text"
+}
 
 /** The four voiced steps; impersonal wording, see the copy rules of the app. */
 internal fun tourSteps(total: Int): List<TourStep> = listOf(
     TourStep(
+        TourTarget.SOUND, "Голосовий супровід",
+        "Підказки й розбір ситуацій озвучуються. Звук вимикається цією кнопкою.",
+    ),
+    TourStep(
         TourTarget.SCENE, "Розбір складних ситуацій",
-        "$total дорожніх ситуацій у 3D: перехрестя, трамвай, світлофор, регулювальник.",
-        "Вітаємо в розборі складних ситуацій. Тут зібрано $total дорожніх ситуацій у 3D.",
+        "У розділі $total ${pluralForm(total, "дорожня ситуація", "дорожні ситуації", "дорожніх ситуацій")}: " +
+            "перехрестя, трамвай, світлофор, регулювальник. Сцена повертається свайпом.",
     ),
     TourStep(
         TourTarget.VIEWS, "Три ракурси",
-        "Місто, схема і білет — як на картинці в іспиті. Сцена повертається свайпом.",
-        "Кожну сцену можна оглянути з трьох боків: місто, схема і білет — як на картинці в іспиті.",
+        "Білет — як на картинці в іспиті, місто — панорама вулиці, схема — вид зверху.",
     ),
     TourStep(
         TourTarget.ANSWERS, "Спершу відповідь",
-        "Потім анімація: правильний проїзд і приклад ДТП.",
-        "Спершу обирається відповідь. Потім анімація показує правильний проїзд і приклад ДТП.",
-    ),
-    TourStep(
-        TourTarget.SOUND, "Голос і пункт ПДР",
-        "Розбір озвучується, поруч — посилання на пункт Правил. Звук вимикається цією кнопкою.",
-        "Голос пояснює кожен крок, а в розборі є посилання на пункт Правил дорожнього руху. Звук вимикається кнопкою з динаміком.",
+        "Потім анімація показує правильний проїзд і приклад ДТП, а розбір містить посилання на пункт Правил дорожнього руху.",
     ),
 )
+
+/** The button of [Views] named last in the first [chars] characters of [line]; the first one before any is named. */
+internal fun viewNamedAt(line: String, chars: Int): Int =
+    Views.indices.filter { i -> line.indexOf(Views[i].second, ignoreCase = true).let { it in 0..chars } }
+        .maxByOrNull { line.indexOf(Views[it].second, ignoreCase = true) } ?: 0
 
 /**
  * Guided tour over the question screen: the screen dims, the part the [step] talks about stays lit
@@ -128,10 +134,11 @@ internal fun SituationsTour(
     BackHandler(onBack = onSkip)
 
     LaunchedEffect(step, soundOn, narrator.ready) {
+        narrator.stop() // the previous step falls silent at once
         if (!soundOn || !narrator.ready) return@LaunchedEffect
         if (narrator.available) {
             delay(350) // let the spotlight settle first
-            narrator.say(s.voice, 1f, flush = true)
+            narrator.say(s.voice)
         } else if (step == 0) {
             noVoice = true
             delay(3500)
@@ -215,7 +222,7 @@ private fun TourCard(
         Text(s.text, style = ZnakyType.subhead, color = c.textSecondary, modifier = Modifier.padding(top = 4.dp))
         Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             VoiceChip(speaking = narrator.speaking, enabled = soundOn && narrator.available) {
-                narrator.say(s.voice, 1f, flush = true)
+                narrator.say(s.voice)
             }
             Spacer(Modifier.weight(1f))
             Text(

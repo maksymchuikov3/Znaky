@@ -87,6 +87,7 @@ private fun DocumentZoom(bitmap: ImageBitmap, onClose: () -> Unit) {
     var scale by remember { mutableStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        com.znaky.core.designsystem.theme.SystemBarIcons(Color.White)
         Box(
             Modifier.fillMaxSize().background(Color.White).clickable(onClick = onClose),
             contentAlignment = Alignment.Center,
