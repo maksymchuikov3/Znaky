@@ -135,7 +135,7 @@ for cid, title, intro, default_src, items in CHAPTERS:
             src = "Довідка Rushai · " + src
         if cid in ("PDR", "RULES") and see and see.split()[0] in ("Розділ", "Розділи", "П.", "Знак", "Знаки"):
             # «Розділ 27» here means a section of the Rules, not a chapter of this book.
-            see = "ПДР, " + see[0].lower() + see[1:]
+            see = "ПДР " + see[0].lower() + see[1:]
         pic = PICTURES.get(term)
         if pic:
             used_pics.add(term)
