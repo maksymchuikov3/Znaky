@@ -6,18 +6,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.znaky.core.designsystem.component.ButtonKind
 import com.znaky.core.designsystem.component.RuleQuoteBlock
 import com.znaky.core.designsystem.component.RuleTarget
 import com.znaky.core.designsystem.component.StepBar
 import com.znaky.core.designsystem.component.TopBar
+import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 
@@ -65,8 +65,9 @@ internal fun PartLesson(kind: String, data: AnatomyData, id: String, onOpenTheor
             }
         }
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (step > 0) OutlinedButton(onClick = { move(step - 1) }, modifier = Modifier.weight(1f)) { Text("Назад", color = c.textPrimary) }
-            Button(
+            if (step > 0) ZButton("Назад", onClick = { move(step - 1) }, kind = ButtonKind.Tinted, modifier = Modifier.weight(1f))
+            ZButton(
+                if (step == last) "Готово" else "Далі",
                 onClick = {
                     if (step < last) move(step + 1) else {
                         prefs.edit().remove(progress).putBoolean("$progress.done", true).apply()
@@ -74,7 +75,7 @@ internal fun PartLesson(kind: String, data: AnatomyData, id: String, onOpenTheor
                     }
                 },
                 modifier = Modifier.weight(1f),
-            ) { Text(if (step == last) "Готово" else "Далі") }
+            )
         }
     }
 }

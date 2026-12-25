@@ -2,7 +2,9 @@ package com.znaky.feature.car
 
 import android.annotation.SuppressLint
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.graphics.FilterQuality
@@ -31,11 +33,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,9 +63,6 @@ import com.znaky.core.designsystem.component.SegmentedControl
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import kotlin.math.abs
-
-/** Vehicles that have the detailed exploded model; any other keeps the simple 3D entry. */
-internal fun hasExplodedModel(vehicle: String) = vehicle in setOf("car", "ev", "moto", "boat")
 
 /** Pastel colour of an overview group on the model, the same as the scene uses. */
 internal fun groupPastel(hue: String, dark: Boolean): Color = when (hue) {
@@ -173,7 +170,7 @@ private fun ExplodedStage(vehicle: OverviewVehicle, onOpenSystem: (String) -> Un
     // Bring a newly loaded (or re-themed) page to the current state.
     LaunchedEffect(scene.ready, dark) {
         if (!scene.ready) return@LaunchedEffect
-        scene.set("{theme:'dark'}")
+        scene.set("{theme:'${if (dark) "dark" else "light"}'}")
         if (focus != null) scene.set("{focus:'$focus'}") else scene.set("{explode:$explode}")
     }
     fun setFocus(hue: String?) {
@@ -194,7 +191,7 @@ private fun ExplodedStage(vehicle: OverviewVehicle, onOpenSystem: (String) -> Un
         var lastY by remember { mutableFloatStateOf(Float.NaN) }
         Box(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(22.dp))
-                .background(Color(0xFF10141E)).heightIn(max = 440.dp).aspectRatio(1.19f)
+                .background(sectionLook.stageCard).heightIn(max = 440.dp).aspectRatio(1.19f)
                 // Redraw when the page scrolls the model into view: the WebView may have dropped its last frame.
                 .onGloballyPositioned {
                     val y = it.positionInWindow().y
@@ -234,23 +231,23 @@ private fun ExplodedStage(vehicle: OverviewVehicle, onOpenSystem: (String) -> Un
                             false
                         }
                         scene.view = this
-                        loadUrl("file:///android_asset/overview3d/index.html?dark#${vehicle.id}")
+                        loadUrl("file:///android_asset/overview3d/index.html${if (dark) "?dark" else ""}#${vehicle.id}")
                     }
                 },
                 onRelease = { scene.view = null; it.removeJavascriptInterface("Android"); it.destroy() },
             )
-            if (!scene.ready || !live) Box(Modifier.fillMaxSize().background(Color(0xFF10141E)).padding(bottom = 42.dp)) {
+            if (!scene.ready || !live) Box(Modifier.fillMaxSize().background(sectionLook.stageCard)) {
                 VehiclePreview(vehicle.id)
             }
-            val glass = Color(0xE6212531)
+            val glass = c.primaryTint
             Box(Modifier.align(Alignment.BottomStart).padding(8.dp).clip(CircleShape).background(glass)
                 .clickable(role = Role.Button) { live = !live; if (!live) { focus = null; explode = 0f; scene.set("{focus:null,explode:0}") } }
                 .heightIn(min = 48.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-                Text(if (!live) "3D · 360°" else if (scene.ready) "Студія" else "Запуск 3D…", color = Color.White, style = ZnakyType.footnote)
+                Text(if (!live) "3D · 360°" else if (scene.ready) "Студія" else "Запуск 3D…", color = c.onPrimaryTint, style = ZnakyType.footnote)
             }
             Box(Modifier.align(Alignment.BottomEnd).padding(8.dp).size(48.dp).clip(CircleShape)
                 .background(glass).clickable(role = Role.Button, onClick = onFullscreen), contentAlignment = Alignment.Center) {
-                Icon(painterResource(DsR.drawable.ph_arrows_out_simple), "На весь екран · 3D", tint = Color.White, modifier = Modifier.size(22.dp))
+                Icon(painterResource(DsR.drawable.ph_arrows_out_simple), "На весь екран · 3D", tint = c.onPrimaryTint, modifier = Modifier.size(22.dp))
             }
         }
 
@@ -285,14 +282,14 @@ private fun ExplodedStage(vehicle: OverviewVehicle, onOpenSystem: (String) -> Un
             )
         }
 
-        SystemSearch(query) { query = it }
+        SearchField(query, { query = it }, c.surface, Modifier.padding(horizontal = 16.dp))
         if (query.isNotBlank()) {
             SearchResults(vehicle, query.trim(), onOpenSystem)
         } else {
             for (g in groups) {
                 val active = focus == g.hue
                 val (tint, _) = hueColors(g.hue, dark)
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(16.dp))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp))
                     .background(if (active) tint else c.surface).clickable(role = Role.Button) {
                         if (active) animateTo(0f) else setFocus(g.hue)
                     }.heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
@@ -312,19 +309,6 @@ private fun ExplodedStage(vehicle: OverviewVehicle, onOpenSystem: (String) -> Un
 @Composable
 internal fun GroupDot(hue: String) {
     Box(Modifier.size(12.dp).clip(CircleShape).background(groupPastel(hue, ZnakyTheme.colors.isDark)))
-}
-
-@Composable
-private fun SystemSearch(query: String, onChange: (String) -> Unit) {
-    val c = ZnakyTheme.colors
-    OutlinedTextField(
-        value = query, onValueChange = onChange, singleLine = true,
-        placeholder = { Text("Знайти деталь", color = c.textSecondary) },
-        textStyle = ZnakyType.bodyStrong.copy(color = c.textPrimary),
-        leadingIcon = { Icon(painterResource(DsR.drawable.ph_magnifying_glass), null, tint = c.textSecondary) },
-        trailingIcon = if (query.isEmpty()) null else { { TextButton(onClick = { onChange("") }) { Text("Стерти") } } },
-        shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-    )
 }
 
 /** Systems whose own or group name contains [query]: plain text rows, the group's name under the title. */
@@ -362,7 +346,6 @@ private fun SchemaPane(kind: String, onAllParts: () -> Unit) {
     val c = ZnakyTheme.colors
     val data = rememberAnatomyData()
     var selected by rememberSaveable(kind) { mutableStateOf<String?>(null) }
-    val ids = data?.kinds?.get(kind)?.parts.orEmpty().filter { it in data?.parts.orEmpty() }
     val part = selected?.let { data?.parts?.get(it) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -375,12 +358,12 @@ private fun SchemaPane(kind: String, onAllParts: () -> Unit) {
             if (part == null) {
                 Text("Дотик до точки на схемі показує назву деталі", style = ZnakyType.subhead, color = c.textSecondary)
             } else {
-                Text("${ids.indexOf(selected) + 1}. ${part.name}", style = ZnakyType.bodyStrong, color = c.textPrimary)
+                Text(part.name, style = ZnakyType.bodyStrong, color = c.textPrimary)
                 if (part.kid.isNotEmpty()) Text(part.kid, style = ZnakyType.subhead, color = c.textSecondary)
             }
         }
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.primaryTint)
+            Modifier.fillMaxWidth().clip(CircleShape).background(c.primaryTint)
                 .clickable(role = Role.Button, onClick = onAllParts).heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -393,11 +376,10 @@ private fun SchemaPane(kind: String, onAllParts: () -> Unit) {
 @Composable
 private fun GroupCard(g: OverviewGroup, dark: Boolean, onOpenSystem: (String) -> Unit, onAll: () -> Unit, onAssemble: () -> Unit) {
     val c = ZnakyTheme.colors
-    val (_, ink) = hueColors(g.hue, dark)
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(24.dp)).background(c.surface).padding(18.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.surface).padding(16.dp),
     ) {
-        Text("${g.systems.size} ${systemsWord(g.systems.size)}".uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, color = ink)
+        Text("${g.systems.size} ${systemsWord(g.systems.size)}", style = ZnakyType.footnote, color = c.textSecondary)
         Text(g.name, style = ZnakyType.title2, color = c.textPrimary, modifier = Modifier.padding(top = 2.dp, bottom = 6.dp))
         g.systems.forEachIndexed { i, s ->
             Row(
@@ -414,11 +396,11 @@ private fun GroupCard(g: OverviewGroup, dark: Boolean, onOpenSystem: (String) ->
         }
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(
-                Modifier.weight(1f).heightIn(min = 46.dp).clip(RoundedCornerShape(16.dp)).background(c.primaryTint).clickable(role = Role.Button, onClick = onAll),
+                Modifier.weight(1f).heightIn(min = 46.dp).clip(CircleShape).background(c.primaryTint).clickable(role = Role.Button, onClick = onAll),
                 contentAlignment = Alignment.Center,
             ) { Text("Усі вузли", style = ZnakyType.bodyStrong, color = c.onPrimaryTint) }
             Box(
-                Modifier.weight(1f).heightIn(min = 46.dp).clip(RoundedCornerShape(16.dp)).background(c.primary).clickable(role = Role.Button, onClick = onAssemble),
+                Modifier.weight(1f).heightIn(min = 46.dp).clip(CircleShape).background(c.primary).clickable(role = Role.Button, onClick = onAssemble),
                 contentAlignment = Alignment.Center,
             ) { Text("Зібрати", style = ZnakyType.bodyStrong, color = c.onPrimary) }
         }
@@ -432,10 +414,11 @@ private fun systemsWord(n: Int) = when {
     else -> "систем"
 }
 
+/** The opening pose of the 3D model as a picture, seen until the scene is ready. */
 @Composable
 internal fun VehiclePreview(vehicle: String) {
-    val cell = when (vehicle) { "ev" -> 1; "moto" -> 2; "boat" -> 3; else -> 0 }
-    StudioImage(rememberAssetImage("overview3d/vehicles.webp"), cell, 2, Modifier.fillMaxSize())
+    val image = rememberAssetImage("overview3d/${vehicle}_${if (ZnakyTheme.colors.isDark) "dark" else "light"}.webp")
+    if (image != null) Image(image, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
 }
 
 private val portraits = listOf("ice", "oil", "cool", "clutch", "gearbox", "diff", "steer", "susp",
@@ -444,12 +427,12 @@ private val portraits = listOf("ice", "oil", "cool", "clutch", "gearbox", "diff"
 @Composable
 internal fun PartPortrait(key: String, modifier: Modifier) {
     val cell = portraits.indexOf(key)
-    if (cell >= 0) StudioImage(rememberAssetImage("overview3d/parts.webp"), cell, 4, modifier.clip(RoundedCornerShape(12.dp)))
+    if (cell >= 0) StudioImage(rememberAssetImage("overview3d/parts.webp"), cell, 4, modifier)
 }
 
 @Composable
 private fun StudioImage(art: androidx.compose.ui.graphics.ImageBitmap?, cell: Int, grid: Int, modifier: Modifier) {
-    Canvas(modifier.background(Color(0xFF10141E))) {
+    Canvas(modifier) {
         if (art == null || cell !in 0 until grid * grid) return@Canvas
         val w = art.width / grid
         val h = art.height / grid

@@ -161,9 +161,8 @@ internal fun VehicleExplorer(
             )
             }
             if (!scene.ready) {
-                // The preview art is drawn on a dark studio, so the light theme shows only the text.
-                if (dark) VehiclePreview(vehicle)
-                Column(Modifier.align(if (dark) Alignment.BottomCenter else Alignment.Center).background(look.stage), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.fillMaxSize().background(look.stage)) { VehiclePreview(vehicle) }
+                Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(if (timeout) "Модель завантажується довше, ніж зазвичай" else "Завантаження моделі…",
                         color = look.ink, modifier = Modifier.padding(16.dp))
                     if (timeout) TextButton(onClick = { attempt++ }) {

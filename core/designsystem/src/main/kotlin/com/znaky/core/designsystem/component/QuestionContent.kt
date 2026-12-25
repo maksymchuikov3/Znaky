@@ -323,6 +323,7 @@ private fun ZoomDialog(bitmap: ImageBitmap, original: ImageBitmap? = null, onClo
     var scale by remember { mutableStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        com.znaky.core.designsystem.theme.SystemBarIcons(Color.Black)
         Box(
             Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.92f)).clickable(onClick = onClose),
             contentAlignment = Alignment.Center,

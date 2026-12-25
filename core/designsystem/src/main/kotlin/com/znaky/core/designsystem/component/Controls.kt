@@ -20,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,10 +28,14 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
+
+/** Pill-shaped buttons and switches and a round «Назад» in every shared component below; set for the screens about the vehicle. */
+val LocalPillStyle = staticCompositionLocalOf { false }
 
 enum class ButtonKind { Primary, Tinted, Plain, Danger, Success }
 
@@ -59,8 +64,8 @@ fun ZButton(
     }
     Row(
         modifier
-            .heightIn(min = 54.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .heightIn(min = if (LocalPillStyle.current) 48.dp else 54.dp)
+            .clip(if (LocalPillStyle.current) CircleShape else RoundedCornerShape(18.dp))
             .background(if (enabled) bg else c.surfaceMuted)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = if (text.isEmpty()) 0.dp else 18.dp),
@@ -111,6 +116,7 @@ fun SegmentedControl(
     modifier: Modifier = Modifier,
 ) {
     val c = ZnakyTheme.colors
+    if (LocalPillStyle.current) return PillSwitch(options, selectedIndex, onSelect, modifier)
     Row(
         modifier
             .fillMaxWidth()
@@ -134,6 +140,27 @@ fun SegmentedControl(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(label, style = ZnakyType.footnote.copy(fontSize = ZnakyType.subhead.fontSize), color = if (selected) c.textPrimary else c.textSecondary, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PillSwitch(options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier) {
+    val c = ZnakyTheme.colors
+    Row(
+        modifier.fillMaxWidth().background(c.surface, CircleShape).padding(horizontal = 4.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        options.forEachIndexed { i, label ->
+            val selected = i == selectedIndex
+            val bg by animateColorAsState(if (selected) c.primary else Color.Transparent, label = "pill")
+            Box(
+                Modifier.weight(1f).heightIn(min = 48.dp).selectable(selected = selected, role = Role.Tab, onClick = { onSelect(i) })
+                    .padding(vertical = 4.dp).background(bg, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, style = ZnakyType.callout, fontWeight = FontWeight.SemiBold, color = if (selected) c.onPrimary else c.textSecondary, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 8.dp))
             }
         }
     }

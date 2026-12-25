@@ -1,7 +1,6 @@
 package com.znaky.feature.car
 
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.graphics.Color
 
 internal enum class SceneKind { BRAKES, ABS, STOPPING, REGEN, CHARGING, HIGH_VOLTAGE }
 
@@ -21,24 +20,16 @@ internal data class CarTopic(
     val id: String,
     val title: String,
     val group: String,
-    val accent: Color,
     val steps: List<TopicStep>,
+    /** Vehicles of «Будова» that show the topic. */
+    val kinds: Set<String>,
     /** Exam topic to practise after reading, if any. */
     val examTopicId: String? = "vh-01",
 )
 
-@Immutable
-internal data class TopicEntry(val title: String, val topicId: String?, val meta: String, val step: Int = 0)
-
-@Immutable
-internal data class TopicGroup(val name: String, val color: Color, val entries: List<TopicEntry>)
-
-private val Red = Color(0xFFC93A3F)
-private val Green = Color(0xFF1E7A3A)
-
 internal val carTopics: Map<String, CarTopic> = listOf(
     CarTopic(
-        id = "brakes", title = "Гальма і ABS", group = "ГАЛЬМА І ABS", accent = Red,
+        id = "brakes", title = "Гальмування: ABS і гальмівний шлях", group = "Гальма і ABS", kinds = setOf("ice", "ev"),
         steps = listOf(
             TopicStep(
                 "Що відбувається після натискання на педаль",
@@ -61,7 +52,7 @@ internal val carTopics: Map<String, CarTopic> = listOf(
         ),
     ),
     CarTopic(
-        id = "regen", title = "Електромотор і рекуперація", group = "ЕЛЕКТРОМОБІЛЬ", accent = Green,
+        id = "regen", title = "Рекуперація, зарядка, висока напруга", group = "Електромобіль", kinds = setOf("ev"),
         steps = listOf(
             TopicStep(
                 "Рекуперація: мотор стає генератором",
@@ -85,32 +76,3 @@ internal val carTopics: Map<String, CarTopic> = listOf(
         ),
     ),
 ).associateBy { it.id }
-
-internal fun topicGroups(kind: CarKind): List<TopicGroup> {
-    val brakes = TopicEntry("Гальма і ABS", "brakes", "3 кроки")
-    val safety = TopicGroup(
-        "КЕРУВАННЯ І БЕЗПЕКА", Red,
-        listOf(brakes, TopicEntry("Кермо", null, "Скоро"), TopicEntry("Підвіска і шини", null, "Скоро")),
-    )
-    return when (kind) {
-        CarKind.ENGINE -> listOf(
-            TopicGroup(
-                "ДВИГУН", EngineColor,
-                listOf(TopicEntry("Як працює двигун", null, "Скоро"), TopicEntry("Охолодження", null, "Скоро"), TopicEntry("Пальне і вихлоп", null, "Скоро")),
-            ),
-            TopicGroup("ТРАНСМІСІЯ", GearboxColor, listOf(TopicEntry("Коробка передач", null, "Скоро"), TopicEntry("Диференціал", null, "Скоро"))),
-            safety,
-        )
-        CarKind.ELECTRIC -> listOf(
-            TopicGroup(
-                "ЕЛЕКТРОМОБІЛЬ", Green,
-                listOf(
-                    TopicEntry("Електромотор і рекуперація", "regen", "3 кроки"),
-                    TopicEntry("Зарядка: роз’єми і швидкість", "regen", "1 крок", step = 1),
-                    TopicEntry("Батарея і запас ходу", null, "Скоро"),
-                ),
-            ),
-            safety,
-        )
-    }
-}

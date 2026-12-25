@@ -159,7 +159,7 @@ DEFAULT_STEPS = [
     "Розібрати", "WAIT:15", "SHOT:vehicle-fullscreen", "Зібрати", "BACK",
     "Схема", "SHOT:vehicle-schema", "Список усіх деталей", "SHOT:vehicle-parts",
     # «Будова»: a part from the list, its full description with the quoted clause, the other views, the other vehicle.
-    "Коробка передач", "SHOT:budova-part", "Повний опис", "SHOT:budova-full", "BACK", "Схема", "SHOT:budova-top", "Усі деталі", "Авто з ДВЗ", "Мотоцикл", "SHOT:budova-moto", "BACK", "TOP", "Каталог", "До уроків", "SHOT:lessons", "Двигун", "BACK",
+    "Коробка передач", "SHOT:budova-part", "Повний опис", "SHOT:budova-full", "BACK", "Схема", "SHOT:budova-top", "Усі деталі", "Уроки", "SHOT:budova-lessons", "Деталі", "Авто з ДВЗ", "Мотоцикл", "SHOT:budova-moto", "BACK", "TOP", "Каталог", "До уроків", "SHOT:lessons", "Двигун", "BACK",
     # Both lessons used to render two tabs keyed by the same caption.
     "Мащення", "SHOT:oil-open", "Анімація", "BACK",
     "Охолодження", "SHOT:cooling-open", "Анімація", "BACK",

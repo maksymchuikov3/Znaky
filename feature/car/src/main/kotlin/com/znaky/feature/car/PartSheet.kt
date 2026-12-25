@@ -51,6 +51,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -87,7 +88,10 @@ internal data class ExplorerLook(
     val tint: Color,
     val onTint: Color,
     val line: Color,
-)
+) {
+    /** The 3D stage as a card on the page: the page of the model fades to its own edge colour, so the card is one step off [stage]. */
+    val stageCard: Color get() = if (stage.luminance() < 0.5f) Color(0xFF1B2130) else Color(0xFFEFF2F8)
+}
 
 internal val LightLook = ExplorerLook(
     stage = Color(0xFFE3E8F1), panel = Color.White, ink = Color(0xFF2B2F38), muted = Color(0xFF5C6373),

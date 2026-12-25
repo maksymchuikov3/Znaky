@@ -12,7 +12,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -128,11 +127,11 @@ internal fun OverviewLessonScreen(
                 items(views) { (label, on, action) ->
                     Text(
                         label,
-                        style = ZnakyType.footnote,
-                        color = if (on) c.success else c.textSecondary,
-                        modifier = Modifier.clip(CircleShape).background(if (on) c.successTint else c.surface)
-                            .border(if (on) 1.5.dp else 0.dp, if (on) c.success else Color.Transparent, CircleShape)
-                            .clickable(role = Role.Tab, onClick = action).padding(horizontal = 14.dp, vertical = 8.dp),
+                        style = ZnakyType.callout,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (on) c.onPrimary else c.textSecondary,
+                        modifier = Modifier.clip(CircleShape).background(if (on) c.primary else c.surface)
+                            .clickable(role = Role.Tab, onClick = action).padding(horizontal = 18.dp, vertical = 12.dp),
                     )
                 }
             }
@@ -144,7 +143,7 @@ internal fun OverviewLessonScreen(
             lesson.parts?.let { parts ->
                 item(key = "parts") {
                     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("ДЕТАЛІ", style = ZnakyType.footnote, color = c.textTertiary, modifier = Modifier.padding(start = 6.dp))
+                        Text("Деталі", style = ZnakyType.headline, color = c.textPrimary, modifier = Modifier.padding(start = 4.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                             parts.take(5).forEach { p ->
                                 Text(p, style = ZnakyType.caption, color = c.textPrimary, maxLines = 1, textAlign = TextAlign.Center,
@@ -183,7 +182,7 @@ private data class ViewChip(val label: String, val on: Boolean, val action: () -
 private fun Note(text: String, padded: Boolean = true) {
     val c = ZnakyTheme.colors
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = if (padded) 16.dp else 0.dp).clip(RoundedCornerShape(16.dp)).background(c.primaryTint).padding(12.dp),
+        Modifier.fillMaxWidth().padding(horizontal = if (padded) 16.dp else 0.dp).clip(RoundedCornerShape(20.dp)).background(c.primaryTint).padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(painterResource(DsR.drawable.ph_sparkle), contentDescription = null, tint = c.link, modifier = Modifier.size(18.dp))
@@ -202,7 +201,7 @@ private fun CardArt(systemId: String, icon: String, tint: Color, ink: Color) {
     if (sheet != null) {
         val frame by rememberInfiniteTransition(label = "art").animateFloat(0f, 8f, infiniteRepeatable(tween(8 * 140, easing = LinearEasing)), label = "frame")
         Canvas(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp).aspectRatio(360f / 220f).clip(RoundedCornerShape(24.dp)).background(SchemaArt.card(dark)),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).aspectRatio(360f / 220f).clip(RoundedCornerShape(20.dp)).background(SchemaArt.card(dark)),
         ) {
             val i = frame.toInt().coerceIn(0, 7)
             val w = sheet.width / 4
@@ -218,7 +217,7 @@ private fun CardArt(systemId: String, icon: String, tint: Color, ink: Color) {
         return
     }
     val t by rememberInfiniteTransition(label = "card").animateFloat(0f, 1f, infiniteRepeatable(tween(3000, easing = LinearEasing)), label = "t")
-    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(170.dp).clip(RoundedCornerShape(24.dp)).background(tint), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(170.dp).clip(RoundedCornerShape(20.dp)).background(tint), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val center = Offset(size.width / 2, size.height / 2)
             drawCircle(ink.copy(alpha = 0.08f), size.minDimension * (0.36f + 0.04f * sin(t * 2 * PI.toFloat())), center)
@@ -317,7 +316,7 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
         }
     }
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1.3f).clip(RoundedCornerShape(24.dp)).background(c.surface)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1.3f).clip(RoundedCornerShape(20.dp)).background(c.surface)) {
             val angle = (step + frac) / n * 720f
             if (portrait && !playing) {
                 PartPortrait(if (fullEngine) "i4" else key, Modifier.fillMaxSize().clickable(role = Role.Button) { portrait = false })
@@ -344,7 +343,7 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
             }
         }
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surface).padding(12.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).padding(14.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(Modifier.size(34.dp).clip(CircleShape).background(stepColor(lesson.steps[step].color).copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
@@ -359,16 +358,16 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
             SmallButton("${speed}×", "Швидкість") { speed = if (speed == 1) 2 else 1 }
             RoundIcon(DsR.drawable.ph_caret_left, "Попередній крок") { portrait = false; clock.goTo(step - 1) }
             Box(
-                Modifier.size(60.dp).clip(CircleShape).background(c.success).clickable(role = Role.Button, onClickLabel = if (playing) "Пауза" else "Грати") { portrait = false; playing = !playing }.semantics { contentDescription = if (playing) "Пауза" else "Грати" },
+                Modifier.size(60.dp).clip(CircleShape).background(c.primary).clickable(role = Role.Button, onClickLabel = if (playing) "Пауза" else "Грати") { portrait = false; playing = !playing }.semantics { contentDescription = if (playing) "Пауза" else "Грати" },
                 contentAlignment = Alignment.Center,
             ) {
                 if (playing) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Box(Modifier.size(6.dp, 20.dp).clip(CircleShape).background(Color.White))
-                        Box(Modifier.size(6.dp, 20.dp).clip(CircleShape).background(Color.White))
+                        Box(Modifier.size(6.dp, 20.dp).clip(CircleShape).background(c.onPrimary))
+                        Box(Modifier.size(6.dp, 20.dp).clip(CircleShape).background(c.onPrimary))
                     }
                 } else {
-                    Icon(painterResource(DsR.drawable.ph_play), contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+                    Icon(painterResource(DsR.drawable.ph_play), contentDescription = null, tint = c.onPrimary, modifier = Modifier.size(26.dp))
                 }
             }
             RoundIcon(DsR.drawable.ph_caret_right, "Наступний крок") { portrait = false; clock.goTo(step + 1) }
@@ -398,7 +397,7 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
 private fun SmallButton(text: String, label: String, onClick: () -> Unit) {
     val c = ZnakyTheme.colors
     Box(
-        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(c.surface).clickable(role = Role.Button, onClickLabel = label, onClick = onClick).padding(horizontal = 12.dp),
+        Modifier.heightIn(min = 48.dp).clip(CircleShape).background(c.surface).clickable(role = Role.Button, onClickLabel = label, onClick = onClick).padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, style = ZnakyType.footnote, color = c.textSecondary) }
 }
@@ -407,7 +406,7 @@ private fun SmallButton(text: String, label: String, onClick: () -> Unit) {
 private fun RoundIcon(icon: Int, label: String, onClick: () -> Unit) {
     val c = ZnakyTheme.colors
     Box(Modifier.size(48.dp).clip(CircleShape).background(c.surface).clickable(role = Role.Button, onClickLabel = label, onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(painterResource(icon), contentDescription = label, tint = c.textSecondary, modifier = Modifier.size(20.dp))
+        Icon(painterResource(icon), contentDescription = label, tint = c.textPrimary, modifier = Modifier.size(20.dp))
     }
 }
 

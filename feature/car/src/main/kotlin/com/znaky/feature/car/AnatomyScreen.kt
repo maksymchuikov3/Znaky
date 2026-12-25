@@ -29,13 +29,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -44,6 +42,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -58,7 +57,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -73,6 +71,8 @@ import androidx.compose.ui.unit.dp
 import com.znaky.core.designsystem.R as DsR
 import com.znaky.core.designsystem.component.LoadingBox
 import com.znaky.core.designsystem.component.RuleTarget
+import com.znaky.core.designsystem.component.SegmentedControl
+import com.znaky.core.designsystem.theme.LocalZnakyColors
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 
@@ -84,15 +84,15 @@ private const val CUTAWAY = 1
 
 /**
  * «Будова»: the schematic on top, everything else in a sheet over it. Without a choice the sheet holds the search and the
- * list of parts, with one it is the same [PartSheet] as in the full-screen 3D viewer.
+ * lists of parts and lessons, with one it is the same [PartSheet] as in the full-screen 3D viewer.
  */
 @Composable
 internal fun AnatomyScreen(
-    startKind: String, startFullscreen: Boolean = false, onBack: () -> Unit,
-    onOpenLessons: (kind: String) -> Unit, onOpenTheory: (RuleTarget) -> Unit = {},
+    startKind: String, startFullscreen: Boolean = false, shelf: LessonShelf, onBack: () -> Unit,
+    onOpenLesson: (SectionLesson) -> Unit, onOpenCourse: (kind: String) -> Unit, onOpenGlossary: () -> Unit, onOpenTheory: (RuleTarget) -> Unit = {},
 ) {
     val data = rememberAnatomyData()
-    val look = if (ZnakyTheme.colors.isDark) DarkLook else LightLook
+    val look = sectionLook
     var kindIndex by rememberSaveable { mutableIntStateOf(Kinds.indexOf(startKind).coerceAtLeast(0)) }
     var query by rememberSaveable(kindIndex) { mutableStateOf("") }
     var selected by rememberSaveable(kindIndex) { mutableStateOf<String?>(null) }
@@ -101,6 +101,7 @@ internal fun AnatomyScreen(
     var direct by rememberSaveable { mutableStateOf(startFullscreen) }
     var studying by rememberSaveable { mutableStateOf(false) }
     var viewIndex by rememberSaveable { mutableIntStateOf(CUTAWAY) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     val kindKey = Kinds[kindIndex]
     if (data != null && full) {
         val exitViewer: () -> Unit = { if (direct) onBack() else full = false }
@@ -150,9 +151,13 @@ internal fun AnatomyScreen(
                     if (selected == null) stop = SheetStop.Half
                     selected = it
                 }
-                ViewSwitch(viewIndex, look) { viewIndex = it }
+                SegmentedControl(Views, viewIndex, { viewIndex = it }, Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
                 if (selected == null || part == null) {
-                    PartsSheet(kindKey, data, ids, query, look, onQuery = { query = it }, onOpenLessons = { onOpenLessons(kindKey) }, onRest = { covered = it }) {
+                    PartsSheet(
+                        kindKey, data, ids, query, look, tab, onTab = { tab = it }, onQuery = { query = it }, onRest = { covered = it },
+                        lessons = { lessonItems(kindKey, shelf, look, onOpenLesson, onOpenCourse, onOpenGlossary) },
+                        learned = shelf.of(kindKey).let { all -> "Вивчено ${all.count { it.id in shelf.done }} із ${all.size}" },
+                    ) {
                         stop = SheetStop.Half
                         pick(it)
                     }
@@ -221,29 +226,11 @@ private fun Header(titles: List<String>, current: Int, look: ExplorerLook, onBac
     }
 }
 
-@Composable
-private fun ViewSwitch(current: Int, look: ExplorerLook, onSelect: (Int) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp).background(look.panel, CircleShape).padding(horizontal = 4.dp).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Views.forEachIndexed { i, name ->
-            Box(
-                Modifier.weight(1f).heightIn(min = 48.dp).selectable(selected = i == current, role = Role.Tab, onClick = { onSelect(i) })
-                    .padding(vertical = 4.dp).background(if (i == current) look.accent else Color.Transparent, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(name, style = ZnakyType.callout, fontWeight = FontWeight.SemiBold, color = if (i == current) look.onAccent else look.muted, modifier = Modifier.padding(vertical = 8.dp))
-            }
-        }
-    }
-}
-
-/** Search and all parts by name. It grows to the full height for typing and scrolling; the handle and a drag bring it back. */
+/** Two lists, the parts with a search and the lessons. It grows to the full height for typing and scrolling; the handle and a drag bring it back. */
 @Composable
 private fun BoxWithConstraintsScope.PartsSheet(
-    kind: String, data: AnatomyData, ids: List<String>, query: String, look: ExplorerLook,
-    onQuery: (String) -> Unit, onOpenLessons: () -> Unit, onRest: (Dp) -> Unit, onPick: (String) -> Unit,
+    kind: String, data: AnatomyData, ids: List<String>, query: String, look: ExplorerLook, tab: Int, onTab: (Int) -> Unit,
+    onQuery: (String) -> Unit, onRest: (Dp) -> Unit, lessons: LazyListScope.() -> Unit, learned: String, onPick: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
@@ -267,7 +254,7 @@ private fun BoxWithConstraintsScope.PartsSheet(
     // The keyboard shrinks the space, but the schematic behind the raised sheet stays where it was.
     LaunchedEffect(rest, tall) { if (!tall) onRest(rest) }
     LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress && list.canScrollBackward }.collect { if (it) tall = true } }
-    LaunchedEffect(query) { list.scrollToItem(0) }
+    LaunchedEffect(query, tab) { list.scrollToItem(0) }
     LaunchedEffect(tall) { if (!tall) list.scrollToItem(0) }
     Column(
         Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(height)
@@ -285,63 +272,71 @@ private fun BoxWithConstraintsScope.PartsSheet(
                     .padding(top = 8.dp, bottom = 10.dp),
                 contentAlignment = Alignment.Center,
             ) { Box(Modifier.size(36.dp, 4.dp).background(look.line, CircleShape)) }
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 18.dp).background(look.tint.copy(alpha = 0.6f), CircleShape).padding(start = 16.dp, end = 4.dp).height(48.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(painterResource(DsR.drawable.ph_magnifying_glass), null, tint = look.muted, modifier = Modifier.size(19.dp))
-                Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) Text("Знайти деталь", style = ZnakyType.callout, color = look.muted)
-                    BasicTextField(
-                        value = query, onValueChange = onQuery, singleLine = true,
-                        textStyle = ZnakyType.callout.copy(color = look.ink), cursorBrush = SolidColor(look.accent),
-                        modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) tall = true }.semantics { contentDescription = "Знайти деталь" },
-                    )
-                }
-                if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }) {
-                    Icon(painterResource(DsR.drawable.ph_x), "Стерти", tint = look.muted, modifier = Modifier.size(17.dp))
-                }
+            CompositionLocalProvider(LocalZnakyColors provides ZnakyTheme.colors.copy(surface = look.tint.copy(alpha = 0.6f))) {
+                SegmentedControl(listOf("Деталі", "Уроки"), tab, {
+                    focus.clearFocus()
+                    onTab(it)
+                }, Modifier.padding(horizontal = 18.dp))
+            }
+            if (tab == 0) {
+                SearchField(query, onQuery, look.tint.copy(alpha = 0.6f), Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp).onFocusChanged { if (it.hasFocus) tall = true })
             }
             Row(Modifier.padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (query.isBlank()) "Усі деталі" else "Знайдено: ${found.size}", style = ZnakyType.headline, color = look.ink, modifier = Modifier.weight(1f).semantics { heading() })
-                Text("Вивчено ${done.size} із ${ids.size}", style = ZnakyType.footnote, color = look.muted)
+                val caption = if (tab == 1) "Уроки з анімацією" else if (query.isBlank()) "Усі деталі" else "Знайдено: ${found.size}"
+                Text(caption, style = ZnakyType.headline, color = look.ink, modifier = Modifier.weight(1f).semantics { heading() })
+                Text(if (tab == 1) learned else "Вивчено ${done.size} із ${ids.size}", style = ZnakyType.footnote, color = look.muted)
             }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 18.dp)) {
+            if (tab == 1) {
+                lessons()
+                return@LazyColumn
+            }
             if (found.isEmpty()) item(key = "none") {
                 Text("Деталей не знайдено", style = ZnakyType.callout, color = look.muted, modifier = Modifier.padding(vertical = 14.dp))
             }
             items(found, key = { it }) { id ->
                 HorizontalDivider(color = look.line)
-                Row(
-                    Modifier.fillMaxWidth().clickable(role = Role.Button) {
-                        focus.clearFocus()
-                        onPick(id)
-                    }.heightIn(min = 50.dp).padding(vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(data.parts.getValue(id).name, style = ZnakyType.callout, fontWeight = FontWeight.Medium, color = look.ink, modifier = Modifier.weight(1f))
-                    if (id in done) Icon(painterResource(DsR.drawable.ph_check), "Вивчено", tint = look.onTint, modifier = Modifier.size(17.dp))
-                    Icon(painterResource(DsR.drawable.ph_caret_right), null, tint = look.muted, modifier = Modifier.size(16.dp))
-                }
-            }
-            if (query.isBlank()) item(key = "lessons") {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(18.dp)).background(look.tint)
-                        .clickable(role = Role.Button, onClick = onOpenLessons).padding(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(painterResource(DsR.drawable.ph_book_open_text), null, tint = look.onTint, modifier = Modifier.size(20.dp))
-                    Text(
-                        when (kind) {
-                            "moto" -> "Курс «Мотоцикл»: екіпірування, швидкість, пасажир"
-                            "boat" -> "Курс «Судноводій»: правила плавання і безпека"
-                            else -> "3D-уроки: як працюють двигун, гальма і батарея"
-                        },
-                        style = ZnakyType.callout, fontWeight = FontWeight.SemiBold, color = look.onTint, modifier = Modifier.weight(1f),
-                    )
+                SheetRow(data.parts.getValue(id).name, null, id in done) {
+                    focus.clearFocus()
+                    onPick(id)
                 }
             }
         }
+    }
+}
+
+/** «Продовжити», every lesson that is ready for the vehicle, its course and the glossary. */
+private fun LazyListScope.lessonItems(
+    kind: String, shelf: LessonShelf, look: ExplorerLook,
+    onOpen: (SectionLesson) -> Unit, onOpenCourse: (String) -> Unit, onOpenGlossary: () -> Unit,
+) {
+    val lessons = shelf.of(kind)
+    shelf.next(kind)?.let { next ->
+        item(key = "next") {
+            LeadCard(DsR.drawable.ph_play, onClick = { onOpen(next) }, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(if (next.id == shelf.last || lessons.any { it.id in shelf.done }) "Продовжити" else "Почати", style = ZnakyType.footnote, color = look.muted)
+                    Text(next.title, style = ZnakyType.callout, fontWeight = FontWeight.SemiBold, color = look.ink)
+                }
+            }
+        }
+    }
+    items(lessons, key = { it.id }) { lesson ->
+        HorizontalDivider(color = look.line)
+        SheetRow(lesson.title, lesson.meta, lesson.id in shelf.done) { onOpen(lesson) }
+    }
+    val course = when (kind) {
+        "moto" -> "Курс «Мотоцикл»" to "Екіпірування, швидкість, пасажир"
+        "boat" -> "Курс «Судноводій»" to "Правила плавання і безпека"
+        else -> null
+    }
+    if (course != null) item(key = "course") {
+        HorizontalDivider(color = look.line)
+        SheetRow(course.first, course.second, done = false) { onOpenCourse(kind) }
+    }
+    item(key = "glossary") {
+        HorizontalDivider(color = look.line)
+        SheetRow("Словник водія", "Терміни з поясненнями: ${GlossaryTerms.size}", done = false, onClick = onOpenGlossary)
     }
 }

@@ -1,12 +1,15 @@
 package com.znaky.feature.car
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import kotlinx.serialization.Serializable
 
-@Serializable data object CarHubRoute
 @Serializable data class CarTopicRoute(val id: String, val step: Int = 0)
 @Serializable data object GlossaryRoute
 
@@ -34,16 +37,9 @@ fun NavGraphBuilder.carScreens(
     onOpenTheory: (section: Int, point: String?) -> Unit,
 ) {
     val back: () -> Unit = { navController.popBackStack() }
-    composable<CarHubRoute> {
-        CarHubScreen(
-            onBack = back,
-            onOpenTopic = { id, step -> navController.navigate(CarTopicRoute(id, step)) },
-            onOpenGlossary = { navController.navigate(GlossaryRoute) },
-        )
-    }
     composable<CarTopicRoute> { entry ->
         val route = entry.toRoute<CarTopicRoute>()
-        CarTopicScreen(route.id, route.step, onBack = back, onTrain = onTrainTopic)
+        SectionTheme { CarTopicScreen(route.id, route.step, onBack = back, onTrain = onTrainTopic) }
     }
     composable<GlossaryRoute> {
         GlossaryScreen(
@@ -55,37 +51,54 @@ fun NavGraphBuilder.carScreens(
     composable<GlossaryQuizRoute> { entry -> GlossaryQuizScreen(entry.toRoute<GlossaryQuizRoute>().chapter, onBack = back) }
     composable<GlossaryCardsRoute> { entry -> GlossaryCardsScreen(entry.toRoute<GlossaryCardsRoute>().chapter, onBack = back) }
     composable<OverviewRoute> { entry ->
-        OverviewScreen(entry.toRoute<OverviewRoute>().vehicle, onBack = back, onOpenSystem = { navController.navigate(OverviewSystemRoute(it)) }, onOpen3D = { navController.navigate(AnatomyRoute(it)) },
-            onFullscreen = { navController.navigate(AnatomyRoute(it, fullscreen = true)) },
-        )
+        SectionTheme {
+            OverviewScreen(entry.toRoute<OverviewRoute>().vehicle, onBack = back, onOpenSystem = { navController.navigate(OverviewSystemRoute(it)) }, onOpen3D = { navController.navigate(AnatomyRoute(it)) },
+                onFullscreen = { navController.navigate(AnatomyRoute(it, fullscreen = true)) },
+            )
+        }
     }
     composable<OverviewSystemRoute> { entry ->
-        OverviewLessonScreen(entry.toRoute<OverviewSystemRoute>().id, onBack = back, onOpenAnatomy = { navController.navigate(AnatomyRoute(it)) })
+        SectionTheme { OverviewLessonScreen(entry.toRoute<OverviewSystemRoute>().id, onBack = back, onOpenAnatomy = { navController.navigate(AnatomyRoute(it)) }) }
     }
     composable<CourseRoute> { entry ->
         val id = entry.toRoute<CourseRoute>().id
-        CourseScreen(
-            courseId = id,
-            onBack = back,
-            onOpenChapter = { navController.navigate(CourseLessonRoute(id, it)) },
-            onOpenAnatomy = { navController.navigate(AnatomyRoute(it)) },
-            onTrain = onTrainTopic,
-            onOpenRules = { onOpenRules(id) },
-        )
+        SectionTheme {
+            CourseScreen(
+                courseId = id,
+                onBack = back,
+                onOpenChapter = { navController.navigate(CourseLessonRoute(id, it)) },
+                onOpenAnatomy = { navController.navigate(AnatomyRoute(it)) },
+                onTrain = onTrainTopic,
+                onOpenRules = { onOpenRules(id) },
+            )
+        }
     }
     composable<CourseLessonRoute> { entry ->
         val route = entry.toRoute<CourseLessonRoute>()
-        CourseLessonScreen(
-            courseId = route.courseId,
-            chapterId = route.chapterId,
-            onBack = back,
-            onTrain = onTrainTopic,
-            onOpenAnatomy = { navController.navigate(AnatomyRoute(it)) },
-        )
+        SectionTheme {
+            CourseLessonScreen(
+                courseId = route.courseId,
+                chapterId = route.chapterId,
+                onBack = back,
+                onTrain = onTrainTopic,
+                onOpenAnatomy = { navController.navigate(AnatomyRoute(it)) },
+            )
+        }
     }
     composable<AnatomyRoute> { entry ->
         val route = entry.toRoute<AnatomyRoute>()
-        AnatomyScreen(route.kind, startFullscreen = route.fullscreen, onBack = back, onOpenLessons = { kind -> if (kind == "moto" || kind == "boat") navController.navigate(CourseRoute(kind)) else navController.navigate(CarHubRoute) },
-            onOpenTheory = { onOpenTheory(it.section, it.point) })
+        val progress = hiltViewModel<OverviewViewModel>()
+        val done by progress.done.collectAsStateWithLifecycle()
+        val last by progress.last.collectAsStateWithLifecycle()
+        val lessons = remember(progress) { lessonsByKind(progress.book) }
+        SectionTheme {
+            AnatomyScreen(
+                route.kind, startFullscreen = route.fullscreen, shelf = remember(lessons, done, last) { LessonShelf(lessons, done, last) }, onBack = back,
+                onOpenLesson = { lesson -> navController.navigate(lesson.topic?.let { CarTopicRoute(it) } ?: OverviewSystemRoute(lesson.id)) },
+                onOpenCourse = { navController.navigate(CourseRoute(it)) },
+                onOpenGlossary = { navController.navigate(GlossaryRoute) },
+                onOpenTheory = { onOpenTheory(it.section, it.point) },
+            )
+        }
     }
 }

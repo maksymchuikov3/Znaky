@@ -159,6 +159,7 @@ internal fun ReaderScreen(
     val toast = com.znaky.core.designsystem.component.rememberSavedToastState()
 
     HideStatusBar()
+    com.znaky.core.designsystem.theme.SystemBarIcons(colors.bg)
     BoxWithConstraints(Modifier.fillMaxSize().background(colors.bg)) {
         // Pages never scroll (Maks): a long point is laid out on several pages that turn like the others.
         val density = LocalDensity.current
