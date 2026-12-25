@@ -101,8 +101,9 @@ private val json = Json { ignoreUnknownKeys = true }
 
 private val Kinds = listOf("ice", "ev", "moto", "boat")
 
+/** Vehicle parts from the asset; null while they load. */
 @Composable
-internal fun AnatomyScreen(startKind: String, startFullscreen: Boolean = false, onBack: () -> Unit, onOpenLessons: (kind: String) -> Unit) {
+internal fun rememberAnatomyData(): AnatomyData? {
     val context = LocalContext.current
     val data by produceState<AnatomyData?>(null) {
         value = withContext(Dispatchers.IO) {
@@ -111,6 +112,13 @@ internal fun AnatomyScreen(startKind: String, startFullscreen: Boolean = false, 
             }.getOrNull()
         }
     }
+    return data
+}
+
+@Composable
+internal fun AnatomyScreen(startKind: String, startFullscreen: Boolean = false, onBack: () -> Unit, onOpenLessons: (kind: String) -> Unit) {
+    val context = LocalContext.current
+    val data = rememberAnatomyData()
     val c = ZnakyTheme.colors
     var kindIndex by rememberSaveable { mutableIntStateOf(Kinds.indexOf(startKind).coerceAtLeast(0)) }
     var query by rememberSaveable(kindIndex) { mutableStateOf("") }
