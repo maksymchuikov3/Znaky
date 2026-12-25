@@ -135,7 +135,7 @@ DEFAULT_STEPS = [
     # «Словник водія»: the «Вгадати термін» game and the flashcards, then back home.
     "Словник водія", "Вгадати термін", "BACK", "Картки", "BACK", "BACK",
     "Огляд ТЗ", "WAIT:2", "SHOT:overview-actions", "На весь екран · 3D", "WAIT:18", "SHOT:vehicle-ready", "Розібрати", "WAIT:15", "SHOT:vehicle-fullscreen", "Зібрати", "BACK",
-    "Схема й деталі", "SHOT:vehicle-parts", "BACK", "TOP", "До уроків", "SHOT:lessons", "Двигун", "BACK",
+    "Схема", "SHOT:vehicle-schema", "Список усіх деталей", "SHOT:vehicle-parts", "BACK", "TOP", "Каталог", "До уроків", "SHOT:lessons", "Двигун", "BACK",
     # Both lessons used to render two tabs keyed by the same caption.
     "Мащення", "SHOT:oil-open", "Анімація", "BACK",
     "Охолодження", "SHOT:cooling-open", "Анімація", "BACK",
@@ -144,12 +144,15 @@ DEFAULT_STEPS = [
     # «Огляд ТЗ» 3D: x-ray, taken apart, one group in focus; screenshots in light and dark.
     "Огляд ТЗ", "WAIT:5", "SWIPE:240", "WAIT:15", "SHOT:overview-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-light-2", "LOG:Rushai3D",
     "TOP", "Мото", "WAIT:5", "SHOT:studio-moto", "3D · 360°", "SHOT:live-moto", "SWIPE:240", "SHOT:overview-moto-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-light-2",
+    "Зібрати", "SWIPE:500", "SHOT:catalog-moto-light", "Ходова й гальма", "SWIPE:400", "SHOT:catalog-moto-group-light",
+    "TOP", "Схема", "SHOT:schema-moto-light", "Каталог",
     "TOP", "Човен", "WAIT:5", "SWIPE:240", "SHOT:overview-boat-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-boat-light-2",
     "TOP", "Електро", "WAIT:5", "SHOT:studio-ev", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-ev-light-2", "TOP", "Авто", "WAIT:5",
     "SWIPE:240", "Трансмісія", "WAIT:3", "SHOT:overview-light-3", "SCROLL", "SHOT:overview-light-4", "LOG:Rushai3D", "BACK",
     "NIGHT:yes", "Огляд ТЗ", "WAIT:5", "SWIPE:240", "WAIT:15", "SHOT:overview-dark-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-dark-2",
     "Трансмісія", "WAIT:3", "SHOT:overview-dark-3", "SCROLL", "SHOT:overview-dark-4",
     "BACK", "Огляд ТЗ", "TOP", "Мото", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-dark-2",
+    "Зібрати", "SWIPE:500", "SHOT:catalog-moto-dark", "TOP", "Схема", "SHOT:schema-moto-dark", "Каталог",
     "TOP", "Човен", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-boat-dark-2", "TOP", "Авто", "BACK", "NIGHT:no",
     # «Словник водія» screenshots for review (light and dark), saved to shots/ and uploaded by CI.
     "Словник водія", "SHOT:1-slovnyk-light", "Абсорбер", "SHOT:2-absorber-light", "BACK",

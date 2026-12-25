@@ -61,6 +61,7 @@ internal fun OverviewScreen(
     val done by viewModel.done.collectAsStateWithLifecycle()
     val last by viewModel.last.collectAsStateWithLifecycle()
     var vehicleId by rememberSaveable { mutableStateOf(initialVehicle) }
+    var schema by rememberSaveable { mutableStateOf(false) }
     val vehicle = viewModel.book.vehicles.firstOrNull { it.id == vehicleId } ?: viewModel.book.vehicles.first()
     val systems = vehicle.groups.flatMap { it.systems }
     val learned = systems.count { it.id in done }
@@ -70,133 +71,132 @@ internal fun OverviewScreen(
     val columns = if (config.screenWidthDp >= 640 * config.fontScale.coerceAtLeast(1f)) 2 else 1
     val catalog = androidx.compose.foundation.lazy.rememberLazyListState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    LazyColumn(
-        Modifier.fillMaxSize().background(c.background).statusBarsPadding(),
-        state = catalog,
-        contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item(key = "top") {
-            TopBar(onBack = onBack) {
-                Text("Огляд ТЗ", style = ZnakyType.title2, color = c.textPrimary,
-                    modifier = Modifier.weight(1f).semantics { heading() })
-                if (hasExplodedModel(vehicle.id)) {
-                    Text("До уроків", style = ZnakyType.bodyStrong, color = c.primary,
-                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) {
-                            // The progress card follows the title, tabs and 3D stage.
-                            scope.launch { catalog.scrollToItem(3) }
-                        }.padding(horizontal = 12.dp, vertical = 14.dp))
-                }
+    Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
+        // Stays above the scrolling list, so «Назад» is always at hand.
+        TopBar(onBack = onBack) {
+            Text("Огляд ТЗ", style = ZnakyType.title2, color = c.textPrimary,
+                modifier = Modifier.weight(1f).semantics { heading() })
+            if (hasExplodedModel(vehicle.id)) {
+                Text("До уроків", style = ZnakyType.bodyStrong, color = c.primary,
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) {
+                        // The progress card follows the vehicle tabs and the 3D stage.
+                        scope.launch { catalog.scrollToItem(2) }
+                    }.padding(horizontal = 12.dp, vertical = 14.dp))
             }
         }
-        if (!hasExplodedModel(vehicle.id)) item(key = "hero:${vehicleId}") {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(22.dp))
-                    .background(Brush.linearGradient(listOf(c.primaryTint, c.purpleTint))).padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Зсередини в 3D", style = ZnakyType.title2, color = c.textPrimary)
-                    Text("Модель обертається пальцем, видно все, що під кузовом.", style = ZnakyType.footnote, color = c.textSecondary)
-                }
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            state = catalog,
+            contentPadding = PaddingValues(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (!hasExplodedModel(vehicle.id)) item(key = "hero:${vehicleId}") {
                 Row(
-                    Modifier.clip(RoundedCornerShape(14.dp)).background(c.primary)
-                        .clickable(role = Role.Button) { onOpen3D(anatomyKind(vehicleId)) }.padding(horizontal = 14.dp, vertical = 10.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(22.dp))
+                        .background(Brush.linearGradient(listOf(c.primaryTint, c.purpleTint))).padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text("Відкрити 3D", style = ZnakyType.footnote, color = c.onPrimary, maxLines = 1)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Зсередини в 3D", style = ZnakyType.title2, color = c.textPrimary)
+                        Text("Модель обертається пальцем, видно все, що під кузовом.", style = ZnakyType.footnote, color = c.textSecondary)
+                    }
+                    Row(
+                        Modifier.clip(RoundedCornerShape(14.dp)).background(c.primary)
+                            .clickable(role = Role.Button) { onOpen3D(anatomyKind(vehicleId)) }.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Відкрити 3D", style = ZnakyType.footnote, color = c.onPrimary, maxLines = 1)
+                    }
                 }
             }
-        }
-        item(key = "tabs") {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(18.dp)).background(c.surface).padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                viewModel.book.vehicles.forEach { v ->
-                    val on = v.id == vehicle.id
-                    val bg by animateColorAsState(if (on) c.primary else Color.Transparent, label = "tab")
-                    BoxWithConstraints(
-                        Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(bg)
-                            .selectable(on, role = Role.Tab) { vehicleId = v.id },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val fg = if (on) c.onPrimary else c.textSecondary
-                        // On narrow phones the icon gives way, so the name («Електро») is never cut off.
-                        val wide = maxWidth >= 106.dp
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (wide) {
-                                Icon(painterResource(vehicleIcon(v.id)), contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
+            item(key = "tabs") {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(18.dp)).background(c.surface).padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    viewModel.book.vehicles.forEach { v ->
+                        val on = v.id == vehicle.id
+                        val bg by animateColorAsState(if (on) c.primary else Color.Transparent, label = "tab")
+                        BoxWithConstraints(
+                            Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(bg)
+                                .selectable(on, role = Role.Tab) { vehicleId = v.id },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            val fg = if (on) c.onPrimary else c.textSecondary
+                            // On narrow phones the icon gives way, so the name («Електро») is never cut off.
+                            val wide = maxWidth >= 106.dp
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (wide) {
+                                    Icon(painterResource(vehicleIcon(v.id)), contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                }
+                                Text(v.name, style = ZnakyType.footnote, color = fg, softWrap = true)
                             }
-                            Text(v.name, style = ZnakyType.footnote, color = fg, softWrap = true)
                         }
                     }
                 }
             }
-        }
-        if (hasExplodedModel(vehicle.id)) {
-            explodedStage(vehicle, onOpenSystem,
-                onFullscreen = { onFullscreen(anatomyKind(vehicle.id)) },
-                onAnatomy = { onOpen3D(anatomyKind(vehicle.id)) })
-        }
-        item(key = "progress:${vehicle.id}") {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(22.dp))
-                    .background(Brush.linearGradient(listOf(c.purpleTint, c.primaryTint))).padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Вивчено", style = ZnakyType.footnote, color = c.textSecondary)
-                    Text("${if (systems.isEmpty()) 0 else learned * 100 / systems.size}%", style = ZnakyType.title2, color = c.textPrimary)
-                    Box(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(c.surface)) {
-                        Box(Modifier.fillMaxWidth(if (systems.isEmpty()) 0f else learned / systems.size.toFloat()).height(7.dp).clip(CircleShape).background(c.success))
-                    }
-                }
-                Column(
-                    Modifier.padding(start = 14.dp).clip(RoundedCornerShape(16.dp)).background(c.surface).padding(horizontal = 14.dp, vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+            if (hasExplodedModel(vehicle.id)) {
+                explodedStage(vehicle, schema, { schema = it }, onOpenSystem,
+                    onFullscreen = { onFullscreen(anatomyKind(vehicle.id)) },
+                    onAnatomy = { onOpen3D(anatomyKind(vehicle.id)) })
+            }
+            item(key = "progress:${vehicle.id}") {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(22.dp))
+                        .background(Brush.linearGradient(listOf(c.purpleTint, c.primaryTint))).padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(painterResource(DsR.drawable.ph_play), contentDescription = null, tint = c.success, modifier = Modifier.size(18.dp))
-                    Text("$animations", style = ZnakyType.title2, color = c.textPrimary)
-                    Text("анімацій", style = ZnakyType.caption, color = c.textTertiary)
-                }
-            }
-        }
-        if (next != null) item(key = "next:${vehicle.id}") {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.surface)
-                    .clickable(role = Role.Button) { onOpenSystem(next.id) }.padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(c.success), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(DsR.drawable.ph_play), contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(if (learned == 0 && last == null) "Почати" else "Продовжити", style = ZnakyType.footnote, color = c.textTertiary)
-                    Text(next.title, style = ZnakyType.bodyStrong, color = c.textPrimary)
-                }
-                Icon(painterResource(DsR.drawable.ph_caret_right), contentDescription = null, tint = c.textTertiary, modifier = Modifier.size(18.dp))
-            }
-        }
-        vehicle.groups.forEachIndexed { gi, g ->
-            val (tint, ink) = hueColors(g.hue, c.isDark)
-            item(key = "g:${vehicle.id}:$gi") {
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 20.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(tint), contentAlignment = Alignment.Center) {
-                        Icon(painterResource(groupIcon(g.icon)), contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Вивчено", style = ZnakyType.footnote, color = c.textSecondary)
+                        Text("${if (systems.isEmpty()) 0 else learned * 100 / systems.size}%", style = ZnakyType.title2, color = c.textPrimary)
+                        Box(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(c.surface)) {
+                            Box(Modifier.fillMaxWidth(if (systems.isEmpty()) 0f else learned / systems.size.toFloat()).height(7.dp).clip(CircleShape).background(c.success))
+                        }
                     }
-                    Text("  ${g.name}", style = ZnakyType.headline, color = c.textPrimary, modifier = Modifier.weight(1f).semantics { heading() })
-                    Text("${g.systems.size}", style = ZnakyType.footnote, color = c.textTertiary)
+                    Column(
+                        Modifier.padding(start = 14.dp).clip(RoundedCornerShape(16.dp)).background(c.surface).padding(horizontal = 14.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Icon(painterResource(DsR.drawable.ph_play), contentDescription = null, tint = c.success, modifier = Modifier.size(18.dp))
+                        Text("$animations", style = ZnakyType.title2, color = c.textPrimary)
+                        Text("анімацій", style = ZnakyType.caption, color = c.textTertiary)
+                    }
                 }
             }
-            g.systems.chunked(columns).forEachIndexed { ri, row ->
-                item(key = "r:${vehicle.id}:$gi:$ri") {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { s -> SystemTile(s, viewModel.book.lessons[s.lesson], s.id in done, tint, ink, Modifier.weight(1f)) { onOpenSystem(s.id) } }
-                        if (row.size < columns) Box(Modifier.weight(1f))
+            if (next != null) item(key = "next:${vehicle.id}") {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.surface)
+                        .clickable(role = Role.Button) { onOpenSystem(next.id) }.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(c.success), contentAlignment = Alignment.Center) {
+                        Icon(painterResource(DsR.drawable.ph_play), contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(if (learned == 0 && last == null) "Почати" else "Продовжити", style = ZnakyType.footnote, color = c.textTertiary)
+                        Text(next.title, style = ZnakyType.bodyStrong, color = c.textPrimary)
+                    }
+                    Icon(painterResource(DsR.drawable.ph_caret_right), contentDescription = null, tint = c.textTertiary, modifier = Modifier.size(18.dp))
+                }
+            }
+            vehicle.groups.forEachIndexed { gi, g ->
+                val (tint, ink) = hueColors(g.hue, c.isDark)
+                item(key = "g:${vehicle.id}:$gi") {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 20.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        GroupDot(g.hue)
+                        Text("  ${g.name}", style = ZnakyType.headline, color = c.textPrimary, modifier = Modifier.weight(1f).semantics { heading() })
+                        Text("${g.systems.size}", style = ZnakyType.footnote, color = c.textTertiary)
+                    }
+                }
+                g.systems.chunked(columns).forEachIndexed { ri, row ->
+                    item(key = "r:${vehicle.id}:$gi:$ri") {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            row.forEach { s -> SystemTile(s, viewModel.book.lessons[s.lesson], s.id in done, tint, ink, Modifier.weight(1f)) { onOpenSystem(s.id) } }
+                            if (row.size < columns) Box(Modifier.weight(1f))
+                        }
                     }
                 }
             }

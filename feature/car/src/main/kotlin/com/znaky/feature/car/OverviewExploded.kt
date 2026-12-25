@@ -18,13 +18,6 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.border
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,9 +31,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.znaky.core.designsystem.R as DsR
+import com.znaky.core.designsystem.component.SegmentedControl
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import kotlin.math.abs
@@ -128,29 +124,42 @@ internal class Scene {
 }
 
 /**
- * The top of «Огляд ТЗ»: the 3D model of the car, EV, motorcycle or boat in x-ray with every system in its group colour,
+ * The top of «Огляд ТЗ» is one of two views, picked by the switch «Каталог | Схема».
+ * «Каталог»: the 3D model of the car, EV, motorcycle or boat in x-ray with every system in its group colour,
  * a slider that takes the car apart into numbered nodes, group chips that bring one group forward,
- * and a card with that group's systems.
+ * a card with that group's systems, and a search over all of them. «Схема»: the flat picture with a dot on every part.
  */
 internal fun androidx.compose.foundation.lazy.LazyListScope.explodedStage(
     vehicle: OverviewVehicle,
+    schema: Boolean,
+    onSchema: (Boolean) -> Unit,
     onOpenSystem: (String) -> Unit,
     onFullscreen: () -> Unit,
     onAnatomy: () -> Unit,
 ) {
-    item(key = "exploded:${vehicle.id}") { ExplodedStage(vehicle, onOpenSystem, onFullscreen, onAnatomy) }
+    item(key = "exploded:${vehicle.id}") {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SegmentedControl(
+                listOf("Каталог", "Схема"),
+                selectedIndex = if (schema) 1 else 0,
+                onSelect = { onSchema(it == 1) },
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            if (schema) SchemaPane(anatomyKind(vehicle.id), onAnatomy) else ExplodedStage(vehicle, onOpenSystem, onFullscreen)
+        }
+    }
 }
 
 @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
 @Composable
-private fun ExplodedStage(vehicle: OverviewVehicle, onOpenSystem: (String) -> Unit, onFullscreen: () -> Unit, onAnatomy: () -> Unit) {
+private fun ExplodedStage(vehicle: OverviewVehicle, onOpenSystem: (String) -> Unit, onFullscreen: () -> Unit) {
     val c = ZnakyTheme.colors
     val dark = c.isDark
     val scene = remember(vehicle.id) { Scene() }
     var explode by rememberSaveable(vehicle.id) { mutableFloatStateOf(0f) }
     var focus by rememberSaveable(vehicle.id) { mutableStateOf<String?>(null) }
     var live by rememberSaveable(vehicle.id) { mutableStateOf(false) }
-    var catalog by rememberSaveable(vehicle.id) { mutableStateOf(false) }
+    var query by rememberSaveable(vehicle.id) { mutableStateOf("") }
     val groups = vehicle.groups
     val hues = remember(groups) { groups.map { it.hue }.toSet() }
 
@@ -269,34 +278,22 @@ private fun ExplodedStage(vehicle: OverviewVehicle, onOpenSystem: (String) -> Un
             )
         }
 
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(if (catalog) "Каталог" else "Системи", style = ZnakyType.title2, color = c.textPrimary, modifier = Modifier.weight(1f))
-            Text("Схема й деталі", color = c.primary, style = ZnakyType.footnote, modifier = Modifier
-                .clip(CircleShape).clickable(role = Role.Button, onClick = onAnatomy).padding(vertical = 15.dp))
-            Box(Modifier.clip(CircleShape).background(c.primaryTint)
-                .clickable(role = Role.Button) { catalog = !catalog; if (focus != null) animateTo(0f) }
-                .heightIn(min = 48.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-                Text(if (catalog) "Назад" else "Усі", color = c.onPrimaryTint, style = ZnakyType.bodyStrong)
-            }
-        }
-        if (catalog) {
-            SystemCatalog(vehicle, onOpenSystem)
+        SystemSearch(query) { query = it }
+        if (query.isNotBlank()) {
+            SearchResults(vehicle, query.trim(), onOpenSystem)
         } else {
             for (g in groups) {
                 val active = focus == g.hue
-                val (tint, ink) = hueColors(g.hue, dark)
+                val (tint, _) = hueColors(g.hue, dark)
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(16.dp))
                     .background(if (active) tint else c.surface).clickable(role = Role.Button) {
                         if (active) animateTo(0f) else setFocus(g.hue)
-                    }.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+                    }.heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(tint), contentAlignment = Alignment.Center) {
-                        Icon(painterResource(groupIcon(g.icon)), null, tint = if (dark) groupPastel(g.hue, true) else ink, modifier = Modifier.size(22.dp))
-                    }
+                    GroupDot(g.hue)
                     Text(g.name, style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f))
                     Text(g.systems.size.toString(), style = ZnakyType.footnote, color = c.textSecondary)
-                    Icon(painterResource(DsR.drawable.ph_caret_right), null, tint = c.textSecondary, modifier = Modifier.size(16.dp))
+                    Icon(painterResource(if (active) DsR.drawable.ph_caret_down else DsR.drawable.ph_caret_right), null, tint = c.textSecondary, modifier = Modifier.size(16.dp))
                 }
                 if (active) GroupCard(g, dark, onOpenSystem, onAll = { setFocus(null) }, onAssemble = { animateTo(0f) })
             }
@@ -304,35 +301,84 @@ private fun ExplodedStage(vehicle: OverviewVehicle, onOpenSystem: (String) -> Un
     }
 }
 
+/** The colour a group has on the 3D model; the only mark of a group in the lists. */
 @Composable
-private fun SystemCatalog(vehicle: OverviewVehicle, open: (String) -> Unit) {
+internal fun GroupDot(hue: String) {
+    Box(Modifier.size(12.dp).clip(CircleShape).background(groupPastel(hue, ZnakyTheme.colors.isDark)))
+}
+
+@Composable
+private fun SystemSearch(query: String, onChange: (String) -> Unit) {
     val c = ZnakyTheme.colors
-    val portraitsSheet = rememberAssetImage("overview3d/parts.webp")
-    var query by rememberSaveable(vehicle.id) { mutableStateOf("") }
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        androidx.compose.material3.OutlinedTextField(value = query, onValueChange = { query = it }, singleLine = true,
-            placeholder = { Text("Знайти деталь", color = c.textSecondary) },
-            textStyle = ZnakyType.bodyStrong.copy(color = c.textPrimary),
-            leadingIcon = { Icon(painterResource(DsR.drawable.ph_magnifying_glass), null, tint = c.textSecondary) },
-            shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
-        val results = vehicle.groups.flatMap { group ->
-            group.systems.filter { it.title.contains(query.trim(), true) || group.name.contains(query.trim(), true) }
-                .map { group to it }
-        }
-        if (results.isEmpty()) Text("Нічого не знайдено", color = c.textSecondary)
-        val columns = if (LocalDensity.current.fontScale > 1.22f) 1 else 2
-        results.chunked(columns).forEach { pair ->
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                pair.forEach { (g, system) ->
-                    Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(c.surface)
-                        .clickable(role = Role.Button) { open(system.id) }.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (system.lesson != null) StudioImage(portraitsSheet, portraits.indexOf(requireNotNull(system.lesson)), 4, Modifier.fillMaxWidth().aspectRatio(1.6f).clip(RoundedCornerShape(10.dp)))
-                        else Icon(painterResource(groupIcon(g.icon)), null, tint = c.primary, modifier = Modifier.size(36.dp))
-                        Text(system.title, style = ZnakyType.bodyStrong, color = c.textPrimary)
-                    }
+    OutlinedTextField(
+        value = query, onValueChange = onChange, singleLine = true,
+        placeholder = { Text("Знайти деталь", color = c.textSecondary) },
+        textStyle = ZnakyType.bodyStrong.copy(color = c.textPrimary),
+        leadingIcon = { Icon(painterResource(DsR.drawable.ph_magnifying_glass), null, tint = c.textSecondary) },
+        trailingIcon = if (query.isEmpty()) null else { { TextButton(onClick = { onChange("") }) { Text("Стерти") } } },
+        shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+    )
+}
+
+/** Systems whose own or group name contains [query]: plain text rows, the group's name under the title. */
+@Composable
+private fun SearchResults(vehicle: OverviewVehicle, query: String, open: (String) -> Unit) {
+    val c = ZnakyTheme.colors
+    val results = vehicle.groups.flatMap { group ->
+        group.systems.filter { it.title.contains(query, true) || group.name.contains(query, true) }.map { group to it }
+    }
+    if (results.isEmpty()) {
+        Text("Нічого не знайдено", color = c.textSecondary, modifier = Modifier.padding(horizontal = 20.dp))
+        return
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.surface)) {
+        results.forEach { (group, system) ->
+            Row(
+                Modifier.fillMaxWidth().clickable(role = Role.Button) { open(system.id) }.padding(horizontal = 16.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                GroupDot(group.hue)
+                Column(Modifier.weight(1f)) {
+                    Text(system.title, style = ZnakyType.bodyStrong, color = c.textPrimary)
+                    Text(group.name, style = ZnakyType.caption, color = c.textSecondary)
                 }
-                if (pair.size < columns) Box(Modifier.weight(1f))
+                Icon(painterResource(DsR.drawable.ph_caret_right), null, tint = c.textTertiary, modifier = Modifier.size(16.dp))
             }
+        }
+    }
+}
+
+/** «Схема»: the cut-away picture; a tap on a dot names the part. The full list of parts opens on its own screen. */
+@Composable
+private fun SchemaPane(kind: String, onAllParts: () -> Unit) {
+    val c = ZnakyTheme.colors
+    val data = rememberAnatomyData()
+    var selected by rememberSaveable(kind) { mutableStateOf<String?>(null) }
+    val ids = data?.kinds?.get(kind)?.parts.orEmpty().filter { it in data?.parts.orEmpty() }
+    val part = selected?.let { data?.parts?.get(it) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            ModelView(kind, selected, viewIndex = 1, onSelect = { selected = if (selected == it) null else it })
+        }
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (part == null) {
+                Text("Дотик до точки на схемі показує назву деталі", style = ZnakyType.subhead, color = c.textSecondary)
+            } else {
+                Text("${ids.indexOf(selected) + 1}. ${part.name}", style = ZnakyType.bodyStrong, color = c.textPrimary)
+                if (part.kid.isNotEmpty()) Text(part.kid, style = ZnakyType.subhead, color = c.textSecondary)
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.primaryTint)
+                .clickable(role = Role.Button, onClick = onAllParts).heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Список усіх деталей", style = ZnakyType.bodyStrong, color = c.onPrimaryTint, modifier = Modifier.weight(1f))
+            Icon(painterResource(DsR.drawable.ph_caret_right), null, tint = c.onPrimaryTint, modifier = Modifier.size(16.dp))
         }
     }
 }
