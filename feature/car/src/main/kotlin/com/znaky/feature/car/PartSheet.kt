@@ -124,6 +124,8 @@ internal fun BoxWithConstraintsScope.PartSheet(
     val measured = header > 0 && summary > 0
     var height by remember { mutableFloatStateOf(-1f) }
     var motion by remember { mutableStateOf<Job?>(null) }
+    // Set while a finger moves the sheet: the release must pick a stop even when the drag ended exactly at one.
+    var dragged by remember { mutableStateOf(false) }
     fun glide(to: Float) {
         motion?.cancel()
         if (height < 0f) height = to
@@ -133,11 +135,13 @@ internal fun BoxWithConstraintsScope.PartSheet(
     val report by rememberUpdatedState(onStop)
     fun move(dy: Float): Float {
         motion?.cancel()
+        dragged = true
         val old = height
         height = (height - dy).coerceIn(current.first, current.third)
         return old - height
     }
     fun settle(velocity: Float) {
+        dragged = false
         val (p, h, f) = current
         val next = when {
             velocity < -FLING -> if (height < h) SheetStop.Half else SheetStop.Full
@@ -153,11 +157,10 @@ internal fun BoxWithConstraintsScope.PartSheet(
                 if (source == NestedScrollSource.UserInput && available.y < 0f && height < current.third) Offset(0f, move(available.y)) else Offset.Zero
 
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
-                if (source == NestedScrollSource.UserInput && available.y > 0f) Offset(0f, move(available.y)) else Offset.Zero
+                if (source == NestedScrollSource.UserInput && available.y > 0f && height > current.first) Offset(0f, move(available.y)) else Offset.Zero
 
             override suspend fun onPreFling(available: Velocity): Velocity {
-                val (p, h, f) = current
-                if (height == p || height == h || height == f) return Velocity.Zero
+                if (!dragged) return Velocity.Zero
                 settle(available.y)
                 return available
             }
