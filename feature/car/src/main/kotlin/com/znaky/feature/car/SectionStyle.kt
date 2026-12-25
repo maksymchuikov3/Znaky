@@ -46,7 +46,7 @@ internal val sectionLook: ExplorerLook
     @Composable @ReadOnlyComposable get() = if (ZnakyTheme.colors.isDark) DarkLook else LightLook
 
 private fun ZnakyColors.withLook(l: ExplorerLook) = copy(
-    background = l.stage, surface = l.panel, surfaceMuted = l.line, separator = l.line,
+    background = l.stage, surface = l.panel, surfaceMuted = if (isDark) l.line else Color(0xFFCBD3E4), separator = l.line,
     textPrimary = l.ink, textSecondary = l.muted, textTertiary = l.muted,
     primary = l.accent, onPrimary = l.onAccent, link = l.onTint, primaryTint = l.tint, onPrimaryTint = l.onTint,
 )

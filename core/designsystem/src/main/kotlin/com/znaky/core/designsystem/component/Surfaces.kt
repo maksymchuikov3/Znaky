@@ -155,7 +155,7 @@ fun TopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
-            if (LocalPillStyle.current && !close) IconButton(onClick = onBack, modifier = Modifier.padding(start = 6.dp)) {
+            if (LocalPillStyle.current && !close) IconButton(onClick = onBack, modifier = Modifier.padding(start = 6.dp, end = 4.dp)) {
                 Box(Modifier.size(40.dp).background(ZnakyTheme.colors.surface, CircleShape), contentAlignment = Alignment.Center) {
                     Icon(painterResource(R.drawable.ph_caret_left), "Назад", tint = ZnakyTheme.colors.textPrimary, modifier = Modifier.size(21.dp))
                 }

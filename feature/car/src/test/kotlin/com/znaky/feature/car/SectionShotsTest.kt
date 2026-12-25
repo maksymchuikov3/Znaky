@@ -76,7 +76,7 @@ class SectionShotsTest {
             rule.onNodeWithText("Продовжити").performClick()
             assertEquals("car-0-1", opened?.id)
             tap("Деталі")
-            tap("Двигун")
+            tap("Двигун внутрішнього згоряння")
             shot("part")
             tap("Повний опис")
             shot("full")

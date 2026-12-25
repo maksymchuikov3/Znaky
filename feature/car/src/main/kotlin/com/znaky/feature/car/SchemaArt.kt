@@ -34,7 +34,7 @@ internal object SchemaArt {
     }
 
     fun card(dark: Boolean): Brush =
-        Brush.verticalGradient(if (dark) listOf(Color(0xFF1C2733), Color(0xFF101820)) else listOf(Color(0xFFFFFFFF), Color(0xFFE9EEF5)))
+        Brush.verticalGradient(if (dark) listOf(Color(0xFF1F2636), Color(0xFF151A26)) else listOf(Color(0xFFFFFFFF), Color(0xFFE9EEF5)))
 }
 
 /** Decodes a picture from assets off the main thread; null while loading or when it is missing. */
