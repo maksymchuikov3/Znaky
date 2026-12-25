@@ -88,6 +88,7 @@ internal class Bridge(
     private val ready: () -> Unit,
     private val pick: (String) -> Unit,
     private val firstFrame: (() -> Unit)? = null,
+    private val part: (String) -> Unit = {},
 ) {
     private val main = Handler(Looper.getMainLooper())
 
@@ -106,6 +107,12 @@ internal class Bridge(
     @JavascriptInterface
     fun onPick(hue: String) {
         main.post { pick(hue) }
+    }
+
+    /** A tap on one part in the step-by-step viewer; empty when the tap missed the model. */
+    @JavascriptInterface
+    fun onPart(id: String) {
+        main.post { part(id) }
     }
 }
 

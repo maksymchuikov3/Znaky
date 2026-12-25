@@ -65,6 +65,14 @@ jobs:
             echo "SHOT $(basename "$f") $(base64 -w0 "$f")"
           done
 
+      - name: Print 3D viewer sheet screenshots (base64)
+        if: always()
+        run: |
+          for f in feature/car/build/sheet-shots/*.png; do
+            [ -f "$f" ] || continue
+            echo "SHOT $(basename "$f") $(base64 -w0 "$f")"
+          done
+
       - name: Print situation screenshots (base64)
         if: always()
         run: |
