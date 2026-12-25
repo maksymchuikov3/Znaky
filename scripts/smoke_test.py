@@ -134,7 +134,9 @@ DEFAULT_STEPS = [
     # The gear on the home screen opens the settings, not the profile.
     "Налаштування", "Дата іспиту і план", "BACK", "SHOT:home-settings", "BACK",
     # Home: the vehicle card opens the theory; the button then says «Продовжити навчання».
-    "Почати вчитись", "Дорожні знаки", "BACK",
+    "Почати вчитись", "Дорожні знаки",
+    # The game is dark in the light theme too: the status bar icons must be light there.
+    "Гра", "SHOT:game-status-bar", "BACK", "BACK",
     # The reference cards of the theory: markings, the traffic officer and first aid.
     "Дорожня розмітка", "BACK",
     "Регулювальник", "Руки в сторони: усі боки", "BACK", "BACK",

@@ -11,10 +11,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.znaky.core.designsystem.component.RuleTarget
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -80,6 +84,23 @@ class SectionShotsTest {
             shot("part")
             tap("Повний опис")
             shot("full")
+        }
+    }
+
+    /** The official clause under a part, with the link to the theory. */
+    @Test
+    fun quote() {
+        var target: RuleTarget? = null
+        val shelf = LessonShelf(lessonsByKind(OverviewContent.load(app)))
+        walk({ AnatomyScreen("moto", shelf = shelf, onBack = {}, onOpenLesson = {}, onOpenCourse = {}, onOpenGlossary = {}, onOpenTheory = { target = it }) }) {
+            rule.onNodeWithContentDescription("Знайти деталь").performTextInput("підніжка")
+            tap("Підніжка-стоянка")
+            tap("Повний опис")
+            settle()
+            rule.onNodeWithText("Відкрити в теорії").performScrollTo()
+            shot("quote")
+            rule.onNodeWithText("Відкрити в теорії").performClick()
+            assertEquals(15, target?.section)
         }
     }
 
