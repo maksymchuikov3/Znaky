@@ -97,11 +97,30 @@ def check(step):
     print(f"ok: {step}", flush=True)
 
 
+def check_portrait():
+    """Turns the display sideways: the app must stay upright."""
+    def rotation(side):
+        adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
+        adb("shell", "settings", "put", "system", "user_rotation", side)
+        time.sleep(3)
+
+    # With auto-rotate off, user_rotation is the way the phone is held for any app that allows turning.
+    rotation("1")
+    png = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout
+    width, height = int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")
+    rotation("0")
+    if width >= height:
+        raise SystemExit(f"The app turned to landscape: {width}x{height}")
+    print(f"Portrait kept: {width}x{height}", flush=True)
+
+
 adb("install", "-r", APK)
 adb("logcat", "-c", check=False)
 adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/com.znaky.app.MainActivity")
 time.sleep(6)
 check("launch")
+check_portrait()
+check("portrait lock")
 DEFAULT_STEPS = [
     # First launch: onboarding (welcome, category, exam date, reminder).
     "Далі", "Далі", "Далі", "Не зараз",
