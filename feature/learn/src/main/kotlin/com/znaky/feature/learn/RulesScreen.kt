@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
+import com.znaky.core.model.pluralForm
+import com.znaky.core.model.questionsCount
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.flow
 import androidx.compose.foundation.layout.Arrangement
@@ -407,7 +409,7 @@ private fun SectionContents(points: List<PdrPoint>, onJump: (Int) -> Unit) {
         }
         if (points.size > 6) {
             Text(
-                if (expanded) "Сховати" else "Усі ${points.size} пунктів",
+                if (expanded) "Сховати" else "Усі ${points.size} ${pluralForm(points.size, "пункт", "пункти", "пунктів")}",
                 style = ZnakyType.footnote,
                 color = c.link,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { expanded = !expanded }.padding(vertical = 8.dp, horizontal = 2.dp),
@@ -447,7 +449,7 @@ private fun SectionDoneCard(number: String, questions: Int, onShort: () -> Unit,
             Text("Розділ прочитано", style = ZnakyType.headline, color = c.textPrimary)
             if (questions > 0) {
                 Text(
-                    "Закріплення: $questions питань лише з цього розділу",
+                    "Закріплення: ${questionsCount(questions)} лише з цього розділу",
                     style = ZnakyType.footnote,
                     color = c.textSecondary,
                     textAlign = TextAlign.Center,

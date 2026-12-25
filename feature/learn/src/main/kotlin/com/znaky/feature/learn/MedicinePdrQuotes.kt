@@ -10,7 +10,7 @@ import androidx.annotation.DrawableRes
 internal data class PdrQuote(val point: String, val title: String, val highlight: String? = null)
 
 internal val MedicinePdrQuotes = listOf(
-    PdrQuote("2.10", "Обов'язки водія у разі ДТП"),
+    PdrQuote("2.10", "Обов’язки водія у разі ДТП"),
     PdrQuote("9.10", "Знак аварійної зупинки"),
     PdrQuote("31.4.7", "Аптечка, підпункт «є»", highlight = "медична аптечка"),
 )

@@ -105,6 +105,7 @@ import com.znaky.core.designsystem.component.ZCard
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.domain.repository.QuestionRepository
+import com.znaky.core.model.questionsCount
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -345,8 +346,8 @@ private fun ChapterRow(index: Int, chapter: CourseChapter, accent: Color, isDone
             Text(
                 buildString {
                     append("${chapter.steps.size} ${stepsWord(chapter.steps.size)}")
-                    if (questions > 0) append(" · $questions питань")
-                    if (isNext) append(" · ТИ ТУТ")
+                    if (questions > 0) append(" · ${questionsCount(questions)}")
+                    if (isNext) append(" · ЗАРАЗ ТУТ")
                 },
                 style = ZnakyType.footnote,
                 color = if (isNext) accent else c.textTertiary,
@@ -455,7 +456,7 @@ internal fun CourseLessonScreen(
                 ZButton("", onClick = { index-- }, kind = ButtonKind.Plain, icon = Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Попередня картка", modifier = Modifier.size(56.dp))
             }
             if (last && questions > 0 && chapter.topicId != null) {
-                ZButton("$questions питань", onClick = { finish(); onTrain(chapter.topicId) }, kind = ButtonKind.Tinted, modifier = Modifier.weight(1f))
+                ZButton(questionsCount(questions), onClick = { finish(); onTrain(chapter.topicId) }, kind = ButtonKind.Tinted, modifier = Modifier.weight(1f))
             }
             ZButton(
                 if (last) "Готово" else "Далі",

@@ -663,7 +663,7 @@ PICS = {
     "spianinnia": ("Стан сп'яніння", p_spian),
     "pasyvna": ("Пасивна безпека", p_pasyv),
     "perednat": ("Переднатягувач ременя", p_perednat),
-    "prednat_kot": ("Преднатягувач ременя безпеки", p_prednat2),
+    "prednat_kot": ("Переднатягувач ременя безпеки", p_prednat2),
     "obmezh_rem": ("Обмежувач зусилля ременя", p_obmezh),
     "adas": ("Системи допомоги водієві", p_adas),
     "domed": ("Домедична допомога", p_domed),

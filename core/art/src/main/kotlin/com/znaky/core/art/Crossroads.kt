@@ -236,7 +236,7 @@ object Crossroads {
             Rule.TRAM -> "${cap(v.who.nom)} $pass трамвай: він має перевагу незалежно від напрямку руху."
             Rule.LEFT -> "${cap(v.who.nom)} ${v.move.verb}, тож $pass ${u.who.acc}, бо ${u.who.nom} їде назустріч ${if (u.move == Move.STRAIGHT) "прямо" else "і повертає праворуч"}."
             Rule.RIGHT_HAND -> "${cap(u.who.nom)} праворуч від ${v.who.gen}, тож ${v.who.nom} $pass ${u.who.acc}."
-            Rule.ARROW -> "${cap(v.who.nom)} їде на додаткову стрілку при червоному, тож $pass ${u.who.acc}: у того основний зелений."
+            Rule.ARROW -> "${cap(v.who.nom)} їде на додаткову стрілку за червоного сигналу, тож $pass ${u.who.acc}: у того горить основний зелений."
         }
     }
 
@@ -393,7 +393,7 @@ object Crossroads {
                 val first = order.firstOrNull() ?: return null
                 if (first.size != 1) return null
                 q = "Хто проїде перехрестя першим?"
-                answers = listOf(ME.label, others[0].who.label, "Той, хто під'їхав раніше")
+                answers = listOf(ME.label, others[0].who.label, "Той, хто під’їхав раніше")
                 correct = if (first[0] == 0) 0 else 1
             } else {
                 q = "Кому має дати дорогу червоний?"
@@ -489,7 +489,7 @@ object Crossroads {
                     "Головна дорога: ${mainText(k.main)}. Червоний на **${if (Arm.S in k.main) "головній" else "другорядній"}**${if (k.stop) ", а знак 2.2 вимагає зупинитися перед стоп-лінією" else ""}."
                 else ->
                     "Головна дорога **змінює напрямок** (табличка 7.8): це ${mainText(k.main)}. Червоний на **${if (Arm.S in k.main) "головній" else "другорядній"}**. " +
-                        "Ті, хто на головній, роз'їжджаються між собою як на рівнозначному перехресті, і ті, хто на другорядних, так само."
+                        "Ті, хто на головній, роз’їжджаються між собою як на рівнозначному перехресті, і ті, хто на другорядних, так само."
             }
         }
         is Control.Lights -> {

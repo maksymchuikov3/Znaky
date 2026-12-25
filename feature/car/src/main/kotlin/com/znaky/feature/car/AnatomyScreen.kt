@@ -233,7 +233,7 @@ internal fun AnatomyScreen(startKind: String, startFullscreen: Boolean = false, 
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Icon(Icons.Rounded.School, contentDescription = null, tint = c.link)
-                    Text(when (kindKey) { "moto" -> "Курс «Мотоцикл»: екіпіровка, швидкість, пасажир"; "boat" -> "Курс «Судноводій»: правила плавання і безпека"; else -> "3D-уроки: як працюють двигун, гальма і батарея" }, style = ZnakyType.bodyStrong, color = c.onPrimaryTint, modifier = Modifier.weight(1f))
+                    Text(when (kindKey) { "moto" -> "Курс «Мотоцикл»: екіпірування, швидкість, пасажир"; "boat" -> "Курс «Судноводій»: правила плавання і безпека"; else -> "3D-уроки: як працюють двигун, гальма і батарея" }, style = ZnakyType.bodyStrong, color = c.onPrimaryTint, modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -278,7 +278,7 @@ internal fun ModelView(kindKey: String, selected: String?, viewIndex: Int, onSel
             .aspectRatio(1.2f)
             .clip(RoundedCornerShape(26.dp))
             .background(SchemaArt.card(c.isDark))
-            .semantics { contentDescription = if (onSelect == null) "Схема з виділеною деталлю" else "Торкніться точки або виберіть деталь зі списку." }
+            .semantics { contentDescription = if (onSelect == null) "Схема з виділеною деталлю" else "Дотик до точки або вибір зі списку відкриває деталь." }
             .pointerInput(badges, selected) {
                 detectTapGestures { pos ->
                     val reach = 24.dp.toPx()

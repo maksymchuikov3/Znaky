@@ -782,7 +782,7 @@ private fun RuleCard(point: String, context: String, onOpen: () -> Unit) {
 
 /** The paragraph of a point that shares most words with the explanation: the one this situation is about. */
 internal fun bestParagraph(paragraphs: List<String>, context: String): Int {
-    fun stems(t: String) = Regex("[а-яіїєґ']{5,}").findAll(t.lowercase()).map { it.value.take(5) }.toSet()
+    fun stems(t: String) = Regex("[а-яіїєґ']{5,}").findAll(t.lowercase().replace('’', '\'')).map { it.value.take(5) }.toSet()
     val ctx = stems(context)
     return paragraphs.indices.maxByOrNull { i -> stems(paragraphs[i]).count { it in ctx } * 100 - i } ?: 0
 }

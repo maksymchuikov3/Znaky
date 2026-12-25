@@ -294,7 +294,7 @@ private fun QuizResult(score: Int, total: Int, record: Boolean, missed: List<Glo
                 textAlign = TextAlign.Center,
             )
             if (missed.isNotEmpty()) {
-                Text("ПОВТОРИ ЦІ ТЕРМІНИ", style = ZnakyType.caption, color = c.textTertiary, modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp))
+                Text("ТЕРМІНИ ДЛЯ ПОВТОРЕННЯ", style = ZnakyType.caption, color = c.textTertiary, modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp))
                 missed.forEach { t ->
                     val s = t.category.style
                     Column(
