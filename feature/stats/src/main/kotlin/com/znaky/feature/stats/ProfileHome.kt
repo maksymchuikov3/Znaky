@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -109,7 +110,7 @@ internal fun ProfileScreen(
             item(key = "content") {
                 Crossfade(tab, label = "profileTab") { t ->
                     if (t == 0) {
-                        ProgressTab(p, stats, onTrainTopic, onOpenPlan, onOpenPlanOverview, onOpenRepetition, onOpenTopics, onQuickReview)
+                        ProgressTab(p, stats, settings?.category, onTrainTopic, onOpenPlan, onOpenPlanOverview, onOpenRepetition, onOpenTopics, onQuickReview)
                     } else {
                         SettingsTab(p, theme, settings, viewModel, onOpenPlan)
                     }
@@ -149,6 +150,7 @@ internal fun SettingsScreen(onBack: () -> Unit, onOpenPlan: () -> Unit, viewMode
 private fun ProgressTab(
     p: ProfileState,
     stats: StatsUiState?,
+    category: LicenseCategory?,
     onTrainTopic: (String) -> Unit,
     onOpenPlan: () -> Unit,
     onOpenPlanOverview: () -> Unit,
@@ -158,7 +160,7 @@ private fun ProgressTab(
 ) {
     val c = ZnakyTheme.colors
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        StudySummary(p, stats, onOpenPlan)
+        StudySummary(p, stats, category, onOpenPlan)
         Text("Сьогодні", style = ZnakyType.headline, color = c.textPrimary, modifier = Modifier.padding(horizontal = 16.dp).semantics { heading() })
         NextStep(p, onTrainTopic, onOpenPlanOverview, onOpenRepetition, onQuickReview)
         stats?.let { state ->
@@ -231,42 +233,51 @@ private fun ProgressTab(
 }
 
 @Composable
-private fun StudySummary(p: ProfileState, stats: StatsUiState?, onOpenPlan: () -> Unit) {
+private fun StudySummary(p: ProfileState, stats: StatsUiState?, category: LicenseCategory?, onOpenPlan: () -> Unit) {
     val c = ZnakyTheme.colors
     var explain by rememberSaveable { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(24.dp))
-            .background(c.surface).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+             .background(c.surface),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(2.65f)
+            .clickable(role = Role.Button, onClickLabel = "Обрати дату іспиту", onClick = onOpenPlan),
+            contentAlignment = Alignment.CenterStart) {
+            com.znaky.core.designsystem.hero.HeroScene(
+                category = category ?: LicenseCategory.B, dark = c.isDark,
+                description = "Готовність до іспиту", modifier = Modifier.matchParentSize(), forPlan = true,
+            )
+            Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(
+                listOf(Color(0xED101633), Color(0xAD101633), Color.Transparent, Color.Transparent))))
             val score = stats?.readiness?.score
             val progress by androidx.compose.animation.core.animateFloatAsState((score ?: 0) / 100f, label = "readiness")
-            val track = c.primary.copy(alpha = 0.16f)
-            val active = c.primary
-            Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
+            val track = Color.White.copy(alpha = 0.25f)
+            val active = Color(0xFFABF1CF)
+            Box(Modifier.padding(start = 12.dp).size(96.dp), contentAlignment = Alignment.Center) {
                 androidx.compose.foundation.Canvas(Modifier.size(86.dp)) {
                     val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
                     drawArc(track, 140f, 260f, false, style = stroke)
                     if (progress > 0f) drawArc(active, 140f, 260f * progress, false, style = stroke)
                 }
-                Text(score?.let { "$it%" } ?: "—", style = ZnakyType.title2, color = c.textPrimary)
+                Text(score?.let { "$it%" } ?: "—", style = ZnakyType.title2, color = Color.White)
             }
-            Box(Modifier.height(84.dp).width(1.dp).background(c.separator))
-            Column(Modifier.weight(1f)) {
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1.45f).clickable(role = Role.Button, onClick = onOpenPlan).padding(vertical = 6.dp)) {
                 Text("Готовність", style = ZnakyType.headline, color = c.textPrimary)
                 Text(when (val days = p.daysLeft) {
                     null -> "Обрати дату іспиту"
                     0 -> "Іспит сьогодні"
                     else -> "До іспиту $days ${daysWord(days)}"
-                }, style = ZnakyType.subhead, color = c.textPrimary,
-                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpenPlan).padding(vertical = 12.dp))
-                Text(if (explain) "Згорнути" else "Як рахуємо?", style = ZnakyType.footnote, color = c.link,
-                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { explain = !explain }.padding(vertical = 12.dp))
+                }, style = ZnakyType.subhead, color = c.textPrimary)
             }
+            Text(if (explain) "Згорнути" else "Як рахуємо?", style = ZnakyType.footnote, color = c.link,
+                modifier = Modifier.weight(1f, fill = false).heightIn(min = 48.dp)
+                    .clickable(role = Role.Button) { explain = !explain }.padding(vertical = 14.dp))
         }
         if (explain) Text("60% оцінки дають результати останніх п’яти пробних іспитів або всіх, якщо їх менше. 40% — охоплення бази питань. Це орієнтир для навчання.",
-            style = ZnakyType.subhead, color = c.textSecondary)
+            style = ZnakyType.subhead, color = c.textSecondary, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
     }
 }
 
