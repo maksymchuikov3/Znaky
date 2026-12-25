@@ -101,7 +101,7 @@ internal fun AnatomyScreen(
     var direct by rememberSaveable { mutableStateOf(startFullscreen) }
     var studying by rememberSaveable { mutableStateOf(false) }
     var viewIndex by rememberSaveable { mutableIntStateOf(CUTAWAY) }
-    var tall by rememberSaveable(kindIndex) { mutableStateOf(false) }
+    var tall by rememberSaveable { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val kindKey = Kinds[kindIndex]
     if (data != null && full) {
@@ -131,7 +131,10 @@ internal fun AnatomyScreen(
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
             Header(
                 titles = data?.let { d -> Kinds.map { d.kinds.getValue(it).title } }.orEmpty(), current = kindIndex, look = look, onBack = onBack,
-                onKind = { kindIndex = it }, on3D = { full = true },
+                onKind = {
+                    kindIndex = it
+                    tall = false
+                }, on3D = { full = true },
             )
             if (data == null) {
                 LoadingBox()
