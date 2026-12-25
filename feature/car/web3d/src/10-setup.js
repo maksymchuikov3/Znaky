@@ -9,9 +9,9 @@ renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(30,4/3,1,5000);
 camera.position.set(270,140,330);
-scene.add(new THREE.HemisphereLight(0xffffff,0xa6b1cb,2.1));
-const sun=new THREE.DirectionalLight(0xffffff,1.8);sun.position.set(140,320,180);scene.add(sun);
-const rim=new THREE.DirectionalLight(0xdfe8ff,0.7);rim.position.set(-260,120,-200);scene.add(rim);
+scene.add(new THREE.HemisphereLight(0xffffff,0x536189,1.75));
+const sun=new THREE.DirectionalLight(0xffead6,2.15);sun.position.set(140,320,180);scene.add(sun);
+const rim=new THREE.DirectionalLight(0xc6d6ff,1.55);rim.position.set(-260,120,-200);scene.add(rim);
 const GROUND=-42.5;
 function shadowTex(){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');const r=g.createRadialGradient(128,128,10,128,128,128);r.addColorStop(0,'rgba(0,0,0,.55)');r.addColorStop(.55,'rgba(0,0,0,.25)');r.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=r;g.fillRect(0,0,256,256);return new THREE.CanvasTexture(c)}
 const shadow=new THREE.Mesh(new THREE.PlaneGeometry(300,150),new THREE.MeshBasicMaterial({map:shadowTex(),transparent:true,depthWrite:false}));

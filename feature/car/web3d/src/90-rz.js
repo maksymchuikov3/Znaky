@@ -61,7 +61,7 @@ ALL.forEach(o=>{o.userData.pid=partOf(o)});
 const shellMeshes=new Set();shell.group.traverse(o=>{if(o.isMesh)shellMeshes.add(o)});
 
 // ---- state: what is shown now (cur) and where it is heading (goal) ----
-const DEF=KIND==='moto'?{az:32,el:12,dist:470,tx:0,ty:12,tz:0}:KIND==='boat'?{az:38,el:22,dist:420,tx:0,ty:-14,tz:0}:{az:38,el:18,dist:470,tx:0,ty:-6,tz:0};
+const DEF=KIND==='moto'?{az:72,el:9,dist:470,tx:0,ty:12,tz:0}:KIND==='boat'?{az:58,el:16,dist:420,tx:0,ty:-14,tz:0}:{az:57,el:15,dist:470,tx:0,ty:-6,tz:0};
 const EXP=KIND==='moto'?{az:46,el:20,dist:760,tx:-6,ty:24,tz:0}:KIND==='boat'?{az:46,el:26,dist:500,tx:-8,ty:6,tz:0}:{az:52,el:24,dist:900,tx:4,ty:42,tz:0};
 // Big dark parts (tyres) take only a hint of their group colour.
 const SOFT=new Set(['wheels','motoTyres']);
@@ -80,7 +80,7 @@ function applyLook(){
   if(shellMeshes.has(o)){o.userData.ms.forEach(m=>{const u=m.userData,paint=m===shell.paint;m.color.copy(paint?hue.setHex(P.body):u.c0);
    if(!m.transparent){m.transparent=true;m.needsUpdate=true}m.opacity=(paint?SHELL_OP:Math.min(u.op0,Math.max(0.12,SHELL_OP*0.8)))*(1-0.15*e)*(1-0.7*fa);m.depthWrite=false});return}
   const g=GROUP[o.userData.pid];const inF=!focus||g===focus;
-  o.userData.ms.forEach(m=>{const u=m.userData;col.copy(u.c0);col.lerp(hue.setHex(P[g||'none']),g?(SOFT.has(o.userData.pid)?0.025:0.12+0.48*fa):0.03);
+  o.userData.ms.forEach(m=>{const u=m.userData;col.copy(u.c0);col.lerp(hue.setHex(P[g||'none']),g?(SOFT.has(o.userData.pid)?0.025:0.22+0.38*fa):0.03);
    if(!inF&&fa>0)col.lerp(hue.setHex(theme==='dark'?0x252b38:0xD9DDE6),0.8*fa);m.color.copy(col);
    if(m.emissive){if(inF&&focus&&fa>0){m.emissive.setHex(0xff832c);m.emissiveIntensity=0.38*fa}else{m.emissive.copy(u.e0);m.emissiveIntensity=u.ei0}}
    const ghost=!inF&&fa>0;const transparent=ghost||u.tr0;if(m.transparent!==transparent){m.transparent=transparent;m.needsUpdate=true}m.opacity=ghost?u.op0*(1-0.82*fa):u.op0;m.depthWrite=ghost&&fa>0.5?false:u.dw0})});
@@ -120,7 +120,9 @@ function groupView(g){const keep={...cur};cur.explode=1;applyLook();bb.makeEmpty
 // ---- numbered labels in two columns with leader lines ----
 const ov=document.getElementById('ov'),svg=document.getElementById('lines');
 function labels(alpha){const r=canvas.getBoundingClientRect();
- const ids=cur.explode<0.95?[]:focus?Object.keys(partMeshes).filter(id=>GROUP[id]===focus&&NAME[id]).slice(0,7):MAIN.filter(id=>partMeshes[id]);
+ const assembled=cur.explode<0.05;
+ const anchors=KIND==='moto'?['motoEngine','chain','motoBrakes']:KIND==='boat'?['outboard','console','anchor']:EV?['motor','evbattery','port']:['engine','wheels','tank'];
+ const ids=assembled?anchors.filter(id=>partMeshes[id]):cur.explode<0.95?[]:focus?Object.keys(partMeshes).filter(id=>GROUP[id]===focus&&NAME[id]).slice(0,7):MAIN.filter(id=>partMeshes[id]);
  let html='',lines='';const pts=[];
  ids.forEach(id=>{bb.makeEmpty();const objs=partMeshes[id];
   // Symmetric parts (wheels, struts): point at the one nearest the viewer.
@@ -129,11 +131,15 @@ function labels(alpha){const r=canvas.getBoundingClientRect();
  const L=pts.filter(p=>p.x<r.width/2).sort((a,b)=>a.y-b.y),R=pts.filter(p=>p.x>=r.width/2).sort((a,b)=>a.y-b.y);
  let n=0;const place=(arr,left)=>{let y=18;arr.forEach(p=>{y=Math.max(y,Math.min(p.y,r.height-18-(arr.length-1-arr.indexOf(p))*34));p.ly=y;y+=34;p.left=left;p.n=++n})};
  place(L,true);place(R,false);
- [...L,...R].forEach(p=>{const name=NAME[p.id];const w=30+name.length*6.6;const lx=p.left?10:r.width-10;const ex=p.left?lx+w:lx-w;const kx=p.left?ex+8:ex-8;
+ [...L,...R].forEach(p=>{const name=NAME[p.id];const w=assembled?26:30+name.length*6.6;const lx=p.left?10:r.width-10;const ex=p.left?lx+w:lx-w;const kx=p.left?ex+8:ex-8;
   lines+=`<path d="M${ex} ${p.ly}H${kx}L${p.x} ${p.y}"/><circle cx="${p.x}" cy="${p.y}" r="4" class="${GROUP[p.id]||'none'}"/>`;
-  html+=`<div class="call ${p.left?'l':'r'}" style="top:${p.ly}px;${p.left?'left':'right'}:10px"><span class="num ${GROUP[p.id]||'none'}">${p.n}</span>${name}</div>`});
+  html+=`<div data-pick="${GROUP[p.id]||''}" class="call ${assembled?'pin':''} ${p.left?'l':'r'}" style="top:${p.ly}px;${p.left?'left':'right'}:10px"><span class="num ${GROUP[p.id]||'none'}">${p.n}</span>${assembled?'':name}</div>`});
  svg.innerHTML=lines;ov.innerHTML=html;svg.style.opacity=ov.style.opacity=alpha}
 
+ov.addEventListener('click',e=>{
+ const target=e.target.closest('[data-pick]');
+ if(target && target.dataset.pick && window.Android)Android.onPick(target.dataset.pick)
+});
 // ---- taps on a part focus its group; drags turn the car ----
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let down=null;
 canvas.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,az:cur.az,moved:false}});
@@ -155,4 +161,3 @@ window.rz={
 rz.views=()=>({DEF,EXP,group:groupView});
 rz.pose=(o,f)=>{from=null;Object.assign(cur,o);goal={...cur};focus=f||null;kick()};
 new ResizeObserver(()=>{resize();kick()}).observe(canvas);resize();kick();
-
