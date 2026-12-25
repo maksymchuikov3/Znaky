@@ -36,6 +36,7 @@ class ReviewShotsTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private var dark by mutableStateOf(false)
+    private var firstAid by mutableStateOf(false)
 
     private fun q(id: String, text: String) = Question(
         id = id,
@@ -51,6 +52,26 @@ class ReviewShotsTest {
         rules = mapOf(
             "17.1" to "На дорозі із смугою для маршрутних транспортних засобів, позначеній дорожнім знаком 5.8 або 5.11 забороняються рух і зупинка інших транспортних засобів на цій смузі.",
             "15.9 е)" to "Зупинка забороняється: … е) ближче 30 м від посадкових майданчиків для зупинки маршрутних транспортних засобів;",
+        ),
+    )
+
+    /** A question whose explanation quotes a document other than the Rules. */
+    private val wound = Question(
+        id = "o-37-58",
+        topicId = "fa-37",
+        block = ExamBlock.values().first(),
+        text = "За наявності у постраждалого в ДТП ран у ділянці голови необхідно:",
+        answers = listOf(
+            Answer("a", "Накласти марлеву пов’язку та зафіксувати її без створення надмірного тиску"),
+            Answer("b", "Здійснювати тиск на рани до повної зупинки кровотечі"),
+        ),
+        correctAnswerId = "a",
+        ruleRefs = listOf("Наказ МОЗ № 441 · Травма голови · п. 5 пп. 7"),
+    )
+    private val woundReview = ReviewData(
+        rules = mapOf(
+            "Наказ МОЗ № 441 · Травма голови · п. 5 пп. 7" to
+                "Послідовність дій при наданні домедичної допомоги постраждалим при підозрі на травму голови: … 7) за наявності ран в області голови: … накласти марлеву пов’язку та зафіксувати без створення надмірного тиску;\nне проводити пальпацію рани;\nне здійснювати тиск в рані;\nне використовувати антисептиків при обробці ран;\nне здійснювати спроб пальпації чи вправлення кісткових уламків;",
         ),
     )
 
@@ -73,6 +94,10 @@ class ReviewShotsTest {
                     ExamProgress(running)
                     QuestionStrip(running) {}
                     AnswerStrip(running) {}
+                    if (firstAid) {
+                        ReviewRow(8, wound, "b", woundReview, expanded = true, onToggle = {}, onOpenTheory = {})
+                        return@Column
+                    }
                     ReviewRow(8, long, "a", review, expanded = true, onToggle = {}, onOpenTheory = {})
                     ReviewRow(12, long, "b", ReviewData(), expanded = false, onToggle = {}, onOpenTheory = {})
                     ReviewRow(19, long, "a", ReviewData(), expanded = false, onToggle = {}, onOpenTheory = {})
@@ -80,13 +105,14 @@ class ReviewShotsTest {
             }
         }
         val out = File("build/review-shots").apply { mkdirs() }
-        for (night in listOf(false, true)) {
+        for ((night, aid) in listOf(false to false, true to false, false to true, true to true)) {
             dark = night
+            firstAid = aid
             repeat(3) { Thread.sleep(150); rule.waitForIdle() }
             val view = rule.activity.window.decorView
             val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             rule.runOnUiThread { view.draw(Canvas(bmp)) }
-            File(out, if (night) "review-dark.png" else "review-light.png").outputStream()
+            File(out, (if (aid) "review-firstaid-" else "review-") + (if (night) "dark.png" else "light.png")).outputStream()
                 .use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
     }
