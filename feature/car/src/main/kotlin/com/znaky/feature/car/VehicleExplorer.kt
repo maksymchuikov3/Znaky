@@ -9,6 +9,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.znaky.core.designsystem.R as DsR
+import com.znaky.core.designsystem.component.RuleTarget
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import android.view.ViewGroup
@@ -59,7 +60,7 @@ private fun sceneGroups(kind: String) = when (kind) {
 @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
 @Composable
 internal fun VehicleExplorer(
-    kind: String, data: AnatomyData, selected: String?, onClose: () -> Unit, onLesson: (String) -> Unit,
+    kind: String, data: AnatomyData, selected: String?, onClose: () -> Unit, onOpenTheory: (RuleTarget) -> Unit = {}, onLesson: (String) -> Unit,
 ) {
     val vehicle = if (kind == "ice") "car" else kind
     var attempt by rememberSaveable { mutableIntStateOf(0) }
@@ -177,6 +178,7 @@ internal fun VehicleExplorer(
             onList = { list = true },
             onLesson = { onLesson(id) },
             onRest = { covered = it },
+            quotes = data.quotes(id), onOpenTheory = onOpenTheory,
         )
         }
     }

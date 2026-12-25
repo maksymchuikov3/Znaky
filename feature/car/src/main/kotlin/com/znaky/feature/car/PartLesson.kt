@@ -14,25 +14,28 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.znaky.core.designsystem.component.RuleQuoteBlock
+import com.znaky.core.designsystem.component.RuleTarget
 import com.znaky.core.designsystem.component.StepBar
 import com.znaky.core.designsystem.component.TopBar
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 
 @Composable
-internal fun PartLesson(kind: String, data: AnatomyData, id: String, close: () -> Unit) {
+internal fun PartLesson(kind: String, data: AnatomyData, id: String, onOpenTheory: (RuleTarget) -> Unit, close: () -> Unit) {
     val c = ZnakyTheme.colors
     val part = data.parts.getValue(id)
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("anatomy_steps", Context.MODE_PRIVATE) }
     val progress = "$kind.$id"
+    val quotes = remember(data, id) { data.quotes(id) }
     val pages = remember(part) {
         buildList {
             add("Призначення" to part.kid)
             if (part.facts.isNotEmpty()) add("Ключові факти" to part.facts.joinToString("\n\n") { it.joinToString(" · ") })
             part.how.forEach { add("Як це працює" to it) }
             add("Що перевіряти" to part.check.joinToString("\n\n") { "• $it" })
-            if (part.exam.isNotBlank()) add("На іспиті" to part.exam)
+            if (part.exam.isNotBlank() || quotes.isNotEmpty()) add("На іспиті" to part.exam)
         }
     }
     val last = pages.lastIndex
@@ -53,10 +56,12 @@ internal fun PartLesson(kind: String, data: AnatomyData, id: String, close: () -
             ) {
                 Text(part.name, style = ZnakyType.title2, color = c.textPrimary)
                 Box(Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                    key(kind, id) { ModelView(kind, id, 1, onSelect = null) }
+                    key(kind, id) { ModelView(kind, id, 1, part.name, onSelect = null) }
                 }
                 Text(pages[page].first, style = ZnakyType.headline, color = c.primary)
                 Text(pages[page].second, style = ZnakyType.callout, color = c.textPrimary)
+                // The last step ends with the official text it rests on.
+                if (page == last) quotes.forEach { RuleQuoteBlock(it, onOpen = onOpenTheory) }
             }
         }
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

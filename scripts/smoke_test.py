@@ -157,7 +157,9 @@ DEFAULT_STEPS = [
     # The sheet over the model: the whole description, the next part, the list of parts.
     "Повний опис", "SHOT:vehicle-sheet-full", "Наступна", "SHOT:vehicle-sheet-next", "BACK", "Усі деталі", "SHOT:vehicle-list", "Коробка передач", "SHOT:vehicle-picked",
     "Розібрати", "WAIT:15", "SHOT:vehicle-fullscreen", "Зібрати", "BACK",
-    "Схема", "SHOT:vehicle-schema", "Список усіх деталей", "SHOT:vehicle-parts", "BACK", "TOP", "Каталог", "До уроків", "SHOT:lessons", "Двигун", "BACK",
+    "Схема", "SHOT:vehicle-schema", "Список усіх деталей", "SHOT:vehicle-parts",
+    # «Будова»: a part from the list, its full description with the quoted clause, the other views, the other vehicle.
+    "Коробка передач", "SHOT:budova-part", "Повний опис", "SHOT:budova-full", "BACK", "Схема", "SHOT:budova-top", "Усі деталі", "Авто з ДВЗ", "Мотоцикл", "SHOT:budova-moto", "BACK", "TOP", "Каталог", "До уроків", "SHOT:lessons", "Двигун", "BACK",
     # Both lessons used to render two tabs keyed by the same caption.
     "Мащення", "SHOT:oil-open", "Анімація", "BACK",
     "Охолодження", "SHOT:cooling-open", "Анімація", "BACK",

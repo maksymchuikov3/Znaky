@@ -366,7 +366,7 @@ private fun SchemaPane(kind: String, onAllParts: () -> Unit) {
     val part = selected?.let { data?.parts?.get(it) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            ModelView(kind, selected, viewIndex = 1, onSelect = { selected = if (selected == it) null else it })
+            ModelView(kind, selected, viewIndex = 1, name = part?.name, onSelect = { selected = if (selected == it) null else it })
         }
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).padding(16.dp),

@@ -30,6 +30,8 @@ fun NavGraphBuilder.carScreens(
     onTrainTopic: (topicId: String) -> Unit,
     /** Opens the full rules for a course: ПДР for «moto», the small-vessel rules for «boat». */
     onOpenRules: (courseId: String) -> Unit,
+    /** Opens a cited clause of the Rules in the theory. */
+    onOpenTheory: (section: Int, point: String?) -> Unit,
 ) {
     val back: () -> Unit = { navController.popBackStack() }
     composable<CarHubRoute> {
@@ -83,6 +85,7 @@ fun NavGraphBuilder.carScreens(
     }
     composable<AnatomyRoute> { entry ->
         val route = entry.toRoute<AnatomyRoute>()
-        AnatomyScreen(route.kind, startFullscreen = route.fullscreen, onBack = back, onOpenLessons = { kind -> if (kind == "moto" || kind == "boat") navController.navigate(CourseRoute(kind)) else navController.navigate(CarHubRoute) })
+        AnatomyScreen(route.kind, startFullscreen = route.fullscreen, onBack = back, onOpenLessons = { kind -> if (kind == "moto" || kind == "boat") navController.navigate(CourseRoute(kind)) else navController.navigate(CarHubRoute) },
+            onOpenTheory = { onOpenTheory(it.section, it.point) })
     }
 }

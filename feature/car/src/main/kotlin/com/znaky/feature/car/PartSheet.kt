@@ -67,6 +67,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.znaky.core.designsystem.R as DsR
+import com.znaky.core.designsystem.component.RuleQuote
+import com.znaky.core.designsystem.component.RuleQuoteBlock
+import com.znaky.core.designsystem.component.RuleTarget
 import com.znaky.core.designsystem.theme.ZnakyType
 import kotlin.math.abs
 import kotlinx.coroutines.Job
@@ -101,12 +104,14 @@ internal enum class SheetStop { Peek, Half, Full }
 /**
  * Sheet over the 3D model with three stops: [SheetStop.Peek] — the name and the arrows, [SheetStop.Half] — the whole short
  * description with the key figures, [SheetStop.Full] — everything about the part, scrollable. It is dragged by any point;
- * every stop is also reachable with a tap. [onRest] reports how much of the stage the sheet covers while the model is in view.
+ * every stop is also reachable with a tap. [quotes] are the official clauses about the part, shown in the full description;
+ * [lessonFirst] puts the lesson button above the others in the half-open sheet. [onRest] reports how much of the stage the sheet covers while the model is in view.
  */
 @Composable
 internal fun BoxWithConstraintsScope.PartSheet(
     part: AnatomyPart, index: Int, count: Int, look: ExplorerLook, stop: SheetStop, onStop: (SheetStop) -> Unit,
     onStep: (Int) -> Unit, onList: () -> Unit, onLesson: () -> Unit, onRest: (Dp) -> Unit,
+    quotes: List<RuleQuote> = emptyList(), onOpenTheory: (RuleTarget) -> Unit = {}, lessonFirst: Boolean = false,
 ) {
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
@@ -211,19 +216,24 @@ internal fun BoxWithConstraintsScope.PartSheet(
                 Text(part.kid.ifBlank { part.tag }, style = ZnakyType.callout, color = look.ink, minLines = 3)
                 Facts(part.facts, look)
             }
-            Details(part, look, onLesson)
+            Details(part, look, quotes, onOpenTheory, onLesson)
         }
         if (open) {
-            Row(
-                Modifier.fillMaxWidth().onSizeChanged { bar = it.height }.padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            // The half-open height depends on its own buttons only.
+            Column(
+                Modifier.fillMaxWidth().onSizeChanged { if (!wide) bar = it.height }.padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (wide) {
-                    BarButton("Попередня", look, Modifier.weight(1f), enabled = index > 0, before = DsR.drawable.ph_caret_left) { onStep(-1) }
-                    BarButton("Наступна", look, Modifier.weight(1f), primary = true, enabled = index < count - 1, after = DsR.drawable.ph_caret_right) { onStep(1) }
-                } else {
-                    BarButton("Повний опис", look, Modifier.weight(1f), primary = true) { onStop(SheetStop.Full) }
-                    BarButton("Усі деталі", look, Modifier.weight(1f), before = DsR.drawable.ph_list, onClick = onList)
+                val lessonOnTop = lessonFirst && !wide
+                if (lessonOnTop) BarButton("Мініурок «Як це працює»", look, Modifier.fillMaxWidth(), primary = true, before = DsR.drawable.ph_play, onClick = onLesson)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (wide) {
+                        BarButton("Попередня", look, Modifier.weight(1f), enabled = index > 0, before = DsR.drawable.ph_caret_left) { onStep(-1) }
+                        BarButton("Наступна", look, Modifier.weight(1f), primary = true, enabled = index < count - 1, after = DsR.drawable.ph_caret_right) { onStep(1) }
+                    } else {
+                        BarButton("Повний опис", look, Modifier.weight(1f), primary = !lessonOnTop) { onStop(SheetStop.Full) }
+                        BarButton("Усі деталі", look, Modifier.weight(1f), before = DsR.drawable.ph_list, onClick = onList)
+                    }
                 }
             }
         } else {
@@ -255,7 +265,7 @@ private fun Facts(facts: List<List<String>>, look: ExplorerLook) {
 }
 
 @Composable
-private fun Details(part: AnatomyPart, look: ExplorerLook, onLesson: () -> Unit) {
+private fun Details(part: AnatomyPart, look: ExplorerLook, quotes: List<RuleQuote>, onOpenTheory: (RuleTarget) -> Unit, onLesson: () -> Unit) {
     if (part.how.isNotEmpty()) {
         SectionTitle("Як працює", look)
         part.how.forEachIndexed { i, step -> ListLine("${i + 1}.", step, look) }
@@ -268,6 +278,7 @@ private fun Details(part: AnatomyPart, look: ExplorerLook, onLesson: () -> Unit)
         SectionTitle("На іспиті", look)
         Text(part.exam, style = ZnakyType.callout, color = look.ink)
     }
+    quotes.forEach { RuleQuoteBlock(it, Modifier.padding(top = 10.dp), onOpen = onOpenTheory) }
     BarButton("Мініурок", look, Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp), before = DsR.drawable.ph_play, onClick = onLesson)
 }
 
