@@ -5,12 +5,19 @@
 const MR=31,MWY=GROUND+MR,MX=[72,-68];
 function zAxis(o){o.rotation.x=Math.PI/2;return o}
 function motoWheel(front){const g=new THREE.Group();
- const tyre=new THREE.Mesh(new THREE.TorusGeometry(MR-5.4,5.4,20,72),PM(0x1A1C1F,{r:.86}));tyre.scale.z=front?1:1.25;g.add(tyre);
- const rim=new THREE.Mesh(new THREE.TorusGeometry(MR-10.6,1.3,10,72),PM(0x2B2F35,{m:.7,r:.35}));g.add(rim);
+ const tyre=new THREE.Mesh(new THREE.TorusGeometry(MR-5.4,5.4,28,112),PM(0x1A1C1F,{r:.86}));tyre.scale.z=front?1:1.25;g.add(tyre);
+ const rim=new THREE.Mesh(new THREE.TorusGeometry(MR-10.6,1.3,14,96),PM(0x2B2F35,{m:.7,r:.35}));g.add(rim);
  for(let i=0;i<5;i++){const a=i/5*Math.PI*2;for(const d of [-0.12,0.12]){const s=box(MR-12,1.6,1.4,PM(0x2B2F35,{m:.7,r:.35}));s.position.set(Math.cos(a+d)*(MR-12)/2,Math.sin(a+d)*(MR-12)/2,0);s.rotation.z=a+d;g.add(s)}}
  g.add(zAxis(cyl(4.4,10,MAT.alu(),24)));return g}
 function motoDisc(r){const g=new THREE.Group();g.add(zAxis(cyl(r,0.8,PM(0xBFC5CC,{m:1,r:.3}),48)));g.add(zAxis(cyl(r*0.55,1,PM(0xD9822B,{m:.6,r:.4}),24)));
- for(let i=0;i<10;i++){const a=i/10*Math.PI*2;const h=zAxis(cyl(0.7,1.2,PM(0x2B2F35),8));h.position.set(Math.cos(a)*r*0.78,Math.sin(a)*r*0.78,0);g.add(h)}return g}
+ for(const side of [-1,1]){
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(r*.94,.11,6,64),MAT.steel());ring.position.z=side*.41;g.add(ring);
+  for(let n=0;n<5;n++){
+   const a=n*Math.PI*.4;
+   g.add(at(zAxis(cyl(.76,.5,MAT.steel(),6)),r*.43*Math.cos(a),r*.43*Math.sin(a),side*.57))
+  }
+ }
+ for(let i=0;i<18;i++){const a=i/18*Math.PI*2;const h=zAxis(cyl(0.48,1.2,PM(0x2B2F35),8));h.position.set(Math.cos(a)*r*0.78,Math.sin(a)*r*0.78,0);g.add(h)}return g}
 function buildMoto(){
  const body=new THREE.Group(),parts=new THREE.Group();
  const paint=MATP(0x2B5797),black=MAT.gloss(),frameM=PM(0x30343A,{m:.7,r:.4});
@@ -31,7 +38,15 @@ function buildMoto(){
   for(const z of [-5.5,5.5]){const c=cyl(5.6,18,MAT.cast(),24);c.rotation.z=-0.45;c.position.set(10,8,z);e.add(c);
    for(let k=0;k<5;k++){const fin=cyl(8,0.9,MAT.alu(),24);fin.rotation.z=-0.45;fin.position.set(7+k*1.9,2+k*3.8,z);e.add(fin)}}
   e.add(at(rb(16,8,24,2.4,PM(0x15171B,{r:.35,cc:.6})),18,20,0).rotateZ(-0.45));e.children[e.children.length-1].position.set(17,20,0);
-  e.add(at(rb(22,5,16,2,MAT.cast()),0,-19,0));place(parts,'motoEngine',e,4,0,0)}
+  e.add(at(rb(22,5,16,2,MAT.cast()),0,-19,0));for(const side of [-1,1]){
+   e.add(at(zAxis(cyl(7,1.6,MAT.steel(),48)),1,-8,side*12));
+   e.add(at(zAxis(cyl(5.6,1.1,MAT.dark(),48)),1,-8,side*12.5));
+   for(let n=0;n<6;n++){
+    const a=n*Math.PI/3;
+    e.add(at(zAxis(cyl(.53,.65,MAT.chrome(),6)),1+6.25*Math.cos(a),-8+6.25*Math.sin(a),side*13))
+   }
+  }
+  place(parts,'motoEngine',e,4,0,0)}
  {const cl=zAxis(cyl(8.5,3,PM(0x9AA3AD,{m:.85,r:.3}),36));place(parts,'wetClutch',cl,2,-6,13.5)}
  {const gb=grp(at(rb(16,14,18,3,MAT.cast()),0,0,0),at(rod([0,0,-10],[6,-8,-16],0.8,MAT.steel()),0,0,0));place(parts,'seqBox',gb,-16,-8,0)}
  // chain: a loop round the two sprockets
@@ -41,9 +56,12 @@ function buildMoto(){
   const ch=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,true),160,0.7,6,true),PM(0x3A3F46,{m:.9,r:.4}));
   const g=grp(ch,at(zAxis(gear(r2-0.6,36,1.2,PM(0x9AA3AD,{m:.9,r:.3}))),b.x,b.y,11),at(zAxis(gear(r1-0.4,14,1.2,PM(0x9AA3AD,{m:.9,r:.3}))),a.x,a.y,11));place(parts,'chain',g,0,0,0)}
  // radiator in front of the engine
- place(parts,'motoRadiator',grp(rb(3,24,30,1,PM(0x1B1D21,{m:.4,r:.5})),at(rb(3.2,22,28,0.6,PM(0x6D7580,{m:.6,r:.4})),0.3,0,0)),36,10,0);
+ {const rad=grp(rb(3,24,30,1,MAT.dark()),at(box(.5,22,27,PM(0x14171B)),1.4,0,0));
+  for(let i=-10;i<=10;i++)rad.add(at(box(.36,.29,27,MAT.steel()),1.75,i,0));
+  for(const z of [-13,-6,6,13])rad.add(at(box(.4,22,.55,MAT.alu()),1.98,0,z));
+  place(parts,'motoRadiator',rad,36,10,0)}
  // fuel tank: a rounded teardrop on top of the frame
- {const t=new THREE.Mesh(new THREE.SphereGeometry(1,40,24),MATP(0x2B5797));t.scale.set(20,10,13);t.rotation.z=-0.12;place(parts,'motoTank',t,20,40,0)}
+ {const t=new THREE.Mesh(new THREE.SphereGeometry(1,64,36),MATP(0x2B5797));t.scale.set(20,10,13);t.rotation.z=-0.12;place(parts,'motoTank',t,20,40,0)}
  // exhaust: headers under the engine to a silencer on the right
  {const m=PM(0xA7ADB3,{m:1,r:.35});const g=grp(tube([[20,12,4],[28,0,8],[22,-24,8],[-6,-26,12],[-30,-14,16]],1.6,m),tube([[20,12,-4],[30,-2,-2],[24,-25,4],[-6,-26,10]],1.6,m));
   const can=new THREE.Mesh(new THREE.CapsuleGeometry(4.6,22,8,20),PM(0x2B2F35,{m:.8,r:.3}));can.rotation.z=Math.PI/2+0.35;can.position.set(-44,-6,17);g.add(can);place(parts,'motoExhaust',g,0,0,0)}
@@ -53,12 +71,15 @@ function buildMoto(){
   for(const z of [-29,29]){g.add(at(zAxis(cyl(1.8,9,PM(0x15161A,{r:.8}),16)),48,58,z));const lv=rb(1.4,1.2,13,0.5,MAT.alu());lv.position.set(53,58,Math.sign(z)*22);lv.rotation.y=Math.sign(z)*0.25;g.add(lv)}
   g.add(at(rb(5,7,12,1.6,PM(0x101215,{r:.5})),56,62,0));place(parts,'controls',g,0,0,0)}
  for(const z of [-24,24]){const g=grp(rod([50,59,z],[47,72,z*1.2],0.6,MAT.steel()),at(rb(2,6,9,1.4,PM(0x15161A,{r:.4})),47,73,z*1.22));place(parts,'motoMirrors',g,0,0,0)}
- {const hl=grp(at(lathe([[0,0],[8,0],[8.6,1.2],[8,4],[0,4.4]],PM(0x15171B,{r:.4}),40),0,0,0),at(cyl(7.2,0.6,PM(0xFFF3B0,{e:0xFFE680,ei:.6}),40),0,4.4,0));hl.rotation.z=-Math.PI/2;place(parts,'motoLights',hl,60,46,0);
+ {const hl=grp(at(lathe([[0,0],[8,0],[8.6,1.2],[8,4],[0,4.4]],PM(0x15171B,{r:.4}),40),0,0,0),at(cyl(7.2,0.6,PM(0xFFF3B0,{e:0xFFE680,ei:.6}),40),0,4.4,0));hl.add(at(cyl(7.45,.4,MAT.chrome(),64),0,4.18,0));
+  hl.add(at(cyl(6.35,.28,PM(0xBCCBD2,{m:.65,r:.22}),64),0,4.73,0));
+  for(const y of [-2.3,2.3])hl.add(at(rb(10,.65,2.7,.3,PM(0xFFF4DC,{e:0xFFF4DD,ei:1})),0,5,y));
+  hl.rotation.z=-Math.PI/2;place(parts,'motoLights',hl,60,46,0);
   place(parts,'motoLights',rb(3,3,10,1,PM(0xFF5A5F,{e:0xFF2020,ei:.4})),-80,38,0)}
  place(parts,'stand',grp(rod([0,0,0],[-8,-24,-6],1,MAT.steel()),at(rb(5,1,3,0.4,MAT.steel()),-8,-24.5,-6)),-4,-16,-12);
  {const g=grp(at(rb(26,5,18,2.4,PM(0x1C1E22,{r:.8})),0,0,0));for(const z of [-13,13])g.add(at(rb(5,1.6,5,0.6,PM(0x15161A,{r:.7})),12,-28,z));place(parts,'pillion',g,-56,40,0)}
- {const h=new THREE.Group();h.add(new THREE.Mesh(new THREE.SphereGeometry(11,32,20,0,Math.PI*2,0,Math.PI*0.6),PM(0xF4F5F7,{r:.25,cc:.8})));
-  const v=new THREE.Mesh(new THREE.SphereGeometry(11.3,24,12,-0.9,1.8,Math.PI*0.3,Math.PI*0.25),PM(0x0B121B,{r:.05,op:.85,cc:1,ds:true}));v.rotation.y=Math.PI/2;h.add(v);
+ {const h=new THREE.Group();h.add(new THREE.Mesh(new THREE.SphereGeometry(11,56,32,0,Math.PI*2,0,Math.PI*0.6),PM(0xF4F5F7,{r:.25,cc:.8})));
+  const v=new THREE.Mesh(new THREE.SphereGeometry(11.3,48,20,-0.9,1.8,Math.PI*0.3,Math.PI*0.25),PM(0x0B121B,{r:.05,op:.85,cc:1,ds:true}));v.rotation.y=Math.PI/2;h.add(v);
   h.rotation.z=0.04;place(parts,'helmet',h,-58,46,0)}
  // body: seat, tail, fenders, headlight cowl and belly pan (lifts away in the exploded view)
  body.add(at(rb(34,6,22,2.8,PM(0x1C1E22,{r:.8})),-26,36,0));

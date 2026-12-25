@@ -94,7 +94,21 @@ function applyLook(){
  camera.position.set(cur.tx+d*Math.cos(b)*Math.cos(a),cur.ty+d*Math.sin(b),cur.tz+d*Math.cos(b)*Math.sin(a));camera.lookAt(cur.tx,cur.ty,cur.tz);
  shadow.visible=cur.el>-2;
 }
-function resize(){const r=canvas.getBoundingClientRect();if(!r.width)return;renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}
+// Crop the camera frustum in normalized coordinates. The canvas and DOM labels stay at native size.
+let studio=false,zoom=1,ox=0,oy=0;
+function projectView(){
+ const w=canvas.clientWidth,h=canvas.clientHeight;
+ if(!w||!h)return;
+ const limit=1-1/zoom;
+ ox=Math.max(0,Math.min(limit,ox));oy=Math.max(0,Math.min(limit,oy));
+ camera.setViewOffset(w,h,ox*w,oy*h,w/zoom,h/zoom);
+}
+function resize(){
+ const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
+ const ratio=studio?Math.min(devicePixelRatio,3.5,Math.sqrt(2000000/(w*h))):Math.min(devicePixelRatio,1.6);
+ if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
+ renderer.setSize(w,h,false);projectView()
+}
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 // After any change a few more frames are drawn: a WebView can drop a single frame drawn while it was
 // being laid out or scrolled into view, and the model would stay blank until the next change.
@@ -119,7 +133,9 @@ function groupView(g){const keep={...cur};cur.explode=1;applyLook();bb.makeEmpty
 
 // ---- numbered labels in two columns with leader lines ----
 const ov=document.getElementById('ov'),svg=document.getElementById('lines');
-function labels(alpha){const r=canvas.getBoundingClientRect();
+function labels(alpha){
+ if(zoom>1.02){ov.innerHTML=svg.innerHTML='';return}
+const r=canvas.getBoundingClientRect();
  const assembled=cur.explode<0.05;
  const anchors=KIND==='moto'?['motoEngine','chain','motoBrakes']:KIND==='boat'?['outboard','console','anchor']:EV?['motor','evbattery','port']:['engine','wheels','tank'];
  const ids=assembled?anchors.filter(id=>partMeshes[id]):cur.explode<0.95?[]:focus?Object.keys(partMeshes).filter(id=>GROUP[id]===focus&&NAME[id]).slice(0,7):MAIN.filter(id=>partMeshes[id]);
@@ -142,17 +158,49 @@ ov.addEventListener('click',e=>{
 });
 // ---- taps on a part focus its group; drags turn the car ----
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let down=null;
-canvas.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,az:cur.az,moved:false}});
-canvas.addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-down.x;if(Math.abs(dx)>8)down.moved=true;if(down.moved&&!from){cur.az=down.az+dx*0.35;goal.az=cur.az;kick()}});
-canvas.addEventListener('pointerup',e=>{if(!down)return;const d=down;down=null;if(d.moved)return;const r=canvas.getBoundingClientRect();
+const fingers=new Map();
+let pinch=null;
+function pair(){
+ const [a,b]=fingers.values(),r=canvas.getBoundingClientRect();
+ return{x:((a.x+b.x)/2-r.left)/r.width,y:((a.y+b.y)/2-r.top)/r.height,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
+}
+canvas.addEventListener('pointerdown',e=>{
+ if(studio){
+  canvas.setPointerCapture(e.pointerId);
+  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(fingers.size>=2){
+   down=null;const p=pair();pinch={x:ox+p.x/zoom,y:oy+p.y/zoom,scale:zoom/p.d};return
+  }
+ }
+ down={x:e.clientX,y:e.clientY,az:cur.az,moved:false}
+});
+canvas.addEventListener('pointermove',e=>{
+ if(studio&&fingers.has(e.pointerId)){
+  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pinch&&fingers.size===2){
+   const p=pair();zoom=Math.min(4,Math.max(1,p.d*pinch.scale));
+   ox=pinch.x-p.x/zoom;oy=pinch.y-p.y/zoom;projectView();kick();return
+  }
+ }
+ if(!down)return;
+ const dx=e.clientX-down.x;if(Math.hypot(dx,e.clientY-down.y)>8)down.moved=true;
+ if(down.moved&&!from){cur.az=down.az+dx*0.35/zoom;goal.az=cur.az;kick()}
+});
+function release(e){fingers.delete(e.pointerId);pinch=null;const d=down;down=null;return d}
+canvas.addEventListener('pointerup',e=>{const d=release(e);if(!d||d.moved)return;
+ const r=canvas.getBoundingClientRect();
  ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera);
  const hit=ray.intersectObjects(ALL.filter(o=>!shellMeshes.has(o)&&o.visible),false).find(h=>GROUP[h.object.userData.pid]);
  const g=hit?GROUP[hit.object.userData.pid]:'';if(window.Android)Android.onPick(g);else rz.set({focus:g||null})});
-canvas.addEventListener('pointercancel',()=>{down=null});
+canvas.addEventListener('pointercancel',release);
+canvas.addEventListener('lostpointercapture',e=>{if(fingers.has(e.pointerId))release(e)});
 
 window.rz={
  /** {explode: 0…1, animate: bool, focus: hue|null, theme: 'light'|'dark'} */
- set(o){if(o.theme&&o.theme!==theme){theme=o.theme;document.body.dataset.theme=theme}
+ set(o){
+  if(o.studio&&!studio){studio=true;canvas.style.touchAction='none';resize()}
+  if(studio&&('focus' in o||'explode' in o)){zoom=1;ox=oy=0;projectView()}
+  if(o.theme&&o.theme!==theme){theme=o.theme;document.body.dataset.theme=theme}
   if('focus' in o){const f=o.focus||null;if(f){focus=f;go({...groupView(f),explode:1,focusAmt:1})}else if(focus){go({...(cur.explode>0.5?EXP:DEF),focusAmt:0})}}
   if('explode' in o&&!o.focus){const e=Math.max(0,Math.min(1,o.explode));const view=e>0?{az:DEF.az+(EXP.az-DEF.az)*e,el:DEF.el+(EXP.el-DEF.el)*e,dist:DEF.dist+(EXP.dist-DEF.dist)*e,tx:DEF.tx+(EXP.tx-DEF.tx)*e,ty:DEF.ty+(EXP.ty-DEF.ty)*e,tz:0}:DEF;
    if(o.animate)go({...view,explode:e,focusAmt:0},900);else{from=null;Object.assign(cur,view,{explode:e,focusAmt:0});goal={...cur};focus=null;kick()}}
