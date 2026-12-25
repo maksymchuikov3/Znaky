@@ -41,7 +41,7 @@ class GlossarySearchTest {
 
     @Test
     fun referenceTextsDoNotAddressTheReader() {
-        val you = Regex("""\b(тисни|не відпускай|гальмуй|кермуй|їдь|дивись|перевір|проїдеш|пам'ятайте|вашого|ваше|ви|ти)\b""", RegexOption.IGNORE_CASE)
+        val you = Regex("""\b(тисни|не відпускай|гальмуй|кермуй|їдь|дивись|перевір|проїдеш|пам[’']ятайте|вашого|ваше|ви|ти)\b""", RegexOption.IGNORE_CASE)
         GlossaryTerms.filterNot { it.official }.forEach { assertFalse(it.term, you.containsMatchIn(it.text)) }
     }
 

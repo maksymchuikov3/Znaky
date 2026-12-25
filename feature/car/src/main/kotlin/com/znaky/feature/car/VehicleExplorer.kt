@@ -112,7 +112,7 @@ internal fun VehicleExplorer(
         Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
             key(scene) {
             AndroidView(
-                modifier = Modifier.fillMaxSize().semantics { contentDescription = "3D-модель. Проведіть убік для обертання, двома пальцями змінюйте масштаб." },
+                modifier = Modifier.fillMaxSize().semantics { contentDescription = "3D-модель. Рух пальцем убік обертає її, двома пальцями змінюється масштаб." },
                 factory = { ctx ->
                     WebView(ctx).apply {
                         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)

@@ -151,7 +151,7 @@ internal fun PlanSettingsScreen(onBack: () -> Unit, viewModel: StatsViewModel = 
                     Text("Щоб встигнути до іспиту", style = ZnakyType.headline, color = c.textPrimary)
                     when {
                         remaining == 0 -> Text("Усі питання пройдено. Далі — повторення та пробні іспити.", color = c.textPrimary)
-                        date == null -> Text("Оберіть дату іспиту для розрахунку.", color = c.textPrimary)
+                        date == null -> Text("Для розрахунку потрібна дата іспиту.", color = c.textPrimary)
                         newDays == 0 -> Text("Не залишилося днів для нових питань.", color = c.textSecondary)
                         else -> {
                             CalculationRow("Нових питань на день", perDay)
@@ -174,8 +174,8 @@ internal fun PlanSettingsScreen(onBack: () -> Unit, viewModel: StatsViewModel = 
                         Column(Modifier.weight(1f)) {
                             Text(if (newDays == 0) "Замало навчальних днів" else "$minutes хв може не вистачити",
                                 style = ZnakyType.bodyStrong, color = c.sand)
-                            Text(if (option == null) "Перегляньте дату іспиту або кількість навчальних днів."
-                                else "Додайте час або навчальні дні.", style = ZnakyType.footnote, color = c.textPrimary)
+                            Text(if (option == null) "Варто змінити дату іспиту або кількість навчальних днів."
+                                else "Потрібно більше часу або навчальних днів.", style = ZnakyType.footnote, color = c.textPrimary)
                             if (option != null) {
                                 Text("Застосувати · ${option.first} дн. × ${option.second} хв",
                                     style = ZnakyType.bodyStrong, color = c.link,

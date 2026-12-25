@@ -88,13 +88,23 @@ CHAPTERS = [
     ("CHASSIS", "Ходова, колеса й гальма", "Підвіска, кермо, шини, диски і гальмівна система.", "Будова авто", CHASSIS + BRAKES),
     ("SAFETY", "Безпека і системи допомоги", "Безпечне водіння, пасивна безпека, електронні помічники водія і домедична допомога.", "Безпека руху", SAFETY),
     ("ELECTRICS", "Електрика й діагностика", "Акумулятор, світло, блоки керування і що означають помилки на панелі.", "Будова авто", ELECTRICS),
-    ("ELECTRIC", "Електромобілі та гібриди", "Гібриди, батарея, зарядка, роз'єми та особливості електроавто.", "Електромобіль", ELECTRIC),
+    ("ELECTRIC", "Електромобілі та гібриди", "Гібриди, батарея, зарядка, роз’єми та особливості електроавто.", "Електромобіль", ELECTRIC),
     ("SERVICE", "Характеристики, ТО і купівля", "Цифри з техпаспорта, бездоріжжя, обслуговування, перевірка вживаного авто і трохи гаражного сленгу.", "Експлуатація авто", SPECS + SERVICE),
     ("MOTO", "Мотоцикл", "Будова мотоцикла, екіпірування і правила для категорій A1 та A.", "Мотоцикл", MOTO),
     # Official terms first (verbatim); a retold entry with the same name gives way to the official one.
     ("WATER", "Мале судно", "Човни, гідроцикли й правила плавання для судноводія.", "Мале судно",
      official_water() + [w for w in WATER if w[0].lower() not in {r[0].lower() for r in official_water()}]),
 ]
+
+# Our own texts use one apostrophe, ’; the quoted Rules keep the one their source has.
+_APOSTROPHE = re.compile("(?<=[а-яіїєґ])'(?=[а-яіїєґ])", re.I)
+_official_names = {r[0] for c in CHAPTERS[:2] for r in c[4]} | {r[0] for r in official_water()}
+
+def own(s):
+    return s and _APOSTROPHE.sub("’", s)
+
+def own_see(s):
+    return s and ", ".join(x if x in _official_names else own(x) for x in s.split(", "))
 
 def kstr(s):
     return "null" if s is None else '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$").replace("\n", "\\n") + '"'
@@ -129,6 +139,8 @@ for cid, title, intro, default_src, items in CHAPTERS:
         pic = PICTURES.get(term)
         if pic:
             used_pics.add(term)
+        if not official:
+            term, text, see, syn = own(term), own(text), own_see(see), own(syn)
         rows.append(f"    GlossaryTerm({kstr(term)}, TermCategory.{cid}, {kstr(text)}, {kstr(src)}, {kstr(see)}, {kstr(syn)}, {kstr(pic)}),")
         js.append({"term": term, "chapter": cid, "chapterTitle": title, "text": text, "source": src, "see": see, "synonyms": syn, "picture": pic})
 
