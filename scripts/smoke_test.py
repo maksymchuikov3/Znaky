@@ -153,7 +153,10 @@ DEFAULT_STEPS = [
     "20 випадкових", "BACK",
     # «Словник водія»: the «Вгадати термін» game and the flashcards, then back home.
     "Словник водія", "Вгадати термін", "BACK", "Картки", "BACK", "BACK",
-    "Огляд ТЗ", "WAIT:2", "SHOT:overview-actions", "На весь екран · 3D", "WAIT:18", "SHOT:vehicle-ready", "Розібрати", "WAIT:15", "SHOT:vehicle-fullscreen", "Зібрати", "BACK",
+    "Огляд ТЗ", "WAIT:2", "SHOT:overview-actions", "На весь екран · 3D", "WAIT:18", "SHOT:vehicle-ready",
+    # The sheet over the model: the whole description, the next part, the list of parts.
+    "Повний опис", "SHOT:vehicle-sheet-full", "Наступна", "SHOT:vehicle-sheet-next", "BACK", "Усі деталі", "SHOT:vehicle-list", "Коробка передач", "SHOT:vehicle-picked",
+    "Розібрати", "WAIT:15", "SHOT:vehicle-fullscreen", "Зібрати", "BACK",
     "Схема", "SHOT:vehicle-schema", "Список усіх деталей", "SHOT:vehicle-parts", "BACK", "TOP", "Каталог", "До уроків", "SHOT:lessons", "Двигун", "BACK",
     # Both lessons used to render two tabs keyed by the same caption.
     "Мащення", "SHOT:oil-open", "Анімація", "BACK",

@@ -137,6 +137,7 @@ internal fun AnatomyScreen(startKind: String, startFullscreen: Boolean = false, 
                 direct = false
                 query = ""
                 selected = it
+                studying = true
                 viewIndex = 1
                 full = false
             }
