@@ -1,4 +1,4 @@
-package com.znaky.feature.home
+package com.znaky.core.designsystem.hero
 
 import android.provider.Settings
 import androidx.annotation.DrawableRes
@@ -137,7 +137,7 @@ private val Waves = listOf(
  * With animations turned off in the phone's settings it stays still.
  */
 @Composable
-internal fun HeroScene(category: LicenseCategory, dark: Boolean, description: String, modifier: Modifier = Modifier) {
+fun HeroScene(category: LicenseCategory, dark: Boolean, description: String, modifier: Modifier = Modifier, forPlan: Boolean = false) {
     val spec = heroSpec(category)
     val background = ImageBitmap.imageResource(if (dark) spec.night else spec.day)
     val vehicle = (if (dark) spec.vehicleNight else spec.vehicle)?.let { ImageBitmap.imageResource(it) }
@@ -164,12 +164,12 @@ internal fun HeroScene(category: LicenseCategory, dark: Boolean, description: St
             translate((size.width - SCENE_W * s) / 2f, (size.height - SCENE_H * s) / 2f)
             scale(s, s, pivot = Offset.Zero)
         }) {
-            drawScene(spec, background, vehicle, ink, dark, t)
+            drawScene(spec, background, vehicle, ink, dark, t, if (forPlan) 260f else 0f)
         }
     }
 }
 
-private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle: ImageBitmap?, ink: HeroInk, dark: Boolean, t: Float) {
+private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle: ImageBitmap?, ink: HeroInk, dark: Boolean, t: Float, shift: Float) {
     val wave = 2f * PI.toFloat() * t
     // Far landscape: a touch larger than the frame, swaying once per loop. Scaling around the
     // horizon keeps its bottom row where the near layer starts, so the seam never shows.
@@ -193,11 +193,11 @@ private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle
             val bump = sin(wave * 56f) * 1.2f
             if (spec.kind == HeroKind.CAR) {
                 // The onboarding sedan (Maks, 2026-12-06).
-                translate(spec.vehicleAt.x, spec.vehicleAt.y - bump) {
+                translate(spec.vehicleAt.x + shift, spec.vehicleAt.y - bump) {
                     sideCar(width = CAR_W, wheelAngle = t * CAR_SPIN, groundOffset = bump, beam = dark)
                 }
             } else {
-                scale(MOTO_SCALE, MOTO_SCALE, pivot = MotoGround) {
+                translate(shift, 0f) { scale(MOTO_SCALE, MOTO_SCALE, pivot = MotoGround) {
                     // Shadow on the road under both wheels.
                     drawOval(Color.Black.copy(alpha = 0.2f), Offset(440f, 416f), Size(320f, 16f))
                     translate(0f, -bump) {
@@ -205,7 +205,7 @@ private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle
                         drawMotoWheel(Offset(708.6f, 383.9f), t * MOTO_SPIN)
                         drawImage(vehicle!!, spec.vehicleAt)
                         motoRider()
-                    }
+                    } }
                 }
             }
         }
@@ -222,9 +222,9 @@ private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle
             }
             val bob = sin(wave * 8f) * 3f
             val tilt = sin(wave * 8f + 0.9f) * 1.3f
-            scale(BOAT_SCALE, BOAT_SCALE, pivot = BoatWater) {
+            translate(shift, 0f) { scale(BOAT_SCALE, BOAT_SCALE, pivot = BoatWater) {
                 rotate(tilt, pivot = Offset(580f, 400f)) {
-                    translate(0f, bob) { drawImage(vehicle!!, spec.vehicleAt) }
+                    translate(0f, bob) { drawImage(vehicle!!, spec.vehicleAt) } }
                 }
             }
         }

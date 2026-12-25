@@ -1,6 +1,7 @@
 package com.znaky.feature.car
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.heightIn
@@ -188,6 +189,11 @@ internal fun AnatomyScreen(startKind: String, startFullscreen: Boolean = false, 
         ) {
             item(key = "lead") {
                 Text("Вивчено $completed із ${ids.size}", style = ZnakyType.bodyStrong, color = c.primary, modifier = Modifier.padding(horizontal = 20.dp))
+                Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)
+                    .height(5.dp).clip(CircleShape).background(c.surfaceMuted)) {
+                    Box(Modifier.fillMaxWidth(completed.toFloat() / ids.size.coerceAtLeast(1))
+                        .height(5.dp).clip(CircleShape).background(c.primary))
+                }
                 androidx.compose.material3.OutlinedTextField(
                     value = query, onValueChange = { query = it; selected = null },
                     placeholder = { Text("Знайти деталь", color = c.textSecondary) },
@@ -197,7 +203,7 @@ internal fun AnatomyScreen(startKind: String, startFullscreen: Boolean = false, 
                     trailingIcon = if (query.isEmpty()) null else { { TextButton(onClick = { query = "" }) { Text("Стерти") } } },
                 )
                 if (visible.isEmpty()) Text("Деталей не знайдено", color = c.textSecondary, modifier = Modifier.padding(horizontal = 20.dp))
-                else if (query.isBlank() && selected == null) Text(info.lead, style = ZnakyType.footnote, color = c.textSecondary, modifier = Modifier.padding(horizontal = 20.dp))
+
             }
             itemsIndexed(visible, key = { _, id -> "$kindKey-$id" }) { i, id ->
                 val part = d.parts.getValue(id)

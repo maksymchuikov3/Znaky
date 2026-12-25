@@ -107,8 +107,8 @@ internal fun OverviewLessonScreen(
         item(key = "top") { TopBar(onBack = onBack) }
         item(key = "title") {
             Column(Modifier.padding(horizontal = 20.dp)) {
-                Text("Огляд ТЗ · ${vehicle.name} · ${group.name}", style = ZnakyType.footnote, color = c.textTertiary)
-                Text(system.title, style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.semantics { heading() })
+                Text(system.title, style = ZnakyType.title2, color = c.textPrimary, modifier = Modifier.semantics { heading() })
+                Text("${vehicle.name} · ${group.name}", style = ZnakyType.footnote, color = c.textSecondary)
             }
         }
         item(key = "views") {
@@ -238,6 +238,7 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
     var voice by remember(lesson) { mutableStateOf(false) }
     val n = lesson.steps.size
     val clock = remember(lesson) { LessonClock(lesson.steps.map { it.text }, lesson.period / n) }
+    var portrait by remember(lesson, fullEngine) { mutableStateOf(true) }
     val step = clock.step
     val frac = clock.frac
     var unavailable by remember(lesson) { mutableStateOf(false) }
@@ -318,7 +319,9 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1.3f).clip(RoundedCornerShape(24.dp)).background(c.surface)) {
             val angle = (step + frac) / n * 720f
-            Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Анімація: ${lesson.steps[step].label}" }) {
+            if (portrait && !playing) {
+                PartPortrait(if (fullEngine) "i4" else key, Modifier.fillMaxSize().clickable(role = Role.Button) { portrait = false })
+            } else Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Анімація: ${lesson.steps[step].label}" }) {
                 when {
                     key == "ice" && fullEngine -> fourCylinders(angle + 360f, c.isDark)
                     key == "ice" -> singleCylinder(angle, c.isDark)
@@ -331,7 +334,7 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             lesson.steps.forEachIndexed { i, s ->
-                Column(Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button) { clock.goTo(i) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button) { portrait = false; clock.goTo(i) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(c.surfaceMuted)) {
                         val w = if (i < step) 1f else if (i == step) frac else 0f
                         Box(Modifier.fillMaxWidth(w.coerceIn(0f, 1f)).height(5.dp).clip(CircleShape).background(stepColor(s.color)))
@@ -354,9 +357,9 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             SmallButton("${speed}×", "Швидкість") { speed = if (speed == 1) 2 else 1 }
-            RoundIcon(DsR.drawable.ph_caret_left, "Попередній крок") { clock.goTo(step - 1) }
+            RoundIcon(DsR.drawable.ph_caret_left, "Попередній крок") { portrait = false; clock.goTo(step - 1) }
             Box(
-                Modifier.size(60.dp).clip(CircleShape).background(c.success).clickable(role = Role.Button, onClickLabel = if (playing) "Пауза" else "Грати") { playing = !playing }.semantics { contentDescription = if (playing) "Пауза" else "Грати" },
+                Modifier.size(60.dp).clip(CircleShape).background(c.success).clickable(role = Role.Button, onClickLabel = if (playing) "Пауза" else "Грати") { portrait = false; playing = !playing }.semantics { contentDescription = if (playing) "Пауза" else "Грати" },
                 contentAlignment = Alignment.Center,
             ) {
                 if (playing) {
@@ -368,9 +371,10 @@ private fun LessonPlayer(lesson: OverviewLesson, key: String, fullEngine: Boolea
                     Icon(painterResource(DsR.drawable.ph_play), contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
                 }
             }
-            RoundIcon(DsR.drawable.ph_caret_right, "Наступний крок") { clock.goTo(step + 1) }
+            RoundIcon(DsR.drawable.ph_caret_right, "Наступний крок") { portrait = false; clock.goTo(step + 1) }
             RoundIcon(if (voice) DsR.drawable.ph_speaker_high else DsR.drawable.ph_speaker_slash, if (voice) "Вимкнути озвучення" else "Увімкнути озвучення") {
                 unavailable = false
+                portrait = false
                 voice = !voice
                 if (voice) playing = true else tts?.stop()
             }

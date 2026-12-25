@@ -79,7 +79,7 @@ internal fun VehicleExplorer(
             scene.set(if (hue != null) "{focus:'$hue'}" else "{focus:null,explode:${if (apart) 1 else 0},animate:true}")
         }
     }
-    Column(Modifier.fillMaxSize().background(Color(0xFF0B162A)).statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(Color(0xFF10141E)).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onClose) { Text("Назад", color = Color.White) }
             Text(info.title, color = Color.White, modifier = Modifier.weight(1f), maxLines = 1)
@@ -129,8 +129,8 @@ internal fun VehicleExplorer(
             )
             }
             if (!scene.ready) {
-                VehiclePreview(vehicle, true, Color(0xFF0B162A))
-                Column(Modifier.align(Alignment.BottomCenter).background(Color(0xFF0B162A)), horizontalAlignment = Alignment.CenterHorizontally) {
+                VehiclePreview(vehicle)
+                Column(Modifier.align(Alignment.BottomCenter).background(Color(0xFF10141E)), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(if (timeout) "Модель завантажується довше, ніж зазвичай" else "Завантаження моделі…",
                         color = Color.White, modifier = Modifier.padding(16.dp))
                     if (timeout) TextButton(onClick = { attempt++ }) {
@@ -139,17 +139,47 @@ internal fun VehicleExplorer(
                 }
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 12.dp)) {
-            Text(if (focus == null) "Торкнися системи або вибери деталь" else "Деталі системи · ${shown.size}",
-                color = Color.White, modifier = Modifier.weight(1f))
-            if (focus != null) TextButton(onClick = { focus = null }) { Text("Усі деталі", color = Color(0xFFAACAFF)) }
-        }
-        key(focus) {
-            Column(Modifier.fillMaxWidth().heightIn(max = 148.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
-                shown.forEach { id ->
-                    TextButton(onClick = { onPart(id) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("${info.parts.indexOf(id) + 1} · ${data.parts.getValue(id).name}",
-                            modifier = Modifier.fillMaxWidth(), color = if (selected == id) Color(0xFFFFBD70) else Color(0xFFB6D2FF))
+        var all by rememberSaveable(kind, focus) { mutableStateOf(false) }
+        var cursor by rememberSaveable(kind, focus) { mutableIntStateOf(0) }
+        val options = shown.ifEmpty { info.parts }
+        val index = cursor.coerceIn(0, options.lastIndex.coerceAtLeast(0))
+        val id = options.getOrNull(index)
+        val part = id?.let { data.parts[it] }
+        Column(Modifier.fillMaxWidth().heightIn(max = 216.dp)
+            .background(Color(0xFF21232D), androidx.compose.foundation.shape.RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+            .verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (all) "Усі деталі" else part?.name.orEmpty(), color = Color.White,
+                    modifier = Modifier.weight(1f), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                if (!all && options.isNotEmpty()) Text("${index + 1} із ${options.size}", color = Color(0xFFBBBBCC))
+                TextButton(onClick = { all = !all }) {
+                    Text(if (all) "Назад" else "Список", color = Color(0xFFB9BCFF))
+                }
+            }
+            if (all) {
+                info.parts.forEachIndexed { n, key ->
+                    TextButton(onClick = { onPart(key) }, modifier = Modifier.fillMaxWidth()) {
+                        Text("${n + 1} · ${data.parts.getValue(key).name}", modifier = Modifier.fillMaxWidth(), color = Color.White)
+                    }
+                }
+            } else if (id != null && part != null) {
+                Text(part.kid.ifBlank { part.tag }, color = Color(0xFFD4D5DF), maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Button(onClick = { onPart(id) }, modifier = Modifier.weight(1f),
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFF6565CE))) {
+                        Text("Як працює", color = Color.White)
+                    }
+                    for (direction in listOf(-1, 1)) {
+                        val back = direction < 0
+                        androidx.compose.material3.IconButton(onClick = {
+                            cursor = (index + direction + options.size) % options.size
+                        }, enabled = options.size > 1) {
+                            androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(
+                                if (back) com.znaky.core.designsystem.R.drawable.ph_caret_left else com.znaky.core.designsystem.R.drawable.ph_caret_right),
+                                if (back) "Попередня деталь" else "Наступна деталь", tint = Color.White)
+                        }
                     }
                 }
             }

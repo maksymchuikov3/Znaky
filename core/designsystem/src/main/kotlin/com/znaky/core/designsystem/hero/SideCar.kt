@@ -1,4 +1,4 @@
-package com.znaky.feature.home
+package com.znaky.core.designsystem.hero
 
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -23,7 +23,7 @@ private val CoralBody = listOf(Color(0xFFFF8F7E), Color(0xFFEE5E4E), Color(0xFFC
  * shadow on the road while the body bounces; [beam] lights the road ahead at night.
  * Drawn in a 240 × 100 box, the same car as in the design mockup.
  */
-internal fun DrawScope.sideCar(
+fun DrawScope.sideCar(
     width: Float,
     wheelAngle: Float = 0f,
     groundOffset: Float = 0f,

@@ -83,8 +83,8 @@ internal fun OverviewScreen(
                 if (hasExplodedModel(vehicle.id)) {
                     Text("До уроків", style = ZnakyType.bodyStrong, color = c.primary,
                         modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) {
-                            // The progress card follows the title, tabs, shortcuts and 3D stage.
-                            scope.launch { catalog.scrollToItem(4) }
+                            // The progress card follows the title, tabs and 3D stage.
+                            scope.launch { catalog.scrollToItem(3) }
                         }.padding(horizontal = 12.dp, vertical = 14.dp))
                 }
             }
@@ -137,31 +137,9 @@ internal fun OverviewScreen(
             }
         }
         if (hasExplodedModel(vehicle.id)) {
-            item(key = "vehicle-actions") {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Box(
-                        Modifier.weight(1.4f).clip(RoundedCornerShape(16.dp)).background(c.primary)
-                            .clickable(role = Role.Button) { onFullscreen(anatomyKind(vehicle.id)) }
-                            .heightIn(min = 52.dp).padding(8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(painterResource(DsR.drawable.ph_arrows_out_simple), null, tint = c.onPrimary, modifier = Modifier.size(18.dp))
-                            Text("На весь екран · 3D", style = ZnakyType.footnote, color = c.onPrimary)
-                        }
-                    }
-                    Box(
-                        Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(c.primaryTint)
-                            .clickable(role = Role.Button) { onOpen3D(anatomyKind(vehicle.id)) }
-                            .heightIn(min = 52.dp).padding(8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { Text("Схема й деталі", style = ZnakyType.footnote, color = c.onPrimaryTint) }
-                }
-            }
-            explodedStage(vehicle, onOpenSystem)
+            explodedStage(vehicle, onOpenSystem,
+                onFullscreen = { onFullscreen(anatomyKind(vehicle.id)) },
+                onAnatomy = { onOpen3D(anatomyKind(vehicle.id)) })
         }
         item(key = "progress:${vehicle.id}") {
             Row(

@@ -106,11 +106,11 @@ DEFAULT_STEPS = [
     # First launch: onboarding (welcome, category, exam date, reminder).
     "Далі", "Далі", "Далі", "Не зараз",
     # Exercise both paths to plan settings before any WebView or theme switches.
-    "TAB:Профіль", "SHOT:progress-home", "План до іспиту", "SHOT:plan-today",
+    "TAB:Профіль", "SHOT:progress-home", "План підготовки", "SHOT:plan-today",
     "Налаштування плану", "SHOT:progress-settings", "BACK", "PLAN_SCROLL", "SHOT:before-calendar",
     "Весь план", "SHOT:plan-calendar", "BACK", "SHOT:plan-return", "BACK",
     "TOP", "Налаштування", "SHOT:profile-settings", "Прогрес", "SCROLL", "SHOT:progress-week", "TOP",
-    "План до іспиту", "PLAN_SCROLL", "SHOT:plan-actions", "Змінити навантаження", "BACK", "BACK",
+    "План підготовки", "PLAN_SCROLL", "SHOT:plan-actions", "Переглянути навантаження", "BACK", "BACK",
     "TAB:Головна",
     # The gear on the home screen opens the settings, not the profile.
     "Налаштування", "Дата іспиту і план", "BACK", "SHOT:home-settings", "BACK",
@@ -134,7 +134,7 @@ DEFAULT_STEPS = [
     "20 випадкових", "BACK",
     # «Словник водія»: the «Вгадати термін» game and the flashcards, then back home.
     "Словник водія", "Вгадати термін", "BACK", "Картки", "BACK", "BACK",
-    "Огляд ТЗ", "SHOT:overview-actions", "На весь екран · 3D", "WAIT:18", "SHOT:vehicle-ready", "Розібрати", "WAIT:15", "SHOT:vehicle-fullscreen", "Зібрати", "BACK",
+    "Огляд ТЗ", "WAIT:2", "SHOT:overview-actions", "На весь екран · 3D", "WAIT:18", "SHOT:vehicle-ready", "Розібрати", "WAIT:15", "SHOT:vehicle-fullscreen", "Зібрати", "BACK",
     "Схема й деталі", "SHOT:vehicle-parts", "BACK", "TOP", "До уроків", "SHOT:lessons", "Двигун", "BACK",
     # Both lessons used to render two tabs keyed by the same caption.
     "Мащення", "SHOT:oil-open", "Анімація", "BACK",
@@ -143,9 +143,9 @@ DEFAULT_STEPS = [
     "Механічна КПП", "CHECK_MUTED", "BACK", "Акумулятор", "BACK", "BACK",
     # «Огляд ТЗ» 3D: x-ray, taken apart, one group in focus; screenshots in light and dark.
     "Огляд ТЗ", "WAIT:5", "SWIPE:240", "WAIT:15", "SHOT:overview-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-light-2", "LOG:Rushai3D",
-    "TOP", "Мото", "WAIT:5", "SWIPE:240", "SHOT:overview-moto-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-light-2",
+    "TOP", "Мото", "WAIT:5", "SHOT:studio-moto", "3D · 360°", "SHOT:live-moto", "SWIPE:240", "SHOT:overview-moto-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-light-2",
     "TOP", "Човен", "WAIT:5", "SWIPE:240", "SHOT:overview-boat-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-boat-light-2",
-    "TOP", "Електро", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-ev-light-2", "TOP", "Авто", "WAIT:5",
+    "TOP", "Електро", "WAIT:5", "SHOT:studio-ev", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-ev-light-2", "TOP", "Авто", "WAIT:5",
     "SWIPE:240", "Трансмісія", "WAIT:3", "SHOT:overview-light-3", "SCROLL", "SHOT:overview-light-4", "LOG:Rushai3D", "BACK",
     "NIGHT:yes", "Огляд ТЗ", "WAIT:5", "SWIPE:240", "WAIT:15", "SHOT:overview-dark-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-dark-2",
     "Трансмісія", "WAIT:3", "SHOT:overview-dark-3", "SCROLL", "SHOT:overview-dark-4",

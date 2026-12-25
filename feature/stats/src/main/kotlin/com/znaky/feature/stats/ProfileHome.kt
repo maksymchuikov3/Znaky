@@ -159,42 +159,55 @@ private fun ProgressTab(
     val c = ZnakyTheme.colors
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         StudySummary(p, stats, onOpenPlan)
-        Label("Сьогодні")
+        Text("Сьогодні", style = ZnakyType.headline, color = c.textPrimary, modifier = Modifier.padding(horizontal = 16.dp).semantics { heading() })
         NextStep(p, onTrainTopic, onOpenPlanOverview, onOpenRepetition, onQuickReview)
-        Label("Мій прогрес")
-        Group {
-            LinkRow(
-                DsR.drawable.ph_calendar_blank, c.purple, c.purpleTint, "План до іспиту",
-                value = p.daysLeft?.let { "$it ${daysWord(it)}" } ?: "Обрати дату",
-                onClick = onOpenPlanOverview,
-            )
-            Divider()
-            LinkRow(
-                DsR.drawable.ph_chart_bar, c.link, c.primaryTint, "Розділи ПДР",
-                value = "${p.strong.size + p.learning.size + p.weak.size + p.notStarted.size}",
-                onClick = onOpenTopics,
-            )
-        }
         stats?.let { state ->
-            Label("Мій тиждень")
-            Group {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Активність · ${state.week.count { it.active }} із 7 днів", style = ZnakyType.subhead, color = c.textPrimary)
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        state.week.forEach { day ->
-                            Box(Modifier.weight(1f).heightIn(min = 38.dp).clip(CircleShape)
-                                .background(if (day.active) c.successTint else c.surfaceMuted)
-                                .semantics { contentDescription = day.label + if (day.active) ", було заняття" else ", без заняття" },
-                                contentAlignment = Alignment.Center) {
-                                Text(day.label, style = ZnakyType.footnote, color = if (day.active) c.success else c.textPrimary,
-                                    fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal)
-                            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Мій тиждень", style = ZnakyType.headline, color = c.textPrimary, modifier = Modifier.weight(1f))
+                Text("${state.week.count { it.active }} із 7 днів", style = ZnakyType.footnote, color = c.textSecondary)
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                state.week.forEachIndexed { i, day ->
+                    val name = WeekdaysShort[i]
+                    Box(Modifier.weight(1f).padding(horizontal = 2.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(36.dp).clip(CircleShape)
+                            .background(if (day.active) c.successTint else c.surfaceMuted)
+                            .semantics { contentDescription = name + (if (day.active) ", було заняття" else ", без заняття") + if (day.isToday) ", сьогодні" else "" },
+                            contentAlignment = Alignment.Center) {
+                            Text(name, style = ZnakyType.caption, color = if (day.active) c.success else c.textPrimary,
+                                fontWeight = if (day.isToday) FontWeight.Black else FontWeight.Medium)
                         }
                     }
-                    Text("Серія · ${p.streak} ${daysWord(p.streak)} поспіль", style = ZnakyType.footnote, color = c.textSecondary)
                 }
             }
         }
+        var history by rememberSaveable { mutableStateOf(false) }
+        Group {
+            LinkRow(DsR.drawable.ph_chart_bar, c.link, c.primaryTint, "Результати іспитів",
+                if (p.examsTaken > 0) "${p.examsPassed} із ${p.examsTaken}" else "") { history = !history }
+            if (history) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (p.examsTaken == 0) "Поки немає завершених іспитів" else "Складено ${p.examsPassed} із ${p.examsTaken}",
+                    style = ZnakyType.bodyStrong, color = c.textPrimary)
+                stats?.recentExams?.sortedByDescending { it.finishedAtMillis }?.forEach { exam ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(java.text.SimpleDateFormat("dd.MM · HH:mm", java.util.Locale.ROOT).format(java.util.Date(exam.finishedAtMillis)),
+                            style = ZnakyType.footnote, color = c.textSecondary, modifier = Modifier.weight(1f))
+                        Text((if (exam.passed) "Складено" else "Не складено") + " · ${exam.correctAnswers}/${exam.totalQuestions}",
+                            style = ZnakyType.footnote, color = if (exam.passed) c.success else c.textPrimary)
+                    }
+                }
+            }
+            }
+            Divider()
+            LinkRow(DsR.drawable.ph_calendar_blank, c.success, c.successTint, "План підготовки",
+                if (p.daysLeft == null) "Обрати дату" else "", onOpenPlanOverview)
+            Divider()
+            LinkRow(DsR.drawable.ph_book_open_text, c.purple, c.purpleTint, "Розділи ПДР",
+                "${p.strong.size + p.learning.size + p.weak.size + p.notStarted.size}", onOpenTopics)
+        }
+        if (p.streak > 0) Text("Серія · ${p.streak} ${daysWord(p.streak)} поспіль", style = ZnakyType.footnote,
+            color = c.textSecondary, modifier = Modifier.padding(horizontal = 18.dp))
         val practice = (p.weak.sortedBy { it.completion } + p.learning.sortedBy { it.completion }).take(3)
         if (practice.isNotEmpty()) {
             Label("Варто повторити")
@@ -212,21 +225,7 @@ private fun ProgressTab(
                 }
             }
         }
-        Label("Результати іспитів")
-        Group {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (p.examsTaken == 0) "Поки немає завершених іспитів" else "Складено ${p.examsPassed} із ${p.examsTaken}",
-                    style = ZnakyType.bodyStrong, color = c.textPrimary)
-                stats?.recentExams?.sortedByDescending { it.finishedAtMillis }?.forEach { exam ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(java.text.SimpleDateFormat("dd.MM · HH:mm", java.util.Locale.ROOT).format(java.util.Date(exam.finishedAtMillis)),
-                            style = ZnakyType.footnote, color = c.textSecondary, modifier = Modifier.weight(1f))
-                        Text((if (exam.passed) "Складено" else "Не складено") + " · ${exam.correctAnswers}/${exam.totalQuestions}",
-                            style = ZnakyType.footnote, color = if (exam.passed) c.success else c.textPrimary)
-                    }
-                }
-            }
-        }
+
 
     }
 }
@@ -245,16 +244,17 @@ private fun StudySummary(p: ProfileState, stats: StatsUiState?, onOpenPlan: () -
             val progress by androidx.compose.animation.core.animateFloatAsState((score ?: 0) / 100f, label = "readiness")
             val track = c.primary.copy(alpha = 0.16f)
             val active = c.primary
-            Box(Modifier.size(92.dp), contentAlignment = Alignment.Center) {
-                androidx.compose.foundation.Canvas(Modifier.size(80.dp)) {
+            Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.Canvas(Modifier.size(86.dp)) {
                     val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
                     drawArc(track, 140f, 260f, false, style = stroke)
                     if (progress > 0f) drawArc(active, 140f, 260f * progress, false, style = stroke)
                 }
-                Text(score?.let { "$it%" } ?: "—", style = ZnakyType.headline, color = c.textPrimary)
+                Text(score?.let { "$it%" } ?: "—", style = ZnakyType.title2, color = c.textPrimary)
             }
+            Box(Modifier.height(84.dp).width(1.dp).background(c.separator))
             Column(Modifier.weight(1f)) {
-                Text("Готовність", style = ZnakyType.title2, color = c.textPrimary)
+                Text("Готовність", style = ZnakyType.headline, color = c.textPrimary)
                 Text(when (val days = p.daysLeft) {
                     null -> "Обрати дату іспиту"
                     0 -> "Іспит сьогодні"
@@ -293,13 +293,15 @@ private fun NextStep(p: ProfileState, onTrainTopic: (String) -> Unit, onOpenPlan
         else -> "Продовжити навчання"
     }
     Group {
-        LinkRow(DsR.drawable.ph_check, c.success, c.successTint, "Відповіді сьогодні",
+        LinkRow(DsR.drawable.ph_arrows_clockwise, c.sand, c.sandTint, "На повторення",
+            value = "${p.dueToday}", onClick = onOpenRepetition)
+        Divider()
+        LinkRow(DsR.drawable.ph_check, c.success, c.successTint, "Нові питання",
             value = "${p.newToday} із ${p.newTarget}", onClick = onOpenPlanOverview)
-        if (p.dueToday > 0) {
-            Divider()
-            LinkRow(DsR.drawable.ph_arrows_clockwise, c.sand, c.sandTint, "На повтор",
-                value = "${p.dueToday}", onClick = onOpenRepetition)
-        }
+    }
+    if (action === onQuickReview) {
+        StudyAction(title, onQuickReview, Modifier.padding(horizontal = 16.dp))
+        return
     }
     Row(
         Modifier
@@ -498,12 +500,12 @@ private fun IconBadge(icon: Int, fg: Color, bg: Color) {
 private fun LinkRow(icon: Int, fg: Color, bg: Color, title: String, value: String, onClick: () -> Unit) {
     val c = ZnakyTheme.colors
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconBadge(icon, fg, bg)
         Spacer(Modifier.width(14.dp))
-        Text(title, style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f))
         Text(value, style = ZnakyType.callout, color = c.textSecondary, maxLines = 1)
         Icon(painterResource(DsR.drawable.ph_caret_right), contentDescription = null, tint = c.textTertiary, modifier = Modifier.padding(start = 4.dp).size(16.dp))
     }
