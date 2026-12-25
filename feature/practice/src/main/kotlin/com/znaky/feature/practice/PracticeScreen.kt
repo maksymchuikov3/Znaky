@@ -249,8 +249,8 @@ internal fun daysWord(n: Int): String {
 }
 
 /**
- * «ПОЯСНЕННЯ»: the correct answer and under it each cited clause of the Rules word for word
- * with the link that opens it in the theory.
+ * «ПОЯСНЕННЯ»: the correct answer and under it each cited official clause word for word
+ * with the link that opens it in the theory or on the official site.
  * Shown only when there is a clause to quote: never the bare answer, never text of our own.
  */
 @Composable

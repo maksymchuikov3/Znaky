@@ -4,6 +4,7 @@ import com.znaky.core.designsystem.component.RuleQuote
 import com.znaky.core.designsystem.component.RuleTarget
 import com.znaky.core.designsystem.component.ruleQuotes
 import com.znaky.core.designsystem.component.ruleTarget
+import com.znaky.core.designsystem.component.sourceUrl
 import com.znaky.core.model.Answer
 import com.znaky.core.model.ExamBlock
 import com.znaky.core.model.Question
@@ -11,6 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class TheoryLinksTest {
     private fun q(topic: String) = Question(
@@ -48,6 +50,20 @@ class TheoryLinksTest {
         // General paragraphs are printed under the last sign of the group.
         assertEquals(RuleTarget(33, "3.45"), ruleTarget("33.3 (бік дороги)"))
         assertEquals(RuleTarget(34, "1.40"), ruleTarget("34.1 (лінія 1.2)"))
+    }
+
+    @Test fun otherDocumentsOpenTheirOfficialPage() {
+        val ref = "КУпАП · ст. 263 ч. 1"
+        assertEquals(
+            listOf(RuleQuote(ref, "Текст", null, "https://zakon.rada.gov.ua/laws/show/8073-10")),
+            ruleQuotes(listOf(ref), mapOf(ref to "Текст")),
+        )
+        assertNull(sourceUrl("2.10 ґ)"))
+        // Every document quoted in the content pack has its page here.
+        val documents = Regex("\"name\": \"(.+?)\".*?\"url\": \"(.+?)\"", RegexOption.DOT_MATCHES_ALL)
+            .findAll(File("../../tools/content/other_docs.json").readText()).map { it.groupValues[1] to it.groupValues[2] }.toList()
+        assertTrue(documents.size >= 13)
+        documents.forEach { (name, url) -> assertEquals(url, sourceUrl("$name · п. 1")) }
     }
 
     @Test fun questionWithoutPointLinksToItsSection() {

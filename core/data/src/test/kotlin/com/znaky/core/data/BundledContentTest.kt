@@ -43,7 +43,7 @@ class BundledContentTest {
     }
 
     @Test
-    fun `cited clauses are word for word from the Rules`() {
+    fun `cited clauses are word for word from the official texts`() {
         fun norm(s: String) = s.replace(Regex("""\s+"""), " ").trim()
         val sections = Json.parseToJsonElement(File("../../feature/learn/src/main/assets/pdr/pdr.json").readText()).jsonObject.getValue("sections").jsonArray
         val official = norm(
@@ -52,11 +52,22 @@ class BundledContentTest {
                     listOf("mark", "text").mapNotNull { b.jsonObject[it]?.jsonPrimitive?.contentOrNull }.joinToString(" ")
                 },
         )
-        val cited = pack.questions.flatMapTo(HashSet()) { it.ruleRefs }
+        // Clauses of the other official documents (first aid, КУпАП…): tools/content/other_docs.json.
+        val other = Json.parseToJsonElement(File("../../tools/content/other_docs.json").readText()).jsonObject.getValue("rules").jsonObject
+        val (fromOther, cited) = pack.questions.flatMapTo(HashSet()) { it.ruleRefs }.partition { it in other }
+        assertEquals(emptyList<String>(), fromOther.filter { pack.rules[it] != other.getValue(it).jsonPrimitive.content })
         // Rows of the size table (22.5 а)) are checked by tools/content/manual_refs.py.
         val bad = cited.filterNot { it.startsWith("22.5 а) (") }
             .filter { key -> pack.rules.getValue(key).split(" … ").any { norm(it) !in official } }
         assertEquals(emptyList<String>(), bad)
+    }
+
+    @Test
+    fun `first aid questions cite a clause`() {
+        // Order № 441 has no clause for these answers, so they show no explanation.
+        val noClause = listOf(2, 10, 20, 22, 23, 26, 28, 29, 31, 32, 33).map { "o-37-$it" }
+        val bad = pack.questions.filter { it.id.startsWith("o-37-") && it.ruleRefs.isEmpty() }.map { it.id }
+        assertEquals(noClause, bad)
     }
 
     @Test

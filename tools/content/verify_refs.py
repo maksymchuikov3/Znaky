@@ -82,7 +82,8 @@ def main():
         for ref in refs:
             new = ref
             # 1. Kind of the cited code.
-            by_hand = q["id"] in OVERRIDE or (q["id"], ref) in KEEP
+            # Clauses of other official documents (other_docs.json) are all checked by hand.
+            by_hand = q["id"] in OVERRIDE or (q["id"], ref) in KEEP or not re.match(r"\d|Знак |Розмітка ", ref)
             if by_hand:
                 kept.append(ref)
                 continue
