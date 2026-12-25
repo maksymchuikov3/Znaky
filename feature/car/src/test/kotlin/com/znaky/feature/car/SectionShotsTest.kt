@@ -93,6 +93,7 @@ class SectionShotsTest {
         var target: RuleTarget? = null
         val shelf = LessonShelf(lessonsByKind(OverviewContent.load(app)))
         walk({ AnatomyScreen("moto", shelf = shelf, onBack = {}, onOpenLesson = {}, onOpenCourse = {}, onOpenGlossary = {}, onOpenTheory = { target = it }) }) {
+            settle()
             rule.onNodeWithContentDescription("Знайти деталь").performTextInput("підніжка")
             tap("Підніжка-стоянка")
             tap("Повний опис")
