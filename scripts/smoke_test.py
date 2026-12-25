@@ -106,11 +106,11 @@ DEFAULT_STEPS = [
     # First launch: onboarding (welcome, category, exam date, reminder).
     "Далі", "Далі", "Далі", "Не зараз",
     # Exercise both paths to plan settings before any WebView or theme switches.
-    "TAB:Профіль", "SHOT:progress-home", "План до іспиту", "SHOT:plan-today",
+    "TAB:Профіль", "SHOT:progress-home", "План підготовки", "SHOT:plan-today",
     "Налаштування плану", "SHOT:progress-settings", "BACK", "PLAN_SCROLL", "SHOT:before-calendar",
     "Весь план", "SHOT:plan-calendar", "BACK", "SHOT:plan-return", "BACK",
     "TOP", "Налаштування", "SHOT:profile-settings", "Прогрес", "SCROLL", "SHOT:progress-week", "TOP",
-    "План до іспиту", "PLAN_SCROLL", "SHOT:plan-actions", "Змінити навантаження", "BACK", "BACK",
+    "План підготовки", "PLAN_SCROLL", "SHOT:plan-actions", "Переглянути навантаження", "BACK", "BACK",
     "TAB:Головна",
     # The gear on the home screen opens the settings, not the profile.
     "Налаштування", "Дата іспиту і план", "BACK", "SHOT:home-settings", "BACK",

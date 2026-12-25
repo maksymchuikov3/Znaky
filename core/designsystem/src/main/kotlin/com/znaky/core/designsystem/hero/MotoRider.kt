@@ -1,4 +1,4 @@
-package com.znaky.feature.home
+package com.znaky.core.designsystem.hero
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path

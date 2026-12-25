@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Slider
@@ -68,25 +69,29 @@ internal fun PlanSettingsScreen(onBack: () -> Unit, viewModel: StatsViewModel = 
     var minutes by rememberSaveable { mutableIntStateOf(p.plan.minutesPerDay.coerceIn(10, 60)) }
     var picking by rememberSaveable { mutableStateOf(false) }
     val today = LocalDate.now().toEpochDay()
+    val accent = if (c.isDark) Color(0xFFA9ACFF) else c.primary
+    val onAccent = if (c.isDark) Color(0xFF121427) else c.onPrimary
     Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding()) {
         LazyColumn(
             Modifier.weight(1f),
             contentPadding = PaddingValues(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
-            item { TopBar(onBack = onBack, backLabel = "Профіль") }
             item {
-                Text("Налаштування плану", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() })
+                TopBar(onBack = onBack) {
+                    Text("Налаштування плану", style = ZnakyType.title2, color = c.textPrimary,
+                        modifier = Modifier.weight(1f).semantics { heading() })
+                }
             }
             item {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.surface)
                         .clickable(role = Role.Button) { picking = true }.padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
-                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(c.redTint), contentAlignment = Alignment.Center) {
-                        Icon(painterResource(DsR.drawable.ph_calendar_check), contentDescription = null, tint = c.red, modifier = Modifier.size(24.dp))
+                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(c.primaryTint), contentAlignment = Alignment.Center) {
+                        Icon(painterResource(DsR.drawable.ph_calendar_check), contentDescription = null, tint = c.link, modifier = Modifier.size(24.dp))
                     }
                     Column(Modifier.weight(1f)) {
                         Text("Дата іспиту", style = ZnakyType.subhead, color = c.textSecondary)
@@ -96,28 +101,28 @@ internal fun PlanSettingsScreen(onBack: () -> Unit, viewModel: StatsViewModel = 
                             color = c.textPrimary,
                         )
                     }
-                    Text("змінити", style = ZnakyType.footnote, color = c.link)
+                    Icon(painterResource(DsR.drawable.ph_caret_right), "Змінити дату", tint = c.textSecondary, modifier = Modifier.size(18.dp))
                 }
             }
-            item { Label("Скільки днів на тиждень") }
+            item { Label("Днів на тиждень") }
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     (3..7).forEach { d ->
                         val on = d == days
                         Box(
-                            Modifier.weight(1f).heightIn(min = 46.dp).clip(RoundedCornerShape(14.dp)).background(if (on) c.primary else c.surface)
+                            Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(if (on) accent else c.surface)
                                 .selectable(on, role = Role.RadioButton) { days = d },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("$d", style = ZnakyType.headline, color = if (on) c.onPrimary else c.textPrimary)
+                            Text("$d", style = ZnakyType.headline, color = if (on) onAccent else c.textPrimary)
                         }
                     }
                 }
             }
             item {
                 Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 6.dp)) {
-                    Text("ЧАС НА ДЕНЬ", style = ZnakyType.footnote, color = c.textTertiary, modifier = Modifier.weight(1f))
-                    Text("$minutes хв", style = ZnakyType.footnote, color = c.textPrimary)
+                    Text("Час на день", style = ZnakyType.headline, color = c.textPrimary, modifier = Modifier.weight(1f))
+                    Text("$minutes хв", style = ZnakyType.headline, color = c.link)
                 }
             }
             item {
@@ -127,7 +132,7 @@ internal fun PlanSettingsScreen(onBack: () -> Unit, viewModel: StatsViewModel = 
                         onValueChange = { minutes = (it / 5).toInt() * 5 },
                         valueRange = 10f..60f,
                         steps = 9,
-                        colors = SliderDefaults.colors(thumbColor = c.primary, activeTrackColor = c.primary, inactiveTrackColor = c.surfaceMuted),
+                        colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = c.surfaceMuted),
                     )
                     Row {
                         Text("10 хв", style = ZnakyType.caption, color = c.textTertiary, modifier = Modifier.weight(1f))
@@ -140,44 +145,44 @@ internal fun PlanSettingsScreen(onBack: () -> Unit, viewModel: StatsViewModel = 
                 val remaining = (p.totalQuestions - p.answered).coerceAtLeast(0)
                 val perDay = ExamPlanner.newPerDay(remaining, today, date, plan)
                 val newDays = ExamPlanner.newQuestionDays(today, date, plan)
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.surface).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(painterResource(DsR.drawable.ph_sparkle), contentDescription = null, tint = c.success, modifier = Modifier.size(20.dp))
-                        Text("Щоб встигнути до іспиту", style = ZnakyType.headline, color = c.textPrimary)
-                    }
+                val needed = (perDay * 6 + 4) / 5
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(16.dp)).background(c.surface).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Щоб встигнути до іспиту", style = ZnakyType.headline, color = c.textPrimary)
                     when {
                         remaining == 0 -> Text("Усі питання пройдено. Далі — повторення та пробні іспити.", color = c.textPrimary)
                         date == null -> Text("Оберіть дату іспиту для розрахунку.", color = c.textPrimary)
+                        newDays == 0 -> Text("Не залишилося днів для нових питань.", color = c.textSecondary)
                         else -> {
-                            val needed = (perDay * 6 + 4) / 5
-                            if (newDays > 0) {
-                                Text("Нових питань на день · $perDay", style = ZnakyType.bodyStrong, color = c.textPrimary)
-                                Text("Днів на нові питання · $newDays", color = c.textSecondary)
-                                Text("Днів на пробні іспити · ${ExamPlanner.MOCK_DAYS}", color = c.textSecondary)
-                                Text("Орієнтир · 1,2 хв на питання без повторень", style = ZnakyType.footnote, color = c.textSecondary)
-                            }
-                            if (newDays == 0 || needed > minutes) {
-                                val option = (days..7).firstNotNullOfOrNull { d ->
-                                    val candidate = StudyPlan(d, minutes)
-                                    val count = ExamPlanner.newQuestionDays(today, date, candidate)
-                                    val required = ((ExamPlanner.newPerDay(remaining, today, date, candidate) * 6 + 24) / 25) * 5
-                                    if (count > 0 && required <= 60) d to maxOf(minutes, required) else null
-                                }
-                                Text(if (newDays == 0) "Не залишилось днів для нових питань." else "За планом — $minutes хв, потрібно близько $needed хв.",
-                                    style = ZnakyType.subhead, color = c.sand)
-                                if (option == null) {
-                                    Text("Навіть за 60 хв на день можна не встигнути. Перегляньте дату іспиту.", color = c.textSecondary)
-                                } else {
-                                    Text("Підібрати оптимальний план · ${option.first} дн. × ${option.second} хв",
-                                        style = ZnakyType.bodyStrong, color = c.link,
-                                        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) {
-                                            days = option.first
-                                            minutes = option.second
-                                        }.padding(vertical = 14.dp))
-                                }
+                            CalculationRow("Нових питань на день", perDay)
+                            CalculationRow("Днів на нові питання", newDays)
+                            CalculationRow("Днів на пробні іспити", ExamPlanner.MOCK_DAYS)
+                        }
+                    }
+                }
+                if (remaining > 0 && date != null && (newDays == 0 || needed > minutes)) {
+                    val option = (days..7).firstNotNullOfOrNull { d ->
+                        val candidate = StudyPlan(d, minutes)
+                        val count = ExamPlanner.newQuestionDays(today, date, candidate)
+                        val required = ((ExamPlanner.newPerDay(remaining, today, date, candidate) * 6 + 24) / 25) * 5
+                        if (count > 0 && required <= 60) d to maxOf(minutes, required) else null
+                    }
+                    Row(Modifier.padding(horizontal = 16.dp).padding(top = 10.dp).fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp)).background(c.sandTint).padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(painterResource(DsR.drawable.ph_clock), null, tint = c.sand, modifier = Modifier.size(22.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(if (newDays == 0) "Замало навчальних днів" else "$minutes хв може не вистачити",
+                                style = ZnakyType.bodyStrong, color = c.sand)
+                            Text(if (option == null) "Перегляньте дату іспиту або кількість навчальних днів."
+                                else "Додайте час або навчальні дні.", style = ZnakyType.footnote, color = c.textPrimary)
+                            if (option != null) {
+                                Text("Застосувати · ${option.first} дн. × ${option.second} хв",
+                                    style = ZnakyType.bodyStrong, color = c.link,
+                                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                                        days = option.first
+                                        minutes = option.second
+                                    }.padding(vertical = 12.dp))
                             }
                         }
                     }
@@ -185,7 +190,7 @@ internal fun PlanSettingsScreen(onBack: () -> Unit, viewModel: StatsViewModel = 
             }
         }
         Box(
-            Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 54.dp).clip(CircleShape).background(c.primary)
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).heightIn(min = 50.dp).clip(RoundedCornerShape(16.dp)).background(accent)
                 .clickable(role = Role.Button) {
                     viewModel.saveExamDate(date)
                     viewModel.savePlan(StudyPlan(days, minutes))
@@ -193,7 +198,7 @@ internal fun PlanSettingsScreen(onBack: () -> Unit, viewModel: StatsViewModel = 
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Text("Зберегти план", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = c.onPrimary)
+            Text("Зберегти план", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = onAccent)
         }
     }
     if (picking) {
@@ -219,5 +224,15 @@ internal fun PlanSettingsScreen(onBack: () -> Unit, viewModel: StatsViewModel = 
 
 @Composable
 private fun Label(text: String) {
-    Text(text.uppercase(), style = ZnakyType.footnote, color = ZnakyTheme.colors.textTertiary, modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 6.dp))
+    Text(text, style = ZnakyType.headline, color = ZnakyTheme.colors.textPrimary, modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 6.dp))
+}
+
+@Composable
+private fun CalculationRow(title: String, count: Int) {
+    val c = ZnakyTheme.colors
+    HorizontalDivider(color = c.separator)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(title, style = ZnakyType.subhead, color = c.textSecondary, modifier = Modifier.weight(1f))
+        Text(count.toString(), style = ZnakyType.bodyStrong, color = c.textPrimary)
+    }
 }

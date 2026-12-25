@@ -1,5 +1,6 @@
 package com.znaky.feature.home
 
+import com.znaky.core.designsystem.hero.HeroScene
 import com.znaky.core.designsystem.component.HomeBackdrop
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
