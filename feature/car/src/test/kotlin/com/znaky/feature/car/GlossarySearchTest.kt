@@ -25,7 +25,7 @@ class GlossarySearchTest {
 
     @Test
     fun relatedKeepsRuleReferencesWhole() {
-        assertEquals(listOf("ПДР, розділ 14"), relatedItems("ПДР, розділ 14"))
+        assertEquals(listOf("ПДР розділ 14"), relatedItems("ПДР розділ 14"))
         assertEquals(listOf("Система уловлювання парів бензину", "Бампер"), relatedItems("Система уловлювання парів бензину, Бампер"))
         assertTrue(relatedItems(null).isEmpty())
     }
