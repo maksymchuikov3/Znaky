@@ -208,7 +208,7 @@ private fun PdrQuoteCard(quote: PdrQuote, point: PdrPoint?) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Pill("ПДР, п. ${quote.point}", background = c.primaryTint, contentColor = c.link)
+            Pill("ПДР п. ${quote.point}", background = c.primaryTint, contentColor = c.link)
             Text(quote.title, style = ZnakyType.subhead.copy(fontWeight = FontWeight.SemiBold), color = c.textPrimary, modifier = Modifier.weight(1f))
         }
         point?.blocks?.forEach { b ->

@@ -23,7 +23,7 @@ class TheoryLinksTest {
         assertEquals(
             listOf(
                 RuleQuote("ПДР п. 9.4", rules.getValue("9.4"), RuleTarget(9, "9.4")),
-                RuleQuote("ПДР, розділ 33 · Знак 3.2", rules.getValue("Знак 3.2"), RuleTarget(33, "3.2")),
+                RuleQuote("ПДР розділ 33 · Знак 3.2", rules.getValue("Знак 3.2"), RuleTarget(33, "3.2")),
             ),
             ruleQuotes(listOf("9.4", "Знак 3.2"), rules),
         )

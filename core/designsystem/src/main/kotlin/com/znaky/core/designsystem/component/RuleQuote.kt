@@ -57,10 +57,10 @@ private val GROUP_END = mapOf(
     "33.1" to "1.41", "33.2" to "2.6", "33.3" to "3.45", "33.4" to "4.24", "33.5" to "5.82.2", "34.1" to "1.40",
 )
 
-/** How a cited key is named: «ПДР п. 9.4», «ПДР п. 8.8 б)», «ПДР, розділ 33 · Знак 3.2». Other keys name themselves. */
+/** How a cited key is named: «ПДР п. 9.4», «ПДР п. 8.8 б)», «ПДР розділ 33 · Знак 3.2». Other keys name themselves. */
 fun ruleLabel(ref: String): String = when {
-    ref.startsWith(SIGN) -> "ПДР, розділ 33 · $ref"
-    ref.startsWith(MARKING) -> "ПДР, розділ 34 · $ref"
+    ref.startsWith(SIGN) -> "ПДР розділ 33 · $ref"
+    ref.startsWith(MARKING) -> "ПДР розділ 34 · $ref"
     ref.first().isDigit() -> "ПДР п. $ref"
     else -> ref
 }
