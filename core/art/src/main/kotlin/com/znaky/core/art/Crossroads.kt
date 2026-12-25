@@ -447,10 +447,10 @@ object Crossroads {
             val t = FIRST + w * GAP
             val who = names(c, group)
             cues += Cue(
-                if (w == 0) 1.6f else t,
+                t, // said as they start
                 when {
                     group == listOf(0) && w > 0 -> "Тепер черга червоного."
-                    w == 0 -> "Першим ${if (group.size > 1) "рушають" else "рушає"} ${who}."
+                    w == 0 -> if (group.size > 1) "Першими рушають $who." else "Першим рушає $who."
                     else -> "Далі ${who}."
                 },
             )
@@ -507,11 +507,11 @@ object Crossroads {
     /** A short version of the status for the voice. */
     private fun statusVoice(c: Case): String = when (val k = c.control) {
         is Control.Signs -> when {
-            k.main == null -> if (c.tee) "Т-подібне перехрестя без знаків: воно рівнозначне." else "Знаків немає: перехрестя рівнозначне."
-            k.main.toList().let { (a, b) -> a.cw(2) != b } -> "Головна змінює напрямок. Червоний на ${if (Arm.S in k.main) "головній" else "другорядній"}."
-            else -> (if (k.flashing) "Жовтий миготливий: діють знаки. " else "") + "Червоний на ${if (Arm.S in k.main) "головній" else "другорядній"}."
+            k.main == null -> if (c.tee) "Знаків пріоритету немає: Т-подібне перехрестя рівнозначне." else "Знаків пріоритету немає: перехрестя рівнозначне."
+            k.main.toList().let { (a, b) -> a.cw(2) != b } -> "Головна дорога змінює напрямок. Червоний на ${if (Arm.S in k.main) "головній" else "другорядній"}."
+            else -> (if (k.flashing) "Світлофор блимає жовтим: перехрестя нерегульоване, діють знаки. " else "") + "Червоний на ${if (Arm.S in k.main) "головній" else "другорядній"}."
         }
-        is Control.Lights -> if (Arm.S in k.arrow) "Червоному горить червоний, але ввімкнена додаткова стрілка." else if (Arm.S in k.green) "Червоному горить зелений." else "Червоному горить червоний."
+        is Control.Lights -> if (Arm.S in k.arrow) "Червоному горить червоний сигнал, але ввімкнена додаткова стрілка праворуч." else if (Arm.S in k.green) "Червоному і зустрічним горить зелений." else "Червоному горить червоний сигнал."
         is Control.Officer -> "Регулювальник стоїть до червоного ${officerSide(k, Arm.S)} і ${poseText(k.pose)}."
     }
 
