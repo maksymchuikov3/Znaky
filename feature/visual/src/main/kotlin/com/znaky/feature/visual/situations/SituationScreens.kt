@@ -424,16 +424,7 @@ internal fun SituationScreen(
 
     Box(Modifier.fillMaxSize().background(c.background)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            if (expanded) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Ситуація ${index + 1} з ${items.size}", style = ZnakyType.footnote, color = c.textPrimary,
-                        modifier = Modifier.clip(CircleShape).background(c.surface)
-                            .clickable(role = Role.Button) { menu = true }.padding(horizontal = 14.dp, vertical = 8.dp))
-                }
-            } else {
+            if (!expanded) {
                 // Header: back, title with the situation number (opens the list), save.
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     RoundButton(R.drawable.ph_caret_left, "Назад", c.surface, c.textPrimary, onClick = onBack)
