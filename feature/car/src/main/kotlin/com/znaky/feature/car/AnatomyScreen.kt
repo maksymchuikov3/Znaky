@@ -101,6 +101,7 @@ internal fun AnatomyScreen(
     var direct by rememberSaveable { mutableStateOf(startFullscreen) }
     var studying by rememberSaveable { mutableStateOf(false) }
     var viewIndex by rememberSaveable { mutableIntStateOf(CUTAWAY) }
+    var tall by rememberSaveable(kindIndex) { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val kindKey = Kinds[kindIndex]
     if (data != null && full) {
@@ -151,14 +152,17 @@ internal fun AnatomyScreen(
                     if (selected == null) stop = SheetStop.Half
                     selected = it
                 }
-                SegmentedControl(Views, viewIndex, { viewIndex = it }, Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
+                // A raised sheet leaves no room for the switch: its ends would show at the rounded corners.
+                val raised = if (selected == null) tall else stop == SheetStop.Full
+                if (!raised) SegmentedControl(Views, viewIndex, { viewIndex = it }, Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
                 if (selected == null || part == null) {
                     PartsSheet(
-                        kindKey, data, ids, query, look, tab, onTab = { tab = it }, onQuery = { query = it }, onRest = { covered = it },
+                        kindKey, data, ids, query, look, tall, onTall = { tall = it }, tab, onTab = { tab = it }, onQuery = { query = it }, onRest = { covered = it },
                         lessons = { lessonItems(kindKey, shelf, look, onOpenLesson, onOpenCourse, onOpenGlossary) },
                         learned = shelf.of(kindKey).let { all -> "Вивчено ${all.count { it.id in shelf.done }} із ${all.size}" },
                     ) {
                         stop = SheetStop.Half
+                        tall = false
                         pick(it)
                     }
                 } else {
@@ -229,12 +233,11 @@ private fun Header(titles: List<String>, current: Int, look: ExplorerLook, onBac
 /** Two lists, the parts with a search and the lessons. It grows to the full height for typing and scrolling; the handle and a drag bring it back. */
 @Composable
 private fun BoxWithConstraintsScope.PartsSheet(
-    kind: String, data: AnatomyData, ids: List<String>, query: String, look: ExplorerLook, tab: Int, onTab: (Int) -> Unit,
+    kind: String, data: AnatomyData, ids: List<String>, query: String, look: ExplorerLook, tall: Boolean, onTall: (Boolean) -> Unit, tab: Int, onTab: (Int) -> Unit,
     onQuery: (String) -> Unit, onRest: (Dp) -> Unit, lessons: LazyListScope.() -> Unit, learned: String, onPick: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
-    var tall by rememberSaveable(kind) { mutableStateOf(false) }
     val rest = maxHeight * 0.5f
     val height by animateDpAsState(if (tall) maxHeight - 8.dp else rest, label = "parts-sheet")
     val list = rememberLazyListState()
@@ -248,12 +251,12 @@ private fun BoxWithConstraintsScope.PartsSheet(
     }
     fun fold() {
         focus.clearFocus()
-        tall = false
+        onTall(false)
     }
     BackHandler(enabled = tall) { fold() }
     // The keyboard shrinks the space, but the schematic behind the raised sheet stays where it was.
     LaunchedEffect(rest, tall) { if (!tall) onRest(rest) }
-    LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress && list.canScrollBackward }.collect { if (it) tall = true } }
+    LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress && list.canScrollBackward }.collect { if (it) onTall(true) } }
     LaunchedEffect(query, tab) { list.scrollToItem(0) }
     LaunchedEffect(tall) { if (!tall) list.scrollToItem(0) }
     Column(
@@ -264,11 +267,11 @@ private fun BoxWithConstraintsScope.PartsSheet(
         Column(
             Modifier.fillMaxWidth().draggable(
                 rememberDraggableState { }, Orientation.Vertical,
-                onDragStopped = { velocity -> if (velocity < 0f) tall = true else if (velocity > 0f) fold() },
+                onDragStopped = { velocity -> if (velocity < 0f) onTall(true) else if (velocity > 0f) fold() },
             ),
         ) {
             Box(
-                Modifier.fillMaxWidth().clickable(onClickLabel = if (tall) "Згорнути список" else "Розгорнути список") { if (tall) fold() else tall = true }
+                Modifier.fillMaxWidth().clickable(onClickLabel = if (tall) "Згорнути список" else "Розгорнути список") { if (tall) fold() else onTall(true) }
                     .padding(top = 8.dp, bottom = 10.dp),
                 contentAlignment = Alignment.Center,
             ) { Box(Modifier.size(36.dp, 4.dp).background(look.line, CircleShape)) }
@@ -279,7 +282,7 @@ private fun BoxWithConstraintsScope.PartsSheet(
                 }, Modifier.padding(horizontal = 18.dp))
             }
             if (tab == 0) {
-                SearchField(query, onQuery, look.tint.copy(alpha = 0.6f), Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp).onFocusChanged { if (it.hasFocus) tall = true })
+                SearchField(query, onQuery, look.tint.copy(alpha = 0.6f), Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp).onFocusChanged { if (it.hasFocus) onTall(true) })
             }
             Row(Modifier.padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 val caption = if (tab == 1) "Уроки з анімацією" else if (query.isBlank()) "Усі деталі" else "Знайдено: ${found.size}"
