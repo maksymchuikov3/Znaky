@@ -1,7 +1,14 @@
 package com.znaky.feature.car
 
 import android.annotation.SuppressLint
-import android.view.ScaleGestureDetector
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import com.znaky.core.designsystem.R as DsR
+import com.znaky.core.designsystem.theme.ZnakyType
 import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.compose.foundation.background
@@ -68,7 +75,7 @@ internal fun VehicleExplorer(
             delay(30000)
             timeout = true
         } else {
-            scene.set("{theme:'dark'}")
+            scene.set("{theme:'dark',studio:true}")
             delay(600)
             scene.set("{}")
         }
@@ -80,14 +87,27 @@ internal fun VehicleExplorer(
         }
     }
     Column(Modifier.fillMaxSize().background(Color(0xFF10141E)).statusBarsPadding().navigationBarsPadding()) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onClose) { Text("Назад", color = Color.White) }
-            Text(info.title, color = Color.White, modifier = Modifier.weight(1f), maxLines = 1)
-            if (scene.ready) TextButton(onClick = {
-                focus = null
-                apart = !apart
-                scene.view?.let { it.scaleX = 1f; it.scaleY = 1f }
-            }) { Text(if (apart) "Зібрати" else "Розібрати", color = Color(0xFFAACAFF)) }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onClose) {
+                Box(Modifier.size(40.dp).background(Color(0xFF222838), CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(DsR.drawable.ph_caret_left), "Назад", tint = Color.White, modifier = Modifier.size(21.dp))
+                }
+            }
+            Text(info.title, color = Color.White, style = ZnakyType.headline, modifier = Modifier.weight(1f),
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            TextButton(
+                enabled = scene.ready,
+                onClick = {
+                    focus = null
+                    apart = !apart
+                },
+                colors = ButtonDefaults.textButtonColors(containerColor = Color(0xFF293354), contentColor = Color(0xFFD5DEFF)),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            ) { Text(if (apart) "Зібрати" else "Розібрати", style = ZnakyType.footnote) }
         }
         Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
             key(scene) {
@@ -113,14 +133,6 @@ internal fun VehicleExplorer(
                             focus = hue.takeIf { it in groups }
                             if (focus != null) apart = true
                         }), "Android")
-                        val pinch = ScaleGestureDetector(ctx, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
-                            override fun onScale(detector: ScaleGestureDetector): Boolean {
-                                scaleX = (scaleX * detector.scaleFactor).coerceIn(1f, 2.5f)
-                                scaleY = scaleX
-                                return true
-                            }
-                        })
-                        setOnTouchListener { _, e -> pinch.onTouchEvent(e); false }
                         scene.view = this
                         loadUrl("file:///android_asset/overview3d/index.html?dark#$vehicle")
                     }
