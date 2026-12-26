@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -26,19 +27,25 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -47,24 +54,33 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.znaky.core.designsystem.component.SavedToastHost
-import com.znaky.core.designsystem.component.rememberSavedToastState
 import com.znaky.core.designsystem.component.AnswerOption
 import com.znaky.core.designsystem.component.ButtonKind
+import com.znaky.core.designsystem.component.Group
+import com.znaky.core.designsystem.component.IosSwitch
 import com.znaky.core.designsystem.component.LinearBar
 import com.znaky.core.designsystem.component.LoadingBox
 import com.znaky.core.designsystem.component.Pill
 import com.znaky.core.designsystem.component.ProgressRing
 import com.znaky.core.designsystem.component.QuestionImage
+import com.znaky.core.designsystem.component.QuietAction
 import com.znaky.core.designsystem.component.RuleQuoteBlock
 import com.znaky.core.designsystem.component.RuleTarget
-import com.znaky.core.designsystem.component.ruleQuotes
+import com.znaky.core.designsystem.component.SavedToastHost
+import com.znaky.core.designsystem.component.StudyAction
 import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.component.answerState
+import com.znaky.core.designsystem.component.rememberSavedToastState
+import com.znaky.core.designsystem.component.ruleQuotes
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.model.Question
-import com.znaky.core.model.ReviewCard
+import com.znaky.core.model.questionsCount
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import kotlin.math.roundToInt
 
 @Composable
 internal fun PracticeScreen(onBack: () -> Unit, onOpenTheory: (RuleTarget) -> Unit = {}, viewModel: PracticeViewModel = hiltViewModel()) {
@@ -78,7 +94,11 @@ internal fun PracticeScreen(onBack: () -> Unit, onOpenTheory: (RuleTarget) -> Un
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Header(
             title = state.title,
-            subtitle = if (total > 0 && !state.isFinished) "питання ${state.index + 1} з $total · без таймера" else null,
+            subtitle = when {
+                total == 0 || state.isFinished -> null
+                state.isRetry -> "повтор помилок"
+                else -> "питання ${state.index + 1} з ${state.goal} · без таймера"
+            },
             bookmarked = question != null && question.id in bookmarks,
             showBookmark = question != null && !state.isFinished,
             onBack = onBack,
@@ -91,9 +111,10 @@ internal fun PracticeScreen(onBack: () -> Unit, onOpenTheory: (RuleTarget) -> Un
         when {
             state.isLoading -> LoadingBox()
             total == 0 -> Message(emptyText(state.mode))
-            state.isFinished -> Finished(state.correctCount, total, state.mode, onBack)
+            state.isFinished && state.mode == PracticeMode.REVIEW -> ReviewFinished(state, LocalDate.now().toEpochDay(), viewModel::more, onBack)
+            state.isFinished -> Finished(state.correctCount, state.goal, onBack)
             question != null -> QuestionPage(
-                state, question, question.id in bookmarks, viewModel::answer, viewModel::next, onOpenTheory,
+                state, question, question.id in bookmarks, viewModel::answer, viewModel::next, onOpenTheory, viewModel::setDoubtful,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -103,8 +124,8 @@ internal fun PracticeScreen(onBack: () -> Unit, onOpenTheory: (RuleTarget) -> Un
 }
 
 private fun emptyText(mode: String) = when (mode) {
-    PracticeMode.REVIEW -> "На сьогодні все повторено. Нові питання з’являться завтра."
-    PracticeMode.MISTAKES -> "Помилок немає. Так тримати!"
+    PracticeMode.REVIEW -> "На сьогодні все повторено"
+    PracticeMode.MISTAKES -> "Помилок немає"
     PracticeMode.BOOKMARKS -> "Збережених питань поки немає. Зберегти питання можна значком угорі."
     else -> "Тут поки немає питань"
 }
@@ -163,28 +184,36 @@ private fun SegmentedProgress(results: List<Boolean?>, index: Int, modifier: Mod
 }
 
 @Composable
-private fun QuestionPage(
+internal fun QuestionPage(
     state: PracticeUiState,
     question: Question,
     bookmarked: Boolean,
     onAnswer: (String) -> Unit,
     onNext: () -> Unit,
     onOpenTheory: (RuleTarget) -> Unit,
+    onDoubtful: (Boolean) -> Unit,
     modifier: Modifier,
 ) {
     val c = ZnakyTheme.colors
     val scroll = rememberScrollState()
     LaunchedEffect(state.index) { scroll.scrollTo(0) }
-    LaunchedEffect(state.revealed) { if (state.revealed) scroll.animateScrollTo(scroll.maxValue) }
+    var resultTop by remember { mutableIntStateOf(0) }
+    val above = with(LocalDensity.current) { 140.dp.roundToPx() }
+    LaunchedEffect(state.revealed) {
+        if (!state.revealed) return@LaunchedEffect
+        // Placed only after the first frames; a long quote must not push the next date off the screen.
+        repeat(2) { withFrameNanos { } }
+        scroll.animateScrollTo(if (state.isTracked) minOf(scroll.maxValue, (resultTop - above).coerceAtLeast(0)) else scroll.maxValue)
+    }
     Column(modifier.fillMaxWidth()) {
         Column(
             Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                val mistakeAt = state.lastMistakes[question.id]
-                if (state.mode == PracticeMode.REVIEW && mistakeAt != null) {
-                    Pill(mistakeAgo(mistakeAt), background = c.redTint, contentColor = c.red, icon = Icons.Rounded.WarningAmber)
+                val reason = reviewReason(state.cards[question.id])
+                if (state.isTracked && (state.isRetry || reason != null)) {
+                    ReasonPill(reason ?: ReviewReason.MISTAKE, state.lastMistakes[question.id], state.isRetry)
                 } else {
                     state.topicLabels[question.topicId]?.let {
                         Pill(it, Modifier.weight(1f, fill = false), background = c.surfaceMuted, contentColor = c.textSecondary)
@@ -195,6 +224,8 @@ private fun QuestionPage(
             question.imageAsset?.let { QuestionImage(it) }
             Text(question.text, style = ZnakyType.headline.copy(lineHeight = ZnakyType.body.lineHeight), color = c.textPrimary)
             question.answers.forEachIndexed { i, answer ->
+                // After the answer the repetition keeps the right option and the chosen one, so the next date is in sight.
+                if (state.isTracked && state.revealed && answer.id != question.correctAnswerId && answer.id != state.selectedAnswerId) return@forEachIndexed
                 AnswerOption(
                     index = i,
                     text = answer.text,
@@ -203,10 +234,9 @@ private fun QuestionPage(
                     onClick = { onAnswer(answer.id) },
                 )
             }
-            Reveal(state.revealed) {
+            Reveal(state.revealed, Modifier.onPlaced { resultTop = it.positionInParent().y.roundToInt() }) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    val correct = state.selectedAnswerId == question.correctAnswerId
-                    if (state.mode == PracticeMode.REVIEW) RepetitionResult(correct, state.cardAfter)
+                    if (state.isTracked) NextReview(state, LocalDate.now().toEpochDay(), onDoubtful)
                     // The explanation is a clause of the Rules word for word; a question that cites none gets no card
                     // (the marked answers already show the correct one). The mock exam shows nothing until the end.
                     ExplanationCard(question, state.rules, onOpenTheory)
@@ -225,12 +255,13 @@ private fun QuestionPage(
 
 /** Plain (non-scope) AnimatedVisibility, usable from any parent. */
 @Composable
-private fun Reveal(visible: Boolean, content: @Composable () -> Unit) {
-    AnimatedVisibility(visible = visible, enter = fadeIn() + slideInVertically { it / 3 }) { content() }
+private fun Reveal(visible: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    AnimatedVisibility(visible = visible, modifier = modifier, enter = fadeIn() + slideInVertically { it / 3 }) { content() }
 }
 
 private fun mistakeAgo(millis: Long): String {
-    val days = ((System.currentTimeMillis() - millis) / 86_400_000L).toInt()
+    val day = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
+    val days = ChronoUnit.DAYS.between(day, LocalDate.now()).toInt()
     return when {
         days <= 0 -> "Помилка сьогодні"
         days == 1 -> "Помилка вчора"
@@ -278,62 +309,81 @@ internal fun ExplanationCard(question: Question, rules: Map<String, String>, onO
 /** The official answer has no full stop on its button; as the first sentence of the explanation it gets one. */
 private fun correctAnswerText(q: Question): String = q.answers.first { it.id == q.correctAnswerId }.text.trimEnd('.') + "."
 
-/** Labels of the repetition track: box 1 is «Сьогодні», box 6 is learned. */
-internal val TrackLabels = listOf("Сьогодні", "1 д", "3 д", "7 д", "14 д", "✓")
-
+/** When the question comes back, and the mark for a right answer given without certainty. */
 @Composable
-private fun RepetitionResult(correct: Boolean, card: ReviewCard?) {
+internal fun NextReview(state: PracticeUiState, today: Long, onDoubtful: (Boolean) -> Unit) {
+    val card = state.cardAfter ?: return
     val c = ZnakyTheme.colors
-    val box = card?.box ?: 1
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (correct) "Правильно! Питання їде далі" else "Помилка — питання повертається на старт",
-                style = ZnakyType.headline,
-                color = if (correct) c.success else c.error,
-                modifier = Modifier.weight(1f),
-            )
-            val days = card?.let { (it.dueEpochDay - java.time.LocalDate.now().toEpochDay()).toInt() }
-            val label = when {
-                box >= ReviewCard.MAX_BOX -> "Вивчено"
-                days == null || days <= 0 -> "сьогодні ще раз"
-                else -> "через $days ${daysWord(days)}"
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface)) {
+        val label = if (state.comesBack) "Наприкінці заняття" else nextReviewLabel(card.dueEpochDay, today)
+        Column(
+            Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }.padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            // A large phone font leaves no room for both on one line.
+            if (LocalDensity.current.fontScale >= 1.3f) {
+                Text("Наступне повторення", style = ZnakyType.callout, color = c.textPrimary)
+                Text(label, style = ZnakyType.bodyStrong, color = c.link)
+            } else Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Наступне повторення", style = ZnakyType.callout, color = c.textPrimary, modifier = Modifier.weight(1f))
+                Text(label, style = ZnakyType.bodyStrong, color = c.link)
             }
-            Pill(label, background = c.primaryTint, contentColor = c.onPrimaryTint)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            TrackLabels.forEachIndexed { i, text ->
-                val color = when {
-                    !correct && i == 0 -> c.error
-                    i == box - 1 -> c.primary
-                    i < box - 1 -> c.success
-                    else -> c.surfaceMuted
-                }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(color))
-                    if (i == TrackLabels.lastIndex) {
-                        Icon(Icons.Rounded.Check, contentDescription = "Вивчено", tint = c.textTertiary, modifier = Modifier.size(14.dp))
-                    } else {
-                        Text(text, style = ZnakyType.caption, color = c.textTertiary, maxLines = 1)
-                    }
-                }
+        if (state.canDoubt(today)) {
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 1.dp, color = c.separator)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).toggleable(state.doubtful, role = Role.Switch, onValueChange = onDoubtful)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text("Є сумнів у відповіді", style = ZnakyType.callout, color = c.textPrimary, modifier = Modifier.weight(1f))
+                IosSwitch(state.doubtful)
             }
         }
     }
 }
 
 @Composable
-private fun Finished(correct: Int, total: Int, mode: String, onBack: () -> Unit) {
+private fun ReasonPill(reason: ReviewReason, mistakeAt: Long?, isRetry: Boolean) {
     val c = ZnakyTheme.colors
-    val note = remember(mode) {
-        when (mode) {
-            PracticeMode.REVIEW -> "Правильні відповіді посунули питання далі по треку. Помилки повернуться завтра."
-            else -> "Помилки потраплять у повторення, і застосунок нагадає про них."
+    when {
+        isRetry -> Pill("Ще одна спроба", background = c.redTint, contentColor = c.red)
+        reason == ReviewReason.MISTAKE -> Pill(mistakeAt?.let(::mistakeAgo) ?: "Помилка", background = c.redTint, contentColor = c.red)
+        reason == ReviewReason.PLANNED -> Pill("Планове повторення", background = c.sandTint, contentColor = c.sand)
+        else -> Pill("Перевірка засвоєного", background = c.successTint, contentColor = c.success)
+    }
+}
+
+/** The end of a repetition session: the result, what is left for today and when the next one is. */
+@Composable
+internal fun ReviewFinished(state: PracticeUiState, today: Long, onMore: () -> Unit, onDone: () -> Unit) {
+    val left = state.dueLeft
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        val detail = when {
+            left == null -> null
+            left == 0 -> "На сьогодні все повторено"
+            else -> "На сьогодні залишилося ${questionsCount(left)}"
+        }
+        ActionCard("Заняття завершено", "${state.correctCount} із ${state.goal} правильно", detail) {
+            if (left != null && left > 0) {
+                StudyAction("Ще ${questionsCount(minOf(left, SHORT_REVIEW))}", onMore, it)
+                QuietAction("Готово", onDone)
+            } else StudyAction("Готово", onDone, it)
+        }
+        if (state.nextDueDay != null) Group {
+            Box(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }.padding(16.dp)) {
+                TitleAndValue("Наступне повторення", nextReviewLabel(state.nextDueDay, today))
+            }
         }
     }
+}
+
+@Composable
+private fun Finished(correct: Int, total: Int, onBack: () -> Unit) {
+    val c = ZnakyTheme.colors
     Column(
         Modifier.fillMaxSize().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -343,7 +393,7 @@ private fun Finished(correct: Int, total: Int, mode: String, onBack: () -> Unit)
             Text("$correct/$total", style = ZnakyType.largeTitle, color = c.textPrimary)
         }
         Text("Сесію завершено", style = ZnakyType.title, color = c.textPrimary)
-        Text(note, style = ZnakyType.callout, color = c.textSecondary, textAlign = TextAlign.Center)
+        if (correct < total) Text("Помилки додано до повторення", style = ZnakyType.callout, color = c.textSecondary, textAlign = TextAlign.Center)
         ZButton("Готово", onClick = onBack, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.Primary)
     }
 }

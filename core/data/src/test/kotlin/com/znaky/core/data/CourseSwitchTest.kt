@@ -117,4 +117,22 @@ class CourseSwitchTest {
         store.edit { it[intPreferencesKey("plan_days_${LicenseCategory.B.vehicle.key}")] = 5 }
         assertEquals(StudyPlan(weekdays = 0b0011111), settings.studyPlan.first())
     }
+
+    @Test
+    fun repetitionQueueStartsWithFrequentMistakes() = runTest {
+        addQuestions()
+        settings.setLicenseCategory(LicenseCategory.B)
+        val today = LocalDate.now().toEpochDay()
+        answer("8-0", correct = false)
+        answer("8-1", correct = false)
+        answer("8-1", correct = true)
+        answer("8-1", correct = false)
+        assertEquals(listOf("8-1", "8-0"), progress.observeDueForReview().first())
+
+        val before = progress.getReviewCard("8-0")
+        answer("8-0", correct = true)
+        assertEquals(today + 1, progress.setDoubtful("8-0", before, doubtful = true).dueEpochDay)
+        assertEquals(listOf("8-1"), progress.observeDueForReview().first())
+        assertEquals(setOf("8-0", "8-1"), progress.observeReviewCards().first().map { it.questionId }.toSet())
+    }
 }

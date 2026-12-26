@@ -77,14 +77,23 @@ class OfflineProgressRepository @Inject constructor(
                 course = course,
             ),
         )
-        val previous = dao.getReviewCard(course, record.questionId)?.let { ReviewCard(it.questionId, it.box, it.dueEpochDay) }
-        val next = scheduler.schedule(previous, record.questionId, record.isCorrect, today())
-        dao.upsertReviewCard(ReviewCardEntity(next.questionId, next.box, next.dueEpochDay, course))
-        return next
+        val next = scheduler.schedule(getReviewCard(record.questionId), record.questionId, record.isCorrect, today(), settings.examDate.first())
+        return save(next, course)
+    }
+
+    override suspend fun getReviewCard(questionId: String): ReviewCard? =
+        dao.getReviewCard(course.first(), questionId)?.let { ReviewCard(it.questionId, it.box, it.dueEpochDay) }
+
+    override suspend fun setDoubtful(questionId: String, before: ReviewCard?, doubtful: Boolean): ReviewCard =
+        save(scheduler.schedule(before, questionId, wasCorrect = true, today(), settings.examDate.first(), doubtful), course.first())
+
+    private suspend fun save(card: ReviewCard, course: String): ReviewCard {
+        dao.upsertReviewCard(ReviewCardEntity(card.questionId, card.box, card.dueEpochDay, course))
+        return card
     }
 
     override fun observeReviewCards(): Flow<List<ReviewCard>> =
-        ofCourse(dao::observeReviewCards).map { rows -> rows.map { ReviewCard(it.questionId, it.box, it.dueEpochDay) } }
+        ofCategory { course, isFor -> dao.observeReviewCards(course).map { rows -> rows.filter { isFor(it.topicId) }.map { ReviewCard(it.questionId, it.box, it.dueEpochDay) } } }
 
     override fun observeMistakes(): Flow<Map<String, Long>> =
         ofCategory { course, isFor -> dao.observeMistakes(course).map { rows -> rows.filter { isFor(it.topicId) }.associate { it.questionId to it.answeredAtMillis } } }

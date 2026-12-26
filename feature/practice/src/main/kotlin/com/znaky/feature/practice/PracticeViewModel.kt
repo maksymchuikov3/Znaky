@@ -16,6 +16,7 @@ import com.znaky.core.model.BOAT_TOPIC_PREFIX
 import com.znaky.core.model.MOTO_TOPIC_PREFIX
 import com.znaky.core.model.Topic
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +37,8 @@ data class PracticeUiState(
     val title: String = "",
     val isLoading: Boolean = true,
     val questions: List<Question> = emptyList(),
+    /** Questions the session started with; the ones after them are second tries of mistakes. */
+    val goal: Int = 0,
     val index: Int = 0,
     val selectedAnswerId: String? = null,
     /** Per question: true/false once answered, null before. */
@@ -46,13 +49,31 @@ data class PracticeUiState(
     val rules: Map<String, String> = emptyMap(),
     /** Time of the latest mistake per question, captured when the session starts. */
     val lastMistakes: Map<String, Long> = emptyMap(),
-    /** The repetition card after the current answer (review mode shows its track). */
+    /** Repetition cards as they were when the session started. */
+    val cards: Map<String, ReviewCard> = emptyMap(),
+    /** The card of the current question before and after the answer. */
+    val cardBefore: ReviewCard? = null,
     val cardAfter: ReviewCard? = null,
+    /** The right answer is marked as not certain. */
+    val doubtful: Boolean = false,
     val isFinished: Boolean = false,
+    /** Once finished: questions still to repeat today and the nearest later day with some. */
+    val dueLeft: Int? = null,
+    val nextDueDay: Long? = null,
 ) {
     val current: Question? get() = questions.getOrNull(index)
     val revealed: Boolean get() = selectedAnswerId != null
-    val correctCount: Int get() = results.count { it == true }
+    val isRetry: Boolean get() = index >= goal
+    val correctCount: Int get() = results.take(goal).count { it == true }
+
+    /** Sessions of the repetition queue: they show the next date and ask a mistake once more at the end. */
+    val isTracked: Boolean get() = mode == PracticeMode.REVIEW || mode == PracticeMode.MISTAKES || mode == PracticeMode.PLAN
+
+    /** The current question was a mistake and comes once more at the end of this session. */
+    val comesBack: Boolean get() = isTracked && !isRetry && results.getOrNull(index) == false
+
+    /** Doubt matters only when the next date is later than tomorrow. */
+    fun canDoubt(today: Long): Boolean = results.getOrNull(index) == true && (doubtful || (cardAfter?.dueEpochDay ?: 0L) > today + 1)
 }
 
 internal fun ExamBlock.shortTitle() = when (this) {
@@ -86,11 +107,20 @@ class PracticeViewModel @Inject constructor(
         .map { it.toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
+    /** The latest write of an answer or its doubt mark; the next one waits for it. */
+    private var writing: Job? = null
+
     init {
+        load(route.count, route.topicId)
+    }
+
+    private fun load(count: Int?, reviewTopic: String?) {
         viewModelScope.launch {
             questions.ensureContentLoaded()
             val list: List<Question> = when (route.mode) {
-                PracticeMode.REVIEW -> questions.getQuestions(progress.observeDueForReview().first().let { ids -> route.count?.let { ids.take(it.coerceAtLeast(1)) } ?: ids })
+                PracticeMode.REVIEW -> questions.getQuestions(progress.observeDueForReview().first())
+                    .filter { reviewTopic == null || it.topicId == reviewTopic }
+                    .let { due -> if (count == null) due else due.take(count.coerceAtLeast(1)) }
                 PracticeMode.PLAN -> planSession(LocalDate.now().toEpochDay())
                 PracticeMode.RANDOM -> questions.getQuestionPool(settings.licenseCategory.first()).shuffled().take(RANDOM_COUNT)
                 PracticeMode.MISTAKES -> {
@@ -123,10 +153,12 @@ class PracticeViewModel @Inject constructor(
                 title = title,
                 isLoading = false,
                 questions = list.map { it.withShuffledAnswers() },
+                goal = list.size,
                 results = List(list.size) { null },
                 topicLabels = topics.associate { it.id to it.label() },
                 rules = questions.getRuleClauses(),
                 lastMistakes = progress.observeLastMistakes().first(),
+                cards = progress.observeReviewCards().first().associateBy { it.questionId },
             )
         }
     }
@@ -137,11 +169,33 @@ class PracticeViewModel @Inject constructor(
         if (s.revealed) return
         val correct = question.isCorrect(answerId)
         _state.update { st ->
-            st.copy(selectedAnswerId = answerId, results = st.results.toMutableList().also { it[st.index] = correct }, cardAfter = null)
+            val answered = st.copy(selectedAnswerId = answerId, results = st.results.toMutableList().also { it[st.index] = correct })
+            if (answered.comesBack) answered.copy(questions = answered.questions + question, results = answered.results + null) else answered
         }
-        viewModelScope.launch {
+        write {
+            val before = progress.getReviewCard(question.id)
             val card = progress.recordAnswer(AnswerRecord(question.id, answerId, correct, System.currentTimeMillis()))
-            _state.update { if (it.current?.id == question.id) it.copy(cardAfter = card) else it }
+            _state.update { if (it.index == s.index) it.copy(cardBefore = before, cardAfter = card) else it }
+        }
+    }
+
+    /** Marks the right answer just given as not certain: the question comes back tomorrow. */
+    fun setDoubtful(doubtful: Boolean) {
+        val s = _state.value
+        val question = s.current ?: return
+        if (s.cardAfter == null || s.results.getOrNull(s.index) != true) return
+        _state.update { it.copy(doubtful = doubtful) }
+        write {
+            val card = progress.setDoubtful(question.id, s.cardBefore, doubtful)
+            _state.update { if (it.index == s.index) it.copy(cardAfter = card) else it }
+        }
+    }
+
+    private fun write(block: suspend () -> Unit) {
+        val previous = writing
+        writing = viewModelScope.launch {
+            previous?.join()
+            block()
         }
     }
 
@@ -151,9 +205,24 @@ class PracticeViewModel @Inject constructor(
         viewModelScope.launch { progress.setBookmarked(id, !saved) }
     }
 
-    fun next() = _state.update {
-        if (it.index + 1 >= it.questions.size) it.copy(isFinished = true)
-        else it.copy(index = it.index + 1, selectedAnswerId = null, cardAfter = null)
+    fun next() {
+        _state.update {
+            if (it.index + 1 >= it.questions.size) it.copy(isFinished = true)
+            else it.copy(index = it.index + 1, selectedAnswerId = null, cardBefore = null, cardAfter = null, doubtful = false)
+        }
+        if (_state.value.isFinished && route.mode == PracticeMode.REVIEW) viewModelScope.launch {
+            writing?.join()
+            val today = LocalDate.now().toEpochDay()
+            val due = progress.observeDueForReview().first().size
+            val next = progress.observeReviewCards().first().map { it.dueEpochDay }.filter { it > today }.minOrNull()
+            _state.update { it.copy(dueLeft = due, nextDueDay = next) }
+        }
+    }
+
+    /** One more short session of today's queue. */
+    fun more() {
+        _state.value = PracticeUiState(mode = route.mode)
+        load(SHORT_REVIEW, null)
     }
 }
 

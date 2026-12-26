@@ -48,7 +48,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.znaky.core.designsystem.R as DsR
+import com.znaky.core.designsystem.component.Group
+import com.znaky.core.designsystem.component.LinkRow
 import com.znaky.core.designsystem.component.LoadingBox
+import com.znaky.core.designsystem.component.StudyAction
 import com.znaky.core.designsystem.component.TopBar
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType

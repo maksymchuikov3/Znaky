@@ -14,6 +14,15 @@ interface ProgressRepository {
     /** Records an answer and updates the question's spaced-repetition card. */
     suspend fun recordAnswer(record: AnswerRecord): ReviewCard
 
+    /** The question's spaced-repetition card, or null before the first answer. */
+    suspend fun getReviewCard(questionId: String): ReviewCard?
+
+    /**
+     * Marks the right answer just given as [doubtful], or takes the mark back. [before] is the question's card
+     * as it was before that answer.
+     */
+    suspend fun setDoubtful(questionId: String, before: ReviewCard?, doubtful: Boolean): ReviewCard
+
     /** Spaced-repetition cards of every question answered at least once. */
     fun observeReviewCards(): Flow<List<ReviewCard>>
 
@@ -34,7 +43,7 @@ interface ProgressRepository {
 
     fun observeTopicProgress(): Flow<List<TopicProgress>>
 
-    /** Ids of questions due for review today, most urgent first. */
+    /** Ids of questions due for review today: mistakes first (the frequent ones ahead), then the most overdue, then the learned ones to check. */
     fun observeDueForReview(): Flow<List<String>>
 
     /** Local epoch days (since 1970-01-01) on which the user answered at least one question. */

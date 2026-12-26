@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object TopicsRoute
 
-/** «Повторення»: what is due today and how questions travel to «Вивчено». */
+/** «Повторення»: the session for today and what comes back over the week. */
 @Serializable
 data object RepetitionRoute
 
@@ -31,7 +31,8 @@ object PracticeMode {
 
 /**
  * A practice session without a timer. [topicId] is used in [PracticeMode.TOPIC] and may list
- * several topics separated by commas (a whole ПДР section such as 33 spans several topics);
+ * several topics separated by commas (a whole ПДР section such as 33 spans several topics); in
+ * [PracticeMode.REVIEW] it keeps the questions of that one topic;
  * [filter] narrows bookmarks to one exam block (null = all) and, in a topic session, keeps only
  * questions whose text contains it. [count] takes that many random questions (a short test);
  * [title] replaces the topic title in the header.
@@ -57,6 +58,8 @@ fun NavGraphBuilder.practiceScreens(
     navController: NavController,
     onBack: () -> Unit,
     onOpenTopics: () -> Unit,
+    /** The lessons of a course without questions. */
+    onOpenCourse: () -> Unit = {},
     /** Opens a saved «Ситуації в 3D» item by its situation id. */
     onOpenSituation: (String) -> Unit = {},
     /** Opens a theory page saved in the reader: book, section, page. */
@@ -73,10 +76,14 @@ fun NavGraphBuilder.practiceScreens(
     composable<RepetitionRoute> {
         RepetitionScreen(
             onBack = onBack,
-            onStart = { navController.navigateToReview() },
-            onMistakes = { navController.navigateToPractice(PracticeMode.MISTAKES) },
-            onBookmarks = { navController.navigate(BookmarksRoute) },
-            onWeakTopics = onOpenTopics,
+            actions = RepetitionActions(
+                onStart = { count, topicId -> navController.navigate(PracticeRoute(mode = PracticeMode.REVIEW, topicId = topicId, count = count)) },
+                onExtra = { navController.navigateToPractice(PracticeMode.RANDOM) },
+                onLesson = { navController.navigateToPractice(PracticeMode.PLAN) },
+                onCourse = onOpenCourse,
+                onMistakes = { navController.navigateToPractice(PracticeMode.MISTAKES) },
+                onTopics = onOpenTopics,
+            ),
         )
     }
     composable<BookmarksRoute> {
