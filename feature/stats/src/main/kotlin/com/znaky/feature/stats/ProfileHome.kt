@@ -162,6 +162,9 @@ internal fun SettingsScreen(onBack: () -> Unit, onOpenPlan: () -> Unit, viewMode
 
 // ---------------------------------------------------------------- Прогрес
 
+/** Sections of the ПДР. */
+private const val PDR_SECTIONS = 34
+
 /** Exam readiness on a speedometer, the four figures behind it, then the plan and the sections (Maks, 2026-12-26). */
 @Composable
 internal fun ProgressTab(
@@ -216,7 +219,8 @@ internal fun ProgressTab(
                 }, onOpenPlanOverview)
             Divider()
             LinkRow(DsR.drawable.ph_book_open_text, c.purple, c.purpleTint, "Розділи ПДР",
-                "${p.strong.size + p.learning.size + p.weak.size + p.notStarted.size}", onOpenTopics)
+                // 33.1, 33.2… are parts of one section; the bank also numbers a few exam topics after the last section.
+                "${(p.strong + p.learning + p.weak + p.notStarted).mapNotNull { it.number.substringBefore('.').toIntOrNull() }.filter { it <= PDR_SECTIONS }.distinct().size}", onOpenTopics)
         }
     }
 }
@@ -238,6 +242,8 @@ internal fun BoatProgress(lessons: LessonProgress?, onOpenCourse: () -> Unit) {
 private fun GaugeCard(title: String, percent: Int?, below: @Composable () -> Unit) {
     val c = ZnakyTheme.colors
     val fill = if (c.isDark) Color(0xFF5BBF92) else Color(0xFF4DB384)
+    // The separator colour is lost on a dark card.
+    val track = if (c.isDark) c.textTertiary.copy(alpha = 0.35f) else c.separator
     val share by animateFloatAsState((percent ?: 0) / 100f, label = "gauge")
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(24.dp)).background(c.surface).padding(16.dp),
@@ -253,7 +259,7 @@ private fun GaugeCard(title: String, percent: Int?, below: @Composable () -> Uni
                 val stroke = Stroke(13.dp.toPx(), cap = StrokeCap.Round)
                 val inset = stroke.width / 2
                 val arc = Size(size.width - stroke.width, size.width - stroke.width)
-                drawArc(c.separator, 180f, 180f, false, Offset(inset, inset), arc, style = stroke)
+                drawArc(track, 180f, 180f, false, Offset(inset, inset), arc, style = stroke)
                 if (share > 0f) drawArc(fill, 180f, 180f * share, false, Offset(inset, inset), arc, style = stroke)
             }
             // Sized in dp: the number has to stay inside the arc with any phone font.
@@ -472,7 +478,7 @@ private fun IconBadge(icon: Int, fg: Color, bg: Color) {
 }
 
 @Composable
-internal fun LinkRow(icon: Int, fg: Color, bg: Color, title: String, value: String, onClick: () -> Unit) {
+internal fun LinkRow(icon: Int, fg: Color, bg: Color, title: String, value: String, stacked: Boolean = false, onClick: () -> Unit) {
     val c = ZnakyTheme.colors
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
@@ -481,7 +487,7 @@ internal fun LinkRow(icon: Int, fg: Color, bg: Color, title: String, value: Stri
         IconBadge(icon, fg, bg)
         Spacer(Modifier.width(14.dp))
         // A large phone font leaves no room for both on one line: the value goes under the title.
-        val large = LocalDensity.current.fontScale >= 1.3f
+        val large = stacked || LocalDensity.current.fontScale >= 1.3f
         Column(Modifier.weight(1f)) {
             Text(title, style = ZnakyType.bodyStrong, color = c.textPrimary)
             if (large && value.isNotEmpty()) Text(value, style = ZnakyType.callout, color = c.textSecondary)

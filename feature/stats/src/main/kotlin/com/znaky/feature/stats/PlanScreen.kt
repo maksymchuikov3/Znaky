@@ -127,7 +127,7 @@ internal fun PlanToday(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TodayCard(p, onLesson, onMistakes, onMock)
         if (p.missed != null) Group {
-            LinkRow(DsR.drawable.ph_calendar_blank, c.sand, c.sandTint, "Пропущено ${p.missed.dayMonth()}", "Оновити графік", onUpdate)
+            LinkRow(DsR.drawable.ph_calendar_blank, c.sand, c.sandTint, "Пропущено ${p.missed.dayMonth()}", "Оновити графік", stacked = true, onClick = onUpdate)
         }
         if (exam != null) WeekCard(p, exam)
         if (p.nextLabel != null && p.nextTitle != null) Group {
