@@ -1,47 +1,27 @@
 package com.znaky.feature.home
 
-import com.znaky.core.designsystem.hero.sideCar
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,17 +33,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -75,675 +46,195 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
-import com.znaky.core.art.ArtCanvas
-import com.znaky.core.art.RoadSigns
-import com.znaky.core.art.layer
 import com.znaky.core.designsystem.R as DsR
-import com.znaky.core.designsystem.art.drawArt
-import com.znaky.core.designsystem.art.rememberArtCanvas
+import com.znaky.core.designsystem.component.ZButton
+import com.znaky.core.designsystem.component.ZSheet
+import com.znaky.core.designsystem.hero.HeroScene
 import com.znaky.core.designsystem.theme.ZnakyTheme
-import com.znaky.core.domain.repository.ExamHorizon
-import com.znaky.core.model.LicenseCategory
-import java.time.LocalDate
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.roundToInt
-import kotlin.math.sin
+import com.znaky.core.designsystem.theme.ZnakyType
+import com.znaky.core.model.Vehicle
 import kotlinx.serialization.Serializable
 
-/** First launch: welcome, licence category, exam date, daily reminder. */
+/** First launch: one screen with the choice of the vehicle. */
 @Serializable
 data object OnboardingRoute
 
-fun NavGraphBuilder.onboardingScreen(onDone: () -> Unit, onRequestNotifications: () -> Unit) {
+fun NavGraphBuilder.onboardingScreen(onDone: () -> Unit) {
     composable<OnboardingRoute> {
-        OnboardingScreen(onDone, onRequestNotifications)
+        val viewModel: OnboardingViewModel = hiltViewModel()
+        val vehicle by viewModel.vehicle.collectAsStateWithLifecycle()
+        val finished by viewModel.finished.collectAsStateWithLifecycle()
+        LaunchedEffect(finished) { if (finished) onDone() }
+        OnboardingScreen(vehicle, viewModel::select, viewModel::start)
     }
 }
 
+/** The scene runs this far under the sheet, so it shows behind the sheet's round corners. */
+private val SheetOverlap = 30.dp
+
+/** The button names what it confirms. */
+private val Vehicle.start: String
+    get() = when (this) {
+        Vehicle.CAR -> "Почати з категорії\u00A0B"
+        Vehicle.MOTO -> "Почати з категорії\u00A0A"
+        Vehicle.BOAT -> "Почати курс для човна"
+    }
+
+private val Vehicle.icon: Int
+    get() = when (this) {
+        Vehicle.CAR -> DsR.drawable.ph_car_profile
+        Vehicle.MOTO -> DsR.drawable.ph_motorcycle
+        Vehicle.BOAT -> DsR.drawable.ph_boat
+    }
+
 /**
- * Colours of onboarding variant B «Біла картка»: a full-bleed animated picture on top and a white
- * rounded sheet flush with the bottom edge, with a coral → lilac gradient button.
+ * «Жива сцена» (Maks, 2026-12-26): the moving home scene of the chosen vehicle on top, the three vehicles and
+ * the button in a sheet below. The button and the documents stay in place, the choice scrolls when it has to.
  */
-private class OnbPalette(dark: Boolean) {
-    val page = if (dark) Color(0xFF1C1B24) else Color(0xFFFBF3EE)
-    val sheet = if (dark) Color(0xFF24222E) else Color.White
-    val ink = if (dark) Color(0xFFF1EEF6) else Color(0xFF3A2F4A)
-    val ink2 = if (dark) Color(0xFFA79FB8) else Color(0xFF7F7390)
-    val chip = if (dark) Color(0xFF2F2C3B) else Color(0xFFF6F1F7)
-    val chipOn = if (dark) Color(0xFF3B3550) else Color(0xFFFDECE8)
-    val coral = Color(0xFFEE6B5B)
-    val dot = Color(0xFFE0707E)
-    val off = if (dark) Color(0xFF4A4658) else Color(0xFFDCD4E2)
-    val glass = if (dark) Color(0xD9282634) else Color(0xD9FFFFFF)
-    val button = Brush.horizontalGradient(listOf(Color(0xFFF2877A), Color(0xFFC690D8)))
-}
-
 @Composable
-private fun onbPalette() = OnbPalette(ZnakyTheme.colors.isDark)
-
-@Composable
-internal fun OnboardingScreen(onDone: () -> Unit, onRequestNotifications: () -> Unit, viewModel: OnboardingViewModel = hiltViewModel()) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(state.finished) { if (state.finished) onDone() }
-    BackHandler(enabled = state.step > 0) { viewModel.back() }
-    val p = onbPalette()
+internal fun OnboardingScreen(vehicle: Vehicle, onSelect: (Vehicle) -> Unit, onStart: () -> Unit) {
+    val c = ZnakyTheme.colors
     var showPolicy by rememberSaveable { mutableStateOf(false) }
-    Box(Modifier.fillMaxSize().background(p.page)) {
-        AnimatedContent(state.step, transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(200)) }, label = "onboarding") { step ->
-            when (step) {
-                0 -> SheetPage(
-                    step = 0,
-                    scene = { WelcomeScene(it) },
-                    button = "Далі",
-                    onButton = viewModel::next,
-                    footer = { PolicyLine(onOpen = { showPolicy = true }) },
-                ) {
-                    Text("ПРАВА З ПЕРШОЇ СПРОБИ", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp, color = p.ink2)
-                    Text(
-                        "Rushai",
-                        fontSize = 40.sp,
-                        fontWeight = FontWeight.Black,
-                        color = p.ink,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    Text(
-                        "Уся офіційна програма теорії, питання ГСЦ МВС, пояснення простими словами і 3D-тренажери.",
-                        fontSize = 15.sp,
-                        lineHeight = 21.sp,
-                        color = p.ink2,
-                        textAlign = TextAlign.Center,
-                    )
+    BoxWithConstraints(Modifier.fillMaxSize().background(c.surface)) {
+        val sheetMax = maxHeight * 0.78f
+        // Negative spacing: the sheet covers the bottom of the scene.
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(-SheetOverlap)) {
+            Box(Modifier.fillMaxWidth().weight(1f)) {
+                Crossfade(vehicle, animationSpec = tween(350), label = "scene") { v ->
+                    HeroScene(v.category, c.isDark, description = "", modifier = Modifier.fillMaxSize(), tall = true)
                 }
-                1 -> SheetPage(
-                    step = 1,
-                    scene = { VehiclesScene(state.category, it) },
-                    onBack = viewModel::back,
-                    onSkip = { viewModel.finish(remind = false) },
-                    button = "Далі",
-                    onButton = viewModel::next,
-                ) {
-                    SheetTitle("Яка категорія?", "Теорія і питання саме для обраної категорії")
-                    CategoryStep(state.category, viewModel::selectCategory)
-                }
-                2 -> SheetPage(
-                    step = 2,
-                    scene = { DateScene(state.horizon, it) },
-                    onBack = viewModel::back,
-                    onSkip = { viewModel.finish(remind = false) },
-                    button = "Далі",
-                    onButton = viewModel::next,
-                ) {
-                    SheetTitle("Коли іспит?", "План складається так, щоб устигнути все вчасно")
-                    DateStep(state.horizon, viewModel::selectHorizon)
-                }
-                else -> SheetPage(
-                    step = 3,
-                    scene = { ReminderScene(state.reminderHour, it) },
-                    onBack = viewModel::back,
-                    onSkip = { viewModel.finish(remind = false) },
-                    button = "Нагадувати о ${"%02d".format(state.reminderHour)}:00",
-                    onButton = {
-                        onRequestNotifications()
-                        viewModel.finish(remind = true)
-                    },
-                    secondary = "Не зараз",
-                    onSecondary = { viewModel.finish(remind = false) },
-                ) {
-                    SheetTitle("Нагадувати щодня?", "Коротке нагадування в зручний час. Без спаму.")
-                    ReminderStep(state, viewModel::selectHour, viewModel::toggleDay, viewModel::setExamAlert, viewModel::setEveningReview)
-                }
+                Text(
+                    "Rushai",
+                    style = ZnakyType.largeTitle,
+                    color = if (c.isDark) Color.White else Color(0xFF24344F),
+                    modifier = Modifier.statusBarsPadding().padding(horizontal = 22.dp, vertical = 12.dp).semantics { heading() },
+                )
+            }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = sheetMax)
+                    .clip(RoundedCornerShape(topStart = SheetOverlap, topEnd = SheetOverlap))
+                    .background(c.surface)
+                    .navigationBarsPadding()
+                    .padding(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(
+                    Modifier.widthIn(max = 480.dp).weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) { Choice(vehicle, onSelect) }
+                ZButton(vehicle.start, onStart, Modifier.widthIn(max = 480.dp).fillMaxWidth())
+                PolicyLine { showPolicy = true }
             }
         }
     }
     if (showPolicy) PolicySheet(onDismiss = { showPolicy = false })
 }
 
-/**
- * One onboarding page: the picture fills everything above the sheet; the sheet hugs its content and
- * sits flush with the bottom edge, so there is never a gap under it.
- */
 @Composable
-private fun SheetPage(
-    step: Int,
-    scene: @Composable (Modifier) -> Unit,
-    button: String,
-    onButton: () -> Unit,
-    onBack: (() -> Unit)? = null,
-    onSkip: (() -> Unit)? = null,
-    secondary: String? = null,
-    onSecondary: () -> Unit = {},
-    footer: (@Composable () -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val p = onbPalette()
-    Column(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().weight(1f)) {
-            // The picture runs a little under the sheet's rounded corners.
-            scene(Modifier.fillMaxWidth().fillMaxHeight().padding(bottom = 0.dp))
-            if (onBack != null || onSkip != null) {
-                Row(
-                    Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (onBack != null) {
-                        Box(
-                            Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(p.glass).clickable(role = Role.Button, onClickLabel = "Назад", onClick = onBack),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(painterResource(DsR.drawable.ph_caret_left), contentDescription = "Назад", tint = p.ink, modifier = Modifier.size(20.dp))
-                        }
-                    }
-                    Box(Modifier.weight(1f))
-                    if (onSkip != null) {
-                        Text(
-                            "Пропустити",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = p.ink2,
-                            modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(p.glass).clickable(role = Role.Button, onClick = onSkip).padding(horizontal = 12.dp, vertical = 8.dp),
-                        )
+private fun Choice(vehicle: Vehicle, onSelect: (Vehicle) -> Unit) {
+    val c = ZnakyTheme.colors
+    // Three names do not fit one line with a large phone font: they go one under another.
+    if (LocalDensity.current.fontScale >= 1.2f) {
+        Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Vehicle.entries.forEach { v ->
+                Option(v, v == vehicle, { onSelect(v) }) { tint ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(painterResource(v.icon), contentDescription = null, tint = tint, modifier = Modifier.size(28.dp))
+                        Text(v.title, style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f))
+                        if (v == vehicle) Icon(painterResource(DsR.drawable.ph_check), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
                     }
                 }
             }
         }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .offset(y = 0.dp)
-                .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
-                .background(p.sheet)
-                .navigationBarsPadding()
-                .heightIn(max = 520.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            content()
-            PageDots(step)
-            GradientButton(button, onButton)
-            if (secondary != null) {
-                Text(
-                    secondary,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = p.ink2,
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onSecondary).padding(horizontal = 16.dp, vertical = 8.dp),
-                )
+    } else {
+        Text(vehicle.title, style = ZnakyType.title, color = c.textPrimary, textAlign = TextAlign.Center)
+        Text(vehicle.meta, style = ZnakyType.subhead, color = c.textSecondary, textAlign = TextAlign.Center)
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            Vehicle.entries.forEach { v ->
+                Option(v, v == vehicle, { onSelect(v) }, Modifier.weight(1f)) { tint ->
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(min = 86.dp).padding(horizontal = 2.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                    ) {
+                        Icon(painterResource(v.icon), contentDescription = null, tint = tint, modifier = Modifier.size(30.dp))
+                        Text(if (v == Vehicle.CAR) v.label else v.title, style = ZnakyType.footnote, color = c.textPrimary, maxLines = 1)
+                    }
+                }
             }
-            footer?.invoke()
         }
     }
 }
 
-/** «Продовжуючи, ви погоджуєтесь…» with both documents as links that open [PolicySheet]. */
+@Composable
+private fun Option(vehicle: Vehicle, selected: Boolean, onSelect: () -> Unit, modifier: Modifier = Modifier, content: @Composable (Color) -> Unit) {
+    val c = ZnakyTheme.colors
+    val mark = if (c.isDark) c.link else c.primary
+    val shape = RoundedCornerShape(20.dp)
+    Box(
+        modifier
+            .clip(shape)
+            .background(if (selected) c.primaryTint else c.surfaceMuted)
+            .border(2.dp, if (selected) mark else Color.Transparent, shape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
+            .semantics { contentDescription = "${vehicle.title}. ${vehicle.categories}" },
+        contentAlignment = Alignment.Center,
+    ) { content(if (selected) mark else c.textSecondary) }
+}
+
+/** Both documents as links that open [PolicySheet]. */
 @Composable
 private fun PolicyLine(onOpen: () -> Unit) {
-    val p = onbPalette()
-    val link = TextLinkStyles(SpanStyle(color = p.coral, fontWeight = FontWeight.ExtraBold))
+    val c = ZnakyTheme.colors
+    val link = TextLinkStyles(SpanStyle(color = c.link, textDecoration = TextDecoration.Underline))
     val text = buildAnnotatedString {
         append("Продовження означає згоду з ")
-        withLink(LinkAnnotation.Clickable("privacy", link) { onOpen() }) { append("Політикою конфіденційності") }
-        append(" та ")
         withLink(LinkAnnotation.Clickable("terms", link) { onOpen() }) { append("Умовами користування") }
+        append(" та ")
+        withLink(LinkAnnotation.Clickable("privacy", link) { onOpen() }) { append("Політикою конфіденційності") }
     }
-    Text(text, fontSize = 11.sp, lineHeight = 15.sp, color = p.ink2, textAlign = TextAlign.Center)
+    Text(text, style = ZnakyType.caption.copy(fontWeight = FontWeight.Medium), color = c.textSecondary, textAlign = TextAlign.Center)
 }
 
 /** Short privacy policy and terms, in plain words. The app keeps everything on the phone. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PolicySheet(onDismiss: () -> Unit) {
-    val p = onbPalette()
-    com.znaky.core.designsystem.component.ZSheet(onDismiss = onDismiss, containerColor = p.sheet) {
+    val c = ZnakyTheme.colors
+    ZSheet(onDismiss = onDismiss) {
         Column(
             Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Політика конфіденційності", fontSize = 22.sp, fontWeight = FontWeight.Black, color = p.ink, modifier = Modifier.semantics { heading() })
+            Text("Політика конфіденційності", style = ZnakyType.title, color = c.textPrimary, modifier = Modifier.semantics { heading() })
             PolicyText("Rushai працює без облікового запису і без реклами.")
             PolicyText("Що зберігається: прогрес, відповіді, закладки, дата іспиту і налаштування нагадувань. Усе це зберігається лише на телефоні.")
             PolicyText("Що ми не збираємо: ім’я, телефон, пошту, геолокацію, контакти. Застосунок не надсилає дані на сервери.")
             PolicyText("Нагадування: це звичайні сповіщення на телефоні. Їх можна вимкнути в налаштуваннях застосунку або телефона.")
             PolicyText("Резервна копія: якщо в телефоні ввімкнене резервне копіювання Google, Android може зберегти туди й дані застосунку.")
             PolicyText("Видалення: після видалення застосунку або очищення його даних у налаштуваннях телефона все зникне.")
-            Text("Умови користування", fontSize = 22.sp, fontWeight = FontWeight.Black, color = p.ink, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
+            Text("Умови користування", style = ZnakyType.title, color = c.textPrimary, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
             PolicyText("Rushai допомагає готуватися до теоретичного іспиту, але не замінює автошколу, офіційний текст ПДР і рішення сервісного центру МВС.")
             PolicyText("Питання і пояснення ми звіряємо з чинними Правилами. Якщо щось розходиться, правильним є офіційне джерело.")
-            GradientButton("Зрозуміло", onDismiss)
+            ZButton("Зрозуміло", onDismiss, Modifier.fillMaxWidth())
         }
     }
 }
 
 @Composable
 private fun PolicyText(text: String) {
-    Text(text, fontSize = 15.sp, lineHeight = 21.sp, color = onbPalette().ink2)
-}
-
-@Composable
-private fun SheetTitle(title: String, subtitle: String) {
-    val p = onbPalette()
-    Text(title, fontSize = 26.sp, lineHeight = 31.sp, fontWeight = FontWeight.Black, color = p.ink, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
-    Text(subtitle, fontSize = 14.sp, lineHeight = 20.sp, color = p.ink2, textAlign = TextAlign.Center)
-}
-
-@Composable
-private fun GradientButton(text: String, onClick: () -> Unit) {
-    val p = onbPalette()
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = 2.dp)
-            .heightIn(min = 54.dp)
-            .clip(CircleShape)
-            .background(p.button)
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-    }
-}
-
-@Composable
-private fun PageDots(active: Int) {
-    val p = onbPalette()
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
-        repeat(4) { i ->
-            Box(Modifier.size(width = if (i == active) 22.dp else 7.dp, height = 7.dp).clip(CircleShape).background(if (i == active) p.dot else p.dot.copy(alpha = 0.3f)))
-        }
-    }
-}
-
-/** A soft chip that can be selected: coral outline and warm tint when on. */
-@Composable
-private fun Chip(selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, shape: RoundedCornerShape = CircleShape, role: Role = Role.RadioButton, content: @Composable () -> Unit) {
-    val p = onbPalette()
-    val bg by animateColorAsState(if (selected) p.chipOn else p.chip, label = "chip")
-    Box(
-        modifier
-            .clip(shape)
-            .background(bg)
-            .border(2.dp, if (selected) p.coral else Color.Transparent, shape)
-            .selectable(selected = selected, role = role, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { content() }
-}
-
-private class CategoryOption(val category: LicenseCategory, val code: String, val label: String, val icon: Int, val tint: Color)
-
-private val CategoryOptions = listOf(
-    CategoryOption(LicenseCategory.B, "Авто", "Категорія B", DsR.drawable.ph_car_profile, Color(0xFFEE6B5B)),
-    CategoryOption(LicenseCategory.A, "Мото", "A і A1, мопед", DsR.drawable.ph_motorcycle, Color(0xFF4F7FD6)),
-    CategoryOption(LicenseCategory.BOAT, "Човен", "Катер, гідроцикл", DsR.drawable.ph_boat, Color(0xFFE5793D)),
-)
-
-@Composable
-private fun CategoryStep(selected: LicenseCategory, onSelect: (LicenseCategory) -> Unit) {
-    val p = onbPalette()
-    // Three choices only: the moped and scooter (A1) study together with the motorcycle under «Мото».
-    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        CategoryOptions.forEach { o ->
-            val on = o.category == selected || (o.category.isMoto && selected.isMoto)
-            Chip(on, { onSelect(o.category) }, Modifier.weight(1f).heightIn(min = 92.dp), RoundedCornerShape(18.dp)) {
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Icon(painterResource(o.icon), contentDescription = null, tint = o.tint, modifier = Modifier.size(30.dp))
-                    Text(o.code, fontSize = 16.sp, fontWeight = FontWeight.Black, color = p.ink, maxLines = 1)
-                    Text(o.label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                }
-            }
-        }
-    }
-    Text(
-        selected.vehicle.examNote,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Bold,
-        color = p.ink2,
-        textAlign = TextAlign.Center,
-    )
-}
-
-@Composable
-private fun DateStep(horizon: ExamHorizon, onSelect: (ExamHorizon) -> Unit) {
-    val p = onbPalette()
-    Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        ExamHorizon.entries.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { h ->
-                    Chip(h == horizon, { onSelect(h) }, Modifier.weight(1f).heightIn(min = 44.dp)) {
-                        Text(h.label, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = p.ink)
-                    }
-                }
-            }
-        }
-    }
-    val (minutes, days) = horizon.plan()
-    Text("План: $minutes хв на день · $days днів на тиждень", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = p.ink2, textAlign = TextAlign.Center)
-}
-
-private val ReminderHours = listOf(7, 9, 12, 18, 19, 21)
-private val WeekDays = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд")
-
-@Composable
-private fun ReminderStep(
-    state: OnboardingState,
-    onHour: (Int) -> Unit,
-    onDay: (Int) -> Unit,
-    onExamAlert: (Boolean) -> Unit,
-    onEvening: (Boolean) -> Unit,
-) {
-    val p = onbPalette()
-    Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ReminderHours.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { h ->
-                    Chip(h == state.reminderHour, { onHour(h) }, Modifier.weight(1f).heightIn(min = 40.dp)) {
-                        Text("%02d:00".format(h), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = p.ink)
-                    }
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            WeekDays.forEachIndexed { i, d ->
-                Chip(i in state.reminderDays, { onDay(i) }, Modifier.weight(1f).height(36.dp), role = Role.Checkbox) {
-                    Text(d, fontSize = 12.sp, fontWeight = FontWeight.Black, color = p.ink)
-                }
-            }
-        }
-        if (!state.category.isWater) {
-            ToggleRow("Нагадати про іспит за 3 дні", state.examAlert, onExamAlert)
-            ToggleRow("Повтор помилок увечері", state.eveningReview, onEvening)
-        }
-    }
-}
-
-@Composable
-private fun ToggleRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
-    val p = onbPalette()
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.chip).toggleable(on, role = Role.Switch, onValueChange = onChange).padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = p.ink, modifier = Modifier.weight(1f))
-        val track by animateColorAsState(if (on) p.coral else p.off, label = "track")
-        Box(Modifier.size(width = 40.dp, height = 24.dp).clip(CircleShape).background(track).padding(3.dp), contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
-            Box(Modifier.size(18.dp).clip(CircleShape).background(Color.White))
-        }
-    }
-}
-
-/** Lilac → peach sunset sky used behind every onboarding picture. */
-private fun DrawScope.sunsetSky(dark: Boolean) {
-    drawRect(
-        Brush.verticalGradient(
-            if (dark) listOf(Color(0xFF2A2440), Color(0xFF4A3550), Color(0xFF5C3F4E))
-            else listOf(Color(0xFFEEDCF2), Color(0xFFF7DDE0), Color(0xFFFCE6D6)),
-        ),
-    )
-}
-
-/**
- * Welcome: sunset over hills, a «give way» sign and a red car driving to the right. The camera
- * follows the car: lane dashes and the sign slide left, the wheels turn forward. Loops seamlessly.
- */
-@Composable
-private fun WelcomeScene(modifier: Modifier) {
-    val dark = ZnakyTheme.colors.isDark
-    val transition = rememberInfiniteTransition(label = "welcome")
-    val drive by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(6000, easing = LinearEasing)), label = "drive")
-    val glow by transition.animateFloat(0.9f, 1.08f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "sun")
-    val art = rememberArtCanvas()
-    Box(modifier.semantics { contentDescription = "Червоне авто їде дорогою на заході сонця повз знак «Головна дорога»" }) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            sunsetSky(dark)
-            val sun = Offset(w * 0.74f, h * 0.42f)
-            drawCircle((if (dark) Color(0xFFF6C99A) else Color(0xFFFFC98A)).copy(alpha = 0.3f), 70.dp.toPx() * glow, sun)
-            drawCircle(if (dark) Color(0xFFF6C99A) else Color(0xFFFFC07A), 52.dp.toPx(), sun)
-            val base = h * 0.66f
-            val far = Path().apply {
-                moveTo(0f, base)
-                cubicTo(w * 0.25f, base - h * 0.08f, w * 0.45f, base - h * 0.01f, w * 0.6f, base - h * 0.05f)
-                cubicTo(w * 0.78f, base - h * 0.1f, w * 0.9f, base - h * 0.03f, w, base - h * 0.04f)
-                lineTo(w, h); lineTo(0f, h); close()
-            }
-            drawPath(far, if (dark) Color(0xFF5A4060) else Color(0xFFE7C3D3))
-            val near = Path().apply {
-                moveTo(0f, base + h * 0.03f)
-                cubicTo(w * 0.3f, base - h * 0.02f, w * 0.6f, base + h * 0.04f, w, base)
-                lineTo(w, h); lineTo(0f, h); close()
-            }
-            drawPath(near, if (dark) Color(0xFF6B4A66) else Color(0xFFD9AFC6))
-            val roadTop = h * 0.76f
-            drawRect(if (dark) Color(0xFF3B3346) else Color(0xFFA796AE), Offset(0f, roadTop), Size(w, h - roadTop))
-            drawRect(if (dark) Color(0xFF4C4258) else Color(0xFFCDBFD3), Offset(0f, roadTop - 5.dp.toPx()), Size(w, 5.dp.toPx()))
-            val laneY = roadTop + (h - roadTop) * 0.5f
-            val travel = w + 120.dp.toPx()
-            val dashes = maxOf(1, (travel / 34.dp.toPx()).roundToInt())
-            val period = travel / dashes
-            val shift = travel * drive
-            drawLine(
-                Color.White.copy(alpha = 0.9f),
-                Offset(0f, laneY),
-                Offset(w, laneY),
-                4.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(period * 0.55f, period * 0.45f), shift % period),
-            )
-            // «Головна дорога» on a pole passes behind the car.
-            val signSize = 66.dp.toPx()
-            val sx = w + 60.dp.toPx() - travel * drive
-            drawLine(Color(0xFFB9AFC2), Offset(sx, roadTop - 4.dp.toPx()), Offset(sx, roadTop - 100.dp.toPx()), 4.dp.toPx())
-            drawArt(art) {
-                val canvas = this
-                canvas.layer {
-                    translate(sx - signSize / 2, roadTop - 100.dp.toPx() - signSize * 0.94f)
-                    scale(signSize / 100f)
-                    RoadSigns.draw(object : ArtCanvas by canvas {
-                        override val width = 100f
-                        override val height = 100f
-                    }, "2.3")
-                }
-            }
-            val carW = minOf(230.dp.toPx(), w * 0.6f)
-            val v = carW / 240f
-            val carX = w * 0.4f - carW / 2
-            val bounce = sin(drive * 2 * PI.toFloat() * 12) * 1.dp.toPx()
-            val carY = laneY + 14.dp.toPx() - 91 * v + bounce
-            val turns = (travel / (2 * PI.toFloat() * 17 * v) * 5).roundToInt() / 5f
-            translate(carX, carY) { sideCar(carW, wheelAngle = drive * turns * 360f, groundOffset = -bounce, beam = dark) }
-        }
-    }
-}
-
-private class VehicleSpot(val category: LicenseCategory, val icon: Int, val tint: Color, val x: Float, val y: Float, val phase: Float)
-
-/** Car, motorcycle and boat on soft round pads; they bob gently, the chosen one sits on a coral ring. */
-@Composable
-private fun VehiclesScene(selected: LicenseCategory, modifier: Modifier) {
-    val p = onbPalette()
-    val dark = ZnakyTheme.colors.isDark
-    val transition = rememberInfiniteTransition(label = "vehicles")
-    val t by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "bob")
-    val spots = listOf(
-        VehicleSpot(LicenseCategory.B, DsR.drawable.ph_car_profile, Color(0xFFEE6B5B), 0.27f, 0.38f, 0f),
-        VehicleSpot(LicenseCategory.A, DsR.drawable.ph_motorcycle, Color(0xFF4F7FD6), 0.73f, 0.34f, 0.33f),
-        VehicleSpot(LicenseCategory.BOAT, DsR.drawable.ph_boat, Color(0xFFE5793D), 0.5f, 0.72f, 0.66f),
-    )
-    BoxWithConstraints(modifier.background(if (dark) Color(0xFF26222F) else Color(0xFFFBEFEA))) {
-        val w = maxWidth
-        val h = maxHeight
-        Canvas(Modifier.fillMaxSize()) {
-            drawCircle(if (dark) Color(0xFF3A3346) else Color(0xFFF8D9D2), size.minDimension * 0.24f, Offset(size.width * 0.2f, size.height * 0.22f))
-            drawCircle(if (dark) Color(0xFF332D44) else Color(0xFFEADCF4), size.minDimension * 0.3f, Offset(size.width * 0.95f, size.height * 0.8f))
-            spots.forEach { s ->
-                val on = s.category == selected || (s.category.isMoto && selected.isMoto)
-                val centre = Offset(size.width * s.x, size.height * s.y + 28.dp.toPx())
-                drawOval(
-                    if (on) p.coral.copy(alpha = 0.22f) else Color.Black.copy(alpha = if (dark) 0.25f else 0.06f),
-                    Offset(centre.x - 52.dp.toPx(), centre.y - 10.dp.toPx()),
-                    Size(104.dp.toPx(), 20.dp.toPx()),
-                )
-                if (on) {
-                    drawOval(p.coral, Offset(centre.x - 52.dp.toPx(), centre.y - 10.dp.toPx()), Size(104.dp.toPx(), 20.dp.toPx()), style = Stroke(2.dp.toPx()))
-                }
-            }
-        }
-        spots.forEach { s ->
-            val on = s.category == selected || (s.category.isMoto && selected.isMoto)
-            val bob = sin((t + s.phase) * 2 * PI.toFloat()) * 4f
-            val size = if (on) 76.dp else 64.dp
-            Icon(
-                painterResource(s.icon),
-                contentDescription = null,
-                tint = s.tint,
-                modifier = Modifier
-                    .offset(x = w * s.x - size / 2, y = h * s.y - size / 2 + bob.dp)
-                    .size(size)
-                    .rotate(if (s.category == LicenseCategory.BOAT) bob else 0f),
-            )
-        }
-    }
-}
-
-private val MonthNames = listOf("СІЧЕНЬ", "ЛЮТИЙ", "БЕРЕЗЕНЬ", "КВІТЕНЬ", "ТРАВЕНЬ", "ЧЕРВЕНЬ", "ЛИПЕНЬ", "СЕРПЕНЬ", "ВЕРЕСЕНЬ", "ЖОВТЕНЬ", "ЛИСТОПАД", "ГРУДЕНЬ")
-
-/** Road signs and a calendar on an easel; the day counts up to the exam date and a flag waves. */
-@Composable
-private fun DateScene(horizon: ExamHorizon, modifier: Modifier) {
-    val dark = ZnakyTheme.colors.isDark
-    val day = LocalDate.now().plusDays((horizon.days ?: 45).toLong())
-    val transition = rememberInfiniteTransition(label = "date")
-    val t by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing), RepeatMode.Restart), label = "count")
-    val wave by transition.animateFloat(-1f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "flag")
-    val art = rememberArtCanvas()
-    val shown = if (horizon.days == null) null else (1 + ((day.dayOfMonth - 1) * minOf(1f, t * 1.6f)).roundToInt())
-    BoxWithConstraints(modifier.background(if (dark) Color(0xFF26222F) else Color(0xFFFBEFEA))) {
-        val w = maxWidth
-        val h = maxHeight
-        Canvas(Modifier.fillMaxSize()) {
-            drawCircle(if (dark) Color(0xFF3A3346) else Color(0xFFF8D9D2), size.minDimension * 0.34f, Offset(size.width * 0.82f, size.height * 0.4f))
-            drawOval(if (dark) Color(0xFF332D44) else Color(0xFFEADCF4), Offset(size.width * 0.35f, size.height * 0.78f), Size(size.width * 0.6f, size.height * 0.14f))
-            // Three signs on poles at the left.
-            listOf(Triple("3.29", 0.13f, 0.5f), Triple("4.1", 0.3f, 0.43f), Triple("5.38", 0.46f, 0.55f)).forEach { (id, x, top) ->
-                val px = size.width * x
-                val py = size.height * top
-                val s = 40.dp.toPx()
-                drawLine(Color(0xFFB9AFC2), Offset(px, py), Offset(px, size.height * 0.84f), 3.dp.toPx())
-                drawArt(art) {
-                    val canvas = this
-                    canvas.layer {
-                        translate(px - s / 2, py - s)
-                        scale(s / 100f)
-                        RoadSigns.draw(object : ArtCanvas by canvas {
-                            override val width = 100f
-                            override val height = 100f
-                        }, id)
-                    }
-                }
-            }
-            // Easel legs and a waving green flag.
-            val ex = size.width * 0.72f
-            drawLine(Color(0xFF6E6478), Offset(ex - 30.dp.toPx(), size.height * 0.55f), Offset(ex - 44.dp.toPx(), size.height * 0.86f), 3.dp.toPx())
-            drawLine(Color(0xFF6E6478), Offset(ex + 30.dp.toPx(), size.height * 0.55f), Offset(ex + 44.dp.toPx(), size.height * 0.86f), 3.dp.toPx())
-            drawLine(Color(0xFF6E6478), Offset(ex, size.height * 0.55f), Offset(ex, size.height * 0.88f), 3.dp.toPx())
-            val fx = ex + 66.dp.toPx()
-            val fy = size.height * 0.52f
-            drawLine(Color(0xFF6E6478), Offset(fx, fy), Offset(fx, fy + 70.dp.toPx()), 2.dp.toPx())
-            drawPath(
-                Path().apply {
-                    moveTo(fx, fy); quadraticTo(fx + 14.dp.toPx(), fy + 2.dp.toPx() + wave * 4.dp.toPx(), fx + 26.dp.toPx(), fy + 6.dp.toPx())
-                    lineTo(fx + 26.dp.toPx(), fy + 6.dp.toPx()); quadraticTo(fx + 14.dp.toPx(), fy + 14.dp.toPx() - wave * 3.dp.toPx(), fx, fy + 20.dp.toPx()); close()
-                },
-                Color(0xFF3FB08A),
-            )
-        }
-        Column(
-            Modifier.offset(x = w * 0.72f - 52.dp, y = h * 0.55f - 112.dp).width(104.dp).clip(RoundedCornerShape(14.dp)).background(if (dark) Color(0xFF34303F) else Color.White),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(Modifier.fillMaxWidth().background(Color(0xFFEE6B5B)).padding(vertical = 4.dp), contentAlignment = Alignment.Center) {
-                Text(MonthNames[day.monthValue - 1], fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp, color = Color.White, maxLines = 1)
-            }
-            Text(shown?.toString() ?: "?", fontSize = 38.sp, fontWeight = FontWeight.Black, color = if (dark) Color(0xFFF1EEF6) else Color(0xFF3A2F4A))
-            Text("іспит у ТСЦ", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF8E819E), modifier = Modifier.padding(bottom = 8.dp))
-        }
-    }
-}
-
-/** A phone at the chosen hour; the notification slides in, the bell rings, the clock ticks. */
-@Composable
-private fun ReminderScene(hour: Int, modifier: Modifier) {
-    val dark = ZnakyTheme.colors.isDark
-    val transition = rememberInfiniteTransition(label = "reminder")
-    val t by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(3000, easing = LinearEasing)), label = "t")
-    val ring = if (t in 0.3f..0.6f) sin(t * 60f) * 14f else 0f
-    val slide = ((t - 0.15f) / 0.2f).coerceIn(0f, 1f)
-    BoxWithConstraints(modifier.background(Brush.verticalGradient(if (dark) listOf(Color(0xFF2A2440), Color(0xFF3B2E44)) else listOf(Color(0xFFF7E3EC), Color(0xFFFCEBDE))))) {
-        val w = maxWidth
-        val h = maxHeight
-        Canvas(Modifier.fillMaxSize()) {
-            drawCircle(if (dark) Color(0xFF3A3346) else Color(0xFFEADCF4), size.minDimension * 0.28f, Offset(size.width * 0.95f, size.height * 0.15f))
-            // Alarm clock at the left with a ticking hand.
-            val c = Offset(size.width * 0.16f, size.height * 0.55f)
-            val r = 30.dp.toPx()
-            drawCircle(Color(0xFFEE6B5B), r + 4.dp.toPx(), c)
-            drawCircle(if (dark) Color(0xFF34303F) else Color.White, r, c)
-            val a = t * 2 * PI.toFloat() - PI.toFloat() / 2
-            drawLine(Color(0xFF3A2F4A), c, Offset(c.x + cos(a) * r * 0.7f, c.y + sin(a) * r * 0.7f), 3.dp.toPx(), StrokeCap.Round)
-            drawLine(Color(0xFF3A2F4A), c, Offset(c.x + r * 0.45f, c.y), 3.dp.toPx(), StrokeCap.Round)
-            drawCircle(Color(0xFFEE6B5B), 8.dp.toPx(), Offset(c.x - r * 0.8f, c.y - r * 0.85f))
-            drawCircle(Color(0xFFEE6B5B), 8.dp.toPx(), Offset(c.x + r * 0.8f, c.y - r * 0.85f))
-        }
-        // Bell at the right.
-        Icon(
-            painterResource(DsR.drawable.ph_bell),
-            contentDescription = null,
-            tint = Color(0xFFF5B83D),
-            modifier = Modifier.offset(x = w * 0.84f - 30.dp, y = h * 0.5f - 30.dp).size(60.dp).rotate(ring),
-        )
-        // Phone in the middle.
-        Column(
-            Modifier
-                .offset(x = w / 2 - 70.dp, y = h - minOf(h * 0.9f, 260.dp))
-                .width(140.dp)
-                .height(minOf(h * 0.9f, 260.dp) + 30.dp)
-                .clip(RoundedCornerShape(26.dp))
-                .background(Color(0xFF2E2840))
-                .padding(6.dp)
-                .clip(RoundedCornerShape(21.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFFB9A2E6), Color(0xFFD5B6E6)))),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text("%02d:00".format(hour), fontSize = 34.sp, fontWeight = FontWeight.Light, color = Color.White, modifier = Modifier.padding(top = 12.dp))
-            Column(
-                Modifier
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-                    .offset(y = ((1f - slide) * -24f).dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White.copy(alpha = 0.94f * slide))
-                    .padding(8.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFEE6B5B)))
-                    Text(" Rushai · зараз", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFF8E819E).copy(alpha = slide))
-                }
-                Text("Зелене світло для 10 хв", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF3A2F4A).copy(alpha = slide))
-                Text("Помилки чекають на повтор", fontSize = 9.sp, color = Color(0xFF8E819E).copy(alpha = slide))
-            }
-        }
-    }
+    Text(text, style = ZnakyType.callout, color = ZnakyTheme.colors.textSecondary)
 }

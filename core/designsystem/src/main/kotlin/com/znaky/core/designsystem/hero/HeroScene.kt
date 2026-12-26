@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.contentDescription
@@ -36,6 +38,7 @@ import com.znaky.core.model.Vehicle
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 
 /*
@@ -81,6 +84,15 @@ private const val WAVES_SPAN = 1240f
  */
 private const val CAR_SPIN = 72f * 106
 private const val MOTO_SPIN = 72f * 114
+
+/** The tall scene shows at most this many scene units across, so the vehicle fills most of a phone's width. */
+private const val TALL_W = 542f
+
+/** Rows of the scene that always stay visible in the tall scene: from above the rider's helmet and the flag to the bottom. */
+private const val TALL_H = 340f
+
+/** The sky above the tall scene fades into the picture down to this row. */
+private const val SKY_FADE = 110f
 
 /** One loop of the animation. Every motion repeats a whole number of times in it. */
 private const val LOOP_MS = 16_000
@@ -133,15 +145,17 @@ private val Waves = listOf(
 )
 
 /**
- * The animated vehicle scene of the home hero. Fills [modifier] like ContentScale.Crop would.
+ * The animated vehicle scene of the home hero. Fills [modifier] like ContentScale.Crop would; a [tall] one
+ * (the first launch) keeps the vehicle near the bottom and continues the sky upwards.
  * With animations turned off in the phone's settings, or when [frozen] (small previews), it stays still.
  */
 @Composable
-fun HeroScene(category: LicenseCategory, dark: Boolean, description: String, modifier: Modifier = Modifier, forPlan: Boolean = false, frozen: Boolean = false) {
+fun HeroScene(category: LicenseCategory, dark: Boolean, description: String, modifier: Modifier = Modifier, forPlan: Boolean = false, frozen: Boolean = false, tall: Boolean = false) {
     val spec = heroSpec(category)
     val background = ImageBitmap.imageResource(if (dark) spec.night else spec.day)
     val vehicle = (if (dark) spec.vehicleNight else spec.vehicle)?.let { ImageBitmap.imageResource(it) }
     val ink = remember(dark) { HeroInk(dark) }
+    val sky = remember(background) { background.toPixelMap(startX = 2, startY = 2, width = 1, height = 1)[0, 0] }
     val context = LocalContext.current
     val still = frozen || remember {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
@@ -159,6 +173,22 @@ fun HeroScene(category: LicenseCategory, dark: Boolean, description: String, mod
     Canvas(modifier.semantics { contentDescription = description }) {
         // Read in the draw phase only: the scene moves without recomposing the home screen.
         val t = clock.value
+        if (tall) {
+            val k = max(min(size.width / TALL_W, size.height / TALL_H), size.width / SCENE_W)
+            val top = size.height - SCENE_H * k
+            clipRect {
+                withTransform({
+                    translate((size.width - SCENE_W * k) / 2f, top)
+                    scale(k, k, pivot = Offset.Zero)
+                }) {
+                    drawScene(spec, background, vehicle, ink, dark, t, 0f)
+                }
+                if (top > 0f) {
+                    drawRect(Brush.verticalGradient(0f to sky, top / (top + SKY_FADE * k) to sky, 1f to sky.copy(alpha = 0f), endY = top + SKY_FADE * k), size = Size(size.width, top + SKY_FADE * k))
+                }
+            }
+            return@Canvas
+        }
         val s = max(size.width / SCENE_W, size.height / SCENE_H)
         withTransform({
             translate((size.width - SCENE_W * s) / 2f, (size.height - SCENE_H * s) / 2f)

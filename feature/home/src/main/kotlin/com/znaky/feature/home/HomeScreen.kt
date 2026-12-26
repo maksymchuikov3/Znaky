@@ -109,6 +109,7 @@ import com.znaky.core.domain.resume.ResumeTarget
 import com.znaky.core.model.ExamBlock
 import com.znaky.core.model.Vehicle
 import com.znaky.core.model.questionsCount
+import java.time.LocalDate
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlin.math.sin
@@ -158,10 +159,29 @@ fun NavGraphBuilder.homeScreen(
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         val tileOrder by viewModel.tileOrder.collectAsStateWithLifecycle()
         val tipClosed by viewModel.reorderTipClosed.collectAsStateWithLifecycle()
+        var pickingDate by rememberSaveable { mutableStateOf(false) }
         HomeScreen(
             state, tileOrder, onOpenSection, onOpenTopic, onResume, viewModel::closeBanner,
             viewModel::setTileOrder, viewModel::resetTileOrder, tipClosed, viewModel::closeReorderTip,
+            onAddDate = { pickingDate = true },
         )
+        val ready = state as? HomeUiState.Ready
+        val examDate = ready?.plan?.examDate?.let(LocalDate::ofEpochDay)
+        when {
+            pickingDate -> ExamDateSheet(
+                today = LocalDate.now(),
+                initial = examDate,
+                onSave = { viewModel.saveExamDate(it); pickingDate = false },
+                onDismiss = { pickingDate = false },
+            )
+            ready?.prompt == HomePrompt.CHECK_DATE && examDate != null -> CheckDateSheet(
+                examDate,
+                onConfirm = viewModel::confirmExamDate,
+                onChange = { pickingDate = true },
+                onRemove = { viewModel.saveExamDate(null) },
+            )
+            ready?.prompt == HomePrompt.REMINDER -> ReminderSheet(viewModel::acceptReminder, viewModel::declineReminder)
+        }
     }
 }
 
@@ -185,7 +205,7 @@ internal fun plural(n: Int, one: String, few: String, many: String): String {
 
 
 /** Under the vehicle's name: what the course prepares for and what it is made of. */
-private val Vehicle.meta: String get() = "$categories · " + if (roadRules) "34 розділи ПДР" else "Правила плавання"
+internal val Vehicle.meta: String get() = "$categories · " + if (roadRules) "34 розділи ПДР" else "Правила плавання"
 
 /** Soft green of «Почати вчитись»: the colour of a start. */
 private val StartGreen = Color(0xFF4DB384)
@@ -214,6 +234,7 @@ internal fun HomeScreen(
     onResetTileOrder: () -> Unit,
     reorderTipClosed: Boolean = true,
     onCloseReorderTip: () -> Unit = {},
+    onAddDate: () -> Unit = {},
 ) {
     val c = ZnakyTheme.colors
     when (state) {
@@ -248,7 +269,8 @@ internal fun HomeScreen(
                     if (!vehicle.roadRules) item(key = "lessons") {
                         LessonsBanner(state.lessons, onOpen = { onOpenSection(HomeSection.LEARN) })
                     } else if (!state.bannerClosed) item(key = "plan") {
-                        PlanBanner(state.plan, onOpen = { onOpenSection(HomeSection.PROGRESS) }, onClose = onCloseBanner)
+                        if (state.plan.examDate == null) AddDateBanner(onAddDate)
+                        else PlanBanner(state.plan, onOpen = { onOpenSection(HomeSection.PROGRESS) }, onClose = onCloseBanner)
                     }
                     if (!reorderTipClosed) item(key = "reorderTip") {
                         // Tapping the tip itself starts the tile jiggle and hides the tip for good.
@@ -716,9 +738,8 @@ private val GaugeBrushDark = Brush.linearGradient(listOf(Color(0xFFE88A86), Colo
 @Composable
 private fun PlanBanner(plan: HomePlan, onOpen: () -> Unit, onClose: () -> Unit) {
     val c = ZnakyTheme.colors
-    val daysLeft = plan.daysLeft
+    val daysLeft = plan.daysLeft ?: return
     val headline = when {
-        daysLeft == null -> "Дата іспиту"
         daysLeft > 0 -> "До іспиту $daysLeft ${daysWord(daysLeft)}"
         daysLeft == 0 -> "Іспит сьогодні"
         else -> "Іспит минув"
@@ -757,6 +778,31 @@ private fun PlanBanner(plan: HomePlan, onOpen: () -> Unit, onClose: () -> Unit) 
             tint = c.textSecondary,
             modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
         )
+    }
+}
+
+/** The exam day is not chosen: the learner adds it when it is known; there is no countdown until then. */
+@Composable
+private fun AddDateBanner(onClick: () -> Unit) {
+    val c = ZnakyTheme.colors
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(if (c.isDark) Modifier else Modifier.shadow(3.dp, shape, ambientColor = Color(0x1F28405A), spotColor = Color(0x1F28405A)))
+            .clip(shape)
+            .background(HomeBackdrop.surface(c.isDark))
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 60.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(c.primaryTint), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ph_calendar_blank), contentDescription = null, tint = c.link, modifier = Modifier.size(22.dp))
+        }
+        Text("Додати дату іспиту", style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f))
+        Icon(painterResource(R.drawable.ph_caret_right), contentDescription = null, tint = c.textTertiary, modifier = Modifier.size(18.dp))
     }
 }
 

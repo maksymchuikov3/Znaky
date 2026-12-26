@@ -1,9 +1,5 @@
 package com.znaky.feature.stats
 
-import android.Manifest
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -60,12 +56,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.znaky.core.designsystem.R as DsR
 import com.znaky.core.designsystem.component.Divider
+import com.znaky.core.designsystem.component.DayChips
 import com.znaky.core.designsystem.component.Group
+import com.znaky.core.designsystem.component.HourStepper
+import com.znaky.core.designsystem.component.NotificationsBlocked
+import com.znaky.core.designsystem.component.rememberNotificationAccess
+import com.znaky.core.designsystem.component.reminderTime
 import com.znaky.core.designsystem.component.HomeBackdrop
 import com.znaky.core.designsystem.component.IconBadge
 import com.znaky.core.designsystem.component.IosSwitch
@@ -310,7 +310,13 @@ private fun ExamHistory(exams: List<ExamResult>) {
 @Composable
 private fun SettingsTab(p: ProfileState, theme: ThemeMode, s: ProfileSettings, vm: StatsViewModel, onOpenPlan: () -> Unit) {
     val c = ZnakyTheme.colors
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val access = rememberNotificationAccess()
+    // Refused just now: nothing is switched on, but the way to the phone's settings has to be there.
+    var refused by rememberSaveable { mutableStateOf(false) }
+    val blocked = !access.allowed
+    fun switch(on: Boolean, save: () -> Unit) {
+        if (!on) save() else access.request { ok -> refused = !ok; if (ok) save() }
+    }
     val water = s.category.isWater
     var choosing by rememberSaveable { mutableStateOf(false) }
     if (choosing) VehicleSheet(s.category.vehicle, onSave = { vm.setCategory(it.category); choosing = false }, onDismiss = { choosing = false })
@@ -339,16 +345,16 @@ private fun SettingsTab(p: ProfileState, theme: ThemeMode, s: ProfileSettings, v
             }
         }
         Label("Сповіщення")
+        if (blocked && (refused || s.reminderHour != null || s.eveningReview)) {
+            NotificationsBlocked(access::openSettings, Modifier.padding(horizontal = 16.dp))
+        }
         Group {
-            val hour = s.reminderHour
+            val hour = s.reminderHour?.takeIf { !blocked }
             SwitchRow(
                 DsR.drawable.ph_bell, c.link, c.primaryTint, "Нагадування",
-                if (hour == null) "Вимкнено" else "Щодня о ${"%02d".format(hour)}:00",
+                if (hour == null) "Вимкнено" else reminderTime(s.reminderDays, hour).replaceFirstChar { it.uppercase() },
                 checked = hour != null,
-            ) { on ->
-                if (on && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                vm.setReminderHour(if (on) 19 else null)
-            }
+            ) { on -> switch(on) { vm.setReminderHour(if (on) s.reminderHour ?: 19 else null) } }
             AnimatedVisibility(hour != null) {
                 Column {
                     Divider()
@@ -360,10 +366,7 @@ private fun SettingsTab(p: ProfileState, theme: ThemeMode, s: ProfileSettings, v
                 Divider()
                 SwitchRow(DsR.drawable.ph_calendar_check, c.purple, c.purpleTint, "За 3 дні до іспиту", "Нагадаємо пройти пробний іспит", s.examAlert, vm::setExamAlert)
                 Divider()
-                SwitchRow(DsR.drawable.ph_arrows_clockwise, c.sand, c.sandTint, "Вечірнє повторення", "О 20:00, якщо є помилки", s.eveningReview) { on ->
-                    if (on && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    vm.setEveningReview(on)
-                }
+                SwitchRow(DsR.drawable.ph_arrows_clockwise, c.sand, c.sandTint, "Вечірнє повторення", "О 20:00, якщо є помилки", s.eveningReview && !blocked) { on -> switch(on) { vm.setEveningReview(on) } }
             }
         }
 
@@ -393,53 +396,6 @@ private fun ThemeCard(label: String, icon: Int, selected: Boolean, modifier: Mod
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = if (selected) c.link else c.textSecondary, modifier = Modifier.size(24.dp))
         Text(label, style = ZnakyType.footnote, color = if (selected) c.textPrimary else c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
-private fun HourStepper(hour: Int, onChange: (Int) -> Unit) {
-    val c = ZnakyTheme.colors
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Час", style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f))
-        Row(Modifier.clip(RoundedCornerShape(10.dp)).background(c.surfaceMuted), verticalAlignment = Alignment.CenterVertically) {
-            StepButton("−", "Раніше", enabled = hour > 6) { onChange(hour - 1) }
-            Text("${"%02d".format(hour)}:00", style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.width(64.dp), textAlign = TextAlign.Center)
-            StepButton("+", "Пізніше", enabled = hour < 22) { onChange(hour + 1) }
-        }
-    }
-}
-
-@Composable
-private fun StepButton(text: String, label: String, enabled: Boolean, onClick: () -> Unit) {
-    val c = ZnakyTheme.colors
-    Box(
-        Modifier.size(40.dp).clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, fontSize = 20.sp, fontWeight = FontWeight.Medium, color = if (enabled) c.link else c.textTertiary)
-    }
-}
-
-private val DayShort = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд")
-
-@Composable
-private fun DayChips(mask: Int, onToggle: (Int) -> Unit) {
-    val c = ZnakyTheme.colors
-    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        DayShort.forEachIndexed { i, d ->
-            val on = (mask and (1 shl i)) != 0
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (on) c.primaryTint else c.surfaceMuted)
-                    .toggleable(on, role = Role.Checkbox) { onToggle(i) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(d, style = ZnakyType.footnote, color = if (on) c.link else c.textTertiary)
-            }
-        }
     }
 }
 

@@ -10,6 +10,7 @@ import com.znaky.core.domain.plan.ObserveStudyDayUseCase
 import com.znaky.core.domain.plan.inStudyOrder
 import com.znaky.core.domain.progress.streakLength
 import com.znaky.core.domain.readiness.ReadinessCalculator
+import com.znaky.core.domain.reminder.ReminderScheduler
 import com.znaky.core.domain.repository.CourseRepository
 import com.znaky.core.domain.repository.LessonProgress
 import com.znaky.core.domain.repository.ProgressRepository
@@ -116,6 +117,8 @@ sealed interface HomeUiState {
         val bannerClosed: Boolean = false,
         /** Lessons of the boat course, shown in place of the exam plan. */
         val lessons: LessonProgress = LessonProgress(0, 0),
+        /** The question to ask over home, if there is one. */
+        val prompt: HomePrompt? = null,
     ) : HomeUiState
 }
 
@@ -130,6 +133,7 @@ class HomeViewModel @Inject constructor(
     courses: CourseRepository,
     studyDay: ObserveStudyDayUseCase,
     resumeTarget: ObserveResumeUseCase,
+    private val reminders: ReminderScheduler,
 ) : ViewModel() {
     private val prefs = context.getSharedPreferences("home", Context.MODE_PRIVATE)
 
@@ -175,6 +179,29 @@ class HomeViewModel @Inject constructor(
         bannerClosed.value = true
     }
 
+    /** Saves the chosen exam day; null removes it. */
+    fun saveExamDate(date: LocalDate?) {
+        viewModelScope.launch { settings.setExamDate(date?.toEpochDay()) }
+    }
+
+    fun confirmExamDate() {
+        viewModelScope.launch { settings.confirmExamDate() }
+    }
+
+    /** Notifications are allowed: the reminder comes at [hour]:00 on [days] (bit 0 = Monday). */
+    fun acceptReminder(hour: Int, days: Int) {
+        viewModelScope.launch {
+            settings.setReminderDays(days)
+            settings.setReminderHour(hour)
+            settings.setReminderOffer(false)
+            reminders.schedule(hour)
+        }
+    }
+
+    fun declineReminder() {
+        viewModelScope.launch { settings.setReminderOffer(false) }
+    }
+
     private val contentState = MutableStateFlow<Boolean?>(null)
     private val today = LocalDate.now().toEpochDay()
 
@@ -218,7 +245,11 @@ class HomeViewModel @Inject constructor(
 
     private val course = combine(resumeTarget(today), bannerClosed, courses.observeBoatLessons()) { r, b, l -> Triple(r, b, l) }
 
-    private val extras = combine(plan, counts, course) { p, c, k -> Triple(p, c, k) }
+    private val asks = combine(settings.examDateUnchecked, settings.examDate, settings.reminderOffer, settings.reminderHour) { unchecked, date, offer, hour ->
+        (unchecked && date != null && date >= today) to (offer && hour == null)
+    }
+
+    private val extras = combine(plan, counts, combine(course, asks) { k, a -> k to a }) { p, c, k -> Triple(p, c, k) }
 
     val uiState: StateFlow<HomeUiState> = combine(contentState, settings.licenseCategory, combine(streak, extras) { a, b -> a to b }) { loaded, category, rest ->
         when (loaded) {
@@ -227,12 +258,27 @@ class HomeViewModel @Inject constructor(
             true -> {
                 val (st, ex) = rest
                 val (p, c, k) = ex
-                val (resume, closed, lessons) = k
-                HomeUiState.Ready(st.second, st.first, category, p, c, resume, closed, lessons)
+                val (resume, closed, lessons) = k.first
+                val (checkDate, remind) = k.second
+                HomeUiState.Ready(
+                    st.second, st.first, category, p, c, resume, closed, lessons,
+                    prompt = homePrompt(category.vehicle, checkDate, remind, resume),
+                )
             }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState.Loading)
 }
+
+/** The date comes first: it is wrong more often than reminders are missed. */
+internal fun homePrompt(vehicle: Vehicle, checkDate: Boolean, offerReminder: Boolean, resume: ResumeTarget): HomePrompt? = when {
+    checkDate && vehicle.roadRules -> HomePrompt.CHECK_DATE
+    offerReminder && resume.afterLesson -> HomePrompt.REMINDER
+    else -> null
+}
+
+/** Something was finished in the course and nothing is left halfway. */
+private val ResumeTarget.afterLesson: Boolean
+    get() = this is ResumeTarget.TodayLesson || this is ResumeTarget.NextLesson || this is ResumeTarget.Extra
 
 private const val KEY_BANNER_CLOSED = "plan_banner_closed"
 private const val KEY_REORDER_TIP_CLOSED = "reorder_tip_closed"

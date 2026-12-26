@@ -1,6 +1,5 @@
 package com.znaky.app.navigation
 
-import android.Manifest
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.border
@@ -8,10 +7,7 @@ import com.znaky.feature.car.CourseRoute
 import com.znaky.feature.car.GlossaryRoute
 import com.znaky.feature.car.OverviewRoute
 import com.znaky.feature.learn.SignsRoute
-import android.os.Build
 import androidx.annotation.DrawableRes
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
@@ -137,7 +133,6 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
     val navController = rememberNavController()
     val entry by navController.currentBackStackEntryAsState()
     val currentTab = entry?.destination.tab()
-    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val destination = entry?.destination
     // The tab bar floats over the content and stays put while scrolling.
     Box(Modifier.fillMaxSize().background(c.background)) {
@@ -217,9 +212,6 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
             onboardingScreen(
                 onDone = {
                     navController.navigate(HomeRoute) { popUpTo(OnboardingRoute) { inclusive = true } }
-                },
-                onRequestNotifications = {
-                    if (Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                 },
             )
             homeScreen(onOpenSection = openSection, onOpenTopic = openTopic, onResume = openResume, onOpenReview = openReview)
