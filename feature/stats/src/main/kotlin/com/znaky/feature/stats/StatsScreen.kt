@@ -97,7 +97,6 @@ fun NavGraphBuilder.statsScreen(
             onOpenPlan = onOpenPlan,
             onOpenPlanOverview = onOpenPlanOverview,
             onOpenRepetition = onOpenRepetition,
-            onQuickReview = onQuickReview,
             onOpenTopics = onOpenTopics,
             onOpenCourse = onOpenCourse,
         )

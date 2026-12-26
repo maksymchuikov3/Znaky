@@ -8,11 +8,12 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -46,7 +47,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -55,6 +60,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,17 +69,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.znaky.core.designsystem.R as DsR
 import com.znaky.core.designsystem.component.HomeBackdrop
 import com.znaky.core.designsystem.component.LoadingBox
-import com.znaky.core.designsystem.component.LinearBar
-import com.znaky.core.domain.plan.PlanDayKind
 import com.znaky.core.designsystem.component.TopBar
-import com.znaky.core.designsystem.hero.HeroScene
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.domain.repository.LessonProgress
 import com.znaky.core.domain.repository.ThemeMode
-import com.znaky.core.model.LicenseCategory
+import com.znaky.core.model.ExamResult
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-/** Study plan, weekly activity, topic practice and settings. */
+/** Progress of the active course, and the settings behind the gear. */
 @Composable
 internal fun ProfileScreen(
     onTrainTopic: (String) -> Unit,
@@ -81,7 +87,6 @@ internal fun ProfileScreen(
     onOpenPlanOverview: () -> Unit,
     onOpenRepetition: () -> Unit,
     onOpenTopics: () -> Unit,
-    onQuickReview: () -> Unit,
     onOpenCourse: () -> Unit,
     viewModel: StatsViewModel = hiltViewModel(),
 ) {
@@ -105,8 +110,11 @@ internal fun ProfileScreen(
         ) {
             item(key = "title") {
                 Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (tab == 0) "Профіль" else "Налаштування", style = ZnakyType.largeTitle,
-                        color = c.textPrimary, modifier = Modifier.weight(1f).semantics { heading() })
+                    Column(Modifier.weight(1f)) {
+                        Text(if (tab == 0) "Профіль" else "Налаштування", style = ZnakyType.largeTitle,
+                            color = c.textPrimary, modifier = Modifier.semantics { heading() })
+                        if (tab == 0) Text("${category.vehicle.label} · ${category.vehicle.categories}", style = ZnakyType.footnote, color = c.textSecondary)
+                    }
                     Icon(painterResource(if (tab == 0) DsR.drawable.ph_gear_six else DsR.drawable.ph_chart_bar),
                         if (tab == 0) "Налаштування" else "Прогрес", tint = c.link,
                         modifier = Modifier.size(48.dp).clip(CircleShape).background(c.surface)
@@ -117,7 +125,7 @@ internal fun ProfileScreen(
                 Crossfade(tab, label = "profileTab") { t ->
                     if (t == 0) {
                         if (category.isWater) BoatProgress(lessons, onOpenCourse)
-                        else ProgressTab(p, stats, category, onTrainTopic, onOpenPlan, onOpenPlanOverview, onOpenRepetition, onOpenTopics, onQuickReview)
+                        else ProgressTab(p, stats, onTrainTopic, onOpenPlanOverview, onOpenRepetition, onOpenTopics)
                     } else {
                         SettingsTab(p, theme, s, viewModel, onOpenPlan)
                     }
@@ -154,209 +162,145 @@ internal fun SettingsScreen(onBack: () -> Unit, onOpenPlan: () -> Unit, viewMode
 
 // ---------------------------------------------------------------- Прогрес
 
-/** The boat course is measured in lessons: it has no questions, no exam and no exam plan. */
-@Composable
-private fun BoatProgress(lessons: LessonProgress?, onOpenCourse: () -> Unit) {
-    val c = ZnakyTheme.colors
-    val l = lessons ?: return LoadingBox()
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(24.dp)).background(c.surface).padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        HeroScene(LicenseCategory.BOAT, c.isDark, "", Modifier.fillMaxWidth().aspectRatio(2.65f).clip(RoundedCornerShape(18.dp)).clearAndSetSemantics { })
-        Column(Modifier.padding(horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Курс судноводія", style = ZnakyType.headline, color = c.textPrimary)
-            Text("Пройдено ${l.done} з ${l.total} уроків", style = ZnakyType.subhead, color = c.textSecondary)
-            LinearBar(l.share, Modifier.fillMaxWidth(), color = c.primary)
-        }
-        StudyAction("Продовжити курс", onOpenCourse)
-    }
-}
+internal fun quickLabel(due: Int): String = if (due >= 10) "Повторити 10 питань" else "Почати повторення"
 
+/** Exam readiness on a speedometer, the four figures behind it, then the plan and the sections (Maks, 2026-12-26). */
 @Composable
-private fun ProgressTab(
+internal fun ProgressTab(
     p: ProfileState,
     stats: StatsUiState?,
-    category: LicenseCategory?,
     onTrainTopic: (String) -> Unit,
-    onOpenPlan: () -> Unit,
     onOpenPlanOverview: () -> Unit,
     onOpenRepetition: () -> Unit,
     onOpenTopics: () -> Unit,
-    onQuickReview: () -> Unit,
 ) {
     val c = ZnakyTheme.colors
+    var explain by rememberSaveable { mutableStateOf(false) }
+    var history by rememberSaveable { mutableStateOf(false) }
+    // Before the first mock exam the score would only repeat the share of learned questions.
+    val score = stats?.readiness?.score?.takeIf { p.examsTaken > 0 }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        StudySummary(p, stats, category, onOpenPlan)
-        Text("Сьогодні", style = ZnakyType.headline, color = c.textPrimary, modifier = Modifier.padding(horizontal = 16.dp).semantics { heading() })
-        NextStep(p, onTrainTopic, onOpenPlanOverview, onOpenRepetition, onQuickReview)
-        stats?.let { state ->
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Мій тиждень", style = ZnakyType.headline, color = c.textPrimary, modifier = Modifier.weight(1f))
-                Text("${state.week.count { it.active }} із 7 днів", style = ZnakyType.footnote, color = c.textSecondary)
-            }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                state.week.forEachIndexed { i, day ->
-                    val name = WeekdaysShort[i]
-                    Box(Modifier.weight(1f).padding(horizontal = 2.dp), contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(36.dp).clip(CircleShape)
-                            .background(if (day.active) c.successTint else c.surfaceMuted)
-                            .semantics { contentDescription = name + (if (day.active) ", було заняття" else ", без заняття") + if (day.isToday) ", сьогодні" else "" },
-                            contentAlignment = Alignment.Center) {
-                            Text(name, style = ZnakyType.caption, color = if (day.active) c.success else c.textPrimary,
-                                fontWeight = if (day.isToday) FontWeight.Black else FontWeight.Medium)
-                        }
-                    }
-                }
+        GaugeCard("Готовність до іспиту", score) {
+            if (p.examsTaken == 0) {
+                Text("Оцінка з’явиться після першого пробного іспиту", style = ZnakyType.subhead, color = c.textSecondary, textAlign = TextAlign.Center)
+            } else {
+                Text(if (explain) "Згорнути" else "Як рахуємо?", style = ZnakyType.footnote, color = c.link,
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { explain = !explain }
+                        .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 14.dp))
+                if (explain) Text(
+                    "60% оцінки дають результати останніх п’яти пробних іспитів або всіх, якщо їх менше. " +
+                        "40% — частка питань, на які востаннє дано правильну відповідь. Це орієнтир для навчання, а не прогноз результату.",
+                    style = ZnakyType.subhead, color = c.textSecondary,
+                )
             }
         }
-        var history by rememberSaveable { mutableStateOf(false) }
         Group {
-            LinkRow(DsR.drawable.ph_chart_bar, c.link, c.primaryTint, "Результати іспитів",
-                if (p.examsTaken > 0) "${p.examsPassed} із ${p.examsTaken}" else "") { history = !history }
-            if (history) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (p.examsTaken == 0) "Поки немає завершених іспитів" else "Складено ${p.examsPassed} із ${p.examsTaken}",
-                    style = ZnakyType.bodyStrong, color = c.textPrimary)
-                stats?.recentExams?.sortedByDescending { it.finishedAtMillis }?.forEach { exam ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(java.text.SimpleDateFormat("dd.MM · HH:mm", java.util.Locale.ROOT).format(java.util.Date(exam.finishedAtMillis)),
-                            style = ZnakyType.footnote, color = c.textSecondary, modifier = Modifier.weight(1f))
-                        Text((if (exam.passed) "Складено" else "Не складено") + " · ${exam.correctAnswers}/${exam.totalQuestions}",
-                            style = ZnakyType.footnote, color = if (exam.passed) c.success else c.textPrimary)
-                    }
-                }
-            }
-            }
-            Divider()
+            FigureRow("Опрацьовано питань", "${p.answered} із ${p.totalQuestions}", onOpenTopics)
+            FigureDivider()
+            FigureRow("Точність відповідей", if (p.answered == 0) "—" else "${p.accuracy}%")
+            FigureDivider()
+            FigureRow("Складено іспитів", if (p.examsTaken == 0) "0" else "${p.examsPassed} із ${p.examsTaken}",
+                if (p.examsTaken == 0) null else ({ history = !history }))
+            if (history) ExamHistory(stats?.recentExams.orEmpty())
+            FigureDivider()
+            FigureRow("На повторення", "${p.dueToday}", onOpenRepetition)
+        }
+        val first = p.notStarted.firstOrNull()
+        if (p.answered == 0 && first != null) {
+            StudyAction("Почати навчання", { onTrainTopic(first.id) }, Modifier.padding(horizontal = 16.dp))
+        }
+        Group {
             LinkRow(DsR.drawable.ph_calendar_blank, c.success, c.successTint, "План підготовки",
-                if (p.daysLeft == null) "Обрати дату" else "", onOpenPlanOverview)
+                when (val days = p.daysLeft) {
+                    null -> "Обрати дату"
+                    0 -> "Іспит сьогодні"
+                    else -> "$days ${daysWord(days)}"
+                }, onOpenPlanOverview)
             Divider()
             LinkRow(DsR.drawable.ph_book_open_text, c.purple, c.purpleTint, "Розділи ПДР",
                 "${p.strong.size + p.learning.size + p.weak.size + p.notStarted.size}", onOpenTopics)
         }
-        if (p.streak > 0) Text("Серія · ${p.streak} ${daysWord(p.streak)} поспіль", style = ZnakyType.footnote,
-            color = c.textSecondary, modifier = Modifier.padding(horizontal = 18.dp))
-        val practice = (p.weak.sortedBy { it.completion } + p.learning.sortedBy { it.completion }).take(3)
-        if (practice.isNotEmpty()) {
-            Label("Варто повторити")
-            Group {
-                practice.forEachIndexed { index, topic ->
-                    if (index > 0) Divider()
-                    Column(
-                        Modifier.fillMaxWidth().clickable(role = Role.Button) { onTrainTopic(topic.id) }.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text("${topic.number}. ${topic.title}", style = ZnakyType.bodyStrong, color = c.textPrimary)
-                        LinearBar(topic.completion.coerceIn(0f, 1f), Modifier.fillMaxWidth(), color = c.primary)
-                        Text("Опрацьовано ${(topic.completion * 100).toInt()}% · Тренуватися →", style = ZnakyType.footnote, color = c.link)
-                    }
-                }
-            }
-        }
-
-
     }
 }
 
+/** The boat course is measured in lessons: it has no questions, no exam and no exam plan. */
 @Composable
-private fun StudySummary(p: ProfileState, stats: StatsUiState?, category: LicenseCategory?, onOpenPlan: () -> Unit) {
+internal fun BoatProgress(lessons: LessonProgress?, onOpenCourse: () -> Unit) {
+    val l = lessons ?: return LoadingBox()
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        GaugeCard("Курс судноводія", (l.share * 100).toInt()) {
+            Text("Пройдено ${l.done} із ${l.total} уроків", style = ZnakyType.headline, color = ZnakyTheme.colors.textPrimary, textAlign = TextAlign.Center)
+        }
+        StudyAction("Продовжити курс", onOpenCourse, Modifier.padding(horizontal = 16.dp))
+    }
+}
+
+/** A half-circle speedometer; [percent] is null while there is nothing to rate yet. */
+@Composable
+private fun GaugeCard(title: String, percent: Int?, below: @Composable () -> Unit) {
     val c = ZnakyTheme.colors
-    var explain by rememberSaveable { mutableStateOf(false) }
+    val fill = if (c.isDark) Color(0xFF5BBF92) else Color(0xFF4DB384)
+    val share by animateFloatAsState((percent ?: 0) / 100f, label = "gauge")
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(24.dp))
-             .background(c.surface),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(24.dp)).background(c.surface).padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(2.65f)
-            .clickable(role = Role.Button, onClickLabel = "Обрати дату іспиту", onClick = onOpenPlan),
-            contentAlignment = Alignment.CenterStart) {
-            com.znaky.core.designsystem.hero.HeroScene(
-                category = category ?: LicenseCategory.B, dark = c.isDark,
-                description = "Готовність до іспиту", modifier = Modifier.matchParentSize(), forPlan = true,
-            )
-            Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(
-                listOf(Color(0xED101633), Color(0xAD101633), Color.Transparent, Color.Transparent))))
-            val score = stats?.readiness?.score
-            val progress by androidx.compose.animation.core.animateFloatAsState((score ?: 0) / 100f, label = "readiness")
-            val track = Color.White.copy(alpha = 0.25f)
-            val active = Color(0xFFABF1CF)
-            Box(Modifier.padding(start = 12.dp).size(96.dp), contentAlignment = Alignment.Center) {
-                androidx.compose.foundation.Canvas(Modifier.size(86.dp)) {
-                    val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                    drawArc(track, 140f, 260f, false, style = stroke)
-                    if (progress > 0f) drawArc(active, 140f, 260f * progress, false, style = stroke)
-                }
-                Text(score?.let { "$it%" } ?: "—", style = ZnakyType.title2, color = Color.White)
+        Text(title, style = ZnakyType.headline, color = c.textPrimary, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+        Box(
+            Modifier.width(176.dp).clearAndSetSemantics { contentDescription = percent?.let { "$it%" } ?: "Оцінки ще немає" },
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            Canvas(Modifier.fillMaxWidth().height(96.dp)) {
+                val stroke = Stroke(13.dp.toPx(), cap = StrokeCap.Round)
+                val inset = stroke.width / 2
+                val arc = Size(size.width - stroke.width, size.width - stroke.width)
+                drawArc(c.separator, 180f, 180f, false, Offset(inset, inset), arc, style = stroke)
+                if (share > 0f) drawArc(fill, 180f, 180f * share, false, Offset(inset, inset), arc, style = stroke)
             }
+            // Sized in dp: the number has to stay inside the arc with any phone font.
+            val size = with(LocalDensity.current) { 36.dp.toSp() }
+            Text(percent?.let { "$it%" } ?: "—", style = ZnakyType.title.copy(fontSize = size, lineHeight = size), color = c.textPrimary)
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1.45f).clickable(role = Role.Button, onClick = onOpenPlan).padding(vertical = 6.dp)) {
-                Text("Готовність", style = ZnakyType.headline, color = c.textPrimary)
-                Text(when (val days = p.daysLeft) {
-                    null -> "Обрати дату іспиту"
-                    0 -> "Іспит сьогодні"
-                    else -> "До іспиту $days ${daysWord(days)}"
-                }, style = ZnakyType.subhead, color = c.textPrimary)
-            }
-            Text(if (explain) "Згорнути" else "Як рахуємо?", style = ZnakyType.footnote, color = c.link,
-                modifier = Modifier.weight(1f, fill = false).heightIn(min = 48.dp)
-                    .clickable(role = Role.Button) { explain = !explain }.padding(vertical = 14.dp))
-        }
-        if (explain) Text("60% оцінки дають результати останніх п’яти пробних іспитів або всіх, якщо їх менше. 40% — охоплення бази питань. Це орієнтир для навчання.",
-            style = ZnakyType.subhead, color = c.textSecondary, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
+        below()
     }
 }
 
-internal fun quickLabel(due: Int): String = if (due >= 10) "Повторити 10 питань" else "Почати повторення"
-
-/** One clear next step: what is due first, otherwise the first section not yet started. */
+/** One figure; with a large phone font the value goes under its name. */
 @Composable
-private fun NextStep(p: ProfileState, onTrainTopic: (String) -> Unit, onOpenPlanOverview: () -> Unit, onOpenRepetition: () -> Unit, onQuickReview: () -> Unit) {
+private fun FigureRow(title: String, value: String, onClick: (() -> Unit)? = null) {
     val c = ZnakyTheme.colors
-    val next = p.notStarted.firstOrNull() ?: p.weak.firstOrNull() ?: p.learning.firstOrNull()
-    val step: Pair<String, () -> Unit> = when {
-        p.todayKind == PlanDayKind.EXAM -> "Іспит сьогодні" to onOpenPlanOverview
-        p.todayKind == PlanDayKind.REST -> "Сьогодні заплановано відпочинок" to onOpenPlanOverview
-        p.dueToday > 0 && p.todayKind != PlanDayKind.MOCK -> "У черзі · ${p.dueToday}" to onQuickReview
-        p.todayKind == PlanDayKind.MOCK -> "У плані пробний іспит" to onOpenPlanOverview
-        p.newToday >= p.newTarget -> "Денну ціль виконано" to onOpenPlanOverview
-        next != null -> "Розділ ${next.number} · ${next.title}" to { onTrainTopic(next.id) }
-        else -> "Усі розділи пройдено. Час для пробних іспитів" to onOpenPlanOverview
-    }
-    val (subtitle, action) = step
-    val title = when {
-        action === onOpenPlanOverview -> "Відкрити план"
-        action === onQuickReview -> quickLabel(p.dueToday)
-        else -> "Продовжити навчання"
-    }
-    Group {
-        LinkRow(DsR.drawable.ph_arrows_clockwise, c.sand, c.sandTint, "На повторення",
-            value = "${p.dueToday}", onClick = onOpenRepetition)
-        Divider()
-        LinkRow(DsR.drawable.ph_check, c.success, c.successTint, "Нові питання",
-            value = "${p.newToday} із ${p.newTarget}", onClick = onOpenPlanOverview)
-    }
-    if (action === onQuickReview) {
-        StudyAction(title, onQuickReview, Modifier.padding(horizontal = 16.dp))
-        return
-    }
+    val large = LocalDensity.current.fontScale >= 1.3f
     Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .heightIn(min = 64.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(c.primary)
-            .clickable(role = Role.Button, onClick = action)
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier.semantics(mergeDescendants = true) { })
+            .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.onPrimary)
-            Text(subtitle, fontSize = 13.sp, color = c.onPrimary.copy(alpha = 0.82f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = ZnakyType.callout, color = c.textPrimary)
+            if (large) Text(value, style = ZnakyType.bodyStrong, color = c.link)
         }
-        Icon(painterResource(DsR.drawable.ph_caret_right), contentDescription = null, tint = c.onPrimary, modifier = Modifier.size(20.dp))
+        if (!large) Text(value, style = ZnakyType.bodyStrong, color = c.link)
+    }
+}
+
+@Composable
+private fun FigureDivider() {
+    HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 1.dp, color = ZnakyTheme.colors.separator)
+}
+
+@Composable
+private fun ExamHistory(exams: List<ExamResult>) {
+    val c = ZnakyTheme.colors
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        exams.sortedByDescending { it.finishedAtMillis }.forEach { exam ->
+            Column {
+                Text(SimpleDateFormat("dd.MM · HH:mm", Locale.ROOT).format(Date(exam.finishedAtMillis)), style = ZnakyType.footnote, color = c.textSecondary)
+                Text((if (exam.passed) "Складено" else "Не складено") + " · ${exam.correctAnswers} із ${exam.totalQuestions}",
+                    style = ZnakyType.footnote, color = if (exam.passed) c.success else c.textPrimary)
+            }
+        }
     }
 }
 
@@ -427,7 +371,7 @@ private fun SettingsTab(p: ProfileState, theme: ThemeMode, s: ProfileSettings, v
             style = ZnakyType.caption.copy(fontWeight = FontWeight.Medium),
             color = c.textTertiary,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -458,7 +402,7 @@ private fun HourStepper(hour: Int, onChange: (Int) -> Unit) {
         Text("Час", style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f))
         Row(Modifier.clip(RoundedCornerShape(10.dp)).background(c.surfaceMuted), verticalAlignment = Alignment.CenterVertically) {
             StepButton("−", "Раніше", enabled = hour > 6) { onChange(hour - 1) }
-            Text("${"%02d".format(hour)}:00", style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.width(64.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text("${"%02d".format(hour)}:00", style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.width(64.dp), textAlign = TextAlign.Center)
             StepButton("+", "Пізніше", enabled = hour < 22) { onChange(hour + 1) }
         }
     }
