@@ -59,8 +59,10 @@ import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.domain.exam.ExamSession
+import com.znaky.core.domain.review.SimilarQuestion
 import com.znaky.core.model.Question
-import com.znaky.core.designsystem.component.SegmentedControl
+import com.znaky.core.model.questionsCount
+import java.time.LocalDate
 
 @Composable
 internal fun ExamScreen(
@@ -68,10 +70,14 @@ internal fun ExamScreen(
     onRetry: () -> Unit,
     onOpenTheory: (section: Int, point: String?) -> Unit,
     onNoExam: () -> Unit,
+    onSimilar: (SimilarQuestion) -> Unit,
+    onOpenVehicle: (kind: String) -> Unit,
+    similarResults: Map<String, Boolean>,
     viewModel: ExamViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val review by viewModel.review.collectAsStateWithLifecycle()
+    val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val c = ZnakyTheme.colors
     // Back in the app: the real time is on the screen before an answer can be given.
     LifecycleResumeEffect(viewModel) {
@@ -87,7 +93,10 @@ internal fun ExamScreen(
             }
             is ExamUiState.Running ->
                 if (s.session.isFinished) {
-                    ExamResultContent(s.session, review, onExit, onRetry) { onOpenTheory(it.section, it.point) }
+                    ExamResultContent(
+                        s.session, review, onExit, onRetry, { onOpenTheory(it.section, it.point) },
+                        ReviewActions(onSimilar, onOpenVehicle, bookmarks, viewModel::toggleBookmark, similarResults),
+                    )
                 } else {
                     RunningExam(s.session, s.remainingSeconds, viewModel::answer, viewModel::goTo, viewModel::abandon)
                 }
@@ -204,8 +213,8 @@ internal fun QuestionStrip(session: ExamSession, onGoTo: (Int) -> Unit) {
 }
 
 /**
- * Result: the ticket (verdict, counts, the 20-answer strip) and variant B of the review — a compact
- * list, «Помилки» or «Усі відповіді», where each row opens into the official explanation.
+ * Result: the ticket (verdict, counts, the 20-answer strip) and the list of questions by group. A tap on a
+ * question, or the button of the ticket, opens the review: one question per screen ([ExamReview]).
  */
 @Composable
 internal fun ExamResultContent(
@@ -214,25 +223,29 @@ internal fun ExamResultContent(
     onExit: () -> Unit,
     onRetry: () -> Unit,
     onOpenTheory: (RuleTarget) -> Unit,
+    actions: ReviewActions = ReviewActions(),
+    today: Long = LocalDate.now().toEpochDay(),
 ) {
     val c = ZnakyTheme.colors
     val passed = session.isPassed
-    val answered = session.questions.withIndex().filter { (_, q) -> q.id in session.answers }
-    val wrong = answered.filter { (_, q) -> !q.isCorrect(session.answers.getValue(q.id)) }
+    val groups = ReviewGroup.entries.associateWith { session.inGroup(it) }
+    val mistakes = groups.getValue(ReviewGroup.MISTAKES).size
+    val skipped = groups.getValue(ReviewGroup.SKIPPED).size
     val minutes = (session.durationMillis / 60_000).toInt()
     val reason = reasonText(session)
-    var showAll by rememberSaveable { mutableStateOf(wrong.isEmpty()) }
-    // The first mistake is open from the start: its explanation is what the screen is for.
-    var open by rememberSaveable { mutableStateOf(wrong.firstOrNull()?.value?.id) }
-    val shown = if (showAll) answered else wrong
+    // Mistakes come first; without them the questions left without an answer.
+    val first = if (mistakes > 0) ReviewGroup.MISTAKES else if (skipped > 0) ReviewGroup.SKIPPED else ReviewGroup.ALL
+    var group by rememberSaveable { mutableStateOf(first) }
+    // The question that is looked through, by its place in [group]; null while the result itself is shown.
+    var position by rememberSaveable { mutableStateOf<Int?>(null) }
     val listState = rememberLazyListState()
-    // Set by a tap on a numbered cell; handled after the list already holds that row.
-    var scrollTo by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(scrollTo) {
-        val row = shown.indexOfFirst { (_, q) -> q.id == scrollTo }
-        // The ticket and the filter come before the rows.
-        if (row >= 0) listState.animateScrollToItem(row + 2)
-        scrollTo = null
+    val open: (ReviewGroup, Question) -> Unit = { target, q ->
+        group = target
+        position = groups.getValue(target).indexOfFirst { it.value.id == q.id }.coerceAtLeast(0)
+    }
+    position?.let { at ->
+        ExamReview(session, group, at, review, actions, today, onPosition = { position = it }, onClose = { position = null }, onOpenTheory = onOpenTheory)
+        return
     }
     LazyColumn(
         // The title of the pane is what TalkBack says when the exam gives way to the result.
@@ -254,48 +267,33 @@ internal fun ExamResultContent(
                 )
                 Text(reason, style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.padding(top = 2.dp))
                 AnswerStrip(session, Modifier.padding(top = 14.dp)) { q ->
-                    if (q.isCorrect(session.answers.getValue(q.id))) showAll = true
-                    open = q.id
-                    scrollTo = q.id
+                    val target = ReviewGroup.entries.first { g -> groups.getValue(g).any { it.value.id == q.id } }
+                    open(target, q)
                 }
                 Spacer(Modifier.height(10.dp))
                 ResultRow("Правильно", "${session.correctAnswers}", c.success)
-                ResultRow("Помилки", "${session.mistakes}", if (session.mistakes > 0) c.error else c.textPrimary)
-                ResultRow("Без відповіді", "${session.questions.size - answered.size}", c.textPrimary)
+                ResultRow("Помилки", "$mistakes", if (mistakes > 0) c.error else c.textPrimary)
+                ResultRow("Без відповіді", "$skipped", c.textPrimary)
                 ResultRow("Тривалість", if (minutes > 0) "$minutes хв" else "до 1 хв", c.textPrimary, last = true)
+                if (first != ReviewGroup.ALL) {
+                    ZButton(
+                        "Розібрати " + if (mistakes > 0) mistakesCount(mistakes) else questionsCount(skipped),
+                        onClick = { group = first; position = 0 },
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    )
+                }
             }
         }
-        if (answered.isNotEmpty()) {
-            item(key = "filter") {
-                SegmentedControl(
-                    options = listOf("Помилки · ${wrong.size}", "Усі відповіді · ${answered.size}"),
-                    selectedIndex = if (showAll) 1 else 0,
-                    onSelect = { showAll = it == 1 },
-                )
-            }
+        item(key = "filter") {
+            ReviewTabs(ReviewGroup.entries.filter { groups.getValue(it).isNotEmpty() }, { groups.getValue(it).size }, group) { group = it }
         }
-        if (shown.isEmpty() && answered.isNotEmpty()) {
-            item(key = "noMistakes") {
-                Text("Помилок немає.", style = ZnakyType.subhead, color = c.textSecondary, modifier = Modifier.padding(vertical = 8.dp))
-            }
-        }
-        shown.forEach { (index, q) ->
-            item(key = q.id) {
-                ReviewRow(
-                    number = index + 1,
-                    question = q,
-                    chosenId = session.answers[q.id],
-                    review = review,
-                    expanded = open == q.id,
-                    onToggle = { open = if (open == q.id) null else q.id },
-                    onOpenTheory = onOpenTheory,
-                )
-            }
+        groups.getValue(group).forEach { (index, q) ->
+            item(key = q.id) { ReviewRow(index + 1, q, session.answers[q.id]) { open(group, q) } }
         }
         item(key = "buttons") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Spacer(Modifier.height(6.dp))
-                ZButton("Новий квиток", onClick = onRetry, modifier = Modifier.fillMaxWidth())
+                ZButton("Новий квиток", onClick = onRetry, kind = ButtonKind.Tinted, modifier = Modifier.fillMaxWidth())
                 ZButton("На головну", onClick = onExit, kind = ButtonKind.Tinted, modifier = Modifier.fillMaxWidth())
             }
         }
@@ -313,7 +311,7 @@ internal fun mistakesWord(n: Int): String {
     }
 }
 
-/** 20 numbered cells in question order: green correct, red wrong, muted not answered. A tap opens the answer's review. */
+/** 20 numbered cells in question order: green correct, red wrong, muted not answered. A tap opens the question's review. */
 @Composable
 internal fun AnswerStrip(session: ExamSession, modifier: Modifier = Modifier, onOpen: (Question) -> Unit) {
     val c = ZnakyTheme.colors
@@ -332,7 +330,7 @@ internal fun AnswerStrip(session: ExamSession, modifier: Modifier = Modifier, on
                             .height(30.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(if (mistake) c.error else if (answered) c.success else c.surfaceMuted)
-                            .clickable(enabled = answered, role = Role.Button) { onOpen(q) }
+                            .clickable(role = Role.Button) { onOpen(q) }
                             .semantics { contentDescription = "Питання ${index + 1}, $status" },
                         contentAlignment = Alignment.Center,
                     ) {

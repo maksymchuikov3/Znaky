@@ -23,6 +23,7 @@ import com.znaky.core.domain.repository.ProgressRepository
 import com.znaky.core.domain.repository.QuestionRepository
 import com.znaky.core.domain.repository.SettingsRepository
 import com.znaky.core.domain.review.LeitnerScheduler
+import com.znaky.core.domain.review.SimilarQuestionsUseCase
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -87,4 +88,7 @@ internal object DomainModule {
     @Provides
     fun provideExamAttempts(questions: QuestionRepository, store: ExamAttemptStore, clock: ExamClock) =
         ExamAttempts(questions, store, clock)
+
+    @Provides
+    fun provideSimilarQuestions(questions: QuestionRepository, settings: SettingsRepository) = SimilarQuestionsUseCase(questions, settings)
 }
