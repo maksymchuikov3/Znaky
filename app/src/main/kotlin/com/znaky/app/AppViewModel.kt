@@ -2,6 +2,7 @@ package com.znaky.app
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.znaky.core.domain.exam.ExamAttempts
 import com.znaky.core.domain.repository.SettingsRepository
 import com.znaky.core.domain.repository.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -12,7 +13,10 @@ import javax.inject.Inject
 
 /** Decides the first screen (onboarding on the first launch, home afterwards) and the app colours. */
 @HiltViewModel
-class AppViewModel @Inject constructor(settings: SettingsRepository) : ViewModel() {
+class AppViewModel @Inject constructor(settings: SettingsRepository, private val attempts: ExamAttempts) : ViewModel() {
+    /** An exam was going on when the system closed the app. */
+    suspend fun hasRunningExam(): Boolean = attempts.hasRunning()
+
     val onboardingDone: StateFlow<Boolean?> = settings.onboardingDone
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 

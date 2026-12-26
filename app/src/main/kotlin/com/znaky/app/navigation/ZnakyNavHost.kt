@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -98,6 +99,7 @@ import com.znaky.feature.visual.ExplainRoute
 import com.znaky.feature.visual.SituationRoute
 import com.znaky.feature.visual.SituationsRoute
 import com.znaky.feature.visual.visualScreens
+import kotlinx.coroutines.flow.first
 
 /** Two tabs: home with every section, and the profile with statistics and the exam plan. */
 private enum class Tab(val label: String, @DrawableRes val icon: Int, val route: Any, val matches: (NavDestination) -> Boolean) {
@@ -250,6 +252,12 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 onOpenRules = { course -> navController.navigate(if (course == "boat") RulesRoute(book = "boat") else RulesRoute(moto = true)) },
                 onOpenTheory = openTheory,
             )
+        }
+        // The exam clock does not stop, so an unfinished exam opens at once instead of the home screen.
+        LaunchedEffect(navController) {
+            if (startRoute == HomeRoute && appViewModel.hasRunningExam() &&
+                !navController.currentBackStackEntryFlow.first().destination.hasRoute<ExamRoute>()
+            ) navController.navigateToExam(navOptions { launchSingleTop = true })
         }
         AnimatedVisibility(
             destination.showsTabBar(),
