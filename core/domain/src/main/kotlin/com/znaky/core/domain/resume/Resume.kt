@@ -136,6 +136,8 @@ fun placeOnOpening(current: ReadingPlace?, practice: StoredPractice?, opened: Re
     return when {
         !same || current == null -> opened
         current.finished -> null
+        // Kept by an older version: only the section is known.
+        current.index < 0 -> opened
         else -> current.copy(savedAtMillis = opened.savedAtMillis)
     }
 }

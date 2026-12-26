@@ -73,6 +73,7 @@ class ResumeTest {
         val opened = ReadingPlace("pdr", 16, "16.1", "16.1", 0, savedAtMillis = 300)
         assertEquals(opened, placeOnOpening(null, null, opened, today))
         assertEquals(reading.copy(savedAtMillis = 300), placeOnOpening(reading, null, opened, today))
+        assertEquals(opened, placeOnOpening(ReadingPlace("pdr", 16), null, opened, today))
         assertNull(placeOnOpening(reading.copy(finished = true), null, opened, today))
         assertNull(placeOnOpening(reading, practice(200), opened.copy(section = 2), today))
         assertEquals(opened.copy(section = 2), placeOnOpening(reading, practice(50), opened.copy(section = 2), today))
