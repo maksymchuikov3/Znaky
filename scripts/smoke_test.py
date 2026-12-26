@@ -191,6 +191,8 @@ DEFAULT_STEPS = [
     "ПДР 1.10", "Автобус", "SHOT:3-avtobus-light", "NIGHT:yes", "SHOT:4-avtobus-dark", "BACK",
     "SHOT:5-slovnyk-pdr-dark", "Мото", "SHOT:8-slovnyk-moto-dark", "Човен", "SHOT:9-slovnyk-choven-dark", "Авто", "NIGHT:no", "BACK",
     "Пробний іспит", "Почати іспит", "SHOT:exam-first", "Пропустити", "SHOT:exam-next",
+    # The system may close the app during an exam: it opens again on the same question.
+    "RESTART", "Питання 2 з 20. Список питань", "SHOT:exam-restored",
 ]
 for step in sys.argv[3:] or DEFAULT_STEPS:
     if step == "BACK":
@@ -214,6 +216,10 @@ for step in sys.argv[3:] or DEFAULT_STEPS:
         print(f"Plan scroll on {w}x{h}", flush=True)
         adb("shell", "input", "swipe", "6", str(h * 7 // 8), "6", str(h // 2), "550")
         time.sleep(2)
+    elif step == "RESTART":
+        adb("shell", "am", "force-stop", PACKAGE)
+        adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/com.znaky.app.MainActivity")
+        time.sleep(6)
     elif step == "SCROLL":
         w, h = screen_size()
         adb("shell", "input", "swipe", str(w // 2), str(h * 3 // 4), str(w // 2), str(h // 3), "400")
