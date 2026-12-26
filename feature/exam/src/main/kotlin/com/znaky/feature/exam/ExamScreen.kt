@@ -147,9 +147,20 @@ internal fun RunningExam(
                 ExamQuestionContent(question, selected) { selected = it }
             }
         }
-        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ZButton("Пропустити", onClick = { onGoTo(nextIndex(session)) }, kind = ButtonKind.Tinted, modifier = Modifier.weight(1f))
-            ZButton("Відповісти", onClick = { selected?.let(onAnswer) }, enabled = selected != null, modifier = Modifier.weight(1f))
+        val skip = @Composable { m: Modifier -> ZButton("Пропустити", onClick = { onGoTo(nextIndex(session)) }, kind = ButtonKind.Tinted, modifier = m) }
+        val answer = @Composable { m: Modifier -> ZButton("Відповісти", onClick = { selected?.let(onAnswer) }, enabled = selected != null, modifier = m) }
+        val buttons = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)
+        // With large text the two words do not fit side by side.
+        if (LocalDensity.current.fontScale > 1.3f) {
+            Column(buttons, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                answer(Modifier.fillMaxWidth())
+                skip(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(buttons, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                skip(Modifier.weight(1f))
+                answer(Modifier.weight(1f))
+            }
         }
     }
 }
