@@ -91,10 +91,13 @@ class ReaderShotsTest {
         for (s in book.sections) {
             section = s.n
             rule.waitForIdle()
-            val m = metrics!!
-            pages.forEachIndexed { i, p ->
-                val used = p.pieces.sumOf { m.height(it) } + (p.pieces.size - 1).coerceAtLeast(0) * m.gap
-                assertTrue("Розділ ${s.n}, стор. ${i + 1}: $used > ${m.pageHeight}", used <= m.pageHeight)
+            // The text measurer keeps a cache and belongs to the main thread, which may still be drawing the page.
+            rule.runOnIdle {
+                val m = metrics!!
+                pages.forEachIndexed { i, p ->
+                    val used = p.pieces.sumOf { m.height(it) } + (p.pieces.size - 1).coerceAtLeast(0) * m.gap
+                    assertTrue("Розділ ${s.n}, стор. ${i + 1}: $used > ${m.pageHeight}", used <= m.pageHeight)
+                }
             }
         }
     }

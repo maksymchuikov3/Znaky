@@ -166,7 +166,7 @@ class PlanScreenTest {
         rule.onNodeWithText("Почати заняття").assertIsDisplayed()
         rule.onNodeWithText("Дата іспиту").performScrollTo().assertIsDisplayed()
         case = Case.REST
-        rule.onNodeWithText("Наступне заняття — у понеділок, 4 січня").assertIsDisplayed()
+        rule.onNodeWithText("Наступне заняття у понеділок, 4 січня").assertIsDisplayed()
         case = Case.DONE
         rule.onNodeWithText("Заняття завершено").assertIsDisplayed()
         case = Case.MOCK

@@ -873,12 +873,12 @@ private fun Speedometer(percent: Int) {
             )
             drawCircle(hub, 3.5f.dp.toPx(), center)
         }
-        // The gauge does not grow with the phone font; the line beside it repeats the number in full size.
-        val fit = (1.15f / LocalDensity.current.fontScale).coerceAtMost(1f)
+        // Part of the drawing, so it keeps its size; the line beside it repeats the number in the phone's font size.
+        val scale = LocalDensity.current.fontScale
         Text(
             "$percent%",
             Modifier.align(Alignment.BottomCenter),
-            style = ZnakyType.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 11.sp * fit, lineHeight = 12.sp * fit),
+            style = ZnakyType.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = (11 / scale).sp, lineHeight = (12 / scale).sp),
             color = c.textPrimary,
             maxLines = 1,
         )
@@ -919,8 +919,8 @@ private fun Tile(
             },
     ) {
         Column(Modifier.fillMaxWidth().heightIn(min = 128.dp).padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            // Names wrap on a narrow screen instead of being cut, and so do captions in a large phone font; the tiles of a row grow together.
-            val lines = if (LocalDensity.current.fontScale > 1.15f) 3 else 1
+            // Long names wrap instead of being cut on a narrow screen or with a large font; the tiles of a row grow together.
+            val lines = if (LocalDensity.current.fontScale > 1.15f) 3 else 2
             val art = tile.art
             if (picked) {
                 Row(Modifier.fillMaxWidth().height(58.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -937,8 +937,8 @@ private fun Tile(
             } else {
                 IconCircle(tile.icon, ink, iconBg, 44.dp)
             }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(tile.title, style = ZnakyType.headline, color = ink, maxLines = lines.coerceAtLeast(2), overflow = TextOverflow.Ellipsis)
+            Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(tile.title, style = ZnakyType.headline, color = ink, maxLines = lines, overflow = TextOverflow.Ellipsis)
                 Text(tile.subtitle, style = ZnakyType.caption, color = ink.copy(alpha = 0.78f), maxLines = lines, overflow = TextOverflow.Ellipsis)
             }
         }
