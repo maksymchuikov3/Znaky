@@ -462,8 +462,10 @@ private fun ReminderStep(
                 }
             }
         }
-        ToggleRow("Нагадати про іспит за 3 дні", state.examAlert, onExamAlert)
-        ToggleRow("Повтор помилок увечері", state.eveningReview, onEvening)
+        if (!state.category.isWater) {
+            ToggleRow("Нагадати про іспит за 3 дні", state.examAlert, onExamAlert)
+            ToggleRow("Повтор помилок увечері", state.eveningReview, onEvening)
+        }
     }
 }
 

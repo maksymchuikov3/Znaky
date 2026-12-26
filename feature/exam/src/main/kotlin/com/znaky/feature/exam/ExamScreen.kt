@@ -72,6 +72,7 @@ internal fun ExamScreen(
     onExit: () -> Unit,
     onRetry: () -> Unit,
     onOpenTheory: (section: Int, point: String?) -> Unit,
+    onNoExam: () -> Unit,
     viewModel: ExamViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -80,9 +81,9 @@ internal fun ExamScreen(
     Box(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
         when (val s = state) {
             ExamUiState.Loading -> LoadingBox()
-            ExamUiState.NotEnoughQuestions -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
-                Text("Недостатньо питань для іспиту в обраній категорії.", style = ZnakyType.body, color = c.textSecondary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                ZButton("Назад", onClick = onExit, modifier = Modifier.fillMaxWidth())
+            ExamUiState.NotEnoughQuestions -> {
+                LaunchedEffect(Unit) { onNoExam() }
+                LoadingBox()
             }
             is ExamUiState.Running ->
                 if (s.session.isFinished) {

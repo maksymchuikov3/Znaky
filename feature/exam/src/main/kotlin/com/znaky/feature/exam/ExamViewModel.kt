@@ -6,6 +6,7 @@ import com.znaky.core.domain.StartExamUseCase
 import com.znaky.core.domain.exam.ExamSession
 import com.znaky.core.domain.repository.ProgressRepository
 import com.znaky.core.domain.repository.QuestionRepository
+import com.znaky.core.domain.repository.SettingsRepository
 import com.znaky.core.model.AnswerRecord
 import com.znaky.core.model.ExamResult
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -20,8 +21,26 @@ import javax.inject.Inject
 
 sealed interface ExamUiState {
     data object Loading : ExamUiState
+    /** No exam in this course: the screen goes back to the course. */
     data object NotEnoughQuestions : ExamUiState
     data class Running(val session: ExamSession, val remainingSeconds: Int) : ExamUiState
+}
+
+/** The rules screen: whether the chosen category has questions for an exam at all. */
+@HiltViewModel
+class ExamIntroViewModel @Inject constructor(
+    questions: QuestionRepository,
+    settings: SettingsRepository,
+) : ViewModel() {
+    private val _available = MutableStateFlow<Boolean?>(null)
+    val available: StateFlow<Boolean?> = _available.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            runCatching { questions.ensureContentLoaded() }
+            _available.value = questions.getQuestionPool(settings.licenseCategory.first()).isNotEmpty()
+        }
+    }
 }
 
 @HiltViewModel
@@ -48,7 +67,7 @@ class ExamViewModel @Inject constructor(
                 )
             }
             val session = startExam()
-            if (session.questions.size < session.rules.questionCount) {
+            if (session == null) {
                 _state.value = ExamUiState.NotEnoughQuestions
                 return@launch
             }

@@ -5,7 +5,6 @@ import com.znaky.core.designsystem.component.HomeBackdrop
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.LinearEasing
@@ -39,8 +38,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -74,6 +71,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -98,11 +96,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.znaky.core.designsystem.R
+import com.znaky.core.designsystem.component.CloseButton
+import com.znaky.core.designsystem.component.LinearBar
 import com.znaky.core.designsystem.component.LoadingBox
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
+import com.znaky.core.domain.repository.LessonProgress
 import com.znaky.core.model.ExamBlock
-import com.znaky.core.model.LicenseCategory
 import com.znaky.core.model.Vehicle
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -152,7 +152,7 @@ fun NavGraphBuilder.homeScreen(
         val tileOrder by viewModel.tileOrder.collectAsStateWithLifecycle()
         val tipClosed by viewModel.reorderTipClosed.collectAsStateWithLifecycle()
         HomeScreen(
-            state, tileOrder, onOpenSection, onOpenTopic, viewModel::setCategory, viewModel::markStarted, viewModel::closeBanner,
+            state, tileOrder, onOpenSection, onOpenTopic, viewModel::openCourse, viewModel::closeBanner,
             viewModel::setTileOrder, viewModel::resetTileOrder, tipClosed, viewModel::closeReorderTip,
         )
     }
@@ -177,35 +177,8 @@ internal fun plural(n: Int, one: String, few: String, many: String): String {
 }
 
 
-/** Vehicle colours; the same hue is used in both themes. */
-private class Hue(val color: Color) {
-    /** Soft tint of the hue on white, kept light in the dark theme too. */
-    fun soft(dark: Boolean): Color = if (dark) lerp(Color(0xFF231F1B), color, 0.22f) else lerp(Color.White, color, 0.12f)
-}
-
-/** How a [Vehicle] looks on home: icon, hero scenes, caption and colour. The moped is part of «Мото». */
-private class VehicleLook(
-    val kind: Vehicle,
-    @DrawableRes val icon: Int,
-    /** Sunset picture for the dark theme. */
-    @DrawableRes val scene: Int,
-    /** Sunny daytime picture for the light theme. */
-    @DrawableRes val sceneDay: Int,
-    val meta: String,
-    val hue: Hue,
-) {
-    val category: LicenseCategory get() = kind.category
-    val label: String get() = kind.label
-    val title: String get() = kind.title
-}
-
-private val Looks = listOf(
-    VehicleLook(Vehicle.CAR, R.drawable.ph_car_profile, R.drawable.scene_car, R.drawable.scene_car_day, "Категорія B · 34 розділи ПДР", Hue(Color(0xFFEE6B5B))),
-    VehicleLook(Vehicle.MOTO, R.drawable.ph_motorcycle, R.drawable.scene_moto, R.drawable.scene_moto_day, "Категорії A і A1 · 34 розділи ПДР", Hue(Color(0xFF4F7FD6))),
-    VehicleLook(Vehicle.BOAT, R.drawable.ph_boat, R.drawable.scene_boat, R.drawable.scene_boat_day, "Правила плавання для малих суден", Hue(Color(0xFFE5793D))),
-)
-
-private fun vehicleFor(category: LicenseCategory): VehicleLook = Looks.first { it.kind == category.vehicle }
+/** Under the vehicle's name: what the course prepares for and what it is made of. */
+private val Vehicle.meta: String get() = "$categories · " + if (roadRules) "34 розділи ПДР" else "Правила плавання"
 
 /** Soft green of «Почати вчитись»: the colour of a start. */
 private val StartGreen = Color(0xFF4DB384)
@@ -218,8 +191,8 @@ private val TileInk = Color(0xFF2B2622)
 
 
 /**
- * Home: vehicle tabs, the chosen vehicle with «Почати вчитись», a small exam-plan banner
- * that can be closed, and every section as a pastel tile. A long press on a tile starts
+ * Home: the vehicle chosen in the settings with «Почати вчитись», a small exam-plan banner
+ * that can be closed (lesson progress for the boat, which has no exam), and every section as a pastel tile. A long press on a tile starts
  * rearranging: tiles jiggle and can be dragged to a new place; the order is kept.
  */
 @Composable
@@ -228,8 +201,8 @@ internal fun HomeScreen(
     tileOrder: List<String>,
     onOpenSection: (HomeSection) -> Unit,
     onOpenTopic: (String) -> Unit,
-    onCategory: (LicenseCategory) -> Unit,
-    onStarted: () -> Unit,
+    /** Marks the course as started and gives the section to continue with, or null for the contents. */
+    onStart: ((Int?) -> Unit) -> Unit,
     onCloseBanner: () -> Unit,
     onTileOrder: (List<String>) -> Unit,
     onResetTileOrder: () -> Unit,
@@ -243,7 +216,7 @@ internal fun HomeScreen(
             Text("Не вдалося завантажити питання. Потрібно перезапустити застосунок", style = ZnakyType.body, color = c.textSecondary, textAlign = TextAlign.Center)
         }
         is HomeUiState.Ready -> {
-            val vehicle = vehicleFor(state.category)
+            val vehicle = state.category.vehicle
             val surface = HomeBackdrop.surface(c.isDark)
             val defaults = homeTiles(state)
             val byId = defaults.associateBy { it.id }
@@ -259,14 +232,18 @@ internal fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item(key = "header") { Header(surface, onSettings = { onOpenSection(HomeSection.SETTINGS) }) }
-                    item(key = "tabs") { VehicleTabs(vehicle, surface, onCategory) }
                     item(key = "hero") {
                         Hero(vehicle, state.started, surface) {
-                            onStarted()
-                            onOpenSection(if (state.category.vehicle.roadRules) HomeSection.RULES else HomeSection.LEARN)
+                            onStart { section ->
+                                // The contents stay under the section: «Назад» leads there, with signs, markings and the rest.
+                                onOpenSection(if (vehicle.roadRules) HomeSection.RULES else HomeSection.LEARN)
+                                if (section != null) onOpenTopic("pdr:$section")
+                            }
                         }
                     }
-                    if (!state.bannerClosed) item(key = "plan") {
+                    if (!vehicle.roadRules) item(key = "lessons") {
+                        LessonsBanner(state.lessons, onOpen = { onOpenSection(HomeSection.LEARN) })
+                    } else if (!state.bannerClosed) item(key = "plan") {
                         PlanBanner(state.plan, onOpen = { onOpenSection(HomeSection.PROGRESS) }, onClose = onCloseBanner)
                     }
                     if (!reorderTipClosed) item(key = "reorderTip") {
@@ -467,7 +444,9 @@ private fun TileGrid(
     onOpen: (HomeTile) -> Unit,
 ) {
     // Two tiles to a row, all of one size; an odd last tile keeps the same half width.
-    val rows = tiles.indices.chunked(2)
+    // With a very large phone font every tile takes a whole row: long names do not fit half of a narrow screen.
+    val perRow = if (LocalDensity.current.fontScale >= 1.5f) 1 else 2
+    val rows = tiles.indices.chunked(perRow)
     val motions = remember { mutableMapOf<String, TileMotion>() }
     val scope = rememberCoroutineScope()
     var dragId by remember { mutableStateOf<String?>(null) }
@@ -567,7 +546,7 @@ private fun TileGrid(
         val width = constraints.maxWidth
         val gap = 10.dp.roundToPx()
         val rowGap = 12.dp.roundToPx()
-        val half = (width - gap) / 2
+        val half = if (perRow == 1) width else (width - gap) / 2
         val placeables = arrayOfNulls<Placeable>(measurables.size)
         val positions = arrayOfNulls<IntOffset>(measurables.size)
         var y = 0
@@ -606,49 +585,8 @@ private fun Header(surface: Color, onSettings: () -> Unit) {
     }
 }
 
-/** Slim Авто / Мото / Човен switch. */
 @Composable
-private fun VehicleTabs(selected: VehicleLook, surface: Color, onCategory: (LicenseCategory) -> Unit) {
-    val c = ZnakyTheme.colors
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(13.dp))
-            .background(surface)
-            .padding(3.dp)
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        Looks.forEach { v ->
-            val on = v === selected
-            val bg by animateColorAsState(if (on) v.hue.soft(c.isDark) else Color.Transparent, label = "vehicleTab")
-            Row(
-                Modifier
-                    .weight(1f)
-                    .height(28.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(bg)
-                    .selectable(selected = on, role = Role.Tab) { if (!on) onCategory(v.category) }
-                    .padding(horizontal = 6.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(painterResource(v.icon), contentDescription = null, tint = if (on) v.hue.color else c.textTertiary, modifier = Modifier.size(15.dp))
-                Text(
-                    v.label,
-                    style = ZnakyType.footnote.copy(fontSize = 12.5.sp, lineHeight = 16.sp),
-                    color = if (on) c.textPrimary else c.textTertiary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 5.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun Hero(vehicle: VehicleLook, started: Boolean, surface: Color, onStart: () -> Unit) {
+private fun Hero(vehicle: Vehicle, started: Boolean, surface: Color, onStart: () -> Unit) {
     val c = ZnakyTheme.colors
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(surface).padding(10.dp),
@@ -657,14 +595,16 @@ private fun Hero(vehicle: VehicleLook, started: Boolean, surface: Color, onStart
         HeroScene(
             category = vehicle.category,
             dark = c.isDark,
-            description = vehicle.title,
-            modifier = Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(18.dp)),
+            description = "",
+            // The line below names the course; the picture adds nothing for TalkBack and does not react to taps.
+            modifier = Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(18.dp)).clearAndSetSemantics { },
         )
-        Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(vehicle.title, style = ZnakyType.headline, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(vehicle.meta, style = ZnakyType.footnote, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 6.dp)
+                .clearAndSetSemantics { contentDescription = "Активний курс: ${vehicle.title}. ${vehicle.meta}" },
+        ) {
+            Text(vehicle.title, style = ZnakyType.headline, color = c.textPrimary)
+            Text(vehicle.meta, style = ZnakyType.footnote, color = c.textSecondary)
         }
         Row(
             Modifier
@@ -679,11 +619,10 @@ private fun Hero(vehicle: VehicleLook, started: Boolean, surface: Color, onStart
         ) {
             Icon(painterResource(R.drawable.ph_play), contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
             Text(
-                if (started) "Продовжити навчання" else "Почати вчитись",
+                if (!vehicle.roadRules) "Продовжити курс" else if (started) "Продовжити навчання" else "Почати вчитись",
                 style = ZnakyType.headline,
                 color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.padding(start = 8.dp),
             )
         }
@@ -734,7 +673,7 @@ private fun PlanBanner(plan: HomePlan, onOpen: () -> Unit, onClose: () -> Unit) 
     Box(
         Modifier
             .fillMaxWidth()
-            .height(60.dp)
+            .heightIn(min = 60.dp)
             .then(if (c.isDark) Modifier else Modifier.shadow(3.dp, shape, ambientColor = Color(0x1F28405A), spotColor = Color(0x1F28405A)))
             .clip(shape)
             .background(HomeBackdrop.surface(c.isDark))
@@ -742,14 +681,14 @@ private fun PlanBanner(plan: HomePlan, onOpen: () -> Unit, onClose: () -> Unit) 
             .clickable(role = Role.Button, onClickLabel = "Відкрити план", onClick = onOpen),
     ) {
         Row(
-            Modifier.fillMaxSize().padding(start = 12.dp, end = 44.dp),
+            Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = 12.dp, end = 44.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Speedometer(plan.readiness)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(headline, style = ZnakyType.bodyStrong, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(sub, style = ZnakyType.caption, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(headline, style = ZnakyType.bodyStrong, color = c.textPrimary)
+                Text(sub, style = ZnakyType.caption, color = c.textSecondary)
             }
         }
         CloseButton(
@@ -759,6 +698,33 @@ private fun PlanBanner(plan: HomePlan, onOpen: () -> Unit, onClose: () -> Unit) 
             tint = c.textSecondary,
             modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
         )
+    }
+}
+
+/** The boat course has no exam: how many lessons are read, in place of the exam strip. */
+@Composable
+private fun LessonsBanner(lessons: LessonProgress, onOpen: () -> Unit) {
+    val c = ZnakyTheme.colors
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(if (c.isDark) Modifier else Modifier.shadow(3.dp, shape, ambientColor = Color(0x1F28405A), spotColor = Color(0x1F28405A)))
+            .clip(shape)
+            .background(HomeBackdrop.surface(c.isDark))
+            .clickable(role = Role.Button, onClickLabel = "Відкрити курс", onClick = onOpen)
+            .heightIn(min = 60.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(c.primaryTint), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ph_book_open_text), contentDescription = null, tint = c.link, modifier = Modifier.size(22.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Пройдено ${lessons.done} з ${lessons.total} уроків", style = ZnakyType.bodyStrong, color = c.textPrimary)
+            LinearBar(lessons.share, Modifier.fillMaxWidth(), height = 6.dp, color = if (c.isDark) StartGreenDark else StartGreen)
+        }
     }
 }
 
@@ -797,10 +763,12 @@ private fun Speedometer(percent: Int) {
             )
             drawCircle(hub, 3.5f.dp.toPx(), center)
         }
+        // Part of the drawing, so it keeps its size; the line beside it repeats the number in the phone's font size.
+        val scale = LocalDensity.current.fontScale
         Text(
             "$percent%",
             Modifier.align(Alignment.BottomCenter),
-            style = ZnakyType.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 11.sp, lineHeight = 12.sp),
+            style = ZnakyType.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = (11 / scale).sp, lineHeight = (12 / scale).sp),
             color = c.textPrimary,
             maxLines = 1,
         )
@@ -823,7 +791,7 @@ private fun Tile(
     val shape = RoundedCornerShape(32.dp)
     Box(
         modifier
-            .height(128.dp)
+            .heightIn(min = 128.dp)
             .then(if (dark) Modifier else Modifier.shadow(3.dp, shape, ambientColor = Color(0x1F28405A), spotColor = Color(0x1F28405A)))
             .clip(shape)
             .background(fill)
@@ -835,7 +803,9 @@ private fun Tile(
                 )
             },
     ) {
-        Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Column(Modifier.fillMaxWidth().heightIn(min = 128.dp).padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            // Long names wrap instead of being cut on a narrow screen or with a large font; the tiles of a row grow together.
+            val lines = if (LocalDensity.current.fontScale > 1.15f) 3 else 2
             val art = tile.art
             if (art != null) {
                 // 58 dp art drawn 6 dp up and left, so its visual weight sits where the 44 dp circle was.
@@ -847,9 +817,9 @@ private fun Tile(
             } else {
                 IconCircle(tile.icon, ink, iconBg, 44.dp)
             }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(tile.title, style = ZnakyType.headline, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(tile.subtitle, style = ZnakyType.caption, color = ink.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(tile.title, style = ZnakyType.headline, color = ink, maxLines = lines, overflow = TextOverflow.Ellipsis)
+                Text(tile.subtitle, style = ZnakyType.caption, color = ink.copy(alpha = 0.78f), maxLines = lines, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -907,22 +877,6 @@ private fun ReorderTip(onTap: () -> Unit, onClose: () -> Unit) {
             tint = c.textSecondary,
             modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
         )
-    }
-}
-
-/** The one close button of the app's cards: a 28 dp circle with a 14 dp ×, 8 dp from the top and right edge. */
-@Composable
-private fun CloseButton(onClick: () -> Unit, label: String, background: Color, tint: Color, modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .size(28.dp)
-            .clip(CircleShape)
-            .background(background)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(painterResource(R.drawable.ph_x), contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
     }
 }
 

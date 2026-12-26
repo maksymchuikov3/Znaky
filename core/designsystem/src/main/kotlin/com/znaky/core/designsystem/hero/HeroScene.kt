@@ -134,16 +134,16 @@ private val Waves = listOf(
 
 /**
  * The animated vehicle scene of the home hero. Fills [modifier] like ContentScale.Crop would.
- * With animations turned off in the phone's settings it stays still.
+ * With animations turned off in the phone's settings, or when [frozen] (small previews), it stays still.
  */
 @Composable
-fun HeroScene(category: LicenseCategory, dark: Boolean, description: String, modifier: Modifier = Modifier, forPlan: Boolean = false) {
+fun HeroScene(category: LicenseCategory, dark: Boolean, description: String, modifier: Modifier = Modifier, forPlan: Boolean = false, frozen: Boolean = false) {
     val spec = heroSpec(category)
     val background = ImageBitmap.imageResource(if (dark) spec.night else spec.day)
     val vehicle = (if (dark) spec.vehicleNight else spec.vehicle)?.let { ImageBitmap.imageResource(it) }
     val ink = remember(dark) { HeroInk(dark) }
     val context = LocalContext.current
-    val still = remember {
+    val still = frozen || remember {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
     val clock: State<Float> = if (still) {

@@ -1,5 +1,6 @@
 package com.znaky.core.database.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -42,13 +43,16 @@ data class AnswerLogEntity(
     val answerId: String,
     val isCorrect: Boolean,
     val answeredAtMillis: Long,
+    /** The course (vehicle) the answer was given in; empty for answers from before courses had their own progress. */
+    @ColumnInfo(defaultValue = "") val course: String = "",
 )
 
-@Entity(tableName = "review_cards")
+@Entity(tableName = "review_cards", primaryKeys = ["course", "questionId"])
 data class ReviewCardEntity(
-    @PrimaryKey val questionId: String,
+    val questionId: String,
     val box: Int,
     val dueEpochDay: Long,
+    @ColumnInfo(defaultValue = "") val course: String = "",
 )
 
 /** A question the user saved with the bookmark button. */
@@ -67,6 +71,7 @@ data class ExamResultEntity(
     val correctAnswers: Int,
     val mistakes: Int,
     val passed: Boolean,
+    @ColumnInfo(defaultValue = "") val course: String = "",
 )
 
 /** Single-row table with the version of the bundled content that is loaded. */

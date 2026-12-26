@@ -93,6 +93,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.combine
+import com.znaky.core.model.Vehicle
+import com.znaky.core.model.PDR_BOOK
+import com.znaky.core.domain.repository.SettingsRepository
+import android.content.SharedPreferences
 import javax.inject.Inject
 import kotlinx.coroutines.launch
 
@@ -107,6 +114,7 @@ internal class RulesViewModel @Inject constructor(
     @ApplicationContext context: Context,
     private val questions: QuestionRepository,
     private val progress: com.znaky.core.domain.repository.ProgressRepository,
+    settings: SettingsRepository,
 ) : ViewModel() {
     /** Saved ids (questions, scenes and reader pages), for the reader's «Зберегти» button. */
     val bookmarks: StateFlow<Set<String>> = progress.observeBookmarks().map { it.toSet() }
@@ -119,15 +127,48 @@ internal class RulesViewModel @Inject constructor(
     private val appContext = context
     private val books = mutableMapOf<String, StateFlow<PdrBook?>>()
     private val prefs = context.getSharedPreferences("theory_read", Context.MODE_PRIVATE)
+    private val reader = context.getSharedPreferences("reader", Context.MODE_PRIVATE)
 
-    /** ПДР sections already read, as «pdr-12» (the home book reads the same set). */
-    val read = MutableStateFlow(prefs.getStringSet("read", emptySet()).orEmpty().toSet())
+    /** The chosen course; cars and motorcycles keep separate reading progress in the same ПДР. */
+    val vehicle: StateFlow<Vehicle?> = settings.licenseCategory.map { it.vehicle }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val savedRead = MutableStateFlow(readIds())
+    private fun readIds() = prefs.getStringSet("read", emptySet()).orEmpty().toSet()
+    private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> savedRead.value = readIds() }
+
+    init {
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    override fun onCleared() = prefs.unregisterOnSharedPreferenceChangeListener(listener)
+
+    /** Sections already read in the chosen course, as «pdr-12». */
+    val read: StateFlow<Set<String>> = combine(savedRead, vehicle.filterNotNull()) { ids, v ->
+        val key = v.readingKey(PDR_BOOK)
+        ids.mapNotNull { id ->
+            when {
+                id.startsWith("$key-") -> PDR_BOOK + id.removePrefix(key)
+                // The other course's copy of the ПДР.
+                id.substringBeforeLast('-').substringAfterLast(':') == PDR_BOOK -> null
+                else -> id
+            }
+        }.toSet()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
     fun markRead(bookKey: String, section: Int) {
-        val id = "$bookKey-$section"
-        if (id in read.value) return
-        read.value = read.value + id
-        prefs.edit().putStringSet("read", read.value).apply()
+        viewModelScope.launch {
+            val id = "${vehicle.filterNotNull().first().readingKey(bookKey)}-$section"
+            val ids = readIds()
+            if (id !in ids) prefs.edit().putStringSet("read", ids + id).apply()
+        }
+    }
+
+    /** Home continues from the section opened last. */
+    fun rememberSection(bookKey: String, section: Int) {
+        viewModelScope.launch {
+            reader.edit().putInt("last:${vehicle.filterNotNull().first().readingKey(bookKey)}", section).apply()
+        }
     }
 
     fun book(key: String): StateFlow<PdrBook?> = books.getOrPut(key) {
@@ -292,6 +333,7 @@ internal fun RuleSectionScreen(
     val listState = rememberLazyListState()
     val atEnd by remember { derivedStateOf { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index == listState.layoutInfo.totalItemsCount - 1 } }
     LaunchedEffect(atEnd) { if (atEnd) viewModel.markRead(bookKey, s.n) }
+    LaunchedEffect(bookKey, s.n) { viewModel.rememberSection(bookKey, s.n) }
     val scope = rememberCoroutineScope()
     val perPoint by produceState(emptyMap<String, Int>(), pointTopics) { value = if (bookKey != PdrText.PDR || pointTopics.isEmpty()) emptyMap() else viewModel.questionsPerPoint(pointTopics.map { it.id }) }
     // Lazy-list position of every point, for the contents card at the top.

@@ -45,9 +45,10 @@ class OnboardingViewModel @Inject constructor(
     private val _state = MutableStateFlow(OnboardingState())
     val state: StateFlow<OnboardingState> = _state.asStateFlow()
 
-    fun next() = _state.update { it.copy(step = (it.step + 1).coerceAtMost(3)) }
+    /** The boat course has no exam, so its date is not asked. */
+    fun next() = _state.update { it.copy(step = (it.step + if (it.step == 1 && it.category.isWater) 2 else 1).coerceAtMost(3)) }
 
-    fun back() = _state.update { it.copy(step = (it.step - 1).coerceAtLeast(0)) }
+    fun back() = _state.update { it.copy(step = (it.step - if (it.step == 3 && it.category.isWater) 2 else 1).coerceAtLeast(0)) }
 
     fun selectCategory(category: LicenseCategory) = _state.update { it.copy(category = category) }
 
@@ -72,7 +73,7 @@ class OnboardingViewModel @Inject constructor(
             settings.setLicenseCategory(s.category)
             settings.setExamHorizon(s.horizon)
             // The home banner and the profile calendar count down to this date.
-            settings.setExamDate(s.horizon.days?.let { LocalDate.now().plusDays(it.toLong()).toEpochDay() })
+            settings.setExamDate(s.horizon.days?.takeIf { !s.category.isWater }?.let { LocalDate.now().plusDays(it.toLong()).toEpochDay() })
             val (minutes, days) = s.horizon.plan()
             settings.setStudyPlan(StudyPlan(daysPerWeek = days, minutesPerDay = minutes))
             val hour = if (remind) s.reminderHour else null

@@ -35,6 +35,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -99,6 +100,11 @@ internal fun PlanScreen(
     val readiness = stats?.readiness?.score ?: 0
     val c = ZnakyTheme.colors
     val settings by viewModel.profileSettings.collectAsStateWithLifecycle()
+    // The boat course has no exam plan.
+    if (settings?.category?.isWater == true) {
+        LaunchedEffect(Unit) { onBack() }
+        return
+    }
     val today = LocalDate.ofEpochDay(p.weeks.flatten().first { it.isToday }.epochDay)
     var calendar by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable(today.toEpochDay(), p.examDate) { mutableStateOf(today.toEpochDay()) }

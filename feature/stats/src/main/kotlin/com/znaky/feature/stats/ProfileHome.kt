@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -63,11 +65,11 @@ import com.znaky.core.designsystem.component.HomeBackdrop
 import com.znaky.core.designsystem.component.LoadingBox
 import com.znaky.core.designsystem.component.LinearBar
 import com.znaky.core.domain.plan.PlanDayKind
-import androidx.compose.runtime.mutableStateOf
-import com.znaky.core.designsystem.component.SegmentedControl
 import com.znaky.core.designsystem.component.TopBar
+import com.znaky.core.designsystem.hero.HeroScene
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
+import com.znaky.core.domain.repository.LessonProgress
 import com.znaky.core.domain.repository.ThemeMode
 import com.znaky.core.model.LicenseCategory
 
@@ -80,13 +82,17 @@ internal fun ProfileScreen(
     onOpenRepetition: () -> Unit,
     onOpenTopics: () -> Unit,
     onQuickReview: () -> Unit,
+    onOpenCourse: () -> Unit,
     viewModel: StatsViewModel = hiltViewModel(),
 ) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val stats by viewModel.state.collectAsStateWithLifecycle()
     val theme by viewModel.themeMode.collectAsStateWithLifecycle()
     val settings by viewModel.profileSettings.collectAsStateWithLifecycle()
+    val lessons by viewModel.boatLessons.collectAsStateWithLifecycle()
     val p = profile ?: return LoadingBox()
+    val s = settings ?: return LoadingBox()
+    val category = s.category
     val c = ZnakyTheme.colors
     var tab by rememberSaveable { mutableIntStateOf(0) }
     androidx.activity.compose.BackHandler(enabled = tab == 1) { tab = 0 }
@@ -110,9 +116,10 @@ internal fun ProfileScreen(
             item(key = "content") {
                 Crossfade(tab, label = "profileTab") { t ->
                     if (t == 0) {
-                        ProgressTab(p, stats, settings?.category, onTrainTopic, onOpenPlan, onOpenPlanOverview, onOpenRepetition, onOpenTopics, onQuickReview)
+                        if (category.isWater) BoatProgress(lessons, onOpenCourse)
+                        else ProgressTab(p, stats, category, onTrainTopic, onOpenPlan, onOpenPlanOverview, onOpenRepetition, onOpenTopics, onQuickReview)
                     } else {
-                        SettingsTab(p, theme, settings, viewModel, onOpenPlan)
+                        SettingsTab(p, theme, s, viewModel, onOpenPlan)
                     }
                 }
             }
@@ -127,6 +134,7 @@ internal fun SettingsScreen(onBack: () -> Unit, onOpenPlan: () -> Unit, viewMode
     val theme by viewModel.themeMode.collectAsStateWithLifecycle()
     val settings by viewModel.profileSettings.collectAsStateWithLifecycle()
     val p = profile ?: return LoadingBox()
+    val s = settings ?: return LoadingBox()
     Box(Modifier.fillMaxSize()) {
         HomeBackdrop.Draw(Modifier.matchParentSize())
         LazyColumn(
@@ -139,12 +147,31 @@ internal fun SettingsScreen(onBack: () -> Unit, onOpenPlan: () -> Unit, viewMode
                 Text("Налаштування", style = ZnakyType.largeTitle, color = ZnakyTheme.colors.textPrimary,
                     modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() })
             }
-            item(key = "content") { SettingsTab(p, theme, settings, viewModel, onOpenPlan) }
+            item(key = "content") { SettingsTab(p, theme, s, viewModel, onOpenPlan) }
         }
     }
 }
 
 // ---------------------------------------------------------------- Прогрес
+
+/** The boat course is measured in lessons: it has no questions, no exam and no exam plan. */
+@Composable
+private fun BoatProgress(lessons: LessonProgress?, onOpenCourse: () -> Unit) {
+    val c = ZnakyTheme.colors
+    val l = lessons ?: return LoadingBox()
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(24.dp)).background(c.surface).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        HeroScene(LicenseCategory.BOAT, c.isDark, "", Modifier.fillMaxWidth().aspectRatio(2.65f).clip(RoundedCornerShape(18.dp)).clearAndSetSemantics { })
+        Column(Modifier.padding(horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Курс судноводія", style = ZnakyType.headline, color = c.textPrimary)
+            Text("Пройдено ${l.done} з ${l.total} уроків", style = ZnakyType.subhead, color = c.textSecondary)
+            LinearBar(l.share, Modifier.fillMaxWidth(), color = c.primary)
+        }
+        StudyAction("Продовжити курс", onOpenCourse)
+    }
+}
 
 @Composable
 private fun ProgressTab(
@@ -336,10 +363,25 @@ private fun NextStep(p: ProfileState, onTrainTopic: (String) -> Unit, onOpenPlan
 // ---------------------------------------------------------------- Налаштування
 
 @Composable
-private fun SettingsTab(p: ProfileState, theme: ThemeMode, s: ProfileSettings?, vm: StatsViewModel, onOpenPlan: () -> Unit) {
+private fun SettingsTab(p: ProfileState, theme: ThemeMode, s: ProfileSettings, vm: StatsViewModel, onOpenPlan: () -> Unit) {
     val c = ZnakyTheme.colors
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val water = s.category.isWater
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    if (choosing) VehicleSheet(s.category.vehicle, onSave = { vm.setCategory(it.category); choosing = false }, onDismiss = { choosing = false })
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Label("Навчання")
+        Group {
+            VehicleRow(s.category.vehicle) { choosing = true }
+            if (!water) {
+                Divider()
+                LinkRow(
+                    DsR.drawable.ph_calendar_blank, c.red, c.redTint, "Дата іспиту і план",
+                    value = p.examDate?.let { "${it.dayOfMonth} ${MonthsGen[it.monthValue - 1]}" } ?: "Не вибрано",
+                    onClick = onOpenPlan,
+                )
+            }
+        }
         Label("Тема")
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ThemeMode.entries.forEach { mode ->
@@ -351,8 +393,6 @@ private fun SettingsTab(p: ProfileState, theme: ThemeMode, s: ProfileSettings?, 
                 ThemeCard(mode.label, icon, mode == theme, Modifier.weight(1f)) { vm.setThemeMode(mode) }
             }
         }
-        if (s == null) return@Column
-
         Label("Сповіщення")
         Group {
             val hour = s.reminderHour
@@ -371,36 +411,18 @@ private fun SettingsTab(p: ProfileState, theme: ThemeMode, s: ProfileSettings?, 
                     DayChips(s.reminderDays, vm::toggleReminderDay)
                 }
             }
-            Divider()
-            SwitchRow(DsR.drawable.ph_calendar_check, c.purple, c.purpleTint, "За 3 дні до іспиту", "Нагадаємо пройти пробний іспит", s.examAlert, vm::setExamAlert)
-            Divider()
-            SwitchRow(DsR.drawable.ph_arrows_clockwise, c.sand, c.sandTint, "Вечірнє повторення", "О 20:00, якщо є помилки", s.eveningReview) { on ->
-                if (on && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                vm.setEveningReview(on)
+            if (!water) {
+                Divider()
+                SwitchRow(DsR.drawable.ph_calendar_check, c.purple, c.purpleTint, "За 3 дні до іспиту", "Нагадаємо пройти пробний іспит", s.examAlert, vm::setExamAlert)
+                Divider()
+                SwitchRow(DsR.drawable.ph_arrows_clockwise, c.sand, c.sandTint, "Вечірнє повторення", "О 20:00, якщо є помилки", s.eveningReview) { on ->
+                    if (on && Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    vm.setEveningReview(on)
+                }
             }
         }
 
-        Label("Іспит")
-        Group {
-            Text("Категорія", style = ZnakyType.subhead, color = c.textSecondary, modifier = Modifier.padding(start = 16.dp, top = 12.dp))
-            SegmentedControl(
-                listOf("Авто", "Мото", "Човен"),
-                when {
-                    s.category == LicenseCategory.BOAT -> 2
-                    s.category.isMoto -> 1
-                    else -> 0
-                },
-                { i -> vm.setCategory(listOf(LicenseCategory.B, LicenseCategory.A, LicenseCategory.BOAT)[i]) },
-                Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
-            )
-            Divider()
-            LinkRow(
-                DsR.drawable.ph_calendar_blank, c.red, c.redTint, "Дата іспиту і план",
-                value = p.examDate?.let { "${it.dayOfMonth} ${MonthsGen[it.monthValue - 1]}" } ?: "Не вибрано",
-                onClick = onOpenPlan,
-            )
-        }
-        Text(
+        if (!water) Text(
             "Питання з офіційної бази ГСЦ МВС",
             style = ZnakyType.caption.copy(fontWeight = FontWeight.Medium),
             color = c.textTertiary,
@@ -516,8 +538,13 @@ private fun LinkRow(icon: Int, fg: Color, bg: Color, title: String, value: Strin
     ) {
         IconBadge(icon, fg, bg)
         Spacer(Modifier.width(14.dp))
-        Text(title, style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f))
-        Text(value, style = ZnakyType.callout, color = c.textSecondary, maxLines = 1)
+        // A large phone font leaves no room for both on one line: the value goes under the title.
+        val large = LocalDensity.current.fontScale >= 1.3f
+        Column(Modifier.weight(1f)) {
+            Text(title, style = ZnakyType.bodyStrong, color = c.textPrimary)
+            if (large) Text(value, style = ZnakyType.callout, color = c.textSecondary)
+        }
+        if (!large) Text(value, style = ZnakyType.callout, color = c.textSecondary, maxLines = 1)
         Icon(painterResource(DsR.drawable.ph_caret_right), contentDescription = null, tint = c.textTertiary, modifier = Modifier.padding(start = 4.dp).size(16.dp))
     }
 }

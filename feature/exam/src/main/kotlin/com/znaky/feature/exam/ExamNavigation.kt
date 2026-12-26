@@ -19,13 +19,15 @@ fun NavController.navigateToExam(navOptions: NavOptions? = null) = navigate(Exam
 /**
  * [onOpenTheory] opens the Rules from the mistakes review: a point ("9.4") in the reader, or the
  * whole section when [point] is null.
+ * [onNoExam] returns to the course when it has no questions for an exam.
  */
 fun NavGraphBuilder.examScreens(
     onStart: () -> Unit,
     onExit: () -> Unit,
     onRetry: () -> Unit,
     onOpenTheory: (section: Int, point: String?) -> Unit,
+    onNoExam: () -> Unit,
 ) {
-    composable<ExamIntroRoute> { ExamIntroScreen(onStart = onStart, onBack = onExit) }
-    composable<ExamRoute> { ExamScreen(onExit = onExit, onRetry = onRetry, onOpenTheory = onOpenTheory) }
+    composable<ExamIntroRoute> { ExamIntroScreen(onStart = onStart, onBack = onExit, onNoExam = onNoExam) }
+    composable<ExamRoute> { ExamScreen(onExit = onExit, onRetry = onRetry, onOpenTheory = onOpenTheory, onNoExam = onNoExam) }
 }

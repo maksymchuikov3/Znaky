@@ -17,9 +17,11 @@ class StartExamUseCase(
     private val generator: TicketGenerator = TicketGenerator(rules),
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    suspend operator fun invoke(): ExamSession {
+    /** Null when the chosen category has too few questions for a whole ticket (the skipper course has none). */
+    suspend operator fun invoke(): ExamSession? {
         // Our own practice sets (officer signals) are for training; the ticket draws from the rest.
         val pool = questions.getQuestionPool(settings.licenseCategory.first()).filterNot { it.topicId.startsWith(PRACTICE_ONLY_PREFIX) }
-        return ExamSession.start(rules, generator.generate(pool), clock())
+        val ticket = generator.generate(pool)
+        return if (ticket.isEmpty() || ticket.size < rules.questionCount) null else ExamSession.start(rules, ticket, clock())
     }
 }

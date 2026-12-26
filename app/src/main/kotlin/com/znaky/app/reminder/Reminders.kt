@@ -87,10 +87,14 @@ class ReminderReceiver : BroadcastReceiver() {
                 val today = LocalDate.now()
                 val dayBit = 1 shl (today.dayOfWeek.value - 1)
                 if ((settings.reminderDays.first() and dayBit) == 0) return@launch
-                val examDate = settings.examDate.first()
+                // The boat course has neither an exam nor questions to repeat.
+                val water = settings.licenseCategory.first().isWater
+                if (water && evening) return@launch
+                val examDate = settings.examDate.first().takeIf { !water }
                 val examSoon = !evening && settings.examAlert.first() && examDate != null && examDate - today.toEpochDay() == 3L
                 val (title, text) = when {
                     examSoon -> "Іспит у ТСЦ через 3 дні 🏁" to "Час для пробних іспитів. До іспиту залишилося небагато."
+                    water -> "Зелене світло для 10 хвилин 🚦" to "Час для наступного уроку курсу судноводія."
                     evening -> "Вечірній повтор помилок 🌙" to "П’ять хвилин на питання, де були помилки."
                     else -> "Зелене світло для 10 хвилин 🚦" to "Кілька питань чекають на повтор. Поїхали?"
                 }

@@ -9,6 +9,8 @@ import com.znaky.core.domain.progress.streakLength
 import com.znaky.core.domain.repository.StudyPlan
 import com.znaky.core.model.ExamBlock
 import com.znaky.core.domain.readiness.ReadinessCalculator
+import com.znaky.core.domain.repository.CourseRepository
+import com.znaky.core.domain.repository.LessonProgress
 import com.znaky.core.domain.repository.ProgressRepository
 import com.znaky.core.domain.repository.QuestionRepository
 import com.znaky.core.domain.repository.SettingsRepository
@@ -104,6 +106,7 @@ class StatsViewModel @Inject constructor(
     calculator: ReadinessCalculator,
     private val settings: SettingsRepository,
     private val reminders: ReminderScheduler,
+    courses: CourseRepository,
 ) : ViewModel() {
     val profileSettings: StateFlow<ProfileSettings?> = combine(
         settings.reminderHour,
@@ -140,6 +143,10 @@ class StatsViewModel @Inject constructor(
             reminders.scheduleEvening(on)
         }
     }
+
+    /** Lessons of the boat course, which has no questions and no exam. */
+    val boatLessons: StateFlow<LessonProgress?> = courses.observeBoatLessons()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun setCategory(category: LicenseCategory) {
         viewModelScope.launch { settings.setLicenseCategory(category) }

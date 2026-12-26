@@ -143,7 +143,12 @@ DEFAULT_STEPS = [
     "Медицина", "Серцево-легенева реанімація", "BACK", "BACK",
     "BACK",
     "Продовжити навчання", "BACK",
-    "Мото", "Авто",
+    # The vehicle changes only in the settings and only after «Зберегти»; closing the sheet keeps the old one.
+    "Налаштування", "Тип транспорту", "SHOT:vehicle-choice", "Мотоцикл", "Закрити без збереження", "BACK", "Продовжити навчання", "BACK",
+    "Налаштування", "Тип транспорту", "Мотоцикл", "SHOT:vehicle-choice-moto", "Зберегти", "SHOT:settings-moto", "BACK", "SHOT:home-moto", "Почати вчитись", "BACK",
+    # The skipper course: lessons instead of the exam, on home and in the profile.
+    "Налаштування", "Тип транспорту", "Човен", "Зберегти", "BACK", "SHOT:home-boat", "TAB:Профіль", "SHOT:profile-boat", "Продовжити курс", "BACK", "TAB:Головна",
+    "NIGHT:yes", "SHOT:home-boat-dark", "Налаштування", "Тип транспорту", "SHOT:vehicle-choice-dark", "Автомобіль", "Зберегти", "BACK", "SHOT:home-car-dark", "NIGHT:no",
     "Пробний іспит", "BACK",
     # «Ситуації в 3D»: open the first scene, walk through the voiced tour (4 steps),
     # switch views, answer, watch both animations.
