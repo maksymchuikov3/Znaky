@@ -5,16 +5,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -40,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
@@ -79,7 +78,7 @@ internal fun PlanSettingsScreen(onBack: () -> Unit, viewModel: StatsViewModel = 
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PlanSettings(day: StudyDay, onBack: () -> Unit, onSave: (Long?, StudyPlan) -> Unit) {
     val c = ZnakyTheme.colors
@@ -90,6 +89,7 @@ internal fun PlanSettings(day: StudyDay, onBack: () -> Unit, onSave: (Long?, Stu
     var picking by rememberSaveable { mutableStateOf(false) }
     val plan = day.plan.copy(weekdays = weekdays, minutesPerDay = minutes)
     val accent = if (c.isDark) Color(0xFFA9ACFF) else c.primary
+    val large = LocalDensity.current.fontScale >= 1.3f
     Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding()) {
         TopBar(onBack = onBack) {
             Text("Налаштування плану", style = ZnakyType.title2, color = c.textPrimary, modifier = Modifier.weight(1f).semantics { heading() })
@@ -100,13 +100,15 @@ internal fun PlanSettings(day: StudyDay, onBack: () -> Unit, onSave: (Long?, Stu
                     date?.let(LocalDate::ofEpochDay)?.let { "${it.dayMonth()} ${it.year}" } ?: "Ще невідома") { picking = true }
             }
             Block("Час на день, хв") {
-                FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MinuteChoices.forEach { m ->
+                ChipRows(MinuteChoices.size + 1, perRow = if (large) 3 else 5, Modifier.selectableGroup()) { i, cell ->
+                    val m = MinuteChoices.getOrNull(i)
+                    if (m == null) {
+                        Chip("Інше", other, cell.selectable(other, role = Role.RadioButton) { other = true })
+                    } else {
                         val on = !other && minutes == m
-                        Chip("$m", on, Modifier.weight(1f).selectable(on, role = Role.RadioButton) { minutes = m; other = false }
+                        Chip("$m", on, cell.selectable(on, role = Role.RadioButton) { minutes = m; other = false }
                             .semantics { contentDescription = "$m хвилин" })
                     }
-                    Chip("Інше", other, Modifier.weight(1f).selectable(other, role = Role.RadioButton) { other = true })
                 }
                 if (other) {
                     Text("$minutes хв", style = ZnakyType.headline, color = c.link)
@@ -120,12 +122,10 @@ internal fun PlanSettings(day: StudyDay, onBack: () -> Unit, onSave: (Long?, Stu
                 }
             }
             Block("Дні навчання") {
-                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    WeekdaysShort.forEachIndexed { i, label ->
-                        val on = weekdays and (1 shl i) != 0
-                        Chip(label, on, Modifier.weight(1f).toggleable(on, role = Role.Checkbox) { weekdays = weekdays xor (1 shl i) }
-                            .semantics { contentDescription = WeekdaysFull[i] })
-                    }
+                ChipRows(WeekdaysShort.size, perRow = if (large) 4 else 7) { i, cell ->
+                    val on = weekdays and (1 shl i) != 0
+                    Chip(WeekdaysShort[i], on, cell.toggleable(on, role = Role.Checkbox) { weekdays = weekdays xor (1 shl i) }
+                        .semantics { contentDescription = WeekdaysFull[i] })
                 }
                 val n = plan.daysPerWeek
                 if (n == 0) Text("Потрібен хоча б один день", style = ZnakyType.footnote, color = c.error)
@@ -185,6 +185,19 @@ private fun Block(title: String, content: @Composable () -> Unit) {
     }
 }
 
+/** Chips of one width, [perRow] in a row; the last row keeps the width of the others. */
+@Composable
+private fun ChipRows(count: Int, perRow: Int, modifier: Modifier = Modifier, chip: @Composable (Int, Modifier) -> Unit) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        (0 until count).chunked(perRow).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                row.forEach { chip(it, Modifier.weight(1f)) }
+                if (row.size < perRow) Spacer(Modifier.weight((perRow - row.size).toFloat()))
+            }
+        }
+    }
+}
+
 /** [modifier] carries the click: it goes after the shape, so the ripple stays inside. */
 @Composable
 private fun Chip(text: String, on: Boolean, modifier: Modifier) {
@@ -193,7 +206,7 @@ private fun Chip(text: String, on: Boolean, modifier: Modifier) {
     val ink = if (c.isDark) Color(0xFF101329) else c.onPrimary
     Box(
         Modifier.clip(RoundedCornerShape(13.dp)).background(if (on) accent else c.surfaceMuted).then(modifier)
-            .heightIn(min = 48.dp).widthIn(min = 36.dp).padding(horizontal = 4.dp),
+            .heightIn(min = 48.dp).padding(horizontal = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, style = ZnakyType.bodyStrong, color = if (on) ink else c.textSecondary, maxLines = 1)

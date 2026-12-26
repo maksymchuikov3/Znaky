@@ -88,7 +88,7 @@ fun IconBadge(icon: Int, fg: Color, bg: Color) {
 }
 
 @Composable
-fun LinkRow(icon: Int, fg: Color, bg: Color, title: String, value: String, onClick: () -> Unit) {
+fun LinkRow(icon: Int, fg: Color, bg: Color, title: String, value: String, stacked: Boolean = false, onClick: () -> Unit) {
     val c = ZnakyTheme.colors
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
@@ -97,7 +97,7 @@ fun LinkRow(icon: Int, fg: Color, bg: Color, title: String, value: String, onCli
         IconBadge(icon, fg, bg)
         Spacer(Modifier.width(14.dp))
         // A large phone font leaves no room for both on one line: the value goes under the title.
-        val large = LocalDensity.current.fontScale >= 1.3f
+        val large = stacked || LocalDensity.current.fontScale >= 1.3f
         Column(Modifier.weight(1f)) {
             Text(title, style = ZnakyType.bodyStrong, color = c.textPrimary)
             if (large && value.isNotEmpty()) Text(value, style = ZnakyType.callout, color = c.textSecondary)
