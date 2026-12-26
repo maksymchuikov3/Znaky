@@ -25,6 +25,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -37,6 +38,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -102,8 +105,10 @@ import com.znaky.core.designsystem.component.LoadingBox
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.domain.repository.LessonProgress
+import com.znaky.core.domain.resume.ResumeTarget
 import com.znaky.core.model.ExamBlock
 import com.znaky.core.model.Vehicle
+import com.znaky.core.model.questionsCount
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlin.math.sin
@@ -144,6 +149,8 @@ enum class HomeSection {
 fun NavGraphBuilder.homeScreen(
     onOpenSection: (HomeSection) -> Unit,
     onOpenTopic: (String) -> Unit,
+    /** «Продовжити навчання»: the place, the unfinished session or the next step. */
+    onResume: (ResumeTarget) -> Unit,
     @Suppress("UNUSED_PARAMETER") onOpenReview: () -> Unit,
 ) {
     composable<HomeRoute> {
@@ -152,7 +159,7 @@ fun NavGraphBuilder.homeScreen(
         val tileOrder by viewModel.tileOrder.collectAsStateWithLifecycle()
         val tipClosed by viewModel.reorderTipClosed.collectAsStateWithLifecycle()
         HomeScreen(
-            state, tileOrder, onOpenSection, onOpenTopic, viewModel::openCourse, viewModel::closeBanner,
+            state, tileOrder, onOpenSection, onOpenTopic, onResume, viewModel::closeBanner,
             viewModel::setTileOrder, viewModel::resetTileOrder, tipClosed, viewModel::closeReorderTip,
         )
     }
@@ -201,8 +208,7 @@ internal fun HomeScreen(
     tileOrder: List<String>,
     onOpenSection: (HomeSection) -> Unit,
     onOpenTopic: (String) -> Unit,
-    /** Marks the course as started and gives the section to continue with, or null for the contents. */
-    onStart: ((Int?) -> Unit) -> Unit,
+    onResume: (ResumeTarget) -> Unit,
     onCloseBanner: () -> Unit,
     onTileOrder: (List<String>) -> Unit,
     onResetTileOrder: () -> Unit,
@@ -233,13 +239,11 @@ internal fun HomeScreen(
                 ) {
                     item(key = "header") { Header(surface, onSettings = { onOpenSection(HomeSection.SETTINGS) }) }
                     item(key = "hero") {
-                        Hero(vehicle, state.started, surface) {
-                            onStart { section ->
-                                // The contents stay under the section: «Назад» leads there, with signs, markings and the rest.
-                                onOpenSection(if (vehicle.roadRules) HomeSection.RULES else HomeSection.LEARN)
-                                if (section != null) onOpenTopic("pdr:$section")
-                            }
-                        }
+                        Hero(
+                            vehicle, state.resume, surface,
+                            onResume = { onResume(state.resume) },
+                            onContents = { onOpenSection(if (vehicle.roadRules) HomeSection.RULES else HomeSection.LEARN) },
+                        )
                     }
                     if (!vehicle.roadRules) item(key = "lessons") {
                         LessonsBanner(state.lessons, onOpen = { onOpenSection(HomeSection.LEARN) })
@@ -586,8 +590,10 @@ private fun Header(surface: Color, onSettings: () -> Unit) {
 }
 
 @Composable
-private fun Hero(vehicle: Vehicle, started: Boolean, surface: Color, onStart: () -> Unit) {
+private fun Hero(vehicle: Vehicle, resume: ResumeTarget, surface: Color, onResume: () -> Unit, onContents: () -> Unit) {
     val c = ZnakyTheme.colors
+    val place = resume.place()
+    val largeFont = LocalDensity.current.fontScale > 1.3f
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(surface).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -601,34 +607,87 @@ private fun Hero(vehicle: Vehicle, started: Boolean, surface: Color, onStart: ()
         )
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 6.dp)
-                .clearAndSetSemantics { contentDescription = "Активний курс: ${vehicle.title}. ${vehicle.meta}" },
+                .clearAndSetSemantics { contentDescription = "Активний курс: ${vehicle.title}. ${place?.text ?: vehicle.meta}" },
         ) {
             Text(vehicle.title, style = ZnakyType.headline, color = c.textPrimary)
-            Text(vehicle.meta, style = ZnakyType.footnote, color = c.textSecondary)
+            if (place == null || largeFont) Text(place?.text ?: vehicle.meta, style = ZnakyType.footnote, color = c.textSecondary)
+            // A long title is cut, the number of the point or question never is.
+            else Row {
+                Text(place.title, style = ZnakyType.footnote, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (place.detail.isNotEmpty()) Text(" · ${place.detail}", style = ZnakyType.footnote, color = c.textSecondary, maxLines = 1)
+            }
         }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(if (ZnakyTheme.colors.isDark) StartGreenDark else StartGreen)
-                .clickable(role = Role.Button, onClick = onStart)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(painterResource(R.drawable.ph_play), contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-            Text(
-                if (!vehicle.roadRules) "Продовжити курс" else if (started) "Продовжити навчання" else "Почати вчитись",
-                style = ZnakyType.headline,
-                color = Color.White,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(start = 8.dp),
-            )
+        val label = when {
+            resume is ResumeTarget.Start -> "Почати вчитись"
+            vehicle.roadRules -> "Продовжити навчання"
+            else -> "Продовжити курс"
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (largeFont || maxWidth < 300.dp) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ResumeButton(label, Modifier.fillMaxWidth(), onResume)
+                ContentsButton(vehicle, Modifier.fillMaxWidth(), onContents)
+            } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ResumeButton(label, Modifier.weight(1f), onResume)
+                ContentsButton(vehicle, Modifier.width(72.dp), onContents)
+            }
         }
     }
 }
 
+@Composable
+private fun ResumeButton(label: String, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (ZnakyTheme.colors.isDark) StartGreenDark else StartGreen)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(R.drawable.ph_play), contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+        Text(
+            label,
+            style = ZnakyType.headline,
+            color = Color.White,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(start = 6.dp).weight(1f, fill = false),
+        )
+    }
+}
+
+/** Every section of the course: the button beside opens only the place to continue from. */
+@Composable
+private fun ContentsButton(vehicle: Vehicle, modifier: Modifier, onClick: () -> Unit) {
+    val c = ZnakyTheme.colors
+    Box(
+        modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(c.primaryTint)
+            .clickable(role = Role.Button, onClickLabel = if (vehicle.roadRules) "Усі розділи ПДР" else "Усі розділи курсу", onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text("Зміст", style = ZnakyType.subhead.copy(fontWeight = FontWeight.Bold), color = c.link, textAlign = TextAlign.Center)
+    }
+}
+
+/** The line under the vehicle's name: what the button opens. */
+internal data class PlaceLine(val title: String, val detail: String = "") {
+    val text: String get() = if (detail.isEmpty()) title else "$title · $detail"
+}
+
+/** Null for a course without history. */
+internal fun ResumeTarget.place(): PlaceLine? = when (this) {
+    is ResumeTarget.Start -> null
+    is ResumeTarget.Reading -> PlaceLine(title, if (place.label.isEmpty()) "" else "п. ${place.label}")
+    is ResumeTarget.Practice -> PlaceLine(practice.name, if (practice.isRetry) "повтор помилок" else "питання ${practice.index + 1} із ${practice.goal}")
+    is ResumeTarget.TodayLesson -> PlaceLine("Заняття на сьогодні", questionsCount(questions))
+    is ResumeTarget.NextLesson -> PlaceLine(lesson.title)
+    ResumeTarget.Extra -> PlaceLine("Додаткова практика", "20 випадкових")
+}
 
 /** The dark-theme base the tiles are dimmed toward («Сутінки»). */
 private val DuskBase = Color(0xFF2A2D33)

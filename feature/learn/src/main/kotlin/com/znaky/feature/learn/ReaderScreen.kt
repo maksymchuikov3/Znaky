@@ -124,6 +124,10 @@ internal fun ReaderScreen(
     startPage: Int = -1,
     /** Point to open on («9.4»); a sign or marking code not found in [section] is looked up in sections 33–34. */
     startPoint: String = "",
+    /** Position of [startPoint] in the section, tells apart items with the same number; -1 when unknown. */
+    startIndex: Int = -1,
+    /** Only a look: the place where reading stopped stays as it was. */
+    peek: Boolean = false,
     viewModel: RulesViewModel = hiltViewModel(),
 ) {
     val book by viewModel.book(bookKey).collectAsStateWithLifecycle()
@@ -175,13 +179,20 @@ internal fun ReaderScreen(
         val metrics = remember(widthPx, heightPx, styles, density) { PageMetrics(widthPx, heightPx, density, measurer, styles) }
         val pages = remember(metrics, points) { buildReaderPages(context, bookKey, s, points, metrics) }
         fun firstPageOf(point: Int) = pages.indexOfFirst { it.point == point }.coerceAtLeast(0)
-        val pointIndex = if (startPoint.isEmpty()) -1 else points.indexOfFirst { it.n == startPoint }
+        val resumed = s.points.getOrNull(startIndex)?.takeIf { it.n == startPoint }
+        val pointIndex = when {
+            resumed != null -> points.indexOfFirst { it === resumed }
+            startPoint.isEmpty() -> -1
+            else -> points.indexOfFirst { it.n == startPoint }
+        }
         val startAt = (if (pointIndex >= 0) pointIndex else if (startPage >= 0) startPage else prefs.lastPage(pageKey)).coerceIn(0, points.lastIndex)
         // Where the reader is: the point and the page within it (pages change with the text size, points do not).
         var anchor by remember { mutableIntStateOf(startAt) }
         var anchorStep by remember { mutableIntStateOf(0) }
         var seenPage by remember { mutableIntStateOf(firstPageOf(startAt)) }
         var laidOut by remember { mutableStateOf(pages) }
+        // Until the first page is turned the section is only opened.
+        var turned by remember { mutableStateOf(false) }
         fun anchorPage(): Int {
             val first = firstPageOf(anchor)
             val count = pages.count { it.point == anchor }.coerceAtLeast(1)
@@ -200,9 +211,14 @@ internal fun ReaderScreen(
             seenPage = pager.currentPage
             anchor = pages.getOrNull(pager.currentPage)?.point ?: anchor
             anchorStep = pager.currentPage - firstPageOf(anchor)
-            prefs.rememberPage(pageKey, anchor)
-            // The boat «Вчити» screen resumes from the last section opened and marks a section read at its last point.
-            viewModel.rememberSection(bookKey, s.n)
+            if (!peek) {
+                prefs.rememberPage(pageKey, anchor)
+                // The boat «Вчити» screen resumes from the last section opened and marks a section read at its last point.
+                viewModel.rememberSection(bookKey, s.n)
+                val place = s.placeOf(bookKey, s.points.indexOfFirst { it === points[anchor] }, asBook = true, finished = pager.currentPage == pages.lastIndex)
+                if (turned) viewModel.movePlace(place) else viewModel.openInReader(place)
+                turned = true
+            }
             if (pager.currentPage == pages.lastIndex) viewModel.markRead(bookKey, s.n)
         }
         val page = pager.currentPage.coerceIn(0, pages.lastIndex)

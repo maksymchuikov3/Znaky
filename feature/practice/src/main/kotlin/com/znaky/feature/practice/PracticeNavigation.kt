@@ -35,7 +35,7 @@ object PracticeMode {
  * [PracticeMode.REVIEW] it keeps the questions of that one topic;
  * [filter] narrows bookmarks to one exam block (null = all) and, in a topic session, keeps only
  * questions whose text contains it. [count] takes that many random questions (a short test);
- * [title] replaces the topic title in the header.
+ * [title] replaces the topic title in the header. [resume] continues the session left unfinished.
  */
 @Serializable
 data class PracticeRoute(
@@ -44,6 +44,7 @@ data class PracticeRoute(
     val filter: String? = null,
     val count: Int? = null,
     val title: String? = null,
+    val resume: Boolean = false,
 )
 
 fun NavController.navigateToTopics(navOptions: NavOptions? = null) = navigate(TopicsRoute, navOptions)
