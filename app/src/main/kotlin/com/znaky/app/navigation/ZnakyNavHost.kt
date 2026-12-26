@@ -56,6 +56,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navOptions
 import com.znaky.app.AppViewModel
 import com.znaky.core.designsystem.R
+import com.znaky.core.domain.resume.ResumeTarget
+import com.znaky.core.model.PDR_BOOK
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.feature.car.AnatomyRoute
@@ -193,7 +195,27 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
             }
             val openReview: () -> Unit = { navController.navigateToReview() }
             val openTheory: (Int, String?) -> Unit = { section, point ->
-                navController.navigate(if (point != null) ReaderRoute(section, point = point) else RuleSectionRoute(section))
+                navController.navigate(if (point != null) ReaderRoute(section, point = point, peek = true) else RuleSectionRoute(section, peek = true))
+            }
+            // The contents stay under the section: «Назад» leads there, with signs, markings and the rest.
+            fun openLesson(section: RuleSectionRoute) {
+                openSection(if (section.book == PDR_BOOK) HomeSection.RULES else HomeSection.LEARN)
+                navController.navigate(section)
+            }
+            val openResume: (ResumeTarget) -> Unit = { target ->
+                when (target) {
+                    is ResumeTarget.Start -> target.lesson?.let { openLesson(RuleSectionRoute(it.section, it.book)) } ?: openSection(HomeSection.RULES)
+                    is ResumeTarget.NextLesson -> openLesson(RuleSectionRoute(target.lesson.section, target.lesson.book))
+                    is ResumeTarget.Reading -> with(target.place) {
+                        openLesson(RuleSectionRoute(section, book, point = point, at = index))
+                        if (asBook) navController.navigate(ReaderRoute(section, book, point = point, at = index))
+                    }
+                    is ResumeTarget.Practice -> with(target.practice) {
+                        navController.navigate(PracticeRoute(mode = mode, topicId = topicId, filter = filter, count = count, title = title, resume = true))
+                    }
+                    is ResumeTarget.TodayLesson -> navController.navigateToPractice(PracticeMode.PLAN)
+                    ResumeTarget.Extra -> navController.navigateToPractice(PracticeMode.RANDOM)
+                }
             }
             onboardingScreen(
                 onDone = {
@@ -203,12 +225,12 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                     if (Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                 },
             )
-            homeScreen(onOpenSection = openSection, onOpenTopic = openTopic, onOpenReview = openReview)
+            homeScreen(onOpenSection = openSection, onOpenTopic = openTopic, onResume = openResume, onOpenReview = openReview)
             hubScreens(onOpenSection = openSection, onOpenTopic = openTopic, onOpenReview = openReview)
             practiceScreens(
                 navController,
                 onOpenSituation = { id -> navController.navigate(SituationRoute(id)) },
-                onOpenPage = { book, section, page -> navController.navigate(com.znaky.feature.learn.ReaderRoute(section, book, page)) },
+                onOpenPage = { book, section, page -> navController.navigate(com.znaky.feature.learn.ReaderRoute(section, book, page, peek = true)) },
                 onBack = { navController.popBackStack() },
                 onOpenTopics = { navController.navigate(TopicsRoute) { launchSingleTop = true } },
                 onOpenCourse = { navController.navigate(LearnHubRoute) },
@@ -249,7 +271,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
             })
             visualScreens(
                 navController,
-                onOpenRule = { section, point -> navController.navigate(if (point.isNotEmpty()) ReaderRoute(section, point = point) else RuleSectionRoute(section)) },
+                onOpenRule = { section, point -> navController.navigate(if (point.isNotEmpty()) ReaderRoute(section, point = point, peek = true) else RuleSectionRoute(section, peek = true)) },
                 onOpenOfficer = { navController.navigate(OfficerGuideRoute) },
             )
             carScreens(

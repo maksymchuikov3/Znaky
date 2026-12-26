@@ -132,8 +132,9 @@ DEFAULT_STEPS = [
     "TAB:Головна",
     # The gear on the home screen opens the settings, not the profile.
     "Налаштування", "Дата іспиту і план", "BACK", "SHOT:home-settings", "BACK",
-    # Home: the vehicle card opens the theory; the button then says «Продовжити навчання».
-    "Почати вчитись", "Дорожні знаки",
+    # Home: «Зміст» opens the contents and does not start the course; «Почати вчитись» opens the first section.
+    "Зміст", "BACK", "Почати вчитись", "SHOT:resume-section", "BACK", "BACK", "Активний курс: Автомобіль. Загальні положення · п. 1.1", "SHOT:home-resume",
+    "Зміст", "Дорожні знаки",
     # The game is dark in the light theme too: the status bar icons must be light there.
     "Гра", "SHOT:game-status-bar", "BACK", "BACK",
     # The reference cards of the theory: markings, the traffic officer and first aid.
@@ -141,10 +142,10 @@ DEFAULT_STEPS = [
     "Регулювальник", "Руки в сторони: усі боки", "BACK", "BACK",
     "Медицина", "Серцево-легенева реанімація", "BACK", "BACK",
     "BACK",
-    "Продовжити навчання", "BACK",
+    "Продовжити навчання", "BACK", "BACK",
     # The vehicle changes only in the settings and only after «Зберегти»; closing the sheet keeps the old one.
-    "Налаштування", "Тип транспорту", "SHOT:vehicle-choice", "Мотоцикл", "Закрити без збереження", "BACK", "Продовжити навчання", "BACK",
-    "Налаштування", "Тип транспорту", "Мотоцикл", "SHOT:vehicle-choice-moto", "Зберегти", "SHOT:settings-moto", "BACK", "SHOT:home-moto", "Почати вчитись", "BACK",
+    "Налаштування", "Тип транспорту", "SHOT:vehicle-choice", "Мотоцикл", "Закрити без збереження", "BACK", "Продовжити навчання", "BACK", "BACK",
+    "Налаштування", "Тип транспорту", "Мотоцикл", "SHOT:vehicle-choice-moto", "Зберегти", "SHOT:settings-moto", "BACK", "SHOT:home-moto", "Почати вчитись", "BACK", "BACK",
     # The skipper course: lessons instead of the exam, on home and in the profile.
     "Налаштування", "Тип транспорту", "Човен", "Зберегти", "BACK", "SHOT:home-boat", "TAB:Профіль", "SHOT:profile-boat", "Продовжити курс", "BACK", "TAB:Головна",
     "NIGHT:yes", "SHOT:home-boat-dark", "Налаштування", "Тип транспорту", "SHOT:vehicle-choice-dark", "Автомобіль", "Зберегти", "BACK", "SHOT:home-car-dark", "NIGHT:no",

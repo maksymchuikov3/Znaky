@@ -116,6 +116,11 @@ internal fun PracticeScreen(
         if (total > 0 && !state.isFinished) SegmentedProgress(state.results, state.index, Modifier.padding(horizontal = 16.dp))
         when {
             state.isLoading -> LoadingBox()
+            state.isOutdated -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Питання оновлено", style = ZnakyType.title2, color = c.textPrimary, textAlign = TextAlign.Center)
+                Text("Продовжити попереднє заняття неможливо", style = ZnakyType.body, color = c.textSecondary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, bottom = 20.dp))
+                ZButton("Почати спочатку", onClick = viewModel::restart)
+            }
             total == 0 -> Message(emptyText(state.mode))
             state.isFinished && state.mode == PracticeMode.REVIEW -> ReviewFinished(state, LocalDate.now().toEpochDay(), viewModel::more, onBack)
             state.isFinished -> Finished(state.correctCount, state.goal, onBack)

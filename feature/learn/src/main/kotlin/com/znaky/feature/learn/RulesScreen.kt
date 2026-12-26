@@ -3,6 +3,7 @@ package com.znaky.feature.learn
 import com.znaky.core.designsystem.theme.onScrollButton
 import com.znaky.core.designsystem.theme.scrollButton
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -60,6 +61,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -96,12 +98,19 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import com.znaky.core.model.Vehicle
 import com.znaky.core.model.PDR_BOOK
 import com.znaky.core.domain.repository.SettingsRepository
+import com.znaky.core.domain.resume.ReadingPlace
+import com.znaky.core.domain.resume.ResumeStore
+import com.znaky.core.domain.resume.placeOnOpening
 import android.content.SharedPreferences
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 /** Ids of the official topics of ПДР sections 1–34: «tr-12», «tr-33-4». */
 private const val ROAD_TOPIC_PREFIX = "tr-"
@@ -115,6 +124,7 @@ internal class RulesViewModel @Inject constructor(
     private val questions: QuestionRepository,
     private val progress: com.znaky.core.domain.repository.ProgressRepository,
     settings: SettingsRepository,
+    private val resume: ResumeStore,
 ) : ViewModel() {
     /** Saved ids (questions, scenes and reader pages), for the reader's «Зберегти» button. */
     val bookmarks: StateFlow<Set<String>> = progress.observeBookmarks().map { it.toSet() }
@@ -168,6 +178,31 @@ internal class RulesViewModel @Inject constructor(
     fun rememberSection(bookKey: String, section: Int) {
         viewModelScope.launch {
             reader.edit().putInt("last:${vehicle.filterNotNull().first().readingKey(bookKey)}", section).apply()
+        }
+    }
+
+    /** The latest write of the place; the next one waits for it. */
+    private var writing: Job? = null
+
+    /** A section was opened, nothing is read in it yet. */
+    fun openPlace(place: ReadingPlace) = writePlace { v ->
+        placeOnOpening(resume.observeReading(v).first(), resume.observePractice(v).first(), place, LocalDate.now().toEpochDay())
+    }
+
+    /** The reader opens on a page of its own, so the place moves there unless a practice session is the latest activity. */
+    fun openInReader(place: ReadingPlace) = writePlace { v ->
+        placeOnOpening(resume.observeReading(v).first(), resume.observePractice(v).first(), place, LocalDate.now().toEpochDay())?.let { place }
+    }
+
+    /** Reading moved on to this point: home continues from here. */
+    fun movePlace(place: ReadingPlace) = writePlace { place }
+
+    private fun writePlace(place: suspend (Vehicle) -> ReadingPlace?) {
+        val previous = writing
+        writing = viewModelScope.launch {
+            previous?.join()
+            val v = vehicle.filterNotNull().first()
+            place(v)?.let { resume.saveReading(v, it) }
         }
     }
 
@@ -311,6 +346,11 @@ internal fun RuleSectionScreen(
     onOpenMarkings: () -> Unit,
     onOpenSection: (Int) -> Unit = {},
     onRead: () -> Unit = {},
+    /** The point where reading stopped and its position; empty and -1 open the section from the start. */
+    startPoint: String = "",
+    startAt: Int = -1,
+    /** Only a look: the place where reading stopped stays as it was. */
+    peek: Boolean = false,
     viewModel: RulesViewModel = hiltViewModel(),
 ) {
     val book by viewModel.book(bookKey).collectAsStateWithLifecycle()
@@ -330,15 +370,33 @@ internal fun RuleSectionScreen(
     val testTopics = sectionTopics.joinToString(",") { it.id }
     val testTitle = "Тест · розділ ${s.n}"
     val c = ZnakyTheme.colors
-    val listState = rememberLazyListState()
+    // List row of every point, also for the contents card at the top.
+    val rows = remember(s) { s.pointRows(bookKey) }
+    val resumeAt = remember(s) { if (startPoint.isEmpty() && startAt < 0) -1 else s.findPoint(startPoint, startAt) }
+    val pointGone = startPoint.isNotEmpty() && resumeAt < 0
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = if (resumeAt > 0) rows[resumeAt] else 0)
     val atEnd by remember { derivedStateOf { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index == listState.layoutInfo.totalItemsCount - 1 } }
-    LaunchedEffect(atEnd) { if (atEnd) viewModel.markRead(bookKey, s.n) }
-    LaunchedEffect(bookKey, s.n) { viewModel.rememberSection(bookKey, s.n) }
+    LaunchedEffect(atEnd) {
+        if (!atEnd) return@LaunchedEffect
+        viewModel.markRead(bookKey, s.n)
+        // A short section is on the screen as a whole and never scrolls.
+        if (!peek) viewModel.movePlace(s.placeOf(bookKey, s.points.lastIndex, asBook = false, finished = true))
+    }
+    if (!peek) {
+        LaunchedEffect(bookKey, s.n) {
+            viewModel.rememberSection(bookKey, s.n)
+            viewModel.openPlace(s.placeOf(bookKey, 0, asBook = false, finished = false))
+        }
+        LaunchedEffect(listState, rows) {
+            // Every time scrolling stops.
+            snapshotFlow { listState.isScrollInProgress }.drop(1).filter { !it }.collect {
+                val point = listState.pointOnScreen(rows)
+                if (atEnd || point >= 0) viewModel.movePlace(s.placeOf(bookKey, if (point >= 0) point else s.points.lastIndex, asBook = false, finished = atEnd))
+            }
+        }
+    }
     val scope = rememberCoroutineScope()
     val perPoint by produceState(emptyMap<String, Int>(), pointTopics) { value = if (bookKey != PdrText.PDR || pointTopics.isEmpty()) emptyMap() else viewModel.questionsPerPoint(pointTopics.map { it.id }) }
-    // Lazy-list position of every point, for the contents card at the top.
-    val pointAt = HashMap<Int, Int>()
-    var position = 2 // «top» and «title»
     Box(Modifier.fillMaxSize().background(c.background)) {
         LazyColumn(
             Modifier.fillMaxSize().background(c.background).statusBarsPadding(),
@@ -346,25 +404,25 @@ internal fun RuleSectionScreen(
             contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // This block can run again without the screen recomposing: count positions from the start each time.
-            pointAt.clear()
-            position = 2
+            // The rows before the points are counted in pointRows.
             item(key = "top") { TopBar(onBack = onBack, backLabel = "Розділ ${book?.sectionNumber(s.n)}") }
-            item(key = "title") { LargeTitle(s.title, subtitle = pointsLabel(s)) }
-            position++
-            item(key = "mode") { ReadModeSwitch(onBook = onRead, modifier = Modifier.padding(horizontal = 16.dp)) }
-            val contents = s.points.withIndex().filter { !it.value.note && !it.value.excluded }
-            if (contents.size in 3..40) {
-                position++
-                item(key = "toc") {
-                    SectionContents(contents.map { it.value }) { k -> scope.launch { listState.animateScrollToItem(pointAt[contents[k].index] ?: 0) } }
+            item(key = "title") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    LargeTitle(s.title, subtitle = pointsLabel(s))
+                    if (pointGone) PointGoneNote(startPoint, book?.sectionNumber(s.n) ?: "${s.n}")
                 }
             }
-            if (s.n == 12 && bookKey == PdrText.PDR) { position++; item(key = "speed") { SpeedLimits() } }
-            if (s.intro.isNotEmpty()) { position++; item(key = "intro") { Blocks(s.intro, Modifier.padding(horizontal = 20.dp)) } }
+            item(key = "mode") { ReadModeSwitch(onBook = onRead, modifier = Modifier.padding(horizontal = 16.dp)) }
+            val contents = s.points.withIndex().filter { !it.value.note && !it.value.excluded }
+            if (s.hasContents()) {
+                item(key = "toc") {
+                    SectionContents(contents.map { it.value }) { k -> scope.launch { listState.animateScrollToItem(rows[contents[k].index]) } }
+                }
+            }
+            if (s.n == 12 && bookKey == PdrText.PDR) item(key = "speed") { SpeedLimits() }
+            if (s.intro.isNotEmpty()) item(key = "intro") { Blocks(s.intro, Modifier.padding(horizontal = 20.dp)) }
             s.points.forEachIndexed { i, p ->
                 if (p.heading != null) {
-                    position++
                     item(key = "h$i") {
                         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(p.heading, style = ZnakyType.title2, color = c.textPrimary)
@@ -372,17 +430,16 @@ internal fun RuleSectionScreen(
                         }
                     }
                 }
-                pointAt[i] = position++
                 item(key = "p$i") {
                     when (if (bookKey == PdrText.PDR) s.n else 0) {
                         33 -> {
                             val signs = p.linkedSigns()
-                            PointCard(p, signs = signs, moto = moto, onClick = signs.firstOrNull()?.let { first -> { onOpenSign(first.group, first.code) } })
+                            PointCard(p, signs = signs, moto = moto, current = i == resumeAt, onClick = signs.firstOrNull()?.let { first -> { onOpenSign(first.group, first.code) } })
                         }
-                        34 -> PointCard(p, moto = moto, marking = true, onClick = if (p.note) null else onOpenMarkings)
+                        34 -> PointCard(p, moto = moto, current = i == resumeAt, marking = true, onClick = if (p.note) null else onOpenMarkings)
                         else -> {
                             val n = perPoint[p.n] ?: 0
-                            PointCard(p, moto = moto, questions = n, pictures = bookKey == PdrText.PDR, onQuestions = { onTest(SectionTest(pointTopics.joinToString(",") { it.id }, "Тест · п. ${p.n}", null, "ref:${p.n}")) })
+                            PointCard(p, moto = moto, current = i == resumeAt, questions = n, pictures = bookKey == PdrText.PDR, onQuestions = { onTest(SectionTest(pointTopics.joinToString(",") { it.id }, "Тест · п. ${p.n}", null, "ref:${p.n}")) })
                         }
                     }
                 }
@@ -414,6 +471,24 @@ internal fun RuleSectionScreen(
             }
         }
         ScrollArrows(listState, Modifier.align(Alignment.BottomEnd))
+    }
+}
+
+/** The point where reading stopped is no longer in the rules after an update. */
+@Composable
+private fun PointGoneNote(point: String, section: String) {
+    val c = ZnakyTheme.colors
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(18.dp)).background(c.primaryTint)
+            .padding(horizontal = 16.dp, vertical = 12.dp).semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(Icons.Rounded.Sync, contentDescription = null, tint = c.link, modifier = Modifier.size(22.dp))
+        Column {
+            Text("Пункт $point оновлено", style = ZnakyType.bodyStrong, color = c.textPrimary)
+            Text("Відкрито початок розділу $section", style = ZnakyType.footnote, color = c.textSecondary)
+        }
     }
 }
 
@@ -580,9 +655,11 @@ private fun NumberBadge(text: String) {
 }
 
 @Composable
-private fun PointCard(p: PdrPoint, signs: List<RoadSignInfo> = emptyList(), moto: Boolean = false, questions: Int = 0, onQuestions: () -> Unit = {}, pictures: Boolean = false, marking: Boolean = false, onClick: (() -> Unit)? = null) {
+private fun PointCard(p: PdrPoint, signs: List<RoadSignInfo> = emptyList(), moto: Boolean = false, questions: Int = 0, onQuestions: () -> Unit = {}, pictures: Boolean = false, marking: Boolean = false, current: Boolean = false, onClick: (() -> Unit)? = null) {
     val c = ZnakyTheme.colors
-    ZCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp), radius = 18.dp, onClick = onClick) {
+    // [current]: reading stopped here last time.
+    val frame = if (current) Modifier.border(2.dp, c.primary, RoundedCornerShape(18.dp)) else Modifier
+    ZCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp).then(frame), radius = 18.dp, onClick = onClick) {
         if (signs.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 10.dp)) {
                 signs.take(4).forEach { RoadSign(it.code, "${it.code} ${it.name}", Modifier.size(56.dp)) }

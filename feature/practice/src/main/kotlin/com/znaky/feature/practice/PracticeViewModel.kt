@@ -8,6 +8,8 @@ import com.znaky.core.domain.plan.PlanSessionUseCase
 import com.znaky.core.domain.repository.ProgressRepository
 import com.znaky.core.domain.repository.QuestionRepository
 import com.znaky.core.domain.repository.SettingsRepository
+import com.znaky.core.domain.resume.ResumeStore
+import com.znaky.core.domain.resume.StoredPractice
 import com.znaky.core.domain.review.SimilarQuestion
 import com.znaky.core.domain.review.SimilarQuestionsUseCase
 import com.znaky.core.model.AnswerRecord
@@ -64,6 +66,8 @@ data class PracticeUiState(
     /** Once finished: questions still to repeat today and the nearest later day with some. */
     val dueLeft: Int? = null,
     val nextDueDay: Long? = null,
+    /** The unfinished session cannot go on: an update of the bank changed its questions. */
+    val isOutdated: Boolean = false,
 ) {
     val current: Question? get() = questions.getOrNull(index)
     val revealed: Boolean get() = selectedAnswerId != null
@@ -97,12 +101,13 @@ internal fun Topic.label(): String = when {
 
 @HiltViewModel
 class PracticeViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     private val questions: QuestionRepository,
     private val progress: ProgressRepository,
     private val settings: SettingsRepository,
     private val planSession: PlanSessionUseCase,
     private val similarQuestions: SimilarQuestionsUseCase,
+    private val resume: ResumeStore,
 ) : ViewModel() {
     private val route = savedStateHandle.toRoute<PracticeRoute>()
     private val _state = MutableStateFlow(PracticeUiState(mode = route.mode))
@@ -116,6 +121,82 @@ class PracticeViewModel @Inject constructor(
     private var writing: Job? = null
 
     init {
+        // Also after the system closed the app in the middle of a session.
+        if (route.resume || savedStateHandle.get<Boolean>(KEY_ANSWERED) == true) restore() else load(route.count, route.topicId)
+    }
+
+    private suspend fun vehicle() = settings.licenseCategory.first().vehicle
+
+    /** The same questions in the same order with the answers given; a new session when nothing is saved. */
+    private fun restore() {
+        viewModelScope.launch {
+            questions.ensureContentLoaded()
+            val vehicle = vehicle()
+            val saved = resume.observePractice(vehicle).first()?.takeIf { it.mode == route.mode && it.isCurrent(LocalDate.now().toEpochDay()) }
+            if (saved == null) {
+                load(route.count, route.topicId)
+                return@launch
+            }
+            val list = questions.getQuestions(saved.questionIds).mapNotNull { q ->
+                val order = saved.answerOrder[q.id].orEmpty()
+                q.takeIf { it.answers.map { a -> a.id }.toSet() == order.toSet() }?.copy(answers = order.mapNotNull { id -> q.answers.firstOrNull { it.id == id } })
+            }
+            val current = list.getOrNull(saved.index)
+            if (current == null || list.size != saved.questionIds.size || saved.results.size != list.size) {
+                resume.clearPractice(vehicle)
+                _state.value = PracticeUiState(mode = route.mode, title = saved.name, isLoading = false, isOutdated = true)
+                return@launch
+            }
+            val revealed = saved.selectedAnswerId != null
+            val cards = progress.observeReviewCards().first().associateBy { it.questionId }
+            val mistakes = progress.observeLastMistakes().first()
+            _state.value = PracticeUiState(
+                mode = route.mode,
+                title = saved.name,
+                isLoading = false,
+                questions = list,
+                goal = saved.goal,
+                index = saved.index,
+                selectedAnswerId = saved.selectedAnswerId,
+                results = saved.results,
+                topicLabels = questions.observeTopics().first().associate { it.id to it.label() },
+                rules = questions.getRuleClauses(),
+                lastMistakes = if (revealed) mistakes - current.id else mistakes,
+                // The reason above the question is the one before its answer.
+                cards = if (revealed) saved.cardBefore?.let { cards + (current.id to it) } ?: (cards - current.id) else cards,
+                cardBefore = saved.cardBefore,
+                cardAfter = if (revealed) cards[current.id] else null,
+                doubtful = saved.doubtful,
+            )
+            findSimilar(list)
+        }
+    }
+
+    /** Keeps the session for «Продовжити навчання»; called after every answer and step. */
+    private suspend fun keep(s: PracticeUiState) {
+        if (s.isFinished) {
+            savedStateHandle[KEY_ANSWERED] = false
+            resume.clearPractice(vehicle())
+            return
+        }
+        savedStateHandle[KEY_ANSWERED] = true
+        resume.savePractice(
+            vehicle(),
+            StoredPractice(
+                mode = route.mode, topicId = route.topicId, filter = route.filter, count = route.count, title = route.title, name = s.title,
+                questionIds = s.questions.map { it.id },
+                answerOrder = s.questions.associate { q -> q.id to q.answers.map { it.id } },
+                goal = s.goal, index = s.index, selectedAnswerId = s.selectedAnswerId, results = s.results,
+                cardBefore = s.cardBefore, doubtful = s.doubtful,
+                daily = route.mode == PracticeMode.PLAN || route.mode == PracticeMode.REVIEW,
+                epochDay = LocalDate.now().toEpochDay(), savedAtMillis = System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    /** A new session of the same kind instead of the outdated one. */
+    fun restart() {
+        _state.value = PracticeUiState(mode = route.mode)
         load(route.count, route.topicId)
     }
 
@@ -165,9 +246,13 @@ class PracticeViewModel @Inject constructor(
                 lastMistakes = progress.observeLastMistakes().first(),
                 cards = progress.observeReviewCards().first().associateBy { it.questionId },
             )
-            val similar = similarQuestions(list)
-            _state.update { it.copy(similar = similar) }
+            findSimilar(list)
         }
+    }
+
+    private suspend fun findSimilar(list: List<Question>) {
+        val similar = similarQuestions(list)
+        _state.update { it.copy(similar = similar) }
     }
 
     fun answer(answerId: String) {
@@ -183,6 +268,7 @@ class PracticeViewModel @Inject constructor(
             val before = progress.getReviewCard(question.id)
             val card = progress.recordAnswer(AnswerRecord(question.id, answerId, correct, System.currentTimeMillis()))
             _state.update { if (it.index == s.index) it.copy(cardBefore = before, cardAfter = card) else it }
+            keep(_state.value)
         }
     }
 
@@ -195,6 +281,7 @@ class PracticeViewModel @Inject constructor(
         write {
             val card = progress.setDoubtful(question.id, s.cardBefore, doubtful)
             _state.update { if (it.index == s.index) it.copy(cardAfter = card) else it }
+            keep(_state.value)
         }
     }
 
@@ -217,6 +304,7 @@ class PracticeViewModel @Inject constructor(
             if (it.index + 1 >= it.questions.size) it.copy(isFinished = true)
             else it.copy(index = it.index + 1, selectedAnswerId = null, cardBefore = null, cardAfter = null, doubtful = false)
         }
+        write { keep(_state.value) }
         if (_state.value.isFinished && route.mode == PracticeMode.REVIEW) viewModelScope.launch {
             writing?.join()
             val today = LocalDate.now().toEpochDay()
@@ -232,6 +320,9 @@ class PracticeViewModel @Inject constructor(
         load(SHORT_REVIEW, null)
     }
 }
+
+/** Something was answered in this session, so it is saved. */
+private const val KEY_ANSWERED = "answered"
 
 /**
  * Topic-session filter: «ref:14.6» keeps the questions that cite that point of the road rules (also its

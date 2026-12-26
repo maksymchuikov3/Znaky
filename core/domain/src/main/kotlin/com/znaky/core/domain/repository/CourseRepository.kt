@@ -14,13 +14,20 @@ interface CourseRepository {
     /** The skipper lessons: sections of the two books of navigation rules, appendices not counted. */
     fun observeBoatLessons(): Flow<LessonProgress>
 
-    /**
-     * The ПДР section to continue with: the one opened last, or the next one not read yet when that one is finished.
-     * Null when nothing was opened, everything is read, or the course does not study the ПДР.
-     */
-    suspend fun resumeSection(vehicle: Vehicle): Int?
+    /** Sections of the course with text, in study order. */
+    fun observeLessons(vehicle: Vehicle): Flow<List<Lesson>>
 }
 
-/** The section to continue with after [last] was opened, given the [read] ones; see [CourseRepository.resumeSection]. */
+/** The section to continue with after [last] was opened, given the [read] ones. */
 fun nextLesson(last: Int, read: Set<Int>, total: Int): Int? =
     if (last !in 1..total) null else (last..total).firstOrNull { it !in read } ?: (1 until last).firstOrNull { it !in read }
+
+/** A section of a book of rules as a lesson of the course. */
+data class Lesson(
+    val book: String,
+    val section: Int,
+    val title: String,
+    val read: Boolean = false,
+    /** Reference material after the lessons («Д1»). */
+    val appendix: Boolean = false,
+)

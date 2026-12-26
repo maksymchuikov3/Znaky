@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import com.znaky.core.data.repository.CourseMigration
+import com.znaky.core.data.repository.DataStoreResumeStore
 import com.znaky.core.data.AndroidExamClock
 import com.znaky.core.data.repository.DataStoreExamAttemptStore
 import com.znaky.core.data.repository.DataStoreSettingsRepository
@@ -22,6 +23,8 @@ import com.znaky.core.domain.repository.CourseRepository
 import com.znaky.core.domain.repository.ProgressRepository
 import com.znaky.core.domain.repository.QuestionRepository
 import com.znaky.core.domain.repository.SettingsRepository
+import com.znaky.core.domain.resume.ObserveResumeUseCase
+import com.znaky.core.domain.resume.ResumeStore
 import com.znaky.core.domain.review.LeitnerScheduler
 import com.znaky.core.domain.review.SimilarQuestionsUseCase
 import dagger.Binds
@@ -57,6 +60,9 @@ internal abstract class RepositoryModule {
 
     @Binds
     abstract fun bindSettingsRepository(impl: DataStoreSettingsRepository): SettingsRepository
+
+    @Binds
+    abstract fun bindResumeStore(impl: DataStoreResumeStore): ResumeStore
 }
 
 /** Domain classes are plain Kotlin (no DI annotations), so they are provided here. */
@@ -91,4 +97,8 @@ internal object DomainModule {
 
     @Provides
     fun provideSimilarQuestions(questions: QuestionRepository, settings: SettingsRepository) = SimilarQuestionsUseCase(questions, settings)
+
+    @Provides
+    fun provideResume(settings: SettingsRepository, store: ResumeStore, courses: CourseRepository, progress: ProgressRepository, day: ObserveStudyDayUseCase) =
+        ObserveResumeUseCase(settings, store, courses, progress, day)
 }
