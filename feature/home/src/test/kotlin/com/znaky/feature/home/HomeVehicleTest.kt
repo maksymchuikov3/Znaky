@@ -15,13 +15,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.domain.repository.LessonProgress
@@ -59,6 +63,9 @@ class HomeVehicleTest {
     private val opened = mutableListOf<HomeSection>()
     private val resumed = mutableListOf<ResumeTarget>()
     private var resume by mutableStateOf<ResumeTarget>(reading)
+    private var mistakes by mutableStateOf(8)
+    private var planClosed by mutableStateOf(false)
+    private var order by mutableStateOf(emptyList<String>())
 
     @Before
     fun show() {
@@ -71,14 +78,14 @@ class HomeVehicleTest {
                             state = HomeUiState.Ready(
                                 saved = 3, streak = 2, category = category,
                                 plan = HomePlan(examDate = 20_000, daysLeft = 24, readiness = 38, answeredToday = 12, todayTarget = 40),
-                                counts = HomeCounts(questions = if (category.isWater) 0 else 1762, due = 5, saved = 3),
-                                resume = resume, lessons = LessonProgress(3, 14),
+                                counts = HomeCounts(questions = if (category.isWater) 0 else 1762, due = 23, saved = 3, mistakes = mistakes),
+                                resume = resume, lessons = LessonProgress(3, 14), bannerClosed = planClosed,
                             ),
-                            tileOrder = emptyList(),
+                            tileOrder = order,
                             onOpenSection = { opened += it },
                             onOpenTopic = {},
                             onResume = { resumed += it },
-                            onCloseBanner = {}, onTileOrder = {}, onResetTileOrder = {},
+                            onCloseBanner = { planClosed = true }, onTileOrder = { order = it }, onResetTileOrder = { order = emptyList() },
                             reorderTipClosed = true, onCloseReorderTip = {},
                         )
                     }
@@ -135,6 +142,61 @@ class HomeVehicleTest {
         rule.onNodeWithText("Почати вчитись").assertIsDisplayed()
         rule.onNodeWithText("Зміст").performClick()
         assertEquals(listOf(HomeSection.RULES), opened)
+    }
+
+    @Test
+    fun mistakesOpenWithOneTap() {
+        rule.onNodeWithText("Опрацювати 8 помилок").assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(listOf(HomeSection.MISTAKES), opened)
+        mistakes = 1
+        rule.onNodeWithText("Опрацювати 1 помилку").assertIsDisplayed()
+        mistakes = 3
+        rule.onNodeWithText("Опрацювати 3 помилки").assertIsDisplayed()
+    }
+
+    @Test
+    fun closingThePlanKeepsTheMistakes() {
+        rule.onNodeWithContentDescription("Закрити план").performClick()
+        rule.onAllNodesWithText("До іспиту 24 дні").assertCountEquals(0)
+        rule.onNodeWithText("Опрацювати 8 помилок").assertIsDisplayed()
+    }
+
+    @Test
+    fun theRowHidesWhenThereIsNothingToAdd() {
+        fun hidden() = rule.onAllNodesWithText("Опрацювати", substring = true).assertCountEquals(0)
+        resume = ResumeTarget.Practice(practice.practice.copy(mode = StoredPractice.MISTAKES, name = "Мої помилки"))
+        hidden()
+        resume = practice
+        rule.onNodeWithText("Опрацювати 8 помилок").assertIsDisplayed()
+        mistakes = 0
+        hidden()
+        mistakes = 8
+        category = LicenseCategory.BOAT
+        hidden()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h1200dp-xhdpi")
+    fun tilesMoveWithoutDragging() {
+        rule.onNodeWithText("Повторення").performTouchInput { longClick() }
+        rule.onNodeWithText("Словник водія").performClick()
+        rule.onNodeWithContentDescription("Словник водія: перемістити раніше").assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(listOf("repeat", "exam", "all", "situations", "glossary", "random", "saved", "overview"), order)
+        save("home-edit")
+        rule.onNodeWithText("Готово").performClick()
+        rule.onNodeWithText("Словник водія").performClick()
+        assertEquals(listOf(HomeSection.GLOSSARY), opened)
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h1130dp-xhdpi")
+    fun saveMistakesShots() {
+        save("mistakes-light")
+        dark = true
+        save("mistakes-dark")
+        dark = false
+        planClosed = true
+        save("mistakes-plan-closed")
     }
 
     @Test

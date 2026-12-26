@@ -97,6 +97,8 @@ data class HomeCounts(
     val questions: Int = 0,
     val due: Int = 0,
     val saved: Int = 0,
+    /** Questions of the course whose latest answer is wrong: exactly what «Мої помилки» opens with. */
+    val mistakes: Int = 0,
 )
 
 sealed interface HomeUiState {
@@ -119,7 +121,18 @@ sealed interface HomeUiState {
         val lessons: LessonProgress = LessonProgress(0, 0),
         /** The question to ask over home, if there is one. */
         val prompt: HomePrompt? = null,
-    ) : HomeUiState
+    ) : HomeUiState {
+        /**
+         * The number in «Опрацювати 8 помилок»; 0 hides the row: no mistakes, a course without questions,
+         * or the main button already continues the same mistakes.
+         */
+        val mistakesToFix: Int
+            get() = when {
+                !category.vehicle.roadRules -> 0
+                (resume as? ResumeTarget.Practice)?.practice?.isMistakes == true -> 0
+                else -> counts.mistakes
+            }
+    }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -239,8 +252,8 @@ class HomeViewModel @Inject constructor(
         )
     }
 
-    private val counts = combine(progress.observeDueForReview(), saved, route) { due, s, r ->
-        HomeCounts(questions = r.sumOf { it.questions }, due = due.size, saved = s)
+    private val counts = combine(progress.observeDueForReview(), saved, route, progress.observeMistakes()) { due, s, r, m ->
+        HomeCounts(questions = r.sumOf { it.questions }, due = due.size, saved = s, mistakes = m.size)
     }
 
     private val course = combine(resumeTarget(today), bannerClosed, courses.observeBoatLessons()) { r, b, l -> Triple(r, b, l) }
