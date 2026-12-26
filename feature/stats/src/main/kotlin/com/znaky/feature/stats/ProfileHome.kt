@@ -218,7 +218,8 @@ internal fun ProgressTab(
                 }, onOpenPlanOverview)
             Divider()
             LinkRow(DsR.drawable.ph_book_open_text, c.purple, c.purpleTint, "Розділи ПДР",
-                "${p.strong.size + p.learning.size + p.weak.size + p.notStarted.size}", onOpenTopics)
+                // 33.1, 33.2… are parts of one section.
+                "${(p.strong + p.learning + p.weak + p.notStarted).distinctBy { it.number.substringBefore('.') }.size}", onOpenTopics)
         }
     }
 }
@@ -240,6 +241,8 @@ internal fun BoatProgress(lessons: LessonProgress?, onOpenCourse: () -> Unit) {
 private fun GaugeCard(title: String, percent: Int?, below: @Composable () -> Unit) {
     val c = ZnakyTheme.colors
     val fill = if (c.isDark) Color(0xFF5BBF92) else Color(0xFF4DB384)
+    // The separator colour is lost on a dark card.
+    val track = if (c.isDark) c.textTertiary.copy(alpha = 0.35f) else c.separator
     val share by animateFloatAsState((percent ?: 0) / 100f, label = "gauge")
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(24.dp)).background(c.surface).padding(16.dp),
@@ -255,7 +258,7 @@ private fun GaugeCard(title: String, percent: Int?, below: @Composable () -> Uni
                 val stroke = Stroke(13.dp.toPx(), cap = StrokeCap.Round)
                 val inset = stroke.width / 2
                 val arc = Size(size.width - stroke.width, size.width - stroke.width)
-                drawArc(c.separator, 180f, 180f, false, Offset(inset, inset), arc, style = stroke)
+                drawArc(track, 180f, 180f, false, Offset(inset, inset), arc, style = stroke)
                 if (share > 0f) drawArc(fill, 180f, 180f * share, false, Offset(inset, inset), arc, style = stroke)
             }
             // Sized in dp: the number has to stay inside the arc with any phone font.
