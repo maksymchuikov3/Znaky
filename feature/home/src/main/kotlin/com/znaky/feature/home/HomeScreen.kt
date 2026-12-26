@@ -873,10 +873,12 @@ private fun Speedometer(percent: Int) {
             )
             drawCircle(hub, 3.5f.dp.toPx(), center)
         }
+        // The gauge does not grow with the phone font; the line beside it repeats the number in full size.
+        val fit = (1.15f / LocalDensity.current.fontScale).coerceAtMost(1f)
         Text(
             "$percent%",
             Modifier.align(Alignment.BottomCenter),
-            style = ZnakyType.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 11.sp, lineHeight = 12.sp),
+            style = ZnakyType.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 11.sp * fit, lineHeight = 12.sp * fit),
             color = c.textPrimary,
             maxLines = 1,
         )
@@ -917,7 +919,7 @@ private fun Tile(
             },
     ) {
         Column(Modifier.fillMaxWidth().heightIn(min = 128.dp).padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            // A large phone font wraps instead of cutting the names; the tiles of a row grow together.
+            // Names wrap on a narrow screen instead of being cut, and so do captions in a large phone font; the tiles of a row grow together.
             val lines = if (LocalDensity.current.fontScale > 1.15f) 3 else 1
             val art = tile.art
             if (picked) {
@@ -936,7 +938,7 @@ private fun Tile(
                 IconCircle(tile.icon, ink, iconBg, 44.dp)
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(tile.title, style = ZnakyType.headline, color = ink, maxLines = lines, overflow = TextOverflow.Ellipsis)
+                Text(tile.title, style = ZnakyType.headline, color = ink, maxLines = lines.coerceAtLeast(2), overflow = TextOverflow.Ellipsis)
                 Text(tile.subtitle, style = ZnakyType.caption, color = ink.copy(alpha = 0.78f), maxLines = lines, overflow = TextOverflow.Ellipsis)
             }
         }
