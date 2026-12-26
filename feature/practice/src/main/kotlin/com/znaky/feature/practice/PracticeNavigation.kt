@@ -4,6 +4,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptions
 import androidx.navigation.compose.composable
+import com.znaky.core.domain.resume.StoredPractice
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -22,7 +23,7 @@ object PracticeMode {
     const val TOPIC = "topic"
     const val REVIEW = "review"
     const val RANDOM = "random"
-    const val MISTAKES = "mistakes"
+    const val MISTAKES = StoredPractice.MISTAKES
     const val BOOKMARKS = "bookmarks"
 
     /** What is left of today's lesson in the study plan. */
@@ -53,7 +54,8 @@ fun NavController.navigateToReview() = navigate(PracticeRoute(mode = PracticeMod
 
 fun NavController.navigateToTopic(topicId: String) = navigate(PracticeRoute(mode = PracticeMode.TOPIC, topicId = topicId))
 
-fun NavController.navigateToPractice(mode: String) = navigate(PracticeRoute(mode = mode))
+/** With [once] a second quick tap on the same button does not open a second session. */
+fun NavController.navigateToPractice(mode: String, once: Boolean = false) = navigate(PracticeRoute(mode = mode)) { launchSingleTop = once }
 
 fun NavGraphBuilder.practiceScreens(
     navController: NavController,
