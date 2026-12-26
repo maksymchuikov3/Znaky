@@ -2,7 +2,6 @@ package com.znaky.feature.exam
 
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,11 +26,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,26 +42,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.znaky.core.designsystem.component.ButtonKind
 import com.znaky.core.designsystem.component.LoadingBox
 import com.znaky.core.designsystem.component.ExamQuestionContent
-import com.znaky.core.designsystem.component.TopBar
 import com.znaky.core.designsystem.component.RuleTarget
 import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.domain.exam.ExamSession
 import com.znaky.core.model.Question
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import com.znaky.core.designsystem.component.SegmentedControl
 
 @Composable
@@ -78,6 +73,11 @@ internal fun ExamScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val review by viewModel.review.collectAsStateWithLifecycle()
     val c = ZnakyTheme.colors
+    // Back in the app: the real time is on the screen before an answer can be given.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.refresh()
+        onPauseOrDispose { }
+    }
     Box(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
         when (val s = state) {
             ExamUiState.Loading -> LoadingBox()
@@ -96,7 +96,7 @@ internal fun ExamScreen(
 }
 
 @Composable
-private fun RunningExam(
+internal fun RunningExam(
     session: ExamSession,
     remainingSeconds: Int,
     onAnswer: (String) -> Unit,
@@ -105,6 +105,12 @@ private fun RunningExam(
 ) {
     val c = ZnakyTheme.colors
     val question = session.currentQuestion ?: return
+    // Reading a long question must not turn the screen off while the time runs.
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
     // Leaving mid-exam ends the attempt, so both the X and the system Back ask first.
     var confirmExit by rememberSaveable { mutableStateOf(false) }
     BackHandler { confirmExit = true }
@@ -121,19 +127,7 @@ private fun RunningExam(
     var selected by rememberSaveable(question.id) { mutableStateOf<String?>(null) }
     var showNumbers by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        TopBar(onBack = { confirmExit = true }, close = true) {
-            Text("${session.currentIndex + 1} / ${session.questions.size} " + if (showNumbers) "▴" else "▾",
-                style = ZnakyType.bodyStrong, color = c.onPrimaryTint,
-                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(c.primaryTint)
-                    .clickable(role = Role.Button) { showNumbers = !showNumbers }
-                    .semantics { contentDescription = "Питання ${session.currentIndex + 1} з ${session.questions.size}. Список питань" }
-                    .padding(horizontal = 10.dp, vertical = 12.dp))
-            Text("${session.mistakes} ${mistakesWord(session.mistakes)}",
-                style = ZnakyType.footnote, color = if (session.mistakes > 0) c.error else c.textSecondary,
-                textAlign = TextAlign.Center, modifier = Modifier.weight(1f)
-                    .semantics { contentDescription = "Помилок ${session.mistakes} з ${session.rules.maxMistakes} дозволених" })
-            TimerText(remainingSeconds)
-        }
+        ExamHeader(session, remainingSeconds, showNumbers, onClose = { confirmExit = true }, onToggleNumbers = { showNumbers = !showNumbers })
         ExamProgress(session)
         if (showNumbers) QuestionStrip(session) { showNumbers = false; onGoTo(it) }
         androidx.compose.runtime.key(question.id) {
@@ -158,21 +152,6 @@ private fun nextIndex(session: ExamSession): Int {
         if (session.questions[i].id !in session.answers) return i
     }
     return session.currentIndex
-}
-
-@Composable
-private fun TimerText(seconds: Int) {
-    val c = ZnakyTheme.colors
-    val low = seconds < 5 * 60
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Rounded.Timer, contentDescription = null, tint = if (low) c.error else c.accent, modifier = Modifier.size(16.dp))
-        Text(
-            "%d:%02d".format(seconds / 60, seconds % 60),
-            style = ZnakyType.footnote.copy(fontFeatureSettings = "tnum"),
-            color = if (low) c.error else c.accent,
-            modifier = Modifier.padding(start = 4.dp).semantics { contentDescription = "Залишилось ${seconds / 60} хв" },
-        )
-    }
 }
 
 /** One segment per question: green right, red wrong, blue current, muted while not answered (skipped too). */
@@ -229,7 +208,7 @@ internal fun QuestionStrip(session: ExamSession, onGoTo: (Int) -> Unit) {
  * list, «Помилки» or «Усі відповіді», where each row opens into the official explanation.
  */
 @Composable
-private fun ExamResultContent(
+internal fun ExamResultContent(
     session: ExamSession,
     review: ReviewData,
     onExit: () -> Unit,
@@ -240,7 +219,8 @@ private fun ExamResultContent(
     val passed = session.isPassed
     val answered = session.questions.withIndex().filter { (_, q) -> q.id in session.answers }
     val wrong = answered.filter { (_, q) -> !q.isCorrect(session.answers.getValue(q.id)) }
-    val minutes = (((session.finishedAtMillis ?: session.startedAtMillis) - session.startedAtMillis) / 60_000).toInt()
+    val minutes = (session.durationMillis / 60_000).toInt()
+    val reason = reasonText(session)
     var showAll by rememberSaveable { mutableStateOf(wrong.isEmpty()) }
     // The first mistake is open from the start: its explanation is what the screen is for.
     var open by rememberSaveable { mutableStateOf(wrong.firstOrNull()?.value?.id) }
@@ -255,7 +235,8 @@ private fun ExamResultContent(
         scrollTo = null
     }
     LazyColumn(
-        Modifier.fillMaxSize(),
+        // The title of the pane is what TalkBack says when the exam gives way to the result.
+        Modifier.fillMaxSize().semantics { paneTitle = "$reason. " + if (passed) "Іспит складено" else "Іспит не складено" },
         state = listState,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -271,22 +252,17 @@ private fun ExamResultContent(
                     color = if (passed) c.success else c.error,
                     modifier = Modifier.padding(top = 6.dp),
                 )
-                Text(
-                    buildAnnotatedString {
-                        withStyle(SpanStyle(color = c.success, fontWeight = FontWeight.Bold)) { append("${session.correctAnswers}") }
-                        append(" правильно · ")
-                        withStyle(SpanStyle(color = c.error, fontWeight = FontWeight.Bold)) { append("${session.mistakes}") }
-                        append(" ${mistakesWord(session.mistakes)} · $minutes хв")
-                    },
-                    style = ZnakyType.subhead,
-                    color = c.textSecondary,
-                )
+                Text(reason, style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.padding(top = 2.dp))
                 AnswerStrip(session, Modifier.padding(top = 14.dp)) { q ->
                     if (q.isCorrect(session.answers.getValue(q.id))) showAll = true
                     open = q.id
                     scrollTo = q.id
                 }
-                Text(reasonText(session), style = ZnakyType.footnote.copy(fontWeight = FontWeight.Normal), color = c.textSecondary, modifier = Modifier.padding(top = 10.dp))
+                Spacer(Modifier.height(10.dp))
+                ResultRow("Правильно", "${session.correctAnswers}", c.success)
+                ResultRow("Помилки", "${session.mistakes}", if (session.mistakes > 0) c.error else c.textPrimary)
+                ResultRow("Без відповіді", "${session.questions.size - answered.size}", c.textPrimary)
+                ResultRow("Тривалість", if (minutes > 0) "$minutes хв" else "до 1 хв", c.textPrimary, last = true)
             }
         }
         if (answered.isNotEmpty()) {
@@ -326,7 +302,7 @@ private fun ExamResultContent(
     }
 }
 
-private fun mistakesWord(n: Int): String {
+internal fun mistakesWord(n: Int): String {
     val mod100 = n % 100
     val mod10 = n % 10
     return when {
@@ -377,18 +353,19 @@ internal fun AnswerStrip(session: ExamSession, modifier: Modifier = Modifier, on
 
 private fun reasonText(session: ExamSession) = when (session.finishReason) {
     ExamSession.FinishReason.ALL_ANSWERED ->
-        if (session.isPassed) "Усі питання пройдено в межах дозволених помилок." else "Забагато помилок."
+        if (session.isPassed) "Усі питання пройдено в межах дозволених помилок" else "Забагато помилок"
     ExamSession.FinishReason.TOO_MANY_MISTAKES ->
-        "Іспит завершено на ${session.answers.size}-му питанні: допущено більше ${session.rules.maxMistakes} помилок."
-    ExamSession.FinishReason.TIME_OUT -> "Час вичерпано."
-    ExamSession.FinishReason.ABANDONED, null -> "Іспит завершено достроково."
+        "Іспит завершено на ${session.answers.size}-му питанні: допущено більше ${session.rules.maxMistakes} помилок"
+    ExamSession.FinishReason.TIME_OUT -> "Час вичерпано"
+    ExamSession.FinishReason.ABANDONED, null -> "Іспит завершено достроково"
 }
 
 @Composable
-private fun Stat(value: String, label: String, tint: Color) {
+private fun ResultRow(label: String, value: String, tint: Color, last: Boolean = false) {
     val c = ZnakyTheme.colors
-    Column {
-        Text(value, style = ZnakyType.title, color = tint)
-        Text(label, style = ZnakyType.footnote, color = c.textSecondary)
+    Row(Modifier.fillMaxWidth().padding(vertical = 9.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = ZnakyType.callout, color = c.textPrimary, modifier = Modifier.weight(1f))
+        Text(value, style = ZnakyType.bodyStrong, color = tint)
     }
+    if (!last) Box(Modifier.fillMaxWidth().height(1.dp).background(c.separator))
 }

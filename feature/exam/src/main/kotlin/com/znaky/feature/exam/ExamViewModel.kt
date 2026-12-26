@@ -3,6 +3,9 @@ package com.znaky.feature.exam
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.znaky.core.domain.StartExamUseCase
+import com.znaky.core.domain.exam.ExamAttempt
+import com.znaky.core.domain.exam.ExamAttempts
+import com.znaky.core.domain.exam.ExamClock
 import com.znaky.core.domain.exam.ExamSession
 import com.znaky.core.domain.repository.ProgressRepository
 import com.znaky.core.domain.repository.QuestionRepository
@@ -31,7 +34,12 @@ sealed interface ExamUiState {
 class ExamIntroViewModel @Inject constructor(
     questions: QuestionRepository,
     settings: SettingsRepository,
+    attempts: ExamAttempts,
 ) : ViewModel() {
+    /** The previous attempt was cut off by a restart of the phone. */
+    private val _interrupted = MutableStateFlow(false)
+    val interrupted: StateFlow<Boolean> = _interrupted.asStateFlow()
+
     private val _available = MutableStateFlow<Boolean?>(null)
     val available: StateFlow<Boolean?> = _available.asStateFlow()
 
@@ -39,6 +47,7 @@ class ExamIntroViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { questions.ensureContentLoaded() }
             _available.value = questions.getQuestionPool(settings.licenseCategory.first()).isNotEmpty()
+            _interrupted.value = attempts.takeInterrupted()
         }
     }
 }
@@ -48,8 +57,11 @@ class ExamViewModel @Inject constructor(
     private val startExam: StartExamUseCase,
     private val questions: QuestionRepository,
     private val progress: ProgressRepository,
+    private val attempts: ExamAttempts,
+    private val clock: ExamClock,
 ) : ViewModel() {
-    private val clock: () -> Long = System::currentTimeMillis
+    /** Calendar start of the attempt, for the history. */
+    private var startedAtWallMillis = 0L
     private val _state = MutableStateFlow<ExamUiState>(ExamUiState.Loading)
     val state: StateFlow<ExamUiState> = _state.asStateFlow()
 
@@ -66,33 +78,42 @@ class ExamViewModel @Inject constructor(
                     topicTitles = questions.observeTopics().first().associate { it.id to it.title },
                 )
             }
-            val session = startExam()
-            if (session == null) {
+            // An attempt cut off when the system closed the app goes on with the time that is really left.
+            val attempt = attempts.resume() ?: startExam()?.also { attempts.save(it) }
+            if (attempt == null) {
                 _state.value = ExamUiState.NotEnoughQuestions
                 return@launch
             }
-            _state.value = ExamUiState.Running(session, session.remainingSeconds(clock()))
+            startedAtWallMillis = attempt.startedAtWallMillis
+            val now = clock.elapsedMillis()
+            _state.value = ExamUiState.Running(attempt.session, attempt.session.remainingSeconds(now))
+            update(attempt.session.tick(now))
             runTimer()
         }
     }
 
     private suspend fun runTimer() {
         while (viewModelScope.isActive) {
-            delay(1_000)
             val running = _state.value as? ExamUiState.Running ?: return
             if (running.session.isFinished) return
-            update(running.session.tick(clock()))
+            delay(running.session.millisToNextSecond(clock.elapsedMillis()))
+            refresh()
         }
+    }
+
+    /** Brings the time up to date, also when the learner returns to the app. */
+    fun refresh() {
+        val running = _state.value as? ExamUiState.Running ?: return
+        if (!running.session.isFinished) update(running.session.tick(clock.elapsedMillis()))
     }
 
     fun answer(answerId: String) {
         val running = _state.value as? ExamUiState.Running ?: return
         val question = running.session.currentQuestion ?: return
-        val now = clock()
-        val next = running.session.answer(question.id, answerId, now)
+        val next = running.session.answer(question.id, answerId, clock.elapsedMillis())
         if (next.answers[question.id] == answerId && question.id !in running.session.answers) {
             viewModelScope.launch {
-                progress.recordAnswer(AnswerRecord(question.id, answerId, question.isCorrect(answerId), now))
+                progress.recordAnswer(AnswerRecord(question.id, answerId, question.isCorrect(answerId), clock.wallMillis()))
             }
         }
         update(next)
@@ -105,25 +126,33 @@ class ExamViewModel @Inject constructor(
 
     fun abandon() {
         val running = _state.value as? ExamUiState.Running ?: return
-        update(running.session.abandon(clock()))
+        update(running.session.abandon(clock.elapsedMillis()))
     }
 
     private fun update(session: ExamSession) {
         val previous = (_state.value as? ExamUiState.Running)?.session
-        _state.value = ExamUiState.Running(session, session.remainingSeconds(clock()))
-        if (session.isFinished && previous?.isFinished == false) saveResult(session)
+        _state.value = ExamUiState.Running(session, session.remainingSeconds(clock.elapsedMillis()))
+        when {
+            session === previous -> Unit
+            !session.isFinished -> viewModelScope.launch { attempts.save(ExamAttempt(session, startedAtWallMillis)) }
+            previous?.isFinished == false -> saveResult(session)
+        }
     }
 
     private fun saveResult(session: ExamSession) = viewModelScope.launch {
-        progress.saveExamResult(
-            ExamResult(
-                startedAtMillis = session.startedAtMillis,
-                finishedAtMillis = session.finishedAtMillis ?: clock(),
-                totalQuestions = session.questions.size,
-                correctAnswers = session.correctAnswers,
-                mistakes = session.mistakes,
-                passed = session.isPassed,
-            ),
-        )
+        // The app may have been closed after saving the result but before the attempt was cleared.
+        if (progress.observeExamResults().first().none { it.startedAtMillis == startedAtWallMillis }) {
+            progress.saveExamResult(
+                ExamResult(
+                    startedAtMillis = startedAtWallMillis,
+                    finishedAtMillis = startedAtWallMillis + session.durationMillis,
+                    totalQuestions = session.questions.size,
+                    correctAnswers = session.correctAnswers,
+                    mistakes = session.mistakes,
+                    passed = session.isPassed,
+                ),
+            )
+        }
+        attempts.clear()
     }
 }
