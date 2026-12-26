@@ -45,6 +45,8 @@ class HomeVehicleTest {
     private var dark by mutableStateOf(false)
     private var fontScale by mutableStateOf(1f)
     private var category by mutableStateOf(LicenseCategory.B)
+    private var exams by mutableStateOf(3)
+    private var plan by mutableStateOf(HomePlan(examDate = 20_000, daysLeft = 24, readiness = 38, learned = 21, answeredToday = 12, todayTarget = 40))
     private val opened = mutableListOf<HomeSection>()
 
     @Before
@@ -57,7 +59,7 @@ class HomeVehicleTest {
                         HomeScreen(
                             state = HomeUiState.Ready(
                                 saved = 3, streak = 2, category = category,
-                                plan = HomePlan(examDate = 20_000, daysLeft = 24, readiness = 38, answeredToday = 12, todayTarget = 40),
+                                plan = plan.copy(examsTaken = exams),
                                 counts = HomeCounts(questions = if (category.isWater) 0 else 1762, due = 5, saved = 3),
                                 started = true, lessons = LessonProgress(3, 14),
                             ),
@@ -85,19 +87,26 @@ class HomeVehicleTest {
 
     @Test
     fun onlyTheActiveCourseIsShown() {
-        rule.onNodeWithContentDescription("Активний курс: Автомобіль. Категорія B · 34 розділи ПДР").assertIsDisplayed().assertHasNoClickAction()
+        rule.onNodeWithContentDescription("Активний курс: Автомобіль. Категорія B · 34 розділи ПДР. Готовність до іспиту, 38%").assertIsDisplayed().assertHasNoClickAction()
         listOf("Авто", "Мото", "Човен").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
         category = LicenseCategory.A
-        rule.onNodeWithContentDescription("Активний курс: Мотоцикл. Категорії A і A1 · 34 розділи ПДР").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Активний курс: Мотоцикл. Категорії A і A1 · 34 розділи ПДР. Готовність до іспиту, 38%").assertIsDisplayed()
     }
 
     @Test
     fun theBoatHasLessonsAndNoExam() {
         category = LicenseCategory.BOAT
-        rule.onNodeWithText("Пройдено 3 з 14 уроків").assertIsDisplayed()
-        listOf("Пробний іспит", "38%", "Дата іспиту").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
+        rule.onNodeWithContentDescription("Пройдено 3 з 14 уроків, 21%", substring = true).assertIsDisplayed()
+        listOf("Пробний іспит", "До іспиту 24 дні", "Дата іспиту").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
         rule.onNodeWithText("Продовжити курс").performClick()
         assertEquals(listOf(HomeSection.LEARN), opened)
+    }
+
+    @Test
+    fun beforeTheFirstMockExamTheRingCountsLearnedQuestions() {
+        exams = 0
+        rule.onNodeWithContentDescription("Вивчено питань, 21%", substring = true).assertIsDisplayed()
+        rule.onAllNodesWithText("Готовність", substring = true).assertCountEquals(0)
     }
 
     @Test

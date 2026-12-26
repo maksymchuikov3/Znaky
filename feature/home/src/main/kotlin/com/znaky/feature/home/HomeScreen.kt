@@ -58,7 +58,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
@@ -80,6 +79,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -97,11 +97,9 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.znaky.core.designsystem.R
 import com.znaky.core.designsystem.component.CloseButton
-import com.znaky.core.designsystem.component.LinearBar
 import com.znaky.core.designsystem.component.LoadingBox
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
-import com.znaky.core.domain.repository.LessonProgress
 import com.znaky.core.model.ExamBlock
 import com.znaky.core.model.Vehicle
 import kotlinx.coroutines.launch
@@ -192,7 +190,7 @@ private val TileInk = Color(0xFF2B2622)
 
 /**
  * Home: the vehicle chosen in the settings with «Почати вчитись», a small exam-plan banner
- * that can be closed (lesson progress for the boat, which has no exam), and every section as a pastel tile. A long press on a tile starts
+ * that can be closed (not for the boat, which has no exam), and every section as a pastel tile. A long press on a tile starts
  * rearranging: tiles jiggle and can be dragged to a new place; the order is kept.
  */
 @Composable
@@ -233,7 +231,7 @@ internal fun HomeScreen(
                 ) {
                     item(key = "header") { Header(surface, onSettings = { onOpenSection(HomeSection.SETTINGS) }) }
                     item(key = "hero") {
-                        Hero(vehicle, state.started, surface) {
+                        Hero(vehicle, courseProgress(state), state.started, surface) {
                             onStart { section ->
                                 // The contents stay under the section: «Назад» leads there, with signs, markings and the rest.
                                 onOpenSection(if (vehicle.roadRules) HomeSection.RULES else HomeSection.LEARN)
@@ -241,9 +239,7 @@ internal fun HomeScreen(
                             }
                         }
                     }
-                    if (!vehicle.roadRules) item(key = "lessons") {
-                        LessonsBanner(state.lessons, onOpen = { onOpenSection(HomeSection.LEARN) })
-                    } else if (!state.bannerClosed) item(key = "plan") {
+                    if (vehicle.roadRules && !state.bannerClosed) item(key = "plan") {
                         PlanBanner(state.plan, onOpen = { onOpenSection(HomeSection.PROGRESS) }, onClose = onCloseBanner)
                     }
                     if (!reorderTipClosed) item(key = "reorderTip") {
@@ -585,26 +581,69 @@ private fun Header(surface: Color, onSettings: () -> Unit) {
     }
 }
 
+/** The number in the ring on the course picture and the line that says what it measures. */
+internal data class CourseProgress(val percent: Int, val label: String)
+
+/**
+ * The same number as in the profile: exam readiness, or lessons for the boat. The profile has no
+ * readiness before the first mock exam, so until then the ring counts the questions learned.
+ */
+internal fun courseProgress(state: HomeUiState.Ready): CourseProgress = when {
+    !state.category.vehicle.roadRules ->
+        CourseProgress((state.lessons.share * 100).toInt(), "Пройдено ${state.lessons.done} з ${state.lessons.total} уроків")
+    state.plan.examsTaken > 0 -> CourseProgress(state.plan.readiness, "Готовність до іспиту")
+    else -> CourseProgress(state.plan.learned, "Вивчено питань")
+}
+
+/** Ink and arc of the ring: dark on both skies, the day one and the sunset one, as there is no disc behind it. */
+private val RingInk = Color(0xFF1F2430)
+private val RingArc = Color(0xFF14694A)
+private val RingTrack = Color(0x8CFFFFFF)
+
+/** Progress ring drawn right on the sky, with no background of its own (Maks, 2026-12-26). */
 @Composable
-private fun Hero(vehicle: Vehicle, started: Boolean, surface: Color, onStart: () -> Unit) {
+private fun ProgressRing(percent: Int, modifier: Modifier = Modifier) {
+    val p by animateFloatAsState(percent.coerceIn(0, 100) / 100f, tween(900), label = "ring")
+    // Grows with the font a little; the picture is 112 dp high, so not all the way to 200 %.
+    val density = LocalDensity.current
+    val grow = density.fontScale.coerceIn(1f, 1.3f)
+    val text = with(density) { (15.dp * grow).toSp() }
+    Box(modifier.size(54.dp * grow), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.matchParentSize()) {
+            val w = 5.dp.toPx() * grow
+            val tl = Offset(w / 2, w / 2)
+            val arc = Size(size.width - w, size.height - w)
+            drawArc(RingTrack, 0f, 360f, false, tl, arc, style = Stroke(w))
+            if (p > 0f) drawArc(RingArc, -90f, 360f * p, false, tl, arc, style = Stroke(w, cap = StrokeCap.Round))
+        }
+        Text(
+            "$percent%",
+            style = ZnakyType.bodyStrong.copy(fontWeight = FontWeight.ExtraBold, fontSize = text, lineHeight = text),
+            color = RingInk,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun Hero(vehicle: Vehicle, progress: CourseProgress, started: Boolean, surface: Color, onStart: () -> Unit) {
     val c = ZnakyTheme.colors
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(surface).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        HeroScene(
-            category = vehicle.category,
-            dark = c.isDark,
-            description = "",
-            // The line below names the course; the picture adds nothing for TalkBack and does not react to taps.
-            modifier = Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(18.dp)).clearAndSetSemantics { },
-        )
+        // The lines below name the course and its progress; the picture adds nothing for TalkBack and does not react to taps.
+        Box(Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(18.dp)).clearAndSetSemantics { }) {
+            HeroScene(category = vehicle.category, dark = c.isDark, description = "", modifier = Modifier.matchParentSize())
+            ProgressRing(progress.percent, Modifier.align(Alignment.TopStart).padding(8.dp))
+        }
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 6.dp)
-                .clearAndSetSemantics { contentDescription = "Активний курс: ${vehicle.title}. ${vehicle.meta}" },
+            Modifier.fillMaxWidth().padding(horizontal = 6.dp).clearAndSetSemantics {
+                contentDescription = "Активний курс: ${vehicle.title}. ${vehicle.meta}. ${progress.label}, ${progress.percent}%"
+            },
         ) {
             Text(vehicle.title, style = ZnakyType.headline, color = c.textPrimary)
-            Text(vehicle.meta, style = ZnakyType.footnote, color = c.textSecondary)
+            Text(progress.label, style = ZnakyType.footnote, color = c.textSecondary)
         }
         Row(
             Modifier
@@ -645,14 +684,9 @@ private val TileFillInk = Color(0xFF3D2B19)
 private fun tileColors(tile: HomeTile, dark: Boolean): Pair<Color, Color> =
     if (dark) lerp(TileFill, DuskBase, 0.62f) to lerp(TileFill, Color.White, 0.35f) else TileFillLight to TileFillInk
 
-private val BannerBrush = Brush.linearGradient(listOf(Color(0xFFF2877A), Color(0xFFE393B0), Color(0xFFB898DE)))
-
-/** Gauge arc of the dark theme: the same coral → pink, a little lighter so it reads on «Сутінки». */
-private val GaugeBrushDark = Brush.linearGradient(listOf(Color(0xFFE88A86), Color(0xFFEFA3BF)))
-
 /**
- * The slim exam strip «G · Спідометр» (Maks, 2026-12-04): a small speedometer whose arc and needle grow with
- * readiness, the days left as the title, readiness and today's questions below. 60 dp high, × in the corner.
+ * The slim exam strip: the days left as the title and today's questions below. The readiness is in the ring
+ * on the course picture, so it is not repeated here. 60 dp high, × in the corner.
  */
 @Composable
 private fun PlanBanner(plan: HomePlan, onOpen: () -> Unit, onClose: () -> Unit) {
@@ -664,10 +698,7 @@ private fun PlanBanner(plan: HomePlan, onOpen: () -> Unit, onClose: () -> Unit) 
         daysLeft == 0 -> "Іспит сьогодні"
         else -> "Іспит минув"
     }
-    val sub = buildString {
-        append("Готовність ${plan.readiness}%")
-        if (plan.todayTarget > 0) append(" · сьогодні ${plan.answeredToday.coerceAtMost(plan.todayTarget)} з ${plan.todayTarget}")
-    }
+    val sub = if (plan.todayTarget > 0) "Сьогодні ${plan.answeredToday.coerceAtMost(plan.todayTarget)} з ${plan.todayTarget}" else null
     val shape = RoundedCornerShape(20.dp)
     val edge = if (c.isDark) Color(0x33E88A86) else Color(0x29F2877A)
     Box(
@@ -685,10 +716,12 @@ private fun PlanBanner(plan: HomePlan, onOpen: () -> Unit, onClose: () -> Unit) 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Speedometer(plan.readiness)
+            Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(c.primaryTint), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ph_calendar_blank), contentDescription = null, tint = c.link, modifier = Modifier.size(22.dp))
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(headline, style = ZnakyType.bodyStrong, color = c.textPrimary)
-                Text(sub, style = ZnakyType.caption, color = c.textSecondary)
+                if (sub != null) Text(sub, style = ZnakyType.caption, color = c.textSecondary)
             }
         }
         CloseButton(
@@ -700,79 +733,6 @@ private fun PlanBanner(plan: HomePlan, onOpen: () -> Unit, onClose: () -> Unit) 
         )
     }
 }
-
-/** The boat course has no exam: how many lessons are read, in place of the exam strip. */
-@Composable
-private fun LessonsBanner(lessons: LessonProgress, onOpen: () -> Unit) {
-    val c = ZnakyTheme.colors
-    val shape = RoundedCornerShape(20.dp)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .then(if (c.isDark) Modifier else Modifier.shadow(3.dp, shape, ambientColor = Color(0x1F28405A), spotColor = Color(0x1F28405A)))
-            .clip(shape)
-            .background(HomeBackdrop.surface(c.isDark))
-            .clickable(role = Role.Button, onClickLabel = "Відкрити курс", onClick = onOpen)
-            .heightIn(min = 60.dp)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(c.primaryTint), contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ph_book_open_text), contentDescription = null, tint = c.link, modifier = Modifier.size(22.dp))
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Пройдено ${lessons.done} з ${lessons.total} уроків", style = ZnakyType.bodyStrong, color = c.textPrimary)
-            LinearBar(lessons.share, Modifier.fillMaxWidth(), height = 6.dp, color = if (c.isDark) StartGreenDark else StartGreen)
-        }
-    }
-}
-
-/** A half-circle gauge: grey track with ticks, a coral arc and a needle at [percent], the number under the hub. */
-@Composable
-private fun Speedometer(percent: Int) {
-    val c = ZnakyTheme.colors
-    val p by animateFloatAsState(percent.coerceIn(0, 100) / 100f, label = "gauge")
-    val track = if (c.isDark) Color(0xFF3A3E46) else Color(0xFFE3E5EA)
-    val hub = if (c.isDark) Color.White else Color(0xFF1F2430)
-    val needle = if (c.isDark) Color(0xFFEFA3BF) else Color(0xFFE0605A)
-    val arc = if (c.isDark) GaugeBrushDark else BannerBrush
-    Box(Modifier.size(width = 52.dp, height = 44.dp).clearAndSetSemantics { contentDescription = "Готовність $percent%" }) {
-        Canvas(Modifier.size(width = 52.dp, height = 32.dp)) {
-            val w = 4.5f.dp.toPx()
-            val r = size.width / 2 - w / 2
-            val center = Offset(size.width / 2, size.height - 3.dp.toPx())
-            val tl = Offset(center.x - r, center.y - r)
-            drawArc(track, 180f, 180f, false, tl, Size(r * 2, r * 2), style = Stroke(w, cap = StrokeCap.Round))
-            for (i in 1..4) {
-                val a = Math.toRadians(180.0 + 36.0 * i)
-                val r1 = r - w * 1.3f
-                val r2 = r1 - 3.dp.toPx()
-                drawLine(
-                    track.copy(alpha = 1f), Offset(center.x + r1 * kotlin.math.cos(a).toFloat(), center.y + r1 * kotlin.math.sin(a).toFloat()),
-                    Offset(center.x + r2 * kotlin.math.cos(a).toFloat(), center.y + r2 * kotlin.math.sin(a).toFloat()),
-                    strokeWidth = 1.5f.dp.toPx(), cap = StrokeCap.Round,
-                )
-            }
-            if (p > 0f) drawArc(arc, 180f, 180f * p, false, tl, Size(r * 2, r * 2), style = Stroke(w, cap = StrokeCap.Round))
-            val a = Math.toRadians(180.0 + 180.0 * p)
-            val len = r - w * 1.6f
-            drawLine(
-                needle, center, Offset(center.x + len * kotlin.math.cos(a).toFloat(), center.y + len * kotlin.math.sin(a).toFloat()),
-                strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round,
-            )
-            drawCircle(hub, 3.5f.dp.toPx(), center)
-        }
-        Text(
-            "$percent%",
-            Modifier.align(Alignment.BottomCenter),
-            style = ZnakyType.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 11.sp, lineHeight = 12.sp),
-            color = c.textPrimary,
-            maxLines = 1,
-        )
-    }
-}
-
 
 /** A tonal section tile, all of one size: illustration (or icon circle) on top, title and subtitle at the bottom. */
 @Composable

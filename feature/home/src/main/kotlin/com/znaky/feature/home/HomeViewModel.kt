@@ -81,6 +81,10 @@ data class HomePlan(
     val daysLeft: Int? = null,
     /** 0..100 */
     val readiness: Int = 0,
+    /** Mock exams taken; the profile shows the readiness only after the first one. */
+    val examsTaken: Int = 0,
+    /** 0..100: share of the course's questions last answered correctly. */
+    val learned: Int = 0,
     val answeredToday: Int = 0,
     val todayTarget: Int = 0,
 )
@@ -109,7 +113,7 @@ sealed interface HomeUiState {
         val started: Boolean = false,
         /** The plan banner was closed with ×; the full plan stays in the profile. */
         val bannerClosed: Boolean = false,
-        /** Lessons of the boat course, shown in place of the exam plan. */
+        /** Lessons of the boat course: the progress on its picture. */
         val lessons: LessonProgress = LessonProgress(0, 0),
     ) : HomeUiState
 }
@@ -213,11 +217,14 @@ class HomeViewModel @Inject constructor(
         progress.observeAnswerCountSince(today),
     ) { exam, study, exams, topicProgress, answered ->
         val total = topicProgress.sumOf { it.totalQuestions }
-        val remaining = (total - topicProgress.sumOf { it.correctlyAnsweredQuestions }).coerceAtLeast(0)
+        val correct = topicProgress.sumOf { it.correctlyAnsweredQuestions }
+        val remaining = (total - correct).coerceAtLeast(0)
         HomePlan(
             examDate = exam,
             daysLeft = exam?.let { ExamPlanner.daysLeft(today, it) },
             readiness = calculator.calculate(exams, topicProgress).score,
+            examsTaken = exams.size,
+            learned = if (total == 0) 0 else (correct * 100 / total).coerceIn(0, 100),
             answeredToday = answered,
             todayTarget = ExamPlanner.newPerDay(remaining, today, exam, study).coerceIn(if (remaining > 0) 10 else 0, 80),
         )
