@@ -162,6 +162,9 @@ internal fun SettingsScreen(onBack: () -> Unit, onOpenPlan: () -> Unit, viewMode
 
 // ---------------------------------------------------------------- Прогрес
 
+/** Sections of the ПДР. */
+private const val PDR_SECTIONS = 34
+
 internal fun quickLabel(due: Int): String = if (due >= 10) "Повторити 10 питань" else "Почати повторення"
 
 /** Exam readiness on a speedometer, the four figures behind it, then the plan and the sections (Maks, 2026-12-26). */
@@ -218,8 +221,8 @@ internal fun ProgressTab(
                 }, onOpenPlanOverview)
             Divider()
             LinkRow(DsR.drawable.ph_book_open_text, c.purple, c.purpleTint, "Розділи ПДР",
-                // 33.1, 33.2… are parts of one section.
-                "${(p.strong + p.learning + p.weak + p.notStarted).distinctBy { it.number.substringBefore('.') }.size}", onOpenTopics)
+                // 33.1, 33.2… are parts of one section; the bank also numbers a few exam topics after the last section.
+                "${(p.strong + p.learning + p.weak + p.notStarted).mapNotNull { it.number.substringBefore('.').toIntOrNull() }.filter { it <= PDR_SECTIONS }.distinct().size}", onOpenTopics)
         }
     }
 }
