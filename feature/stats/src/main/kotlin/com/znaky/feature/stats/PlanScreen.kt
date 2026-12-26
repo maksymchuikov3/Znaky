@@ -44,16 +44,21 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.znaky.core.designsystem.R as DsR
 import com.znaky.core.designsystem.component.CloseButton
+import com.znaky.core.designsystem.component.Divider
+import com.znaky.core.designsystem.component.Group
 import com.znaky.core.designsystem.component.HomeBackdrop
+import com.znaky.core.designsystem.component.LinkRow
 import com.znaky.core.designsystem.component.LoadingBox
+import com.znaky.core.designsystem.component.QuietAction
+import com.znaky.core.designsystem.component.StudyAction
 import com.znaky.core.designsystem.component.TopBar
 import com.znaky.core.designsystem.component.ZSheet
+import com.znaky.core.designsystem.component.cellText
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.domain.plan.ExamPlanner
@@ -173,37 +178,6 @@ private fun TodayCard(p: PlanUiState, onLesson: () -> Unit, onMistakes: () -> Un
             PlanAction.DONE, PlanAction.REST -> QuietAction("Додаткова практика", onLesson, button)
         }
     }
-}
-
-/** The main button of a screen: one per screen. */
-@Composable
-internal fun StudyAction(label: String, action: () -> Unit, modifier: Modifier = Modifier) {
-    val c = ZnakyTheme.colors
-    val ink = if (c.isDark) Color(0xFF101329) else c.onPrimary
-    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
-        .background(if (c.isDark) Color(0xFFA9ACFF) else c.primary)
-        .clickable(role = Role.Button, onClick = action).heightIn(min = 48.dp).padding(10.dp),
-        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = ZnakyType.bodyStrong, color = ink, textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
-        Icon(painterResource(DsR.drawable.ph_caret_right), null, tint = ink, modifier = Modifier.padding(start = 6.dp).size(18.dp))
-    }
-}
-
-/** Practice that nobody has to do. */
-@Composable
-private fun QuietAction(label: String, action: () -> Unit, modifier: Modifier = Modifier) {
-    val c = ZnakyTheme.colors
-    Box(modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(c.primaryTint)
-        .clickable(role = Role.Button, onClick = action).heightIn(min = 48.dp).padding(10.dp), contentAlignment = Alignment.Center) {
-        Text(label, style = ZnakyType.bodyStrong, color = c.link, textAlign = TextAlign.Center)
-    }
-}
-
-/** Seven days have to fit a 320 dp screen with any phone font: their text grows by a quarter at most. */
-@Composable
-private fun cellText(size: Int): TextUnit {
-    val density = LocalDensity.current
-    return with(density) { (size * density.fontScale.coerceAtMost(1.25f)).dp.toSp() }
 }
 
 private fun spoken(kind: PlanDayKind) = when (kind) {

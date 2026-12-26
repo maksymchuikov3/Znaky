@@ -23,6 +23,8 @@ data class MistakeRow(val questionId: String, val topicId: String, val answeredA
 
 data class DueRow(val questionId: String, val topicId: String)
 
+data class ReviewCardRow(val questionId: String, val topicId: String, val box: Int, val dueEpochDay: Long)
+
 data class StudiedRow(val questionId: String, val topicId: String, val firstAnsweredAtMillis: Long)
 
 @Dao
@@ -36,9 +38,17 @@ interface ProgressDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertReviewCard(card: ReviewCardEntity)
 
+    /** Box 1 holds the mistakes, the most frequent first; box 6 the learned questions, checked last. */
     @Query(
-        "SELECT r.questionId AS questionId, q.topicId AS topicId FROM review_cards r JOIN questions q ON q.id = r.questionId " +
-            "WHERE r.course = :course AND r.dueEpochDay <= :todayEpochDay ORDER BY r.box, r.dueEpochDay",
+        """
+        SELECT r.questionId AS questionId, q.topicId AS topicId FROM review_cards r JOIN questions q ON q.id = r.questionId
+        WHERE r.course = :course AND r.dueEpochDay <= :todayEpochDay
+        ORDER BY CASE r.box WHEN 1 THEN 0 WHEN 6 THEN 2 ELSE 1 END,
+            CASE r.box WHEN 1 THEN
+                (SELECT COUNT(*) FROM answer_log a WHERE a.questionId = r.questionId AND a.course = :course AND a.isCorrect = 0)
+            ELSE 0 END DESC,
+            r.dueEpochDay, r.box
+        """,
     )
     fun observeDue(course: String, todayEpochDay: Long): Flow<List<DueRow>>
 
@@ -64,8 +74,11 @@ interface ProgressDao {
     @Query("SELECT answeredAtMillis FROM answer_log WHERE course = :course AND answeredAtMillis < :beforeMillis ORDER BY answeredAtMillis DESC LIMIT :limit")
     fun observeAnswerTimes(course: String, beforeMillis: Long, limit: Int): Flow<List<Long>>
 
-    @Query("SELECT * FROM review_cards WHERE course = :course")
-    fun observeReviewCards(course: String): Flow<List<ReviewCardEntity>>
+    @Query(
+        "SELECT r.questionId AS questionId, q.topicId AS topicId, r.box AS box, r.dueEpochDay AS dueEpochDay " +
+            "FROM review_cards r JOIN questions q ON q.id = r.questionId WHERE r.course = :course",
+    )
+    fun observeReviewCards(course: String): Flow<List<ReviewCardRow>>
 
     /** Questions whose latest answer was wrong, newest mistake first, with the time of that answer. */
     @Query(
