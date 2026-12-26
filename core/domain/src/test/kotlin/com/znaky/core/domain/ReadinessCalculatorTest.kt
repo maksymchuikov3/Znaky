@@ -32,4 +32,15 @@ class ReadinessCalculatorTest {
         val r = calc.calculate(exams, listOf(TopicProgress("t", 10, 10, 10)))
         assertEquals(Level.ALMOST, r.level)
     }
+
+    @Test
+    fun `an interrupted attempt does not lower the readiness`() {
+        val passed = (1L..3L).map { exam(19, it) }
+        val left = ExamResult(startedAtMillis = 4, finishedAtMillis = 60_004, totalQuestions = 20, correctAnswers = 1, mistakes = 0, passed = false)
+        val topics = listOf(TopicProgress("t", 10, 10, 10))
+        assertEquals(calc.calculate(passed, topics), calc.calculate(passed + left, topics))
+        // Out of time is a result like any other.
+        val timeOut = left.copy(finishedAtMillis = 1_200_004)
+        assertEquals(Level.ALMOST, calc.calculate(passed + timeOut, topics).level)
+    }
 }

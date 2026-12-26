@@ -132,7 +132,7 @@ internal fun PlanToday(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TodayCard(p, onLesson, onMistakes, onMock)
         if (p.missed != null) Group {
-            LinkRow(DsR.drawable.ph_calendar_blank, c.sand, c.sandTint, "Пропущено ${p.missed.dayMonth()}", "Оновити графік", onUpdate)
+            LinkRow(DsR.drawable.ph_calendar_blank, c.sand, c.sandTint, "Пропущено ${p.missed.dayMonth()}", "Оновити графік", stacked = true, onClick = onUpdate)
         }
         if (exam != null) WeekCard(p, exam)
         if (p.nextLabel != null && p.nextTitle != null) Group {
@@ -143,14 +143,14 @@ internal fun PlanToday(
         }
         Group {
             if (exam == null) {
-                LinkRow(DsR.drawable.ph_calendar_blank, c.link, c.primaryTint, "Дата іспиту", "Обрати", onOpenSettings)
+                LinkRow(DsR.drawable.ph_calendar_blank, c.link, c.primaryTint, "Дата іспиту", "Обрати", onClick = onOpenSettings)
                 Divider()
             }
             if (exam != null || p.day.activeDays.isNotEmpty()) {
-                LinkRow(DsR.drawable.ph_calendar_check, c.link, c.primaryTint, "Весь план", "", onCalendar)
+                LinkRow(DsR.drawable.ph_calendar_check, c.link, c.primaryTint, "Весь план", "", onClick = onCalendar)
                 Divider()
             }
-            LinkRow(DsR.drawable.ph_gear_six, c.link, c.primaryTint, "Час і дні навчання", "${p.day.plan.minutesPerDay} хв", onOpenSettings)
+            LinkRow(DsR.drawable.ph_gear_six, c.link, c.primaryTint, "Час і дні навчання", "${p.day.plan.minutesPerDay} хв", onClick = onOpenSettings)
         }
     }
 }

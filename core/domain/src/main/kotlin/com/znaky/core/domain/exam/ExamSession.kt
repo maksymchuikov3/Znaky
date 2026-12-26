@@ -14,6 +14,7 @@ import com.znaky.core.model.Question
 data class ExamSession(
     val rules: ExamRules,
     val questions: List<Question>,
+    /** By [ExamClock.elapsedMillis], like every time in the session. */
     val startedAtMillis: Long,
     /** questionId -> answerId */
     val answers: Map<String, String> = emptyMap(),
@@ -35,10 +36,19 @@ data class ExamSession(
     val isPassed: Boolean
         get() = finishReason == FinishReason.ALL_ANSWERED && mistakes <= rules.maxMistakes
 
-    fun remainingSeconds(nowMillis: Long): Int {
-        val elapsed = ((nowMillis - startedAtMillis) / 1000).toInt()
-        return (rules.durationSeconds - elapsed).coerceAtLeast(0)
-    }
+    private val deadlineMillis: Long get() = startedAtMillis + rules.durationSeconds * 1000L
+
+    /** Rounded up: 0 only when the time is really up. */
+    fun remainingSeconds(nowMillis: Long): Int =
+        ((deadlineMillis - nowMillis + 999) / 1000).toInt().coerceIn(0, rules.durationSeconds)
+
+    /** Time until [remainingSeconds] changes, so that the clock on the screen never skips a second. */
+    fun millisToNextSecond(nowMillis: Long): Long =
+        ((deadlineMillis - nowMillis) % 1000).let { if (it <= 0) 1000 else it }
+
+    /** How long the finished attempt took; never more than the exam lasts. */
+    val durationMillis: Long
+        get() = ((finishedAtMillis ?: startedAtMillis) - startedAtMillis).coerceIn(0, rules.durationSeconds * 1000L)
 
     fun answer(questionId: String, answerId: String, nowMillis: Long): ExamSession {
         if (isFinished || questionId in answers) return this
@@ -64,7 +74,7 @@ data class ExamSession(
 
     /** Call periodically; ends the attempt when time is up. */
     fun tick(nowMillis: Long): ExamSession =
-        if (!isFinished && remainingSeconds(nowMillis) == 0) finish(FinishReason.TIME_OUT, nowMillis) else this
+        if (!isFinished && remainingSeconds(nowMillis) == 0) finish(FinishReason.TIME_OUT, deadlineMillis) else this
 
     fun abandon(nowMillis: Long): ExamSession =
         if (isFinished) this else finish(FinishReason.ABANDONED, nowMillis)

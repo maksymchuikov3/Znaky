@@ -43,6 +43,7 @@ import com.znaky.core.designsystem.theme.ZnakyType
 @Composable
 internal fun ExamIntroScreen(onStart: () -> Unit, onBack: () -> Unit, onNoExam: () -> Unit, viewModel: ExamIntroViewModel = hiltViewModel()) {
     val available by viewModel.available.collectAsStateWithLifecycle()
+    val interrupted by viewModel.interrupted.collectAsStateWithLifecycle()
     if (available == false) {
         LaunchedEffect(Unit) { onNoExam() }
         return LoadingBox()
@@ -52,6 +53,7 @@ internal fun ExamIntroScreen(onStart: () -> Unit, onBack: () -> Unit, onNoExam: 
         TopBar(onBack = onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             LargeTitle("Пробний іспит", subtitle = "Все як у сервісному центрі МВС")
+            if (interrupted) InterruptedNote()
             SectionLabel("Правила іспиту")
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.surface),
@@ -79,6 +81,19 @@ private val RULES = listOf(
     "Допускаються 2 помилки" to "третя помилка завершує іспит",
     "Без підказок" to "правильні відповіді та пояснення — після завершення",
 )
+
+/** The time of an exam cannot be followed through a restart of the phone, so that attempt is over. */
+@Composable
+internal fun InterruptedNote() {
+    val c = ZnakyTheme.colors
+    Column(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.sandTint)
+            .padding(horizontal = 16.dp, vertical = 14.dp).semantics(mergeDescendants = true) {},
+    ) {
+        Text("Попередній іспит перервано", style = ZnakyType.bodyStrong, color = c.sand)
+        Text("Телефон було перезавантажено. Спробу не враховано в готовності", style = ZnakyType.subhead, color = c.sand)
+    }
+}
 
 @Composable
 private fun SectionLabel(text: String) {
