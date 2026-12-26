@@ -1,0 +1,146 @@
+package com.znaky.feature.stats
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.znaky.core.designsystem.theme.ZnakyTheme
+import com.znaky.core.domain.plan.PlanDayKind
+import com.znaky.core.domain.readiness.ReadinessCalculator
+import com.znaky.core.domain.repository.LessonProgress
+import com.znaky.core.domain.repository.StudyPlan
+import com.znaky.core.model.ExamResult
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** The progress of a course on a 320 dp screen, up to the largest phone font. CI prints the pictures from build/vehicle-shots. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], qualifiers = "w320dp-h820dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ProgressTabTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private enum class Case { STUDYING, FIRST_LAUNCH, BOAT }
+
+    private var dark by mutableStateOf(false)
+    private var fontScale by mutableStateOf(1f)
+    private var case by mutableStateOf(Case.STUDYING)
+    private val opened = mutableListOf<String>()
+
+    private val exams = listOf(17, 18, 19, 18, 18).mapIndexed { i, correct ->
+        ExamResult(i.toLong(), i * 86_400_000L, i * 86_400_000L, 20, correct, 20 - correct, correct >= 18)
+    }
+    private val section = TopicRow("tr-01", "1", "Загальні положення", 0f)
+
+    private fun profile(new: Boolean) = ProfileState(
+        examDate = null, daysLeft = if (new) null else 24, plan = StudyPlan(), weeks = emptyList(), todayKind = PlanDayKind.NEW,
+        newToday = 0, newTarget = 20, dueToday = if (new) 0 else 23, accuracy = if (new) 0 else 92,
+        answered = if (new) 0 else 1524, correct = if (new) 0 else 1402, totalQuestions = 1762, streak = 0,
+        examsPassed = if (new) 0 else 4, examsTaken = if (new) 0 else 5,
+        strong = emptyList(), learning = emptyList(), weak = emptyList(), notStarted = listOf(section), bookmarks = 0, mistakes = 0,
+    )
+
+    private fun stats(new: Boolean) = StatsUiState(
+        readiness = ReadinessCalculator.Readiness(if (new) 12 else 84, ReadinessCalculator.Level.ALMOST, if (new) 0 else 5, 0.8f),
+        week = emptyList(), streak = 0, recentExams = if (new) emptyList() else exams, weakTopics = emptyList(),
+    )
+
+    @Before
+    fun show() {
+        Settings.Global.putFloat(rule.activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        rule.setContent {
+            ZnakyTheme(darkTheme = dark) {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                    Box(Modifier.fillMaxSize().background(ZnakyTheme.colors.background).verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) {
+                        key(dark, fontScale, case) {
+                            if (case == Case.BOAT) BoatProgress(LessonProgress(2, 14)) { opened += "course" }
+                            else ProgressTab(
+                                profile(case == Case.FIRST_LAUNCH), stats(case == Case.FIRST_LAUNCH),
+                                onTrainTopic = { opened += it }, onOpenPlanOverview = { opened += "plan" },
+                                onOpenRepetition = { opened += "repetition" }, onOpenTopics = { opened += "topics" },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun save(name: String) {
+        repeat(3) { Thread.sleep(150); rule.waitForIdle() }
+        val view = rule.activity.window.decorView
+        val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        rule.runOnUiThread { view.draw(Canvas(bmp)) }
+        File("build/vehicle-shots").apply { mkdirs() }.let { File(it, "$name.png") }.outputStream()
+            .use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test
+    fun figuresOpenWhatIsBehindThem() {
+        rule.onNodeWithContentDescription("84%").assertIsDisplayed()
+        rule.onNodeWithText("Опрацьовано питань").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        rule.onNodeWithText("На повторення").performScrollTo().performClick()
+        rule.onNodeWithText("План підготовки").performScrollTo().performClick()
+        assertEquals(listOf("topics", "repetition", "plan"), opened)
+        rule.onNodeWithText("Складено іспитів").performScrollTo().performClick()
+        rule.onNodeWithText("Не складено · 17 із 20").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun noScoreBeforeTheFirstExam() {
+        case = Case.FIRST_LAUNCH
+        rule.onNodeWithContentDescription("Оцінки ще немає").assertIsDisplayed()
+        rule.onNodeWithText("Як рахуємо?").assertDoesNotExist()
+        rule.onNodeWithText("Почати навчання").performScrollTo().performClick()
+        assertEquals(listOf("tr-01"), opened)
+    }
+
+    @Test
+    fun boatShowsLessonsOnly() {
+        case = Case.BOAT
+        rule.onNodeWithText("Пройдено 2 із 14 уроків").assertIsDisplayed()
+        rule.onNodeWithText("Готовність до іспиту").assertDoesNotExist()
+        rule.onNodeWithText("Продовжити курс").performScrollTo().performClick()
+        assertEquals(listOf("course"), opened)
+    }
+
+    @Test
+    fun saveShots() {
+        for (night in listOf(false, true)) for (scale in listOf(1f, 2f)) for (what in Case.entries) {
+            dark = night
+            fontScale = scale
+            case = what
+            rule.waitForIdle()
+            save("progress-${what.name.lowercase()}-${if (night) "dark" else "light"}-${(scale * 100).toInt()}")
+        }
+    }
+}
