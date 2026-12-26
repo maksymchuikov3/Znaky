@@ -216,11 +216,11 @@ internal fun ProgressTab(
                     null -> "Обрати дату"
                     0 -> "Іспит сьогодні"
                     else -> "$days ${daysWord(days)}"
-                }, onOpenPlanOverview)
+                }, onClick = onOpenPlanOverview)
             Divider()
             LinkRow(DsR.drawable.ph_book_open_text, c.purple, c.purpleTint, "Розділи ПДР",
                 // 33.1, 33.2… are parts of one section; the bank also numbers a few exam topics after the last section.
-                "${(p.strong + p.learning + p.weak + p.notStarted).mapNotNull { it.number.substringBefore('.').toIntOrNull() }.filter { it <= PDR_SECTIONS }.distinct().size}", onOpenTopics)
+                "${(p.strong + p.learning + p.weak + p.notStarted).mapNotNull { it.number.substringBefore('.').toIntOrNull() }.filter { it <= PDR_SECTIONS }.distinct().size}", onClick = onOpenTopics)
         }
     }
 }

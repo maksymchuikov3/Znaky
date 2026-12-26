@@ -138,14 +138,14 @@ internal fun PlanToday(
         }
         Group {
             if (exam == null) {
-                LinkRow(DsR.drawable.ph_calendar_blank, c.link, c.primaryTint, "Дата іспиту", "Обрати", onOpenSettings)
+                LinkRow(DsR.drawable.ph_calendar_blank, c.link, c.primaryTint, "Дата іспиту", "Обрати", onClick = onOpenSettings)
                 Divider()
             }
             if (exam != null || p.day.activeDays.isNotEmpty()) {
-                LinkRow(DsR.drawable.ph_calendar_check, c.link, c.primaryTint, "Весь план", "", onCalendar)
+                LinkRow(DsR.drawable.ph_calendar_check, c.link, c.primaryTint, "Весь план", "", onClick = onCalendar)
                 Divider()
             }
-            LinkRow(DsR.drawable.ph_gear_six, c.link, c.primaryTint, "Час і дні навчання", "${p.day.plan.minutesPerDay} хв", onOpenSettings)
+            LinkRow(DsR.drawable.ph_gear_six, c.link, c.primaryTint, "Час і дні навчання", "${p.day.plan.minutesPerDay} хв", onClick = onOpenSettings)
         }
     }
 }
