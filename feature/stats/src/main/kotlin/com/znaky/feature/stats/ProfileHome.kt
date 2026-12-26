@@ -165,8 +165,6 @@ internal fun SettingsScreen(onBack: () -> Unit, onOpenPlan: () -> Unit, viewMode
 /** Sections of the ПДР. */
 private const val PDR_SECTIONS = 34
 
-internal fun quickLabel(due: Int): String = if (due >= 10) "Повторити 10 питань" else "Почати повторення"
-
 /** Exam readiness on a speedometer, the four figures behind it, then the plan and the sections (Maks, 2026-12-26). */
 @Composable
 internal fun ProgressTab(
@@ -218,11 +216,11 @@ internal fun ProgressTab(
                     null -> "Обрати дату"
                     0 -> "Іспит сьогодні"
                     else -> "$days ${daysWord(days)}"
-                }, onOpenPlanOverview)
+                }, onClick = onOpenPlanOverview)
             Divider()
             LinkRow(DsR.drawable.ph_book_open_text, c.purple, c.purpleTint, "Розділи ПДР",
                 // 33.1, 33.2… are parts of one section; the bank also numbers a few exam topics after the last section.
-                "${(p.strong + p.learning + p.weak + p.notStarted).mapNotNull { it.number.substringBefore('.').toIntOrNull() }.filter { it <= PDR_SECTIONS }.distinct().size}", onOpenTopics)
+                "${(p.strong + p.learning + p.weak + p.notStarted).mapNotNull { it.number.substringBefore('.').toIntOrNull() }.filter { it <= PDR_SECTIONS }.distinct().size}", onClick = onOpenTopics)
         }
     }
 }
@@ -285,7 +283,7 @@ private fun FigureRow(title: String, value: String, onClick: (() -> Unit)? = nul
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = ZnakyType.callout, color = c.textPrimary)
-            if (large) Text(value, style = ZnakyType.bodyStrong, color = c.link)
+            if (large && value.isNotEmpty()) Text(value, style = ZnakyType.bodyStrong, color = c.link)
         }
         if (!large) Text(value, style = ZnakyType.bodyStrong, color = c.link)
     }
@@ -461,14 +459,14 @@ private fun Label(text: String) {
 }
 
 @Composable
-private fun Group(content: @Composable () -> Unit) {
+internal fun Group(content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(ZnakyTheme.colors.surface)) {
         content()
     }
 }
 
 @Composable
-private fun Divider() {
+internal fun Divider() {
     HorizontalDivider(Modifier.padding(start = 58.dp), thickness = 1.dp, color = ZnakyTheme.colors.separator)
 }
 
@@ -480,7 +478,7 @@ private fun IconBadge(icon: Int, fg: Color, bg: Color) {
 }
 
 @Composable
-private fun LinkRow(icon: Int, fg: Color, bg: Color, title: String, value: String, onClick: () -> Unit) {
+internal fun LinkRow(icon: Int, fg: Color, bg: Color, title: String, value: String, stacked: Boolean = false, onClick: () -> Unit) {
     val c = ZnakyTheme.colors
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
@@ -489,10 +487,10 @@ private fun LinkRow(icon: Int, fg: Color, bg: Color, title: String, value: Strin
         IconBadge(icon, fg, bg)
         Spacer(Modifier.width(14.dp))
         // A large phone font leaves no room for both on one line: the value goes under the title.
-        val large = LocalDensity.current.fontScale >= 1.3f
+        val large = stacked || LocalDensity.current.fontScale >= 1.3f
         Column(Modifier.weight(1f)) {
             Text(title, style = ZnakyType.bodyStrong, color = c.textPrimary)
-            if (large) Text(value, style = ZnakyType.callout, color = c.textSecondary)
+            if (large && value.isNotEmpty()) Text(value, style = ZnakyType.callout, color = c.textSecondary)
         }
         if (!large) Text(value, style = ZnakyType.callout, color = c.textSecondary, maxLines = 1)
         Icon(painterResource(DsR.drawable.ph_caret_right), contentDescription = null, tint = c.textTertiary, modifier = Modifier.padding(start = 4.dp).size(16.dp))

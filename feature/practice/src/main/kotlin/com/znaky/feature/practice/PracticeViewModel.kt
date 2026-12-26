@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.znaky.core.domain.plan.PlanSessionUseCase
 import com.znaky.core.domain.repository.ProgressRepository
 import com.znaky.core.domain.repository.QuestionRepository
 import com.znaky.core.domain.repository.SettingsRepository
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import javax.inject.Inject
 
 /** Questions in a «20 випадкових» session. */
@@ -74,6 +76,7 @@ class PracticeViewModel @Inject constructor(
     private val questions: QuestionRepository,
     private val progress: ProgressRepository,
     private val settings: SettingsRepository,
+    private val planSession: PlanSessionUseCase,
 ) : ViewModel() {
     private val route = savedStateHandle.toRoute<PracticeRoute>()
     private val _state = MutableStateFlow(PracticeUiState(mode = route.mode))
@@ -88,6 +91,7 @@ class PracticeViewModel @Inject constructor(
             questions.ensureContentLoaded()
             val list: List<Question> = when (route.mode) {
                 PracticeMode.REVIEW -> questions.getQuestions(progress.observeDueForReview().first().let { ids -> route.count?.let { ids.take(it.coerceAtLeast(1)) } ?: ids })
+                PracticeMode.PLAN -> planSession(LocalDate.now().toEpochDay())
                 PracticeMode.RANDOM -> questions.getQuestionPool(settings.licenseCategory.first()).shuffled().take(RANDOM_COUNT)
                 PracticeMode.MISTAKES -> {
                     // Only the mistakes that belong to the chosen vehicle's question pool.
@@ -108,6 +112,7 @@ class PracticeViewModel @Inject constructor(
             val topics = questions.observeTopics().first()
             val title = when (route.mode) {
                 PracticeMode.REVIEW -> "Повторення"
+                PracticeMode.PLAN -> "Заняття"
                 PracticeMode.RANDOM -> "$RANDOM_COUNT випадкових"
                 PracticeMode.MISTAKES -> "Мої помилки"
                 PracticeMode.BOOKMARKS -> "Збережене"

@@ -6,6 +6,7 @@ import com.znaky.core.database.entity.BookmarkEntity
 import com.znaky.core.database.entity.ReviewCardEntity
 import com.znaky.core.domain.repository.ProgressRepository
 import com.znaky.core.domain.repository.SettingsRepository
+import com.znaky.core.domain.repository.StudiedToday
 import com.znaky.core.domain.review.LeitnerScheduler
 import com.znaky.core.model.AnswerRecord
 import com.znaky.core.model.ExamResult
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.TimeZone
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -115,6 +117,24 @@ class OfflineProgressRepository @Inject constructor(
         return ofCourse { dao.observeActiveDays(it, since, offset) }.map { it.toSet() }
     }
 
-    override fun observeAnswerCountSince(epochDay: Long): Flow<Int> =
-        ofCourse { dao.observeAnswerCount(it, epochDay * 86_400_000L - TimeZone.getDefault().rawOffset.toLong()) }
+    override fun observeStudiedToday(epochDay: Long): Flow<StudiedToday> {
+        val since = midnight(epochDay)
+        return ofCategory { course, isFor ->
+            dao.observeStudiedSince(course, since).map { rows ->
+                val (new, repeated) = rows.filter { isFor(it.topicId) }.partition { it.firstAnsweredAtMillis >= since }
+                StudiedToday(new.mapTo(HashSet()) { it.questionId }, repeated.mapTo(HashSet()) { it.questionId })
+            }
+        }
+    }
+
+    override fun observeAnswerTimesBefore(epochDay: Long): Flow<List<Long>> =
+        ofCourse { dao.observeAnswerTimes(it, midnight(epochDay), PACE_ANSWERS) }
+
+    private fun midnight(epochDay: Long): Long =
+        LocalDate.ofEpochDay(epochDay).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    private companion object {
+        /** Answers enough to tell the usual pace. */
+        const val PACE_ANSWERS = 300
+    }
 }

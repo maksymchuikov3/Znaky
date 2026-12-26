@@ -2,6 +2,8 @@ package com.znaky.core.data
 
 import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -24,6 +26,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
 
 /** B → A → B: every course keeps its own mistakes, exams, exam date and plan, and never shows more than 100%. */
 @RunWith(AndroidJUnit4::class)
@@ -60,7 +64,7 @@ class CourseSwitchTest {
         addQuestions()
         settings.setLicenseCategory(LicenseCategory.B)
         settings.setExamDate(20_000)
-        settings.setStudyPlan(StudyPlan(daysPerWeek = 3, minutesPerDay = 40))
+        settings.setStudyPlan(StudyPlan(weekdays = 0b1010100, minutesPerDay = 40, extraDays = setOf(19_990L), keptAfterMissed = 19_980L))
         answer("8-0", correct = false)
         progress.saveExamResult(ExamResult(startedAtMillis = 1, finishedAtMillis = 2, totalQuestions = 20, correctAnswers = 19, mistakes = 1, passed = true))
 
@@ -78,7 +82,7 @@ class CourseSwitchTest {
         assertEquals(setOf("8-0"), progress.observeMistakes().first().keys)
         assertEquals(1, progress.observeExamResults().first().size)
         assertEquals(20_000L, settings.examDate.first())
-        assertEquals(StudyPlan(daysPerWeek = 3, minutesPerDay = 40), settings.studyPlan.first())
+        assertEquals(StudyPlan(weekdays = 0b1010100, minutesPerDay = 40, extraDays = setOf(19_990L), keptAfterMissed = 19_980L), settings.studyPlan.first())
     }
 
     @Test
@@ -89,5 +93,28 @@ class CourseSwitchTest {
         listOf("8-0", "8-1", "cat-a-44-0", "cat-a-44-1", "mo-1-0").forEach { answer(it, correct = false) }
         assertEquals(2 to 3, totals())
         assertEquals(setOf("8-0", "8-1"), progress.observeMistakes().first().keys)
+    }
+
+    @Test
+    fun everyQuestionOfTheDayCountsOnce() = runTest {
+        addQuestions()
+        settings.setLicenseCategory(LicenseCategory.B)
+        val today = LocalDate.now()
+        val start = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        suspend fun at(id: String, millis: Long) = progress.recordAnswer(AnswerRecord(questionId = id, answerId = "a", isCorrect = true, answeredAtMillis = millis))
+        at("8-0", start - 1)
+        repeat(3) { at("8-0", start + it) }
+        repeat(10) { at("8-1", start + 10 + it) }
+        val studied = progress.observeStudiedToday(today.toEpochDay()).first()
+        assertEquals(setOf("8-1"), studied.new)
+        assertEquals(setOf("8-0"), studied.repeated)
+        assertEquals(listOf(start - 1), progress.observeAnswerTimesBefore(today.toEpochDay()).first())
+    }
+
+    @Test
+    fun savedNumberOfDaysBecomesWeekdaysFromMonday() = runTest {
+        settings.setLicenseCategory(LicenseCategory.B)
+        store.edit { it[intPreferencesKey("plan_days_${LicenseCategory.B.vehicle.key}")] = 5 }
+        assertEquals(StudyPlan(weekdays = 0b0011111), settings.studyPlan.first())
     }
 }

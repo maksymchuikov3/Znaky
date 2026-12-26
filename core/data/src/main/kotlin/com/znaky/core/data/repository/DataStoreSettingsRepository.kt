@@ -11,6 +11,7 @@ import com.znaky.core.domain.repository.ExamHorizon
 import com.znaky.core.domain.repository.SettingsRepository
 import com.znaky.core.domain.repository.StudyPlan
 import com.znaky.core.domain.repository.ThemeMode
+import com.znaky.core.domain.repository.firstWeekdays
 import com.znaky.core.model.LicenseCategory
 import com.znaky.core.model.Vehicle
 import kotlinx.coroutines.flow.Flow
@@ -79,16 +80,24 @@ class DataStoreSettingsRepository @Inject constructor(
     }
 
     override val studyPlan: Flow<StudyPlan> = dataStore.data.map { prefs ->
+        val v = prefs.category.vehicle
         StudyPlan(
-            daysPerWeek = (prefs[planDaysKey(prefs.category.vehicle)] ?: 6).coerceIn(1, 7),
-            minutesPerDay = (prefs[planMinutesKey(prefs.category.vehicle)] ?: 25).coerceIn(5, 120),
+            // Up to 0.1.54 only the number of days was saved, counted from Monday.
+            weekdays = prefs[planWeekdaysKey(v)]?.and(ALL_DAYS_MASK)?.takeIf { it != 0 } ?: firstWeekdays(prefs[planDaysKey(v)] ?: 6),
+            minutesPerDay = (prefs[planMinutesKey(v)] ?: 25).coerceIn(5, 120),
+            extraDays = prefs[planExtraDaysKey(v)].orEmpty().mapNotNullTo(HashSet()) { it.toLongOrNull() },
+            keptAfterMissed = prefs[planKeptKey(v)],
         )
     }
 
     override suspend fun setStudyPlan(plan: StudyPlan) {
         dataStore.edit {
-            it[planDaysKey(it.category.vehicle)] = plan.daysPerWeek.coerceIn(1, 7)
-            it[planMinutesKey(it.category.vehicle)] = plan.minutesPerDay.coerceIn(5, 120)
+            val v = it.category.vehicle
+            if (plan.daysPerWeek > 0) it[planWeekdaysKey(v)] = plan.weekdays and ALL_DAYS_MASK
+            it[planMinutesKey(v)] = plan.minutesPerDay.coerceIn(5, 120)
+            it[planExtraDaysKey(v)] = plan.extraDays.mapTo(HashSet()) { day -> day.toString() }
+            val kept = plan.keptAfterMissed
+            if (kept == null) it.remove(planKeptKey(v)) else it[planKeptKey(v)] = kept
         }
     }
 

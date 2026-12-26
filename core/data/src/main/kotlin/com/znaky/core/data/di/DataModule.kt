@@ -15,6 +15,8 @@ import com.znaky.core.domain.StartExamUseCase
 import com.znaky.core.domain.exam.ExamAttemptStore
 import com.znaky.core.domain.exam.ExamAttempts
 import com.znaky.core.domain.exam.ExamClock
+import com.znaky.core.domain.plan.ObserveStudyDayUseCase
+import com.znaky.core.domain.plan.PlanSessionUseCase
 import com.znaky.core.domain.readiness.ReadinessCalculator
 import com.znaky.core.domain.repository.CourseRepository
 import com.znaky.core.domain.repository.ProgressRepository
@@ -77,4 +79,12 @@ internal object DomainModule {
     @Provides
     fun provideExamAttempts(questions: QuestionRepository, store: ExamAttemptStore, clock: ExamClock) =
         ExamAttempts(questions, store, clock)
+
+    @Provides
+    fun provideStudyDay(progress: ProgressRepository, questions: QuestionRepository, settings: SettingsRepository) =
+        ObserveStudyDayUseCase(progress, questions, settings)
+
+    @Provides
+    fun providePlanSession(day: ObserveStudyDayUseCase, progress: ProgressRepository, questions: QuestionRepository, settings: SettingsRepository) =
+        PlanSessionUseCase(day, progress, questions, settings)
 }

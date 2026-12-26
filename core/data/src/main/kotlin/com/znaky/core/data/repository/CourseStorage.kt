@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.znaky.core.model.LicenseCategory
 import com.znaky.core.model.PDR_BOOK
 import com.znaky.core.model.Vehicle
@@ -20,6 +21,9 @@ internal val Preferences.category: LicenseCategory
 
 internal fun examDateKey(v: Vehicle) = longPreferencesKey("exam_date_${v.key}")
 internal fun planDaysKey(v: Vehicle) = intPreferencesKey("plan_days_${v.key}")
+internal fun planWeekdaysKey(v: Vehicle) = intPreferencesKey("plan_weekdays_${v.key}")
+internal fun planExtraDaysKey(v: Vehicle) = stringSetPreferencesKey("plan_extra_days_${v.key}")
+internal fun planKeptKey(v: Vehicle) = longPreferencesKey("plan_kept_${v.key}")
 internal fun planMinutesKey(v: Vehicle) = intPreferencesKey("plan_minutes_${v.key}")
 
 private val OldExamDate = longPreferencesKey("exam_date")

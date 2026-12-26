@@ -40,6 +40,12 @@ interface ProgressRepository {
     /** Local epoch days (since 1970-01-01) on which the user answered at least one question. */
     fun observeActiveDays(sinceEpochDay: Long): Flow<Set<Long>>
 
-    /** Number of answers given since local midnight of [epochDay] (the daily goal counter). */
-    fun observeAnswerCountSince(epochDay: Long): Flow<Int>
+    /** Questions answered since local midnight of [epochDay], each once however many times it was answered. */
+    fun observeStudiedToday(epochDay: Long): Flow<StudiedToday>
+
+    /** Times of the latest answers before [epochDay], a few hundred at most. */
+    fun observeAnswerTimesBefore(epochDay: Long): Flow<List<Long>>
 }
+
+/** Ids of the questions of one day: answered for the first time ever, and answered before. */
+data class StudiedToday(val new: Set<String> = emptySet(), val repeated: Set<String> = emptySet())

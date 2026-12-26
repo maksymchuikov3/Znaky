@@ -6,6 +6,7 @@ import com.znaky.core.domain.reminder.ReminderScheduler
 import com.znaky.core.domain.repository.ExamHorizon
 import com.znaky.core.domain.repository.SettingsRepository
 import com.znaky.core.domain.repository.StudyPlan
+import com.znaky.core.domain.repository.firstWeekdays
 import com.znaky.core.model.LicenseCategory
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,7 +76,7 @@ class OnboardingViewModel @Inject constructor(
             // The home banner and the profile calendar count down to this date.
             settings.setExamDate(s.horizon.days?.takeIf { !s.category.isWater }?.let { LocalDate.now().plusDays(it.toLong()).toEpochDay() })
             val (minutes, days) = s.horizon.plan()
-            settings.setStudyPlan(StudyPlan(daysPerWeek = days, minutesPerDay = minutes))
+            settings.setStudyPlan(StudyPlan(weekdays = firstWeekdays(days), minutesPerDay = minutes))
             val hour = if (remind) s.reminderHour else null
             settings.setReminderHour(hour)
             settings.setReminderDays(s.reminderDays.fold(0) { mask, d -> mask or (1 shl d) })

@@ -23,6 +23,8 @@ data class MistakeRow(val questionId: String, val topicId: String, val answeredA
 
 data class DueRow(val questionId: String, val topicId: String)
 
+data class StudiedRow(val questionId: String, val topicId: String, val firstAnsweredAtMillis: Long)
+
 @Dao
 interface ProgressDao {
     @Insert
@@ -47,8 +49,20 @@ interface ProgressDao {
     )
     fun observeActiveDays(course: String, sinceMillis: Long, offsetMillis: Long): Flow<List<Long>>
 
-    @Query("SELECT COUNT(*) FROM answer_log WHERE course = :course AND answeredAtMillis >= :sinceMillis")
-    fun observeAnswerCount(course: String, sinceMillis: Long): Flow<Int>
+    /** Every question answered since [sinceMillis], once, with the time of its first answer ever. */
+    @Query(
+        """
+        SELECT a.questionId AS questionId, q.topicId AS topicId,
+               (SELECT MIN(b.answeredAtMillis) FROM answer_log b WHERE b.questionId = a.questionId AND b.course = :course) AS firstAnsweredAtMillis
+        FROM answer_log a JOIN questions q ON q.id = a.questionId
+        WHERE a.course = :course AND a.answeredAtMillis >= :sinceMillis
+        GROUP BY a.questionId
+        """,
+    )
+    fun observeStudiedSince(course: String, sinceMillis: Long): Flow<List<StudiedRow>>
+
+    @Query("SELECT answeredAtMillis FROM answer_log WHERE course = :course AND answeredAtMillis < :beforeMillis ORDER BY answeredAtMillis DESC LIMIT :limit")
+    fun observeAnswerTimes(course: String, beforeMillis: Long, limit: Int): Flow<List<Long>>
 
     @Query("SELECT * FROM review_cards WHERE course = :course")
     fun observeReviewCards(course: String): Flow<List<ReviewCardEntity>>
