@@ -98,6 +98,7 @@ class HomeVehicleTest {
 
     @Test
     fun onlyTheActiveCourseIsShown() {
+        resume = ResumeTarget.Start(null)
         rule.onNodeWithContentDescription("Активний курс: Автомобіль. Категорія B · 34 розділи ПДР").assertIsDisplayed().assertHasNoClickAction()
         listOf("Авто", "Мото", "Човен").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
         category = LicenseCategory.A
