@@ -6,11 +6,16 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import com.znaky.core.data.repository.CourseMigration
 import com.znaky.core.data.repository.DataStoreResumeStore
+import com.znaky.core.data.AndroidExamClock
+import com.znaky.core.data.repository.DataStoreExamAttemptStore
 import com.znaky.core.data.repository.DataStoreSettingsRepository
 import com.znaky.core.data.repository.OfflineCourseRepository
 import com.znaky.core.data.repository.OfflineProgressRepository
 import com.znaky.core.data.repository.OfflineQuestionRepository
 import com.znaky.core.domain.StartExamUseCase
+import com.znaky.core.domain.exam.ExamAttemptStore
+import com.znaky.core.domain.exam.ExamAttempts
+import com.znaky.core.domain.exam.ExamClock
 import com.znaky.core.domain.plan.ObserveStudyDayUseCase
 import com.znaky.core.domain.plan.PlanSessionUseCase
 import com.znaky.core.domain.readiness.ReadinessCalculator
@@ -47,6 +52,12 @@ internal abstract class RepositoryModule {
     abstract fun bindCourseRepository(impl: OfflineCourseRepository): CourseRepository
 
     @Binds
+    abstract fun bindExamAttemptStore(impl: DataStoreExamAttemptStore): ExamAttemptStore
+
+    @Binds
+    abstract fun bindExamClock(impl: AndroidExamClock): ExamClock
+
+    @Binds
     abstract fun bindSettingsRepository(impl: DataStoreSettingsRepository): SettingsRepository
 
     @Binds
@@ -68,8 +79,12 @@ internal object DomainModule {
     fun provideReadinessCalculator() = ReadinessCalculator()
 
     @Provides
-    fun provideStartExamUseCase(questions: QuestionRepository, settings: SettingsRepository) =
-        StartExamUseCase(questions, settings)
+    fun provideStartExamUseCase(questions: QuestionRepository, settings: SettingsRepository, clock: ExamClock) =
+        StartExamUseCase(questions, settings, clock)
+
+    @Provides
+    fun provideExamAttempts(questions: QuestionRepository, store: ExamAttemptStore, clock: ExamClock) =
+        ExamAttempts(questions, store, clock)
 
     @Provides
     fun provideStudyDay(progress: ProgressRepository, questions: QuestionRepository, settings: SettingsRepository) =

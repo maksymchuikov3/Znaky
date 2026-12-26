@@ -159,10 +159,10 @@ internal fun RepetitionContent(s: RepetitionState, actions: RepetitionActions, o
         if (s.week.any { it.questions > 0 }) WeekLoad(s)
         Group {
             if (s.mistakes > 0) {
-                LinkRow(DsR.drawable.ph_warning, c.red, c.redTint, "Помилки", "${s.mistakes}", actions.onMistakes)
+                LinkRow(DsR.drawable.ph_warning, c.red, c.redTint, "Помилки", "${s.mistakes}", onClick = actions.onMistakes)
                 Divider()
             }
-            LinkRow(DsR.drawable.ph_list_checks, c.link, c.primaryTint, "За темою", "", onByTopic)
+            LinkRow(DsR.drawable.ph_list_checks, c.link, c.primaryTint, "За темою", "", onClick = onByTopic)
         }
     }
 }

@@ -81,4 +81,30 @@ class ExamSessionTest {
         val pool = testPool(perBlock = 30).filter { it.block.name != "FIRST_AID" }
         assertEquals(20, TicketGenerator(rules, Random(2)).generate(pool).distinct().size)
     }
+
+    @Test
+    fun `time left is rounded up and ends exactly at the deadline`() {
+        val s = ExamSession.start(rules, questions, 5_000)
+        assertEquals(1200, s.remainingSeconds(5_000))
+        assertEquals(900, s.remainingSeconds(5_000 + 300_000))
+        assertEquals(1, s.remainingSeconds(5_000 + 1_199_999))
+        assertEquals(0, s.remainingSeconds(5_000 + 1_200_000))
+        assertEquals(1, s.answer(questions[0].id, "a", 5_000 + 1_199_999).answers.size)
+        assertEquals(0, s.answer(questions[0].id, "a", 5_000 + 1_200_000).answers.size)
+    }
+
+    @Test
+    fun `time out noticed late still lasts 20 minutes`() {
+        val s = ExamSession.start(rules, questions, 5_000).tick(5_000 + 3_600_000)
+        assertEquals(FinishReason.TIME_OUT, s.finishReason)
+        assertEquals(1_200_000, s.durationMillis)
+    }
+
+    @Test
+    fun `next tick comes when the shown second changes`() {
+        val s = ExamSession.start(rules, questions, 0)
+        assertEquals(1000, s.millisToNextSecond(0))
+        assertEquals(600, s.millisToNextSecond(400))
+        assertEquals(1000, s.millisToNextSecond(3_000))
+    }
 }

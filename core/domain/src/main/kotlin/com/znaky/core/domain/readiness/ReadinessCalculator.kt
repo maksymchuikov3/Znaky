@@ -1,5 +1,6 @@
 package com.znaky.core.domain.readiness
 
+import com.znaky.core.domain.exam.ExamRules
 import com.znaky.core.model.ExamResult
 import com.znaky.core.model.TopicProgress
 
@@ -13,6 +14,7 @@ import com.znaky.core.model.TopicProgress
 class ReadinessCalculator(
     private val minExams: Int = 3,
     private val recentWindow: Int = 5,
+    private val rules: ExamRules = ExamRules.Default,
 ) {
     enum class Level { TOO_EARLY, GETTING_THERE, ALMOST, READY }
 
@@ -23,7 +25,13 @@ class ReadinessCalculator(
         val topicCoverage: Float,
     )
 
-    fun calculate(exams: List<ExamResult>, topics: List<TopicProgress>): Readiness {
+    /** Left before the end: questions unanswered although neither the time nor the allowed mistakes had run out. */
+    private fun ExamResult.interrupted() = !passed && mistakes <= rules.maxMistakes &&
+        correctAnswers + mistakes < totalQuestions && finishedAtMillis - startedAtMillis < rules.durationSeconds * 1000L
+
+    fun calculate(allExams: List<ExamResult>, topics: List<TopicProgress>): Readiness {
+        // An interrupted attempt says nothing about the knowledge.
+        val exams = allExams.filterNot { it.interrupted() }
         val recent = exams.sortedByDescending { it.finishedAtMillis }.take(recentWindow)
         val examScore = if (recent.isEmpty()) 0f else {
             recent.map { it.correctAnswers.toFloat() / it.totalQuestions.coerceAtLeast(1) }.average().toFloat()

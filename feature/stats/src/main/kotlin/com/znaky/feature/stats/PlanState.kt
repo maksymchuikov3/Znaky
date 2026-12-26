@@ -94,7 +94,7 @@ internal fun planUiState(day: StudyDay, mistakes: Int): PlanUiState {
         detail = when (action) {
             PlanAction.LESSON -> amount(goal)
             PlanAction.DONE -> null
-            PlanAction.REST -> nextDay?.let { (if (nextKind == PlanDayKind.EXAM) "Іспит — " else "Наступне заняття — ") + it.inWeekday() }
+            PlanAction.REST -> nextDay?.let { (if (nextKind == PlanDayKind.EXAM) "Іспит у ТСЦ " else "Наступне заняття ") + it.inWeekday() }
             PlanAction.MOCK -> "20 питань · 20 хв"
             PlanAction.EXAM -> "20 питань · 20 хв · допускаються 2 помилки"
         },
