@@ -8,6 +8,8 @@ import com.znaky.core.art.Situations3D
 import com.znaky.core.domain.plan.ExamPlanner
 import com.znaky.core.domain.progress.streakLength
 import com.znaky.core.domain.readiness.ReadinessCalculator
+import com.znaky.core.domain.repository.CourseRepository
+import com.znaky.core.domain.repository.LessonProgress
 import com.znaky.core.domain.repository.ProgressRepository
 import com.znaky.core.domain.repository.QuestionRepository
 import com.znaky.core.domain.repository.SettingsRepository
@@ -107,6 +109,8 @@ sealed interface HomeUiState {
         val started: Boolean = false,
         /** The plan banner was closed with ×; the full plan stays in the profile. */
         val bannerClosed: Boolean = false,
+        /** Lessons of the boat course, shown in place of the exam plan. */
+        val lessons: LessonProgress = LessonProgress(0, 0),
     ) : HomeUiState
 }
 
@@ -118,14 +122,25 @@ class HomeViewModel @Inject constructor(
     progress: ProgressRepository,
     private val settings: SettingsRepository,
     calculator: ReadinessCalculator,
+    private val courses: CourseRepository,
 ) : ViewModel() {
     private val prefs = context.getSharedPreferences("home", Context.MODE_PRIVATE)
-    private val flags = MutableStateFlow(prefs.getBoolean(KEY_STARTED, false) to prefs.getBoolean(KEY_BANNER_CLOSED, false))
 
-    fun markStarted() {
-        if (flags.value.first) return
-        prefs.edit().putBoolean(KEY_STARTED, true).apply()
-        flags.value = true to flags.value.second
+    /** Each course is started on its own: «Продовжити навчання» shows only where something was opened. */
+    private val started = MutableStateFlow(Vehicle.entries.filter { prefs.getBoolean(startedKey(it), false) }.toSet())
+    private val bannerClosed = MutableStateFlow(prefs.getBoolean(KEY_BANNER_CLOSED, false))
+
+    /** «Почати вчитись» / «Продовжити»: [open] gets the ПДР section to continue with, or null. */
+    fun openCourse(open: (Int?) -> Unit) {
+        viewModelScope.launch {
+            val v = settings.licenseCategory.first().vehicle
+            val section = courses.resumeSection(v)
+            if (v !in started.value) {
+                prefs.edit().putBoolean(startedKey(v), true).apply()
+                started.value = started.value + v
+            }
+            open(section)
+        }
     }
 
     /** Tile order of each kind of vehicle: their tile sets differ, so each keeps its own arrangement. */
@@ -165,7 +180,7 @@ class HomeViewModel @Inject constructor(
 
     fun closeBanner() {
         prefs.edit().putBoolean(KEY_BANNER_CLOSED, true).apply()
-        flags.value = flags.value.first to true
+        bannerClosed.value = true
     }
 
     private val contentState = MutableStateFlow<Boolean?>(null)
@@ -175,10 +190,6 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             contentState.value = runCatching { questions.ensureContentLoaded() }.isSuccess
         }
-    }
-
-    fun setCategory(category: LicenseCategory) {
-        viewModelScope.launch { settings.setLicenseCategory(category) }
     }
 
     private val route = combine(questions.observeTopics(), progress.observeTopicProgress()) { topics, p -> studyRoute(topics, p) }
@@ -216,7 +227,9 @@ class HomeViewModel @Inject constructor(
         HomeCounts(questions = r.sumOf { it.questions }, due = due.size, saved = s)
     }
 
-    private val extras = combine(plan, counts, flags) { p, c, f -> Triple(p, c, f) }
+    private val course = combine(started, bannerClosed, courses.observeBoatLessons()) { s, b, l -> Triple(s, b, l) }
+
+    private val extras = combine(plan, counts, course) { p, c, k -> Triple(p, c, k) }
 
     val uiState: StateFlow<HomeUiState> = combine(contentState, settings.licenseCategory, combine(streak, extras) { a, b -> a to b }) { loaded, category, rest ->
         when (loaded) {
@@ -224,16 +237,18 @@ class HomeViewModel @Inject constructor(
             false -> HomeUiState.ContentError
             true -> {
                 val (st, ex) = rest
-                val (p, c, f) = ex
-                HomeUiState.Ready(st.second, st.first, category, p, c, f.first, f.second)
+                val (p, c, k) = ex
+                val (startedCourses, closed, lessons) = k
+                HomeUiState.Ready(st.second, st.first, category, p, c, category.vehicle in startedCourses, closed, lessons)
             }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState.Loading)
 }
 
-private const val KEY_STARTED = "started"
 private const val KEY_BANNER_CLOSED = "plan_banner_closed"
 private const val KEY_REORDER_TIP_CLOSED = "reorder_tip_closed"
 private const val KEY_TILE_ORDER = "tile_order"
+
+private fun startedKey(v: Vehicle) = "started_${v.key}"
 
 private fun orderKey(v: Vehicle) = "tile_order_${v.name.lowercase()}"

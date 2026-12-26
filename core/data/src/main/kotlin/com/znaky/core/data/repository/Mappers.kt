@@ -58,5 +58,5 @@ internal fun TopicProgressRow.toModel() =
 internal fun ExamResultEntity.toModel() =
     ExamResult(id, startedAtMillis, finishedAtMillis, totalQuestions, correctAnswers, mistakes, passed)
 
-internal fun ExamResult.toEntity() =
-    ExamResultEntity(id, startedAtMillis, finishedAtMillis, totalQuestions, correctAnswers, mistakes, passed)
+internal fun ExamResult.toEntity(course: String) =
+    ExamResultEntity(id, startedAtMillis, finishedAtMillis, totalQuestions, correctAnswers, mistakes, passed, course)

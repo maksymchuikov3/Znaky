@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.znaky.core.database.entity.AnswerLogEntity
 import com.znaky.core.database.entity.BookmarkEntity
 import com.znaky.core.database.entity.ExamResultEntity
@@ -17,48 +18,59 @@ data class TopicProgressRow(
     val correctlyAnsweredQuestions: Int,
 )
 
-data class MistakeRow(val questionId: String, val answeredAtMillis: Long)
+/** The topic tells which categories the question is for; questions no longer in the bank are left out. */
+data class MistakeRow(val questionId: String, val topicId: String, val answeredAtMillis: Long)
+
+data class DueRow(val questionId: String, val topicId: String)
 
 @Dao
 interface ProgressDao {
     @Insert
     suspend fun insertAnswer(answer: AnswerLogEntity)
 
-    @Query("SELECT * FROM review_cards WHERE questionId = :questionId")
-    suspend fun getReviewCard(questionId: String): ReviewCardEntity?
+    @Query("SELECT * FROM review_cards WHERE course = :course AND questionId = :questionId")
+    suspend fun getReviewCard(course: String, questionId: String): ReviewCardEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertReviewCard(card: ReviewCardEntity)
 
-    @Query("SELECT questionId FROM review_cards WHERE dueEpochDay <= :todayEpochDay ORDER BY box, dueEpochDay")
-    fun observeDue(todayEpochDay: Long): Flow<List<String>>
+    @Query(
+        "SELECT r.questionId AS questionId, q.topicId AS topicId FROM review_cards r JOIN questions q ON q.id = r.questionId " +
+            "WHERE r.course = :course AND r.dueEpochDay <= :todayEpochDay ORDER BY r.box, r.dueEpochDay",
+    )
+    fun observeDue(course: String, todayEpochDay: Long): Flow<List<DueRow>>
 
     /** Distinct days with answers; [offsetMillis] shifts UTC to the user's time zone. */
     @Query(
         "SELECT DISTINCT (answeredAtMillis + :offsetMillis) / 86400000 FROM answer_log " +
-            "WHERE answeredAtMillis >= :sinceMillis",
+            "WHERE course = :course AND answeredAtMillis >= :sinceMillis",
     )
-    fun observeActiveDays(sinceMillis: Long, offsetMillis: Long): Flow<List<Long>>
+    fun observeActiveDays(course: String, sinceMillis: Long, offsetMillis: Long): Flow<List<Long>>
 
-    @Query("SELECT COUNT(*) FROM answer_log WHERE answeredAtMillis >= :sinceMillis")
-    fun observeAnswerCount(sinceMillis: Long): Flow<Int>
+    @Query("SELECT COUNT(*) FROM answer_log WHERE course = :course AND answeredAtMillis >= :sinceMillis")
+    fun observeAnswerCount(course: String, sinceMillis: Long): Flow<Int>
 
-    @Query("SELECT * FROM review_cards")
-    fun observeReviewCards(): Flow<List<ReviewCardEntity>>
+    @Query("SELECT * FROM review_cards WHERE course = :course")
+    fun observeReviewCards(course: String): Flow<List<ReviewCardEntity>>
 
     /** Questions whose latest answer was wrong, newest mistake first, with the time of that answer. */
     @Query(
         """
-        SELECT a.questionId AS questionId, a.answeredAtMillis AS answeredAtMillis FROM answer_log a
-        WHERE a.id = (SELECT MAX(b.id) FROM answer_log b WHERE b.questionId = a.questionId) AND a.isCorrect = 0
+        SELECT a.questionId AS questionId, q.topicId AS topicId, a.answeredAtMillis AS answeredAtMillis
+        FROM answer_log a JOIN questions q ON q.id = a.questionId
+        WHERE a.course = :course AND a.isCorrect = 0
+            AND a.id = (SELECT MAX(b.id) FROM answer_log b WHERE b.questionId = a.questionId AND b.course = :course)
         ORDER BY a.answeredAtMillis DESC
         """,
     )
-    fun observeMistakes(): Flow<List<MistakeRow>>
+    fun observeMistakes(course: String): Flow<List<MistakeRow>>
 
     /** Time of the latest wrong answer per question. */
-    @Query("SELECT questionId AS questionId, MAX(answeredAtMillis) AS answeredAtMillis FROM answer_log WHERE isCorrect = 0 GROUP BY questionId")
-    fun observeLastMistakes(): Flow<List<MistakeRow>>
+    @Query(
+        "SELECT a.questionId AS questionId, q.topicId AS topicId, MAX(a.answeredAtMillis) AS answeredAtMillis " +
+            "FROM answer_log a JOIN questions q ON q.id = a.questionId WHERE a.course = :course AND a.isCorrect = 0 GROUP BY a.questionId",
+    )
+    fun observeLastMistakes(course: String): Flow<List<MistakeRow>>
 
     @Query("SELECT questionId FROM bookmarks ORDER BY createdAtMillis DESC")
     fun observeBookmarks(): Flow<List<String>>
@@ -72,8 +84,8 @@ interface ProgressDao {
     @Insert
     suspend fun insertExamResult(result: ExamResultEntity)
 
-    @Query("SELECT * FROM exam_results ORDER BY finishedAtMillis DESC")
-    fun observeExamResults(): Flow<List<ExamResultEntity>>
+    @Query("SELECT * FROM exam_results WHERE course = :course ORDER BY finishedAtMillis DESC")
+    fun observeExamResults(course: String): Flow<List<ExamResultEntity>>
 
     /**
      * A question counts as "correct" when its latest answer was correct.
@@ -87,10 +99,28 @@ interface ProgressDao {
         FROM questions q
         LEFT JOIN (
             SELECT a.questionId, a.isCorrect FROM answer_log a
-            WHERE a.id = (SELECT MAX(b.id) FROM answer_log b WHERE b.questionId = a.questionId)
+            WHERE a.course = :course
+                AND a.id = (SELECT MAX(b.id) FROM answer_log b WHERE b.questionId = a.questionId AND b.course = :course)
         ) latest ON latest.questionId = q.id
         GROUP BY q.topicId
         """,
     )
-    fun observeTopicProgress(): Flow<List<TopicProgressRow>>
+    fun observeTopicProgress(course: String): Flow<List<TopicProgressRow>>
+
+    @Query("UPDATE answer_log SET course = :course WHERE course = ''")
+    suspend fun adoptAnswers(course: String)
+
+    @Query("UPDATE OR REPLACE review_cards SET course = :course WHERE course = ''")
+    suspend fun adoptReviewCards(course: String)
+
+    @Query("UPDATE exam_results SET course = :course WHERE course = ''")
+    suspend fun adoptExamResults(course: String)
+
+    /** Gives the progress saved before version 3 to [course]. Does nothing when there is none left. */
+    @Transaction
+    suspend fun adoptLegacy(course: String) {
+        adoptAnswers(course)
+        adoptReviewCards(course)
+        adoptExamResults(course)
+    }
 }

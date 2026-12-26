@@ -22,13 +22,18 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.znaky.core.designsystem.component.LargeTitle
+import com.znaky.core.designsystem.component.LoadingBox
 import com.znaky.core.designsystem.component.TopBar
 import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.theme.ZnakyTheme
@@ -36,7 +41,12 @@ import com.znaky.core.designsystem.theme.ZnakyType
 
 /** Variant 2 «Спокійний чек-лист»: the exam rules as a calm checked list, then the start button. */
 @Composable
-internal fun ExamIntroScreen(onStart: () -> Unit, onBack: () -> Unit) {
+internal fun ExamIntroScreen(onStart: () -> Unit, onBack: () -> Unit, onNoExam: () -> Unit, viewModel: ExamIntroViewModel = hiltViewModel()) {
+    val available by viewModel.available.collectAsStateWithLifecycle()
+    if (available == false) {
+        LaunchedEffect(Unit) { onNoExam() }
+        return LoadingBox()
+    }
     val c = ZnakyTheme.colors
     Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
         TopBar(onBack = onBack)

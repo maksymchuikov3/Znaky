@@ -6,6 +6,10 @@ import com.znaky.core.model.ReviewCard
 import com.znaky.core.model.TopicProgress
 import kotlinx.coroutines.flow.Flow
 
+/**
+ * Progress of the chosen course (car, motorcycle, boat): each has its own answers, mistakes, review cards and exams,
+ * and the flows switch with the course. Saved questions and pages are shared.
+ */
 interface ProgressRepository {
     /** Records an answer and updates the question's spaced-repetition card. */
     suspend fun recordAnswer(record: AnswerRecord): ReviewCard

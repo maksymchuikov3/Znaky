@@ -17,7 +17,10 @@ data class Topic(
  * «mo-…» are the extra motorcycle topics (A, A1), «bt-…» the boat topics (BOAT),
  * every other topic belongs to the road programme that all driving categories share.
  */
-fun Topic.isFor(category: LicenseCategory): Boolean = when {
+fun Topic.isFor(category: LicenseCategory): Boolean = topicIsFor(id, category)
+
+/** The same by the topic [id] alone. */
+fun topicIsFor(id: String, category: LicenseCategory): Boolean = when {
     id.startsWith(BOAT_TOPIC_PREFIX) -> category.isWater
     id.startsWith(MOTO_TOPIC_PREFIX) -> category.isMoto
     id.startsWith(CATEGORY_TOPIC_PREFIX) -> category in categoryGroup(id.removePrefix(CATEGORY_TOPIC_PREFIX).substringBefore('-'))

@@ -5,7 +5,6 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.znaky.core.domain.repository.ALL_DAYS_MASK
 import com.znaky.core.domain.repository.ExamHorizon
@@ -13,7 +12,9 @@ import com.znaky.core.domain.repository.SettingsRepository
 import com.znaky.core.domain.repository.StudyPlan
 import com.znaky.core.domain.repository.ThemeMode
 import com.znaky.core.model.LicenseCategory
+import com.znaky.core.model.Vehicle
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -22,21 +23,16 @@ import javax.inject.Singleton
 class DataStoreSettingsRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>,
 ) : SettingsRepository {
-    private val categoryKey = stringPreferencesKey("license_category")
+    private val categoryKey = CATEGORY_KEY
     private val onboardingKey = booleanPreferencesKey("onboarding_done")
     private val horizonKey = stringPreferencesKey("exam_horizon")
     private val reminderKey = intPreferencesKey("reminder_hour")
     private val themeKey = stringPreferencesKey("theme_mode")
-    private val examDateKey = longPreferencesKey("exam_date")
-    private val planDaysKey = intPreferencesKey("plan_days")
-    private val planMinutesKey = intPreferencesKey("plan_minutes")
     private val reminderDaysKey = intPreferencesKey("reminder_days")
     private val examAlertKey = booleanPreferencesKey("exam_alert")
     private val eveningKey = booleanPreferencesKey("evening_review")
 
-    override val licenseCategory: Flow<LicenseCategory> = dataStore.data.map { prefs ->
-        prefs[categoryKey]?.let { runCatching { LicenseCategory.valueOf(it) }.getOrNull() } ?: LicenseCategory.B
-    }
+    override val licenseCategory: Flow<LicenseCategory> = dataStore.data.map { it.category }.distinctUntilChanged()
 
     override suspend fun setLicenseCategory(category: LicenseCategory) {
         dataStore.edit { it[categoryKey] = category.name }
@@ -71,24 +67,28 @@ class DataStoreSettingsRepository @Inject constructor(
         dataStore.edit { it[themeKey] = mode.name }
     }
 
-    /** Without a chosen date, the date follows the onboarding horizon from the first launch: unknown means none. */
-    override val examDate: Flow<Long?> = dataStore.data.map { prefs -> prefs[examDateKey]?.takeIf { it > 0 } }
+    override val legacyCourse: Flow<Vehicle> = dataStore.data.map { prefs ->
+        Vehicle.entries.firstOrNull { it.key == prefs[LEGACY_COURSE_KEY] } ?: Vehicle.CAR
+    }
+
+    /** Of the chosen course. Without a chosen date, the date follows the onboarding horizon from the first launch: unknown means none. */
+    override val examDate: Flow<Long?> = dataStore.data.map { prefs -> prefs[examDateKey(prefs.category.vehicle)]?.takeIf { it > 0 } }
 
     override suspend fun setExamDate(epochDay: Long?) {
-        dataStore.edit { it[examDateKey] = epochDay ?: -1L }
+        dataStore.edit { it[examDateKey(it.category.vehicle)] = epochDay ?: -1L }
     }
 
     override val studyPlan: Flow<StudyPlan> = dataStore.data.map { prefs ->
         StudyPlan(
-            daysPerWeek = (prefs[planDaysKey] ?: 6).coerceIn(1, 7),
-            minutesPerDay = (prefs[planMinutesKey] ?: 25).coerceIn(5, 120),
+            daysPerWeek = (prefs[planDaysKey(prefs.category.vehicle)] ?: 6).coerceIn(1, 7),
+            minutesPerDay = (prefs[planMinutesKey(prefs.category.vehicle)] ?: 25).coerceIn(5, 120),
         )
     }
 
     override suspend fun setStudyPlan(plan: StudyPlan) {
         dataStore.edit {
-            it[planDaysKey] = plan.daysPerWeek.coerceIn(1, 7)
-            it[planMinutesKey] = plan.minutesPerDay.coerceIn(5, 120)
+            it[planDaysKey(it.category.vehicle)] = plan.daysPerWeek.coerceIn(1, 7)
+            it[planMinutesKey(it.category.vehicle)] = plan.minutesPerDay.coerceIn(5, 120)
         }
     }
 

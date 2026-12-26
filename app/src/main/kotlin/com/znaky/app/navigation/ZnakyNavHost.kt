@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -214,8 +216,16 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 // Replace the finished exam with a fresh one instead of stacking attempts.
                 onRetry = { navController.navigateToExam(navOptions { popUpTo(ExamRoute) { inclusive = true } }) },
                 onOpenTheory = openTheory,
+                // The boat course has no exam questions: any way into the exam leads back to the course.
+                onNoExam = {
+                    navController.navigate(LearnHubRoute) {
+                        popUpTo(HomeRoute)
+                        launchSingleTop = true
+                    }
+                },
             )
             statsScreen(
+                onOpenCourse = { navController.navigate(LearnHubRoute) { launchSingleTop = true } },
                 onMock = { navController.navigate(ExamIntroRoute) { launchSingleTop = true } },
                 onTrainTopic = { navController.navigateToTopic(it) },
                 onOpenPlan = { navController.navigate(PlanSettingsRoute) },
@@ -280,10 +290,12 @@ private fun TabBar(current: Tab, onSelect: (Tab) -> Unit) {
                 val bg by animateColorAsState(if (selected) active.copy(alpha = 0.12f) else Color.Transparent, label = "tab")
                 Column(
                     Modifier
-                        .size(width = 96.dp, height = 56.dp)
+                        .widthIn(min = 96.dp)
+                        .heightIn(min = 56.dp)
                         .clip(RoundedCornerShape(30.dp))
                         .background(bg)
-                        .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(tab) }),
+                        .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(tab) })
+                        .padding(horizontal = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {

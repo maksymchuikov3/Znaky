@@ -1,6 +1,7 @@
 package com.znaky.core.domain.repository
 
 import com.znaky.core.model.LicenseCategory
+import com.znaky.core.model.Vehicle
 import kotlinx.coroutines.flow.Flow
 
 /** When the user plans to take the exam, chosen during onboarding. */
@@ -23,6 +24,9 @@ interface SettingsRepository {
 
     suspend fun setLicenseCategory(category: LicenseCategory)
 
+    /** The course that owns the progress saved before every course got its own. */
+    val legacyCourse: Flow<Vehicle>
+
     /** Whether the three onboarding steps were completed (or skipped). */
     val onboardingDone: Flow<Boolean>
 
@@ -41,12 +45,12 @@ interface SettingsRepository {
 
     suspend fun setThemeMode(mode: ThemeMode)
 
-    /** Exam day at the ТСЦ as a local epoch day, or null when not chosen yet. */
+    /** Exam day of the chosen course at the ТСЦ as a local epoch day, or null when not chosen yet. */
     val examDate: Flow<Long?>
 
     suspend fun setExamDate(epochDay: Long?)
 
-    /** Study plan: how many days a week and minutes a day the learner wants to study. */
+    /** Study plan of the chosen course: how many days a week and minutes a day the learner wants to study. */
     val studyPlan: Flow<StudyPlan>
 
     suspend fun setStudyPlan(plan: StudyPlan)

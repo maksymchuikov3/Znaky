@@ -4,11 +4,14 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
+import com.znaky.core.data.repository.CourseMigration
 import com.znaky.core.data.repository.DataStoreSettingsRepository
+import com.znaky.core.data.repository.OfflineCourseRepository
 import com.znaky.core.data.repository.OfflineProgressRepository
 import com.znaky.core.data.repository.OfflineQuestionRepository
 import com.znaky.core.domain.StartExamUseCase
 import com.znaky.core.domain.readiness.ReadinessCalculator
+import com.znaky.core.domain.repository.CourseRepository
 import com.znaky.core.domain.repository.ProgressRepository
 import com.znaky.core.domain.repository.QuestionRepository
 import com.znaky.core.domain.repository.SettingsRepository
@@ -21,7 +24,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
-private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "settings",
+    produceMigrations = { listOf(CourseMigration(it)) },
+)
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -31,6 +37,9 @@ internal abstract class RepositoryModule {
 
     @Binds
     abstract fun bindProgressRepository(impl: OfflineProgressRepository): ProgressRepository
+
+    @Binds
+    abstract fun bindCourseRepository(impl: OfflineCourseRepository): CourseRepository
 
     @Binds
     abstract fun bindSettingsRepository(impl: DataStoreSettingsRepository): SettingsRepository

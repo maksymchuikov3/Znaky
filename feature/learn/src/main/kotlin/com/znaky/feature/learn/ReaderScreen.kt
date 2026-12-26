@@ -102,7 +102,6 @@ private class ReaderPrefs(context: Context) {
     fun save() { p.edit().putFloat("size", size).putInt("theme2", theme).putBoolean("serif", serif).putStringSet("marks", marks).putBoolean("dir", horizontal).apply() }
     fun lastPage(key: String) = p.getInt("page:$key", 0)
     fun rememberPage(key: String, page: Int) { p.edit().putInt("page:$key", page).apply() }
-    fun rememberSection(bookKey: String, section: Int) { p.edit().putInt("last:$bookKey", section).apply() }
 }
 
 internal class ReaderColors(val bg: Color, val text: Color, val muted: Color, val accent: Color, val panel: Color, val mark: Color)
@@ -138,7 +137,11 @@ internal fun ReaderScreen(
     val narrator = rememberSectionNarrator()
     val points = remember(s) { s.points.filter { !it.excluded && it.blocks.isNotEmpty() } }
     if (points.isEmpty()) return LoadingBox()
+    val vehicle by viewModel.vehicle.collectAsStateWithLifecycle()
+    val course = vehicle ?: return LoadingBox()
     val key = "$bookKey-${s.n}"
+    // The page is kept per course: cars and motorcycles read the same ПДР separately.
+    val pageKey = "${course.readingKey(bookKey)}-${s.n}"
     val scope = rememberCoroutineScope()
     var panel by remember { mutableStateOf(false) }
     var listenChoice by remember { mutableStateOf(false) }
@@ -173,7 +176,7 @@ internal fun ReaderScreen(
         val pages = remember(metrics, points) { buildReaderPages(context, bookKey, s, points, metrics) }
         fun firstPageOf(point: Int) = pages.indexOfFirst { it.point == point }.coerceAtLeast(0)
         val pointIndex = if (startPoint.isEmpty()) -1 else points.indexOfFirst { it.n == startPoint }
-        val startAt = (if (pointIndex >= 0) pointIndex else if (startPage >= 0) startPage else prefs.lastPage(key)).coerceIn(0, points.lastIndex)
+        val startAt = (if (pointIndex >= 0) pointIndex else if (startPage >= 0) startPage else prefs.lastPage(pageKey)).coerceIn(0, points.lastIndex)
         // Where the reader is: the point and the page within it (pages change with the text size, points do not).
         var anchor by remember { mutableIntStateOf(startAt) }
         var anchorStep by remember { mutableIntStateOf(0) }
@@ -197,9 +200,9 @@ internal fun ReaderScreen(
             seenPage = pager.currentPage
             anchor = pages.getOrNull(pager.currentPage)?.point ?: anchor
             anchorStep = pager.currentPage - firstPageOf(anchor)
-            prefs.rememberPage(key, anchor)
+            prefs.rememberPage(pageKey, anchor)
             // The boat «Вчити» screen resumes from the last section opened and marks a section read at its last point.
-            prefs.rememberSection(bookKey, s.n)
+            viewModel.rememberSection(bookKey, s.n)
             if (pager.currentPage == pages.lastIndex) viewModel.markRead(bookKey, s.n)
         }
         val page = pager.currentPage.coerceIn(0, pages.lastIndex)
