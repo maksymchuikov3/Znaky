@@ -46,6 +46,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,6 +83,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -100,6 +102,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.znaky.core.designsystem.R
 import com.znaky.core.designsystem.component.CloseButton
+import com.znaky.core.designsystem.component.Divider
 import com.znaky.core.designsystem.component.LinearBar
 import com.znaky.core.designsystem.component.LoadingBox
 import com.znaky.core.designsystem.theme.ZnakyTheme
@@ -168,6 +171,9 @@ fun NavGraphBuilder.homeScreen(
 internal fun questionsWord(n: Int): String = plural(n, "питання", "питання", "питань")
 
 internal fun mistakesWord(n: Int): String = plural(n, "помилка", "помилки", "помилок")
+
+/** After a verb: «Опрацювати 1 помилку, 2 помилки, 8 помилок». */
+internal fun fixMistakesLabel(n: Int): String = "Опрацювати $n ${plural(n, "помилку", "помилки", "помилок")}"
 
 internal fun daysWord(n: Int): String = plural(n, "день", "дні", "днів")
 
@@ -247,8 +253,15 @@ internal fun HomeScreen(
                     }
                     if (!vehicle.roadRules) item(key = "lessons") {
                         LessonsBanner(state.lessons, onOpen = { onOpenSection(HomeSection.LEARN) })
-                    } else if (!state.bannerClosed) item(key = "plan") {
-                        PlanBanner(state.plan, onOpen = { onOpenSection(HomeSection.PROGRESS) }, onClose = onCloseBanner)
+                    } else if (!state.bannerClosed || state.mistakesToFix > 0) item(key = "plan") {
+                        // Closing the plan leaves the mistakes in place.
+                        TodayCard {
+                            if (!state.bannerClosed) PlanBanner(state.plan, onOpen = { onOpenSection(HomeSection.PROGRESS) }, onClose = onCloseBanner)
+                            if (state.mistakesToFix > 0) {
+                                if (!state.bannerClosed) Divider()
+                                MistakesRow(state.mistakesToFix, onOpen = { onOpenSection(HomeSection.MISTAKES) })
+                            }
+                        }
                     }
                     if (!reorderTipClosed) item(key = "reorderTip") {
                         // Tapping the tip itself starts the tile jiggle and hides the tip for good.
@@ -371,7 +384,7 @@ private val TileArt = mapOf(
 )
 
 /**
- * Every home tile in the default order (Maks, 2026-12-04): all of one size, two to a row. The theory has no tile here:
+ * Every home tile in the default order (Maks, 2026-12-26: repetition first, situations higher): all of one size, two to a row. The theory has no tile here:
  * «Почати вчитись» on the card above opens it.
  */
 private fun homeTiles(state: HomeUiState.Ready): List<HomeTile> {
@@ -422,8 +435,8 @@ private fun homeTiles(state: HomeUiState.Ready): List<HomeTile> {
     // The boat course has no official questions: its tests, repetition and bookmarks do not show.
     val tests = !water || n.questions > 0
     return listOfNotNull(
-        exam.takeIf { tests }, all.takeIf { tests }, random.takeIf { tests }, glossary,
-        saved.takeIf { tests }, repeat.takeIf { tests }, situations.takeIf { kind.situations3D }, overview,
+        repeat.takeIf { tests }, exam.takeIf { tests }, all.takeIf { tests }, situations.takeIf { kind.situations3D },
+        random.takeIf { tests }, glossary, saved.takeIf { tests }, overview,
     )
 }
 
@@ -436,7 +449,8 @@ private class TileMotion {
 
 /**
  * All tiles in one layout, so a tile keeps its gesture while it moves between rows.
- * Long press lifts a tile; dragging it over another one swaps the two.
+ * Long press lifts a tile; dragging it over another one swaps the two. While rearranging, a tap on a tile
+ * shows two arrows on it that move it without dragging.
  */
 @Composable
 private fun TileGrid(
@@ -454,6 +468,9 @@ private fun TileGrid(
     val motions = remember { mutableMapOf<String, TileMotion>() }
     val scope = rememberCoroutineScope()
     var dragId by remember { mutableStateOf<String?>(null) }
+    // The tile that shows the arrows: the last one touched while rearranging.
+    var pickedId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(editing) { if (!editing) pickedId = null }
     var dragPos by remember { mutableStateOf(Offset.Zero) }
     // The tile last swapped with; it is skipped until the finger leaves it, so a swap never undoes itself.
     var lastSwap by remember { mutableStateOf<String?>(null) }
@@ -476,7 +493,10 @@ private fun TileGrid(
                     Tile(
                         tile = tile,
                         editing = editing,
-                        onClick = { if (!editing) onOpen(tile) },
+                        picked = editing && pickedId == tile.id && dragId == null,
+                        isFirst = index == 0,
+                        isLast = index == tiles.lastIndex,
+                        onClick = { if (editing) pickedId = tile.id else onOpen(tile) },
                         onMove = { by ->
                             val i = ids.indexOf(tile.id)
                             ids.getOrNull(i + by)?.let { other ->
@@ -512,6 +532,7 @@ private fun TileGrid(
                                     onDragStart = {
                                         startEditing()
                                         dragId = tile.id
+                                        pickedId = tile.id
                                         dragPos = m.slot.toOffset()
                                         lastSwap = null
                                     },
@@ -709,6 +730,42 @@ private val BannerBrush = Brush.linearGradient(listOf(Color(0xFFF2877A), Color(0
 /** Gauge arc of the dark theme: the same coral → pink, a little lighter so it reads on «Сутінки». */
 private val GaugeBrushDark = Brush.linearGradient(listOf(Color(0xFFE88A86), Color(0xFFEFA3BF)))
 
+/** One card for the plan and the mistakes under it. */
+@Composable
+private fun TodayCard(content: @Composable () -> Unit) {
+    val c = ZnakyTheme.colors
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .then(if (c.isDark) Modifier else Modifier.shadow(3.dp, shape, ambientColor = Color(0x1F28405A), spotColor = Color(0x1F28405A)))
+            .clip(shape)
+            .background(HomeBackdrop.surface(c.isDark))
+            .border(1.dp, if (c.isDark) Color(0x33E88A86) else Color(0x29F2877A), shape),
+    ) { content() }
+}
+
+/** One tap to the questions whose latest answer is wrong. */
+@Composable
+private fun MistakesRow(count: Int, onOpen: () -> Unit) {
+    val c = ZnakyTheme.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onOpen)
+            .heightIn(min = 52.dp)
+            .padding(start = 20.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(c.redTint), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ph_warning), contentDescription = null, tint = c.red, modifier = Modifier.size(20.dp))
+        }
+        Text(fixMistakesLabel(count), style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f))
+        Icon(painterResource(R.drawable.ph_caret_right), contentDescription = null, tint = c.link, modifier = Modifier.size(16.dp))
+    }
+}
+
 /**
  * The slim exam strip «G · Спідометр» (Maks, 2026-12-04): a small speedometer whose arc and needle grow with
  * readiness, the days left as the title, readiness and today's questions below. 60 dp high, × in the corner.
@@ -727,16 +784,10 @@ private fun PlanBanner(plan: HomePlan, onOpen: () -> Unit, onClose: () -> Unit) 
         append("Готовність ${plan.readiness}%")
         if (plan.todayTarget > 0) append(" · сьогодні ${plan.answeredToday.coerceAtMost(plan.todayTarget)} з ${plan.todayTarget}")
     }
-    val shape = RoundedCornerShape(20.dp)
-    val edge = if (c.isDark) Color(0x33E88A86) else Color(0x29F2877A)
     Box(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 60.dp)
-            .then(if (c.isDark) Modifier else Modifier.shadow(3.dp, shape, ambientColor = Color(0x1F28405A), spotColor = Color(0x1F28405A)))
-            .clip(shape)
-            .background(HomeBackdrop.surface(c.isDark))
-            .border(1.dp, edge, shape)
             .clickable(role = Role.Button, onClickLabel = "Відкрити план", onClick = onOpen),
     ) {
         Row(
@@ -838,6 +889,9 @@ private fun Speedometer(percent: Int) {
 private fun Tile(
     tile: HomeTile,
     editing: Boolean,
+    picked: Boolean,
+    isFirst: Boolean,
+    isLast: Boolean,
     onClick: () -> Unit,
     onMove: (Int) -> Unit,
     modifier: Modifier,
@@ -852,8 +906,10 @@ private fun Tile(
             .then(if (dark) Modifier else Modifier.shadow(3.dp, shape, ambientColor = Color(0x1F28405A), spotColor = Color(0x1F28405A)))
             .clip(shape)
             .background(fill)
-            .clickable(role = Role.Button, enabled = !editing, onClick = onClick)
+            .then(if (picked) Modifier.border(2.dp, ZnakyTheme.colors.link, shape) else Modifier)
+            .clickable(role = Role.Button, onClickLabel = if (editing) "Вибрати для переміщення" else null, onClick = onClick)
             .semantics {
+                if (editing) selected = picked
                 customActions = listOf(
                     CustomAccessibilityAction("Перемістити раніше") { onMove(-1); true },
                     CustomAccessibilityAction("Перемістити далі") { onMove(1); true },
@@ -864,7 +920,12 @@ private fun Tile(
             // A large phone font wraps instead of cutting the names; the tiles of a row grow together.
             val lines = if (LocalDensity.current.fontScale > 1.15f) 3 else 1
             val art = tile.art
-            if (art != null) {
+            if (picked) {
+                Row(Modifier.fillMaxWidth().height(58.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MoveButton(R.drawable.ph_caret_left, "${tile.title}: перемістити раніше", enabled = !isFirst) { onMove(-1) }
+                    MoveButton(R.drawable.ph_caret_right, "${tile.title}: перемістити далі", enabled = !isLast) { onMove(1) }
+                }
+            } else if (art != null) {
                 // 58 dp art drawn 6 dp up and left, so its visual weight sits where the 44 dp circle was.
                 Image(
                     painterResource(if (dark) art.second else art.first),
@@ -879,6 +940,24 @@ private fun Tile(
                 Text(tile.subtitle, style = ZnakyType.caption, color = ink.copy(alpha = 0.78f), maxLines = lines, overflow = TextOverflow.Ellipsis)
             }
         }
+    }
+}
+
+/** An arrow on the picked tile, in place of its picture; pale at the end of the list. */
+@Composable
+private fun MoveButton(@DrawableRes icon: Int, label: String, enabled: Boolean, onClick: () -> Unit) {
+    val c = ZnakyTheme.colors
+    Box(
+        Modifier
+            .size(48.dp)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
+            .clip(RoundedCornerShape(16.dp))
+            .background(HomeBackdrop.surface(c.isDark))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = c.link, modifier = Modifier.size(20.dp))
     }
 }
 

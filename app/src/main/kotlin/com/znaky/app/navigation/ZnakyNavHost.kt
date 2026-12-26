@@ -158,9 +158,9 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                     HomeSection.CAR -> navController.navigate(OverviewRoute("car"))
                     HomeSection.SIGN_GAME -> navController.navigate(SignSprintRoute)
                     HomeSection.REPETITION -> navController.navigate(RepetitionRoute) { launchSingleTop = true }
-                    HomeSection.MISTAKES -> navController.navigateToPractice(PracticeMode.MISTAKES)
+                    HomeSection.MISTAKES -> navController.navigateToPractice(PracticeMode.MISTAKES, once = true)
                     HomeSection.BOOKMARKS -> navController.navigate(BookmarksRoute) { launchSingleTop = true }
-                    HomeSection.RANDOM -> navController.navigateToPractice(PracticeMode.RANDOM)
+                    HomeSection.RANDOM -> navController.navigateToPractice(PracticeMode.RANDOM, once = true)
                     HomeSection.ANATOMY -> navController.navigate(AnatomyRoute())
                     HomeSection.GLOSSARY -> navController.navigate(GlossaryRoute)
                     HomeSection.OFFICER -> navController.navigate(OfficerGuideRoute)

@@ -54,7 +54,15 @@ data class StoredPractice(
 ) {
     val isRetry: Boolean get() = index >= goal
 
+    /** A session over the questions whose latest answer was wrong. */
+    val isMistakes: Boolean get() = mode == MISTAKES
+
     fun isCurrent(today: Long): Boolean = !daily || epochDay == today
+
+    companion object {
+        /** The [mode] of «Мої помилки». */
+        const val MISTAKES = "mistakes"
+    }
 }
 
 /** Keeps one reading place and one unfinished practice session for every course. */
