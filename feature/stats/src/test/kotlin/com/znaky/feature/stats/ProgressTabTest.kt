@@ -28,10 +28,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.znaky.core.designsystem.theme.ZnakyTheme
-import com.znaky.core.domain.plan.PlanDayKind
 import com.znaky.core.domain.readiness.ReadinessCalculator
 import com.znaky.core.domain.repository.LessonProgress
-import com.znaky.core.domain.repository.StudyPlan
 import com.znaky.core.model.ExamResult
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -62,11 +60,10 @@ class ProgressTabTest {
     private val section = TopicRow("tr-01", "1", "Загальні положення", 0f)
 
     private fun profile(new: Boolean) = ProfileState(
-        examDate = null, daysLeft = if (new) null else 24, plan = StudyPlan(), weeks = emptyList(), todayKind = PlanDayKind.NEW,
-        newToday = 0, newTarget = 20, dueToday = if (new) 0 else 23, accuracy = if (new) 0 else 92,
-        answered = if (new) 0 else 1524, correct = if (new) 0 else 1402, totalQuestions = 1762, streak = 0,
+        examDate = null, daysLeft = if (new) null else 24, dueToday = if (new) 0 else 23, accuracy = if (new) 0 else 92,
+        answered = if (new) 0 else 1524, totalQuestions = 1762,
         examsPassed = if (new) 0 else 4, examsTaken = if (new) 0 else 5,
-        strong = emptyList(), learning = emptyList(), weak = emptyList(), notStarted = listOf(section), bookmarks = 0, mistakes = 0,
+        strong = emptyList(), learning = emptyList(), weak = emptyList(), notStarted = listOf(section),
     )
 
     private fun stats(new: Boolean) = StatsUiState(

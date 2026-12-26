@@ -24,6 +24,9 @@ object PracticeMode {
     const val RANDOM = "random"
     const val MISTAKES = "mistakes"
     const val BOOKMARKS = "bookmarks"
+
+    /** What is left of today's lesson in the study plan. */
+    const val PLAN = "plan"
 }
 
 /**

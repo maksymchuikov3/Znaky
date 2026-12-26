@@ -10,6 +10,8 @@ import com.znaky.core.data.repository.OfflineCourseRepository
 import com.znaky.core.data.repository.OfflineProgressRepository
 import com.znaky.core.data.repository.OfflineQuestionRepository
 import com.znaky.core.domain.StartExamUseCase
+import com.znaky.core.domain.plan.ObserveStudyDayUseCase
+import com.znaky.core.domain.plan.PlanSessionUseCase
 import com.znaky.core.domain.readiness.ReadinessCalculator
 import com.znaky.core.domain.repository.CourseRepository
 import com.znaky.core.domain.repository.ProgressRepository
@@ -62,4 +64,12 @@ internal object DomainModule {
     @Provides
     fun provideStartExamUseCase(questions: QuestionRepository, settings: SettingsRepository) =
         StartExamUseCase(questions, settings)
+
+    @Provides
+    fun provideStudyDay(progress: ProgressRepository, questions: QuestionRepository, settings: SettingsRepository) =
+        ObserveStudyDayUseCase(progress, questions, settings)
+
+    @Provides
+    fun providePlanSession(day: ObserveStudyDayUseCase, progress: ProgressRepository, questions: QuestionRepository, settings: SettingsRepository) =
+        PlanSessionUseCase(day, progress, questions, settings)
 }

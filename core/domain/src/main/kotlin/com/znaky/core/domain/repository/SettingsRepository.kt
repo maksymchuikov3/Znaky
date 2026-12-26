@@ -50,7 +50,7 @@ interface SettingsRepository {
 
     suspend fun setExamDate(epochDay: Long?)
 
-    /** Study plan of the chosen course: how many days a week and minutes a day the learner wants to study. */
+    /** Study plan of the chosen course: the days of the week and minutes a day the learner wants to study. */
     val studyPlan: Flow<StudyPlan>
 
     suspend fun setStudyPlan(plan: StudyPlan)
@@ -77,5 +77,22 @@ const val WEEKDAYS_MASK = 0b0011111
 /** Every day of the week. */
 const val ALL_DAYS_MASK = 0b1111111
 
-/** [daysPerWeek] 1..7, [minutesPerDay] 5..120. */
-data class StudyPlan(val daysPerWeek: Int = 6, val minutesPerDay: Int = 25)
+/** When the learner studies. */
+data class StudyPlan(
+    /** Bit d (0 = Monday) set = a study day; at least one. */
+    val weekdays: Int = firstWeekdays(6),
+    /** 5..120 */
+    val minutesPerDay: Int = 25,
+    /** Single days (local epoch days) added to catch up. */
+    val extraDays: Set<Long> = emptySet(),
+    /** The missed day after which the learner chose to keep the schedule: it is not offered again for that day. */
+    val keptAfterMissed: Long? = null,
+) {
+    val daysPerWeek: Int get() = Integer.bitCount(weekdays and ALL_DAYS_MASK)
+
+    /** [weekday] 0 = Monday … 6 = Sunday. */
+    fun studiesOn(weekday: Int): Boolean = weekdays and (1 shl weekday) != 0
+}
+
+/** The first [count] days of the week, from Monday. */
+fun firstWeekdays(count: Int): Int = (1 shl count.coerceIn(1, 7)) - 1

@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.znaky.core.art.Situations3D
 import com.znaky.core.domain.plan.ExamPlanner
+import com.znaky.core.domain.plan.ObserveStudyDayUseCase
+import com.znaky.core.domain.plan.inStudyOrder
 import com.znaky.core.domain.progress.streakLength
 import com.znaky.core.domain.readiness.ReadinessCalculator
 import com.znaky.core.domain.repository.CourseRepository
@@ -58,7 +60,7 @@ data class PlanTopic(
 internal fun studyRoute(topics: List<Topic>, progress: List<TopicProgress>): List<PlanTopic> {
     val byId = progress.associateBy { it.topicId }
     return topics
-        .sortedWith(compareBy({ it.number.substringBefore('.').toIntOrNull() ?: Int.MAX_VALUE }, { it.number }))
+        .inStudyOrder()
         .map {
             val p = byId[it.id]
             PlanTopic(it.id, it.number, it.title, p?.completion ?: 0f, it.block, p?.totalQuestions ?: it.questionCount)
@@ -81,6 +83,7 @@ data class HomePlan(
     val daysLeft: Int? = null,
     /** 0..100 */
     val readiness: Int = 0,
+    /** Of the daily goal of the study plan; both are 0 on days without a lesson. */
     val answeredToday: Int = 0,
     val todayTarget: Int = 0,
 )
@@ -123,6 +126,7 @@ class HomeViewModel @Inject constructor(
     private val settings: SettingsRepository,
     calculator: ReadinessCalculator,
     private val courses: CourseRepository,
+    studyDay: ObserveStudyDayUseCase,
 ) : ViewModel() {
     private val prefs = context.getSharedPreferences("home", Context.MODE_PRIVATE)
 
@@ -207,19 +211,16 @@ class HomeViewModel @Inject constructor(
 
     private val plan = combine(
         settings.examDate,
-        settings.studyPlan,
+        studyDay(today),
         progress.observeExamResults(),
         progress.observeTopicProgress(),
-        progress.observeAnswerCountSince(today),
-    ) { exam, study, exams, topicProgress, answered ->
-        val total = topicProgress.sumOf { it.totalQuestions }
-        val remaining = (total - topicProgress.sumOf { it.correctlyAnsweredQuestions }).coerceAtLeast(0)
+    ) { exam, day, exams, topicProgress ->
         HomePlan(
             examDate = exam,
             daysLeft = exam?.let { ExamPlanner.daysLeft(today, it) },
             readiness = calculator.calculate(exams, topicProgress).score,
-            answeredToday = answered,
-            todayTarget = ExamPlanner.newPerDay(remaining, today, exam, study).coerceIn(if (remaining > 0) 10 else 0, 80),
+            answeredToday = day.goal.done,
+            todayTarget = day.goal.total,
         )
     }
 
