@@ -338,7 +338,7 @@ private fun ReviewEnd(mistakes: List<Question>, review: ReviewData, similar: Map
         }
         EndCard {
             Text("Теми помилок", style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.semantics { heading() })
-            mistakeTopics(mistakes, review).forEach { (name, count) -> EndRow(name, mistakesCount(count)) }
+            mistakeTopics(mistakes, review).forEach { (name, count) -> EndRow(name, "$count ${pluralForm(count, "помилка", "помилки", "помилок")}") }
         }
     }
 }
