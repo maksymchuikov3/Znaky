@@ -15,6 +15,8 @@ import com.znaky.core.domain.repository.LessonProgress
 import com.znaky.core.domain.repository.ProgressRepository
 import com.znaky.core.domain.repository.QuestionRepository
 import com.znaky.core.domain.repository.SettingsRepository
+import com.znaky.core.domain.resume.ObserveResumeUseCase
+import com.znaky.core.domain.resume.ResumeTarget
 import com.znaky.core.model.ExamBlock
 import com.znaky.core.model.LicenseCategory
 import com.znaky.core.model.Topic
@@ -108,8 +110,8 @@ sealed interface HomeUiState {
         val category: LicenseCategory = LicenseCategory.B,
         val plan: HomePlan = HomePlan(),
         val counts: HomeCounts = HomeCounts(),
-        /** «Почати вчитись» was pressed before: the button now says «Продовжити навчання». */
-        val started: Boolean = false,
+        /** What the button on the vehicle card opens; without history the button says «Почати вчитись». */
+        val resume: ResumeTarget = ResumeTarget.Start(null),
         /** The plan banner was closed with ×; the full plan stays in the profile. */
         val bannerClosed: Boolean = false,
         /** Lessons of the boat course, shown in place of the exam plan. */
@@ -125,27 +127,13 @@ class HomeViewModel @Inject constructor(
     progress: ProgressRepository,
     private val settings: SettingsRepository,
     calculator: ReadinessCalculator,
-    private val courses: CourseRepository,
+    courses: CourseRepository,
     studyDay: ObserveStudyDayUseCase,
+    resumeTarget: ObserveResumeUseCase,
 ) : ViewModel() {
     private val prefs = context.getSharedPreferences("home", Context.MODE_PRIVATE)
 
-    /** Each course is started on its own: «Продовжити навчання» shows only where something was opened. */
-    private val started = MutableStateFlow(Vehicle.entries.filter { prefs.getBoolean(startedKey(it), false) }.toSet())
     private val bannerClosed = MutableStateFlow(prefs.getBoolean(KEY_BANNER_CLOSED, false))
-
-    /** «Почати вчитись» / «Продовжити»: [open] gets the ПДР section to continue with, or null. */
-    fun openCourse(open: (Int?) -> Unit) {
-        viewModelScope.launch {
-            val v = settings.licenseCategory.first().vehicle
-            val section = courses.resumeSection(v)
-            if (v !in started.value) {
-                prefs.edit().putBoolean(startedKey(v), true).apply()
-                started.value = started.value + v
-            }
-            open(section)
-        }
-    }
 
     /** Tile order of each kind of vehicle: their tile sets differ, so each keeps its own arrangement. */
     private val orders = MutableStateFlow(
@@ -228,7 +216,7 @@ class HomeViewModel @Inject constructor(
         HomeCounts(questions = r.sumOf { it.questions }, due = due.size, saved = s)
     }
 
-    private val course = combine(started, bannerClosed, courses.observeBoatLessons()) { s, b, l -> Triple(s, b, l) }
+    private val course = combine(resumeTarget(today), bannerClosed, courses.observeBoatLessons()) { r, b, l -> Triple(r, b, l) }
 
     private val extras = combine(plan, counts, course) { p, c, k -> Triple(p, c, k) }
 
@@ -239,8 +227,8 @@ class HomeViewModel @Inject constructor(
             true -> {
                 val (st, ex) = rest
                 val (p, c, k) = ex
-                val (startedCourses, closed, lessons) = k
-                HomeUiState.Ready(st.second, st.first, category, p, c, category.vehicle in startedCourses, closed, lessons)
+                val (resume, closed, lessons) = k
+                HomeUiState.Ready(st.second, st.first, category, p, c, resume, closed, lessons)
             }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState.Loading)
@@ -249,7 +237,5 @@ class HomeViewModel @Inject constructor(
 private const val KEY_BANNER_CLOSED = "plan_banner_closed"
 private const val KEY_REORDER_TIP_CLOSED = "reorder_tip_closed"
 private const val KEY_TILE_ORDER = "tile_order"
-
-private fun startedKey(v: Vehicle) = "started_${v.key}"
 
 private fun orderKey(v: Vehicle) = "tile_order_${v.name.lowercase()}"
