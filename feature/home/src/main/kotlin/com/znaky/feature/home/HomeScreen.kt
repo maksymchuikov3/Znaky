@@ -763,10 +763,12 @@ private fun Speedometer(percent: Int) {
             )
             drawCircle(hub, 3.5f.dp.toPx(), center)
         }
+        // Part of the drawing, so it keeps its size; the line beside it repeats the number in the phone's font size.
+        val scale = LocalDensity.current.fontScale
         Text(
             "$percent%",
             Modifier.align(Alignment.BottomCenter),
-            style = ZnakyType.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 11.sp, lineHeight = 12.sp),
+            style = ZnakyType.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = (11 / scale).sp, lineHeight = (12 / scale).sp),
             color = c.textPrimary,
             maxLines = 1,
         )
@@ -802,8 +804,8 @@ private fun Tile(
             },
     ) {
         Column(Modifier.fillMaxWidth().heightIn(min = 128.dp).padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            // A large phone font wraps instead of cutting the names; the tiles of a row grow together.
-            val lines = if (LocalDensity.current.fontScale > 1.15f) 3 else 1
+            // Long names wrap instead of being cut on a narrow screen or with a large font; the tiles of a row grow together.
+            val lines = if (LocalDensity.current.fontScale > 1.15f) 3 else 2
             val art = tile.art
             if (art != null) {
                 // 58 dp art drawn 6 dp up and left, so its visual weight sits where the 44 dp circle was.
@@ -815,7 +817,7 @@ private fun Tile(
             } else {
                 IconCircle(tile.icon, ink, iconBg, 44.dp)
             }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(tile.title, style = ZnakyType.headline, color = ink, maxLines = lines, overflow = TextOverflow.Ellipsis)
                 Text(tile.subtitle, style = ZnakyType.caption, color = ink.copy(alpha = 0.78f), maxLines = lines, overflow = TextOverflow.Ellipsis)
             }
