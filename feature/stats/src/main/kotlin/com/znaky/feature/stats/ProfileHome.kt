@@ -95,6 +95,7 @@ internal fun ProfileScreen(
     onOpenRepetition: () -> Unit,
     onOpenTopics: () -> Unit,
     onOpenCourse: () -> Unit,
+    onOpenBackup: () -> Unit,
     viewModel: StatsViewModel = hiltViewModel(),
 ) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
@@ -134,7 +135,7 @@ internal fun ProfileScreen(
                         if (category.isWater) BoatProgress(lessons, onOpenCourse)
                         else ProgressTab(p, stats, category, onTrainTopic, onOpenPlanOverview, onOpenRepetition, onOpenTopics)
                     } else {
-                        SettingsTab(p, theme, s, viewModel, onOpenPlan)
+                        SettingsTab(p, theme, s, viewModel, onOpenPlan, onOpenBackup)
                     }
                 }
             }
@@ -144,7 +145,7 @@ internal fun ProfileScreen(
 
 /** The profile's settings as a screen of their own, for the gear on the home screen. */
 @Composable
-internal fun SettingsScreen(onBack: () -> Unit, onOpenPlan: () -> Unit, viewModel: StatsViewModel = hiltViewModel()) {
+internal fun SettingsScreen(onBack: () -> Unit, onOpenPlan: () -> Unit, onOpenBackup: () -> Unit, viewModel: StatsViewModel = hiltViewModel()) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val theme by viewModel.themeMode.collectAsStateWithLifecycle()
     val settings by viewModel.profileSettings.collectAsStateWithLifecycle()
@@ -162,7 +163,7 @@ internal fun SettingsScreen(onBack: () -> Unit, onOpenPlan: () -> Unit, viewMode
                 Text("Налаштування", style = ZnakyType.largeTitle, color = ZnakyTheme.colors.textPrimary,
                     modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() })
             }
-            item(key = "content") { SettingsTab(p, theme, s, viewModel, onOpenPlan) }
+            item(key = "content") { SettingsTab(p, theme, s, viewModel, onOpenPlan, onOpenBackup) }
         }
     }
 }
@@ -362,7 +363,7 @@ private fun ExamHistory(exams: List<ExamResult>) {
 // ---------------------------------------------------------------- Налаштування
 
 @Composable
-private fun SettingsTab(p: ProfileState, theme: ThemeMode, s: ProfileSettings, vm: StatsViewModel, onOpenPlan: () -> Unit) {
+private fun SettingsTab(p: ProfileState, theme: ThemeMode, s: ProfileSettings, vm: StatsViewModel, onOpenPlan: () -> Unit, onOpenBackup: () -> Unit) {
     val c = ZnakyTheme.colors
     val access = rememberNotificationAccess()
     // Refused just now: nothing is switched on, but the way to the phone's settings has to be there.
@@ -423,6 +424,7 @@ private fun SettingsTab(p: ProfileState, theme: ThemeMode, s: ProfileSettings, v
                 SwitchRow(DsR.drawable.ph_arrows_clockwise, c.sand, c.sandTint, "Вечірнє повторення", "О 20:00, якщо є помилки", s.eveningReview && !blocked) { on -> switch(on) { vm.setEveningReview(on) } }
             }
         }
+        DataSettings(onOpenBackup)
 
         if (!water) Text(
             "Питання з офіційної бази ГСЦ МВС",
@@ -456,7 +458,7 @@ private fun ThemeCard(label: String, icon: Int, selected: Boolean, modifier: Mod
 // ---------------------------------------------------------------- shared bits
 
 @Composable
-private fun Label(text: String) {
+internal fun Label(text: String) {
     Text(
         text.uppercase(),
         style = ZnakyType.footnote,

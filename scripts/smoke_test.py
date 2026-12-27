@@ -13,6 +13,8 @@ import time
 import xml.etree.ElementTree as ET
 
 APK, PACKAGE = sys.argv[1], sys.argv[2]
+# Earlier releases, to check that an update keeps the progress. CI downloads them; without them the check is skipped.
+OLD_APKS = os.environ.get("OLD_APKS", "")
 
 
 def adb(*args, check=True):
@@ -115,14 +117,6 @@ def check_portrait():
     print(f"Portrait kept: {width}x{height}", flush=True)
 
 
-adb("install", "-r", APK)
-adb("logcat", "-c", check=False)
-adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/com.znaky.app.MainActivity")
-time.sleep(6)
-check("launch")
-check_portrait()
-check("portrait lock")
-
 def exam_day():
     """The 15th of the next month as the calendar on home names it: «15 січня, п’ятниця»."""
     months = "січня лютого березня квітня травня червня липня серпня вересня жовтня листопада грудня".split()
@@ -133,6 +127,61 @@ def exam_day():
 
 
 EXAM_DAY = exam_day()
+
+
+def launch(wait=6):
+    adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/com.znaky.app.MainActivity")
+    time.sleep(wait)
+
+
+def see(text):
+    """Fails unless some text or description on the screen contains `text`."""
+    xml = ""
+    for _ in range(6):
+        adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False)
+        xml = adb("shell", "cat", "/sdcard/ui.xml", check=False)
+        if text in xml:
+            print(f"on screen: {text}", flush=True)
+            return
+        time.sleep(2)
+    raise SystemExit(f"'{text}' is not on the screen: {re.findall(r'(?:text|content-desc)=\"([^\"]+)\"', xml)}")
+
+
+def shot(name):
+    # Screenshots for review go to ./shots (uploaded by CI).
+    os.makedirs("shots", exist_ok=True)
+    time.sleep(2)
+    with open(f"shots/{name}.png", "wb") as f:
+        f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout)
+
+
+def android_copy():
+    """Android's own backup into the emulator, a removal of the app and a new installation: the progress has to be back."""
+    local = "com.android.localtransport/.LocalTransport"
+    adb("shell", "bmgr", "enable", "true")
+    print(adb("shell", "bmgr", "transport", local))
+    adb("shell", "settings", "put", "secure", "backup_local_transport_parameters", "is_encrypted=true")
+    out = adb("shell", "bmgr", "backupnow", PACKAGE)
+    if f"Package {PACKAGE} with result: Success" not in out:
+        raise SystemExit(f"Android backup failed: {out}")
+    adb("uninstall", PACKAGE)
+    adb("install", APK)
+    launch(8)
+
+
+# Progress made in a release, and where it has to be after this version is installed over it.
+UPDATES = {
+    "0.1.54": (
+        ["Далі", "Далі", "Далі", "Не зараз", "Почати вчитись", "BACK", "Пробний іспит", "Почати іспит", "Пропустити", "Закрити", "Завершити", "RESTART"],
+        ["SEE:Дата іспиту", "Підтвердити", "SEE:До іспиту", "Продовжити навчання", "RESTART"],
+    ),
+    "0.1.55": (
+        ["Почати з категорії\u00a0B", "Додати дату іспиту", "Наступний місяць", EXAM_DAY, f"Зберегти {EXAM_DAY.split(',')[0]}", "Почати вчитись", "RESTART",
+         "Пробний іспит", "Почати іспит", "Пропустити", "Закрити", "Завершити", "RESTART"],
+        ["SEE:Активний курс: Автомобіль. Загальні положення", "SEE:До іспиту"],
+    ),
+}
+
 DEFAULT_STEPS = [
     # First launch: the vehicle is the only question. The exam date is added from home, and only its button saves it.
     "SHOT:first-launch", "Почати з категорії\u00a0B", "SHOT:first-home",
@@ -209,8 +258,17 @@ DEFAULT_STEPS = [
     "RESTART", "Питання 2 з 20. Список питань", "SHOT:exam-restored",
     # The review of a finished exam, one question per screen with the official clause.
     "Закрити", "Завершити", "SHOT:exam-result", "Розібрати 20 питань", "SHOT:exam-review", "Наступне", "SHOT:exam-review-2", "BACK",
+    # The progress file: saved through the system window, then a changed course is put back from it.
+    "RESTART", "Налаштування", "Резервна копія", "SHOT:backup", "Зберегти у файл", "WAIT:3", "SHOT:backup-system-save", "SAVE", "WAIT:3", "SEE:Файл збережено", "SHOT:backup-saved", "BACK",
+    "Тип транспорту", "Мотоцикл", "Зберегти", "Резервна копія", "Відновити з файлу", "WAIT:3", "SHOT:backup-system-open", "FILE:.rushai", "WAIT:3", "SEE:Відновити з файлу?", "SHOT:backup-compare",
+    "Відновити", "WAIT:8", "SEE:Прогрес відновлено", "SEE:Активний курс: Автомобіль", "SHOT:backup-restored", "Закрити повідомлення про відновлення",
+    # The same through Android: the course, the place, the exam date and the 3D results come to a new installation.
+    "Налаштування", "Тип транспорту", "Мотоцикл", "Зберегти", "BACK", "ANDROID_COPY", "SEE:Прогрес відновлено", "SEE:Активний курс: Мотоцикл", "SHOT:android-copy-restored",
+    "Налаштування", "Тип транспорту", "Автомобіль", "Зберегти", "BACK", "SEE:До іспиту", "SEE:Активний курс: Автомобіль", "SHOT:android-copy-car",
 ]
-for step in sys.argv[3:] or DEFAULT_STEPS:
+
+
+def run(step):
     if step == "BACK":
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
         time.sleep(2)
@@ -259,12 +317,19 @@ for step in sys.argv[3:] or DEFAULT_STEPS:
         print(adb("logcat", "-d", "-s", f"{step[4:]}:*", check=False)[-4000:])
     elif step.startswith("WAIT:"):
         time.sleep(int(step[5:]))
+    elif step.startswith("FILE:"):
+        # A file in the system window, by a part of its name.
+        see(step[5:])
+        root = ET.fromstring(adb("shell", "cat", "/sdcard/ui.xml"))
+        node = next(n for n in root.iter("node") if step[5:] in n.get("text", ""))
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
+        adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+    elif step == "ANDROID_COPY":
+        android_copy()
+    elif step.startswith("SEE:"):
+        see(step[4:])
     elif step.startswith("SHOT:"):
-        # Screenshots for review go to ./shots (uploaded by CI).
-        os.makedirs("shots", exist_ok=True)
-        time.sleep(2)
-        with open(f"shots/{step[5:]}.png", "wb") as f:
-            f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout)
+        shot(step[5:])
     elif step.startswith("NIGHT:"):
         adb("shell", "cmd", "uimode", "night", step[6:], check=False)
         time.sleep(4)
@@ -273,4 +338,30 @@ for step in sys.argv[3:] or DEFAULT_STEPS:
     else:
         tap_text(step)
     check(step)
+
+
+adb("logcat", "-c", check=False)
+for version, (before, after) in UPDATES.items():
+    old = os.path.join(OLD_APKS, f"rushai-{version}.apk")
+    if not OLD_APKS or not os.path.isfile(old):
+        print(f"No {version} to update from", flush=True)
+        continue
+    adb("install", old)
+    launch()
+    for step in before:
+        run(step)
+    # The version code of a CI build is lower than that of a release.
+    adb("install", "-r", "-d", APK)
+    launch()
+    for step in after + ["TAB:Профіль", "SEE:0 із 1", f"SHOT:updated-from-{version}"]:
+        run(step)
+    print(f"Update from {version} keeps the progress", flush=True)
+    adb("uninstall", PACKAGE)
+adb("install", "-r", APK)
+launch()
+check("launch")
+check_portrait()
+check("portrait lock")
+for step in sys.argv[3:] or DEFAULT_STEPS:
+    run(step)
 print("Smoke test passed")

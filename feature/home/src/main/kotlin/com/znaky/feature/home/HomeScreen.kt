@@ -107,6 +107,7 @@ import com.znaky.core.designsystem.component.LinearBar
 import com.znaky.core.designsystem.component.LoadingBox
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
+import com.znaky.core.domain.backup.RestoreNotice
 import com.znaky.core.domain.repository.LessonProgress
 import com.znaky.core.domain.resume.ResumeTarget
 import com.znaky.core.model.ExamBlock
@@ -162,11 +163,13 @@ fun NavGraphBuilder.homeScreen(
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         val tileOrder by viewModel.tileOrder.collectAsStateWithLifecycle()
         val tipClosed by viewModel.reorderTipClosed.collectAsStateWithLifecycle()
+        val restored by viewModel.restored.collectAsStateWithLifecycle()
         var pickingDate by rememberSaveable { mutableStateOf(false) }
         HomeScreen(
             state, tileOrder, onOpenSection, onOpenTopic, onResume, viewModel::closeBanner,
             viewModel::setTileOrder, viewModel::resetTileOrder, tipClosed, viewModel::closeReorderTip,
             onAddDate = { pickingDate = true },
+            restored = restored, onCloseRestored = viewModel::closeRestored,
         )
         val ready = state as? HomeUiState.Ready
         val examDate = ready?.plan?.examDate?.let(LocalDate::ofEpochDay)
@@ -241,6 +244,8 @@ internal fun HomeScreen(
     reorderTipClosed: Boolean = true,
     onCloseReorderTip: () -> Unit = {},
     onAddDate: () -> Unit = {},
+    restored: RestoreNotice? = null,
+    onCloseRestored: () -> Unit = {},
 ) {
     val c = ZnakyTheme.colors
     when (state) {
@@ -265,6 +270,7 @@ internal fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item(key = "header") { Header(surface, onSettings = { onOpenSection(HomeSection.SETTINGS) }) }
+                    if (restored != null) item(key = "restored") { RestoredCard(restored, surface, onCloseRestored) }
                     item(key = "hero") {
                         Hero(
                             vehicle, state.resume, surface,

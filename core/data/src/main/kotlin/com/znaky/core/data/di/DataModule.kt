@@ -7,12 +7,16 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.znaky.core.data.repository.CourseMigration
 import com.znaky.core.data.repository.DataStoreResumeStore
 import com.znaky.core.data.AndroidExamClock
+import com.znaky.core.data.backup.FileProgressBackup
+import com.znaky.core.data.repository.EXAM_ATTEMPT_STORE
+import com.znaky.core.data.repository.ExamAttemptMigration
 import com.znaky.core.data.repository.DataStoreExamAttemptStore
 import com.znaky.core.data.repository.DataStoreSettingsRepository
 import com.znaky.core.data.repository.OfflineCourseRepository
 import com.znaky.core.data.repository.OfflineProgressRepository
 import com.znaky.core.data.repository.OfflineQuestionRepository
 import com.znaky.core.domain.StartExamUseCase
+import com.znaky.core.domain.backup.ProgressBackup
 import com.znaky.core.domain.exam.ExamAttemptStore
 import com.znaky.core.domain.exam.ExamAttempts
 import com.znaky.core.domain.exam.ExamClock
@@ -33,6 +37,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import javax.inject.Named
 import javax.inject.Singleton
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -40,9 +45,17 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
     produceMigrations = { listOf(CourseMigration(it)) },
 )
 
+private val Context.examAttemptDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = EXAM_ATTEMPT_STORE,
+    produceMigrations = { listOf(ExamAttemptMigration(it.settingsDataStore)) },
+)
+
 @Module
 @InstallIn(SingletonComponent::class)
 internal abstract class RepositoryModule {
+    @Binds
+    abstract fun bindProgressBackup(impl: FileProgressBackup): ProgressBackup
+
     @Binds
     abstract fun bindQuestionRepository(impl: OfflineQuestionRepository): QuestionRepository
 
@@ -72,6 +85,11 @@ internal object DomainModule {
     @Provides
     @Singleton
     fun provideDataStore(@ApplicationContext context: Context): DataStore<Preferences> = context.settingsDataStore
+
+    @Provides
+    @Singleton
+    @Named(EXAM_ATTEMPT_STORE)
+    fun provideExamAttemptDataStore(@ApplicationContext context: Context): DataStore<Preferences> = context.examAttemptDataStore
 
     @Provides
     fun provideLeitnerScheduler() = LeitnerScheduler()

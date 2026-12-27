@@ -24,4 +24,7 @@ internal object DatabaseModule {
 
     @Provides
     fun provideProgressDao(db: ZnakyDatabase) = db.progressDao()
+
+    @Provides
+    fun provideBackupDao(db: ZnakyDatabase) = db.backupDao()
 }

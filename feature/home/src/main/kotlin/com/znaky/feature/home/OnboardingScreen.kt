@@ -4,6 +4,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -55,8 +56,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.znaky.core.designsystem.R as DsR
+import com.znaky.core.designsystem.component.PolicySheet
 import com.znaky.core.designsystem.component.ZButton
-import com.znaky.core.designsystem.component.ZSheet
 import com.znaky.core.designsystem.hero.HeroScene
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
@@ -67,13 +68,13 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object OnboardingRoute
 
-fun NavGraphBuilder.onboardingScreen(onDone: () -> Unit) {
+fun NavGraphBuilder.onboardingScreen(onDone: () -> Unit, onRestore: () -> Unit = {}) {
     composable<OnboardingRoute> {
         val viewModel: OnboardingViewModel = hiltViewModel()
         val vehicle by viewModel.vehicle.collectAsStateWithLifecycle()
         val finished by viewModel.finished.collectAsStateWithLifecycle()
         LaunchedEffect(finished) { if (finished) onDone() }
-        OnboardingScreen(vehicle, viewModel::select, viewModel::start)
+        OnboardingScreen(vehicle, viewModel::select, viewModel::start, onRestore)
     }
 }
 
@@ -100,7 +101,7 @@ private val Vehicle.icon: Int
  * the button in a sheet below. The button and the documents stay in place, the choice scrolls when it has to.
  */
 @Composable
-internal fun OnboardingScreen(vehicle: Vehicle, onSelect: (Vehicle) -> Unit, onStart: () -> Unit) {
+internal fun OnboardingScreen(vehicle: Vehicle, onSelect: (Vehicle) -> Unit, onStart: () -> Unit, onRestore: () -> Unit = {}) {
     val c = ZnakyTheme.colors
     var showPolicy by rememberSaveable { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize().background(c.surface)) {
@@ -134,6 +135,7 @@ internal fun OnboardingScreen(vehicle: Vehicle, onSelect: (Vehicle) -> Unit, onS
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) { Choice(vehicle, onSelect) }
                 ZButton(vehicle.start, onStart, Modifier.widthIn(max = 480.dp).fillMaxWidth())
+                RestoreLink(onRestore)
                 PolicyLine { showPolicy = true }
             }
         }
@@ -199,6 +201,20 @@ private fun Option(vehicle: Vehicle, selected: Boolean, onSelect: () -> Unit, mo
     ) { content(if (selected) mark else c.textSecondary) }
 }
 
+/** For a new phone: the progress comes from a file saved on the old one. */
+@Composable
+private fun RestoreLink(onClick: () -> Unit) {
+    val c = ZnakyTheme.colors
+    Row(
+        Modifier.clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(painterResource(DsR.drawable.ph_download_simple), contentDescription = null, tint = c.link, modifier = Modifier.size(20.dp))
+        Text("Відновити з файлу", style = ZnakyType.bodyStrong, color = c.link)
+    }
+}
+
 /** Both documents as links that open [PolicySheet]. */
 @Composable
 private fun PolicyLine(onOpen: () -> Unit) {
@@ -211,33 +227,4 @@ private fun PolicyLine(onOpen: () -> Unit) {
         withLink(LinkAnnotation.Clickable("privacy", link) { onOpen() }) { append("Політикою конфіденційності") }
     }
     Text(text, style = ZnakyType.caption.copy(fontWeight = FontWeight.Medium), color = c.textSecondary, textAlign = TextAlign.Center)
-}
-
-/** Short privacy policy and terms, in plain words. The app keeps everything on the phone. */
-@Composable
-private fun PolicySheet(onDismiss: () -> Unit) {
-    val c = ZnakyTheme.colors
-    ZSheet(onDismiss = onDismiss) {
-        Column(
-            Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text("Політика конфіденційності", style = ZnakyType.title, color = c.textPrimary, modifier = Modifier.semantics { heading() })
-            PolicyText("Rushai працює без облікового запису і без реклами.")
-            PolicyText("Що зберігається: прогрес, відповіді, закладки, дата іспиту і налаштування нагадувань. Усе це зберігається лише на телефоні.")
-            PolicyText("Що ми не збираємо: ім’я, телефон, пошту, геолокацію, контакти. Застосунок не надсилає дані на сервери.")
-            PolicyText("Нагадування: це звичайні сповіщення на телефоні. Їх можна вимкнути в налаштуваннях застосунку або телефона.")
-            PolicyText("Резервна копія: якщо в телефоні ввімкнене резервне копіювання Google, Android може зберегти туди й дані застосунку.")
-            PolicyText("Видалення: після видалення застосунку або очищення його даних у налаштуваннях телефона все зникне.")
-            Text("Умови користування", style = ZnakyType.title, color = c.textPrimary, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
-            PolicyText("Rushai допомагає готуватися до теоретичного іспиту, але не замінює автошколу, офіційний текст ПДР і рішення сервісного центру МВС.")
-            PolicyText("Питання і пояснення ми звіряємо з чинними Правилами. Якщо щось розходиться, правильним є офіційне джерело.")
-            ZButton("Зрозуміло", onDismiss, Modifier.fillMaxWidth())
-        }
-    }
-}
-
-@Composable
-private fun PolicyText(text: String) {
-    Text(text, style = ZnakyType.callout, color = ZnakyTheme.colors.textSecondary)
 }
