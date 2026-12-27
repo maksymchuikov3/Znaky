@@ -451,7 +451,7 @@ private fun BoatSectionRow(sec: BoatSection, progress: Float, read: Boolean, isH
     }
 }
 
-private fun pointsWord(n: Int) = plural(n, "пункт", "пункти", "пунктів")
+internal fun pointsWord(n: Int) = plural(n, "пункт", "пункти", "пунктів")
 
 /** Group header of a skipper book on the boat «Вчити»: caps title and «Усі ›» to its contents. */
 @Composable

@@ -30,4 +30,6 @@ data class Lesson(
     val read: Boolean = false,
     /** Reference material after the lessons («Д1»). */
     val appendix: Boolean = false,
+    /** How many points the section has. */
+    val points: Int = 0,
 )
