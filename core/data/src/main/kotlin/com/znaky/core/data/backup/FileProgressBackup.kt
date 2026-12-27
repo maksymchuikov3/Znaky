@@ -21,6 +21,7 @@ import com.znaky.core.domain.backup.ProgressBackup
 import com.znaky.core.domain.backup.RestoreNotice
 import com.znaky.core.domain.exam.ExamAttemptStore
 import com.znaky.core.domain.reminder.ReminderScheduler
+import com.znaky.core.domain.reminder.scheduleSaved
 import com.znaky.core.domain.repository.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -195,12 +196,11 @@ class FileProgressBackup @Inject constructor(
                 flag(SEEN to true, NOTICE to restored, REMINDERS to restored)
             }
             if (state.getBoolean(REMINDERS, false)) {
-                reminders.schedule(settings.reminderHour.first())
-                reminders.scheduleEvening(settings.eveningReview.first())
+                reminders.scheduleSaved(settings)
                 flag(REMINDERS to false)
             }
             if (state.getBoolean(NOTICE, false)) {
-                val wanted = settings.reminderHour.first() != null || settings.eveningReview.first()
+                val wanted = settings.reminderAt.first() != null || settings.eveningReview.first()
                 val allowed = context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() != false
                 _notice.value = if (wanted && !allowed) RestoreNotice.REMINDERS_BLOCKED else RestoreNotice.DONE
             }

@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.znaky.core.domain.repository.ALL_DAYS_MASK
+import com.znaky.core.domain.repository.DEFAULT_EVENING_AT
+import com.znaky.core.domain.repository.DEFAULT_REMINDER_AT
 import com.znaky.core.domain.repository.SettingsRepository
 import com.znaky.core.domain.repository.StudyPlan
 import com.znaky.core.domain.repository.ThemeMode
@@ -26,10 +28,12 @@ class DataStoreSettingsRepository @Inject constructor(
     private val categoryKey = CATEGORY_KEY
     private val onboardingKey = booleanPreferencesKey("onboarding_done")
     private val reminderKey = intPreferencesKey("reminder_hour")
+    private val reminderAtKey = intPreferencesKey("reminder_at")
     private val themeKey = stringPreferencesKey("theme_mode")
     private val reminderDaysKey = intPreferencesKey("reminder_days")
     private val examAlertKey = booleanPreferencesKey("exam_alert")
     private val eveningKey = booleanPreferencesKey("evening_review")
+    private val eveningAtKey = intPreferencesKey("evening_at")
     private val reminderOfferKey = booleanPreferencesKey("reminder_offer")
 
     override val licenseCategory: Flow<LicenseCategory> = dataStore.data.map { it.category }.distinctUntilChanged()
@@ -44,12 +48,20 @@ class DataStoreSettingsRepository @Inject constructor(
         dataStore.edit { it[onboardingKey] = done }
     }
 
-    /** Stored as -1 when off. */
-    override val reminderHour: Flow<Int?> = dataStore.data.map { prefs -> prefs[reminderKey]?.takeIf { it in 0..23 } }
+    /** Up to 0.1.56 only the hour was saved. It still says whether the reminder is on: -1 when off. */
+    private val Preferences.reminderAt: Int?
+        get() = this[reminderKey]?.takeIf { it in 0..23 }?.let { hour -> this[reminderAtKey]?.takeIf { it / 60 == hour } ?: (hour * 60) }
 
-    override suspend fun setReminderHour(hour: Int?) {
-        dataStore.edit { it[reminderKey] = hour ?: -1 }
+    override val reminderAt: Flow<Int?> = dataStore.data.map { it.reminderAt }
+
+    override suspend fun setReminderAt(minuteOfDay: Int?) {
+        dataStore.edit {
+            (minuteOfDay ?: it.reminderAt)?.let { at -> it[reminderAtKey] = at }
+            it[reminderKey] = minuteOfDay?.div(60) ?: -1
+        }
     }
+
+    override val lastReminderAt: Flow<Int> = dataStore.data.map { it[reminderAtKey]?.takeIf(::isMinuteOfDay) ?: DEFAULT_REMINDER_AT }
 
     override val themeMode: Flow<ThemeMode> = dataStore.data.map { prefs ->
         prefs[themeKey]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.LIGHT
@@ -127,4 +139,12 @@ class DataStoreSettingsRepository @Inject constructor(
     override suspend fun setEveningReview(on: Boolean) {
         dataStore.edit { it[eveningKey] = on }
     }
+
+    override val eveningAt: Flow<Int> = dataStore.data.map { it[eveningAtKey]?.takeIf(::isMinuteOfDay) ?: DEFAULT_EVENING_AT }
+
+    override suspend fun setEveningAt(minuteOfDay: Int) {
+        dataStore.edit { it[eveningAtKey] = minuteOfDay }
+    }
+
+    private fun isMinuteOfDay(value: Int) = value in 0 until 24 * 60
 }

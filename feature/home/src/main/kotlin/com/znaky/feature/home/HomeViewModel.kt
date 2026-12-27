@@ -206,13 +206,13 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { settings.confirmExamDate() }
     }
 
-    /** Notifications are allowed: the reminder comes at [hour]:00 on [days] (bit 0 = Monday). */
-    fun acceptReminder(hour: Int, days: Int) {
+    /** Notifications are allowed: the reminder comes at [minuteOfDay] on [days] (bit 0 = Monday). */
+    fun acceptReminder(minuteOfDay: Int, days: Int) {
         viewModelScope.launch {
             settings.setReminderDays(days)
-            settings.setReminderHour(hour)
+            settings.setReminderAt(minuteOfDay)
             settings.setReminderOffer(false)
-            reminders.schedule(hour)
+            reminders.schedule(minuteOfDay)
         }
     }
 
@@ -263,8 +263,8 @@ class HomeViewModel @Inject constructor(
 
     private val course = combine(resumeTarget(today), bannerClosed, courses.observeBoatCourse()) { r, b, l -> Triple(r, b, l.progress) }
 
-    private val asks = combine(settings.examDateUnchecked, settings.examDate, settings.reminderOffer, settings.reminderHour) { unchecked, date, offer, hour ->
-        (unchecked && date != null && date >= today) to (offer && hour == null)
+    private val asks = combine(settings.examDateUnchecked, settings.examDate, settings.reminderOffer, settings.reminderAt) { unchecked, date, offer, reminderAt ->
+        (unchecked && date != null && date >= today) to (offer && reminderAt == null)
     }
 
     private val extras = combine(plan, counts, combine(course, asks) { k, a -> k to a }) { p, c, k -> Triple(p, c, k) }

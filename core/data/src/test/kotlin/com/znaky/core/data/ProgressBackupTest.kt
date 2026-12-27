@@ -54,8 +54,8 @@ class ProgressBackupTest {
     private val attempts = DataStoreExamAttemptStore(attemptStore)
     private val scheduled = mutableListOf<Int?>()
     private val reminders = object : ReminderScheduler {
-        override fun schedule(hour: Int?) { scheduled += hour }
-        override fun scheduleEvening(on: Boolean) = Unit
+        override fun schedule(minuteOfDay: Int?) { scheduled += minuteOfDay }
+        override fun scheduleEvening(minuteOfDay: Int?) = Unit
     }
     private val backup = FileProgressBackup(context, db.backupDao(), store, attempts, settings, reminders)
 
@@ -81,7 +81,7 @@ class ProgressBackupTest {
         settings.setOnboardingDone(true)
         settings.setLicenseCategory(LicenseCategory.A)
         settings.setExamDate(21_000)
-        settings.setReminderHour(19)
+        settings.setReminderAt(19 * 60 + 35)
         settings.setThemeMode(ThemeMode.DARK)
         settings.setStudyPlan(settings.studyPlan.first().copy(extraDays = setOf(20_001L), minutesPerDay = 40))
         prefs("situations3d").edit().putBoolean("s-1", true).putBoolean("s-2", false).putBoolean("__sound", false).commit()
@@ -186,7 +186,7 @@ class ProgressBackupTest {
         // The first start of this installation, and the vehicle is already chosen: Android has restored the data.
         backup.onAppStart()
         assertNotNull(backup.notice.value)
-        assertEquals(listOf<Int?>(19), scheduled)
+        assertEquals(listOf<Int?>(19 * 60 + 35), scheduled)
         backup.closeNotice()
         backup.onAppStart()
         assertNull(backup.notice.value)
