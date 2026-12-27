@@ -184,7 +184,7 @@ internal fun ExamReview(
             onClose = onClose,
         )
         if (item == null) {
-            ReviewEnd(items.map { it.value }, review, actions.similarResults, today, onClose)
+            ReviewEnd(items.map { it.value }, review, actions.similarResults, today, repeated = !session.rules.partial, onClose)
         } else {
             ReviewProgress(position, items.size)
             key(item.value.id) {
@@ -320,9 +320,10 @@ private fun ReviewButtons(next: String, onNext: () -> Unit, onSimilar: (() -> Un
 
 /** The end of the review: what was looked through, when it comes back and which clauses the mistakes are about. */
 @Composable
-private fun ReviewEnd(mistakes: List<Question>, review: ReviewData, similar: Map<String, Boolean>, today: Long, onDone: () -> Unit) {
+private fun ReviewEnd(mistakes: List<Question>, review: ReviewData, similar: Map<String, Boolean>, today: Long, repeated: Boolean, onDone: () -> Unit) {
     val c = ZnakyTheme.colors
-    val due = mistakes.mapNotNull { review.dueDays[it.id] }
+    // The boat course has no repetition to promise.
+    val due = if (repeated) mistakes.mapNotNull { review.dueDays[it.id] } else emptyList()
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

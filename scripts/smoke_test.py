@@ -162,8 +162,13 @@ DEFAULT_STEPS = [
     # The vehicle changes from the card or in the settings, only after «Зберегти»; closing the sheet keeps the old one.
     "Змінити курс: Автомобіль · категорія B", "SHOT:vehicle-choice", "Мотоцикл", "Закрити без збереження", "Продовжити навчання", "BACK", "BACK",
     "Налаштування", "Тип транспорту", "Мотоцикл", "SHOT:vehicle-choice-moto", "Зберегти", "SHOT:settings-moto", "BACK", "SHOT:home-moto", "Почати вчитись", "BACK", "BACK",
-    # The skipper course: lessons instead of the exam, on home and in the profile.
-    "Налаштування", "Тип транспорту", "Човен", "Зберегти", "BACK", "SHOT:home-boat", "TAB:Профіль", "SHOT:profile-boat", "Продовжити курс", "BACK", "TAB:Головна",
+    # The skipper course: lessons, signs, the two books and the test by the rules, on home and in the profile.
+    "Налаштування", "Тип транспорту", "Човен", "Зберегти", "BACK", "SHOT:home-boat",
+    "Почати урок 1", "Далі", "SHOT:boat-lesson", "Відкрити пункт", "SHOT:boat-point", "BACK", "BACK", "BACK", "Продовжити урок 1", "BACK", "BACK",
+    "Довідник", "SHOT:boat-guide", "BACK",
+    "Знаки", "SHOT:boat-signs", "А.1", "SHOT:boat-sign", "BACK", "Назвати знак", "BACK", "BACK",
+    "TAB:Тест", "SHOT:boat-test", "Почати тест", "SHOT:boat-question", "Закрити", "Завершити", "SHOT:boat-result", "Розібрати 10 питань", "SHOT:boat-review", "BACK", "На головну",
+    "TAB:Профіль", "SHOT:profile-boat", "Продовжити курс", "BACK", "TAB:Головна",
     "NIGHT:yes", "SHOT:home-boat-dark", "Налаштування", "Тип транспорту", "SHOT:vehicle-choice-dark", "Автомобіль", "Зберегти", "BACK", "SHOT:home-car-dark", "NIGHT:no",
     # Sources of the questions, from the exam tab and from the settings.
     "TAB:Іспит", "SHOT:exam-tab-date", "Питання ГСЦ МВС", "SHOT:sources", "Інші документи", "SHOT:source-documents", "BACK", "BACK",

@@ -47,7 +47,7 @@ class SourcesTest {
         OfficialSource(name, number, LocalDate.parse(date), change, changed?.let(LocalDate::parse), checked?.let(LocalDate::parse), url)
 
     private val all = ContentSources(
-        version = 23, questions = 2332, questionsByCategory = mapOf(LicenseCategory.B to 1762, LicenseCategory.A to 1795),
+        version = 23, questions = 2332, questionsByCategory = mapOf(LicenseCategory.B to 1762, LicenseCategory.A to 1795, LicenseCategory.BOAT to 92),
         bank = source("Наказ ГСЦ МВС", "№ 225", "2025-10-29", checked = "2026-12-27", url = "https://hsc.gov.ua/pdr"),
         rules = source("Постанова КМУ", "№ 1306", "2001-10-10", "№ 1238", "2026-10-07", "2026-12-20"),
         documents = listOf(

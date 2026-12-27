@@ -46,10 +46,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
+import com.znaky.core.model.PDR_BOOK
 import com.znaky.core.model.Question
 
-/** Where the reader opens a clause: a point of a section («16.12» of 16) or, without one, the whole section. */
-data class RuleTarget(val section: Int, val point: String?)
+/**
+ * Where the reader opens a clause: a point of a section («16.12» of 16) or, without one, the whole section.
+ * [book] is «pdr» or a book of the skipper course («boat», «psvv»); [index] is the place among the points of the section
+ * and tells apart points with the same number, -1 when the number is enough.
+ */
+data class RuleTarget(val section: Int, val point: String?, val book: String = PDR_BOOK, val index: Int = -1)
 
 /**
  * One official clause cited by a question: its name, the text word for word and where it opens:
@@ -86,6 +91,7 @@ fun ruleLabel(ref: String): String = when {
 
 /** Section and point a cited key opens: «Знак 5.16» → 33 / 5.16, «2.10 ґ)» → 2 / 2.10; null when it is not in the Rules. */
 fun ruleTarget(ref: String): RuleTarget? {
+    waterTarget(ref)?.let { return it }
     val (fixed, code) = when {
         ref.startsWith(SIGN) -> 33 to ref.removePrefix(SIGN)
         ref.startsWith(MARKING) -> 34 to ref.removePrefix(MARKING)
@@ -94,6 +100,30 @@ fun ruleTarget(ref: String): RuleTarget? {
     val match = POINT.find(code) ?: return null
     val section = fixed ?: match.groupValues[1].toInt()
     return RuleTarget(section, if (fixed == null && section >= 33) GROUP_END[match.value] else match.value)
+}
+
+private val WATER_POINT = Regex("""^Правила судноплавства п\. (\d+)([.\d]*)""")
+private val WATER_ANNEX = Regex("""^Правила судноплавства Д(\d)(?: п\.)? (\S+)""")
+private val WATER_FLOATING = Regex("""^Правила судноплавства Д5 табл\. 3(?: (\d+))?$""")
+private val WATER_FORM = Regex("""^Типова форма розд\. ([IV]+) п\. (\d+)""")
+private val ROMAN = listOf("I", "II", "III", "IV", "V", "VI", "VII")
+
+/** The annexes follow the eight sections of «Правила судноплавства» in the reader. */
+private const val WATER_SECTIONS = 8
+
+/** Where the heading of the table of floating signs stands among the points of annex 5; its rows follow it. */
+private const val FLOATING_TABLE = 16
+
+/** Place of a clause of the skipper books: «Правила судноплавства п. 6.4.1», «… Д4 А.5», «… Д5 табл. 3 03», «Типова форма розд. II п. 8». */
+private fun waterTarget(ref: String): RuleTarget? {
+    WATER_FORM.find(ref)?.let { return RuleTarget(ROMAN.indexOf(it.groupValues[1]) + 1, it.groupValues[2], "boat") }
+    WATER_POINT.find(ref)?.let { return RuleTarget(it.groupValues[1].toInt(), it.groupValues[1] + it.groupValues[2], "psvv") }
+    // The numbers of the rows repeat in the tables of the annex, so the place matters.
+    WATER_FLOATING.find(ref)?.let { m ->
+        val row = m.groupValues[1]
+        return RuleTarget(WATER_SECTIONS + 5, row.ifEmpty { "3" }, "psvv", FLOATING_TABLE + (row.toIntOrNull() ?: 0))
+    }
+    return WATER_ANNEX.find(ref)?.let { RuleTarget(WATER_SECTIONS + it.groupValues[1].toInt(), it.groupValues[2], "psvv") }
 }
 
 private const val LAWS = "https://zakon.rada.gov.ua/laws/show/"

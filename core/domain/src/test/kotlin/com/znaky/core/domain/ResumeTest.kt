@@ -1,9 +1,13 @@
 package com.znaky.core.domain
 
+import com.znaky.core.domain.repository.BoatCourse
+import com.znaky.core.domain.repository.BoatLesson
 import com.znaky.core.domain.repository.Lesson
+import com.znaky.core.domain.repository.LessonProgress
 import com.znaky.core.domain.resume.ReadingPlace
 import com.znaky.core.domain.resume.ResumeTarget
 import com.znaky.core.domain.resume.StoredPractice
+import com.znaky.core.domain.resume.boatTarget
 import com.znaky.core.domain.resume.placeOnOpening
 import com.znaky.core.domain.resume.resumeTarget
 import org.junit.Assert.assertEquals
@@ -22,8 +26,8 @@ class ResumeTest {
 
     private fun target(
         place: ReadingPlace? = null, session: StoredPractice? = null, read: IntArray = intArrayOf(), answered: Boolean = false, left: Int = 0,
-        lessons: List<Lesson> = lessons(*read), questions: Boolean = true,
-    ) = resumeTarget(place, session, lessons, answered, left, today, questions)
+        lessons: List<Lesson> = lessons(*read),
+    ) = resumeTarget(place, session, lessons, answered, left, today)
 
     @Test
     fun `a course without history starts from the first section`() =
@@ -56,12 +60,16 @@ class ResumeTest {
     }
 
     @Test
-    fun `the skipper course continues its own books and skips the appendices`() {
-        val books = listOf(Lesson("boat", 1, "Загальні положення", read = true), Lesson("psvv", 9, "Сигналізація", appendix = true), Lesson("psvv", 3, "Візуальна сигналізація суден"))
-        val place = ReadingPlace("boat", 1, finished = true)
-        assertEquals(ResumeTarget.NextLesson(books[2]), target(place = place, lessons = books, questions = false))
-        val appendix = ReadingPlace("psvv", 9, "1", savedAtMillis = 5)
-        assertEquals(ResumeTarget.Reading(appendix, "Сигналізація"), target(place = appendix, lessons = books, questions = false))
+    fun `the skipper course continues the card it was left at`() {
+        fun lessons(vararg done: Int) = (1..8).map { BoatLesson("w$it", "Урок $it", cards = 5, done = it in done) }
+        assertEquals(ResumeTarget.BoatLesson("w1", 1, 8, "Урок 1"), boatTarget(BoatCourse(lessons())))
+        // Opened from the list out of turn: that lesson goes on, not the first one.
+        assertEquals(ResumeTarget.BoatLesson("w3", 3, 8, "Урок 3", card = 2, started = true), boatTarget(BoatCourse(lessons(1), "w3", 2)))
+        assertEquals(ResumeTarget.BoatLesson("w2", 2, 8, "Урок 2", started = true), boatTarget(BoatCourse(lessons(1, 3))))
+        assertEquals("a card the lesson no longer has", 4, (boatTarget(BoatCourse(lessons(), "w1", 9)) as ResumeTarget.BoatLesson).card)
+        val all = BoatCourse(lessons(*(1..8).toList().toIntArray()))
+        assertEquals(ResumeTarget.BoatLesson("w1", 1, 8, "Урок 1", started = true, courseDone = true), boatTarget(all))
+        assertEquals(LessonProgress(8, 8), all.progress)
     }
 
     @Test

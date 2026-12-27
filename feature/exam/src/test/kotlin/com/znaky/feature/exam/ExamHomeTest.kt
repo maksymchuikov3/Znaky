@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.znaky.core.designsystem.theme.ZnakyTheme
+import com.znaky.core.domain.exam.ExamRules
 import com.znaky.core.model.OfficialSource
 import com.znaky.core.model.Vehicle
 import org.junit.Assert.assertEquals
@@ -40,7 +41,7 @@ class ExamHomeTest {
 
     private val day = 86_400_000L
     private val taken = ExamHomeState(
-        Vehicle.CAR, available = true, daysLeft = 24,
+        Vehicle.CAR, ExamRules.Default, available = true, daysLeft = 24,
         past = listOf(
             PastExam(1_798_000_000_000L, 19, 20, passed = true),
             PastExam(1_798_000_000_000L - 2 * day, 5, 20, passed = false, interrupted = true),
@@ -49,6 +50,11 @@ class ExamHomeTest {
         bank = OfficialSource("Наказ ГСЦ МВС", "№ 225", LocalDate.of(2025, 10, 29), null, null, null, "https://hsc.gov.ua"),
     )
     private val first = taken.copy(daysLeft = null, past = emptyList())
+
+    private val boat = ExamHomeState(
+        Vehicle.BOAT, ExamRules.Boat, available = true, daysLeft = null,
+        past = listOf(PastExam(1_798_000_000_000L, 8, 10, passed = true), PastExam(1_798_000_000_000L - 2 * day, 6, 10, passed = false)),
+    )
 
     private var state by mutableStateOf(taken)
     private var interrupted by mutableStateOf(false)
@@ -103,9 +109,24 @@ class ExamHomeTest {
         rule.onNodeWithText("Почати іспит").assertIsDisplayed()
     }
 
+    /** Only a part of the real exam can be asked, so nothing on the tab is called an exam but the warning. */
+    @Test
+    fun theBoatCourseHasATestAndNotAnExam() {
+        state = boat
+        listOf("Тест", "Тест за правилами", "10 питань, 20 хвилин", "Потрібно 7 правильних", "Це не повний іспит", "8 із 10", "6 із 10")
+            .forEach { rule.onNodeWithText(it).assertIsDisplayed() }
+        listOf("Іспит", "Пробний іспит", "План підготовки", "Складено", "Не складено").forEach { rule.onNodeWithText(it, substring = it.endsWith("ладено")).assertDoesNotExist() }
+        rule.onNodeWithText("Почати тест").assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(listOf("start"), opened)
+        interrupted = true
+        rule.onNodeWithText("Телефон було перезавантажено. Спробу не враховано").assertIsDisplayed()
+        state = boat.copy(past = emptyList())
+        rule.onNodeWithText("Результати з’являться після першого тесту").assertExists()
+    }
+
     @Test
     fun saveShots() {
-        for (night in listOf(false, true)) for (scale in listOf(1f, 2f)) for ((name, s) in listOf("taken" to taken, "first" to first)) {
+        for (night in listOf(false, true)) for (scale in listOf(1f, 2f)) for ((name, s) in listOf("taken" to taken, "first" to first, "boat" to boat)) {
             dark = night
             fontScale = scale
             state = s

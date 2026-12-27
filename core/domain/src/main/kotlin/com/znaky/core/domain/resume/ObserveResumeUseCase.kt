@@ -4,6 +4,7 @@ import com.znaky.core.domain.plan.ObserveStudyDayUseCase
 import com.znaky.core.domain.repository.CourseRepository
 import com.znaky.core.domain.repository.ProgressRepository
 import com.znaky.core.domain.repository.SettingsRepository
+import com.znaky.core.model.Vehicle
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -22,7 +23,8 @@ class ObserveResumeUseCase(
     @OptIn(ExperimentalCoroutinesApi::class)
     operator fun invoke(today: Long): Flow<ResumeTarget> =
         settings.licenseCategory.map { it.vehicle }.distinctUntilChanged().flatMapLatest { vehicle ->
-            combine(
+            if (vehicle == Vehicle.BOAT) courses.observeBoatCourse().map(::boatTarget)
+            else combine(
                 store.observeReading(vehicle),
                 store.observePractice(vehicle),
                 courses.observeLessons(vehicle),
@@ -34,10 +36,8 @@ class ObserveResumeUseCase(
                     practice = practice,
                     lessons = lessons,
                     answeredBefore = topics.any { it.answeredQuestions > 0 },
-                    // The skipper course has no questions.
-                    questionsLeft = if (vehicle.roadRules) day.goal.left else 0,
+                    questionsLeft = day.goal.left,
                     today = today,
-                    hasQuestions = vehicle.roadRules,
                 )
             }
         }

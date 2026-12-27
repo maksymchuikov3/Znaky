@@ -49,6 +49,7 @@ import com.znaky.core.model.ContentSources
 import com.znaky.core.model.LicenseCategory
 import com.znaky.core.model.OfficialSource
 import com.znaky.core.model.dotted
+import com.znaky.core.model.questionsCount
 import java.time.LocalDate
 
 /** The way to «Про базу питань» at the end of the settings. */
@@ -85,7 +86,11 @@ internal fun Sources(s: ContentSources, category: LicenseCategory, today: LocalD
             s.boat.forEachIndexed { i, act ->
                 item(key = "boat$i") { Section(BOAT_TITLES[i]) { ActRows(act); SiteRow(act) } }
             }
-            item(key = "note") { Note("Тестів у курсі немає: офіційного переліку питань із відповідями не опубліковано.\n$INDEPENDENT") }
+            item(key = "note") {
+                Note(
+                    "У тесті — ${questionsCount(s.questionsByCategory[category] ?: 0)} з офіційного переліку для судноводіїв. Відповідь на кожне підтверджує пункт правил.\n$INDEPENDENT",
+                )
+            }
         }
         return
     }

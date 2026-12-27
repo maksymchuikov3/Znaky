@@ -30,6 +30,7 @@ data class OfficialSource(
 /** What the installed question bank and texts are based on. */
 data class ContentSources(
     val version: Int,
+    /** Questions of the ГСЦ МВС bank, without the ones for skippers. */
     val questions: Int,
     val questionsByCategory: Map<LicenseCategory, Int>,
     val bank: OfficialSource,

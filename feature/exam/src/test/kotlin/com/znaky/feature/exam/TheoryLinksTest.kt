@@ -9,6 +9,12 @@ import com.znaky.core.designsystem.component.sourceUrl
 import com.znaky.core.model.Answer
 import com.znaky.core.model.ExamBlock
 import com.znaky.core.model.Question
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -51,6 +57,31 @@ class TheoryLinksTest {
         // General paragraphs are printed under the last sign of the group.
         assertEquals(RuleTarget(33, "3.45"), ruleTarget("33.3 (бік дороги)"))
         assertEquals(RuleTarget(34, "1.40"), ruleTarget("34.1 (лінія 1.2)"))
+    }
+
+    @Test fun skipperClausesOpenTheirBooks() {
+        assertEquals(RuleTarget(6, "6.4.1", "psvv"), ruleTarget("Правила судноплавства п. 6.4.1"))
+        assertEquals(RuleTarget(3, "3.30.1", "psvv"), ruleTarget("Правила судноплавства п. 3.30.1 г) е)"))
+        assertEquals(RuleTarget(9, "1.4.2", "psvv"), ruleTarget("Правила судноплавства Д1 п. 1.4.2"))
+        assertEquals(RuleTarget(12, "А.5", "psvv"), ruleTarget("Правила судноплавства Д4 А.5"))
+        assertEquals(RuleTarget(13, "03", "psvv", 19), ruleTarget("Правила судноплавства Д5 табл. 3 03"))
+        assertEquals(RuleTarget(2, "8", "boat"), ruleTarget("Типова форма розд. II п. 8 абз. 1"))
+    }
+
+    /** Every clause of the skipper questions stands in its book where the link leads. */
+    @Test fun everySkipperClauseHasItsPlace() {
+        val json = Json { ignoreUnknownKeys = true }
+        fun read(path: String) = json.parseToJsonElement(File(path).readText()).jsonObject
+        val books = listOf("boat", "psvv").associateWith { read("../learn/src/main/assets/pdr/$it.json").getValue("sections").jsonArray }
+        val refs = read("../../core/data/src/main/assets/content/questions.json").getValue("rules").jsonObject.keys
+            .filter { it.startsWith("Правила судноплавства") || it.startsWith("Типова форма") }
+        assertTrue(refs.size >= 81)
+        refs.forEach { ref ->
+            val target = ruleTarget(ref)!!
+            val section = books.getValue(target.book).first { it.jsonObject.getValue("n").jsonPrimitive.int == target.section }
+            val points = section.jsonObject.getValue("points").jsonArray.map { it.jsonObject["n"]?.jsonPrimitive?.contentOrNull }
+            assertTrue("$ref: $target", if (target.index >= 0) points[target.index] == target.point else target.point in points)
+        }
     }
 
     @Test fun otherDocumentsOpenTheirOfficialPage() {

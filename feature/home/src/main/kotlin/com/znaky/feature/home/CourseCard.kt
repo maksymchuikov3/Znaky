@@ -31,7 +31,7 @@ import com.znaky.core.designsystem.art.ArtImage
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 
-/** A course outside the car programme, shown on Learn for moto and boat learners. */
+/** A course outside the car programme, shown on Learn for moto learners. */
 internal enum class ExtraCourse(
     val title: String,
     val subtitle: String,
@@ -44,10 +44,6 @@ internal enum class ExtraCourse(
     MOTO(
         "Курс мотоцикліста", "6 розділів · шолом, швидкість, пасажир, техстан", 0xFFE07A2E,
         CourseScenes.Kind.MOTO_VISIBLE, HomeSection.MOTO_COURSE, HomeSection.ANATOMY_MOTO, "Мотоцикл у 3D",
-    ),
-    BOAT(
-        "Курс судноводія", "8 розділів · правила плавання, жилети, гідроцикли", 0xFF1C8DB8,
-        CourseScenes.Kind.BOAT_HEADON, HomeSection.BOAT_COURSE, HomeSection.ANATOMY_BOAT, "Катер у 3D",
     ),
 }
 

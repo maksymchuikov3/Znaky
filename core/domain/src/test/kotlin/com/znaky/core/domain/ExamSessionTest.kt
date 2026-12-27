@@ -45,6 +45,20 @@ class ExamSessionTest {
     }
 
     @Test
+    fun `the test for skippers asks all ten questions and needs seven right answers`() {
+        val boat = ExamRules.Boat
+        val ticket = TicketGenerator(boat, Random(1)).generate(testPool())
+        fun run(wrong: Int) = ticket.foldIndexed(ExamSession.start(boat, ticket, 0)) { i, s, q -> s.answer(q.id, if (i < wrong) "b" else "a", 1_000L + i) }
+        assertEquals(10, ticket.size)
+        assertEquals(7, boat.minCorrectToPass)
+        assertTrue(run(3).isPassed)
+        val failed = run(4)
+        assertEquals(FinishReason.ALL_ANSWERED, failed.finishReason)
+        assertEquals(6, failed.correctAnswers)
+        assertFalse(failed.isPassed)
+    }
+
+    @Test
     fun `answer cannot be changed`() {
         val q = questions.first()
         val s = ExamSession.start(rules, questions, 0)

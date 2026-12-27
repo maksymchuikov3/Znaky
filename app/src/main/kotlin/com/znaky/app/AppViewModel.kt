@@ -21,8 +21,8 @@ class AppViewModel @Inject constructor(settings: SettingsRepository, private val
     val onboardingDone: StateFlow<Boolean?> = settings.onboardingDone
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    /** The boat course has no exam, so no «Іспит» tab. */
-    val hasExam: StateFlow<Boolean> = settings.licenseCategory.map { !it.isWater }
+    /** The boat course has a test by the rules, not the whole exam: its tab is «Тест». */
+    val onlyTest: StateFlow<Boolean> = settings.licenseCategory.map { it.isWater }
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     val themeMode: StateFlow<ThemeMode> = settings.themeMode
