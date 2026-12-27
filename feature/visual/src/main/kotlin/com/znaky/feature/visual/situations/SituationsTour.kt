@@ -21,8 +21,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.style.TextAlign
+import com.znaky.core.designsystem.component.ButtonKind
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -67,23 +72,17 @@ import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.model.pluralForm
 import kotlinx.coroutines.delay
-import kotlin.math.abs
-import kotlin.math.sin
 
 /** Parts of the question screen the tour points at, in the order of the steps: from the top of the screen down. */
-internal enum class TourTarget { SOUND, SCENE, VIEWS, ANSWERS }
+internal enum class TourTarget { SCENE, VIEWS, ANSWERS }
 
 internal class TourStep(val target: TourTarget, val title: String, val text: String) {
     /** Read aloud exactly as written on the card. */
     val voice: String get() = "$title. $text"
 }
 
-/** The four voiced steps; impersonal wording, see the copy rules of the app. */
+/** The three steps; impersonal wording, see the copy rules of the app. */
 internal fun tourSteps(total: Int): List<TourStep> = listOf(
-    TourStep(
-        TourTarget.SOUND, "Голосовий супровід",
-        "Підказки й розбір ситуацій озвучуються. Звук вимикається цією кнопкою.",
-    ),
     TourStep(
         TourTarget.SCENE, "Розбір складних ситуацій",
         "У розділі $total ${pluralForm(total, "дорожня ситуація", "дорожні ситуації", "дорожніх ситуацій")}: " +
@@ -95,7 +94,7 @@ internal fun tourSteps(total: Int): List<TourStep> = listOf(
     ),
     TourStep(
         TourTarget.ANSWERS, "Спершу відповідь",
-        "Потім анімація показує правильний проїзд і приклад ДТП, а розбір містить посилання на пункт Правил дорожнього руху.",
+        "Потім анімація показує правильний проїзд і приклад ДТП, а розбір містить посилання на пункт Правил дорожнього руху. Голос вмикається кнопкою «Озвучити».",
     ),
 )
 
@@ -107,8 +106,8 @@ internal fun viewNamedAt(line: String, chars: Int): Int =
 /**
  * Guided tour over the question screen: the screen dims, the part the [step] talks about stays lit
  * with a soft pulsing outline, and a card with the text sits on the free half of the screen. The
- * text is read aloud by [narrator] while [soundOn]; without a Ukrainian voice a short notice says
- * that the text stays on the screen.
+ * text is read aloud by [narrator] only after a tap on «Озвучити» ([voice]); without a Ukrainian
+ * voice a short notice says that the text stays on the screen.
  */
 @Composable
 internal fun SituationsTour(
@@ -116,7 +115,8 @@ internal fun SituationsTour(
     steps: List<TourStep>,
     targets: Map<TourTarget, Rect>,
     narrator: Narrator,
-    soundOn: Boolean,
+    voice: Boolean,
+    onVoice: (Boolean) -> Unit,
     onNext: () -> Unit,
     onSkip: () -> Unit,
 ) {
@@ -133,16 +133,17 @@ internal fun SituationsTour(
 
     BackHandler(onBack = onSkip)
 
-    LaunchedEffect(step, soundOn, narrator.ready) {
+    LaunchedEffect(step, voice, narrator.ready) {
         narrator.stop() // the previous step falls silent at once
-        if (!soundOn || !narrator.ready) return@LaunchedEffect
+        if (!voice || !narrator.ready) return@LaunchedEffect
         if (narrator.available) {
             delay(350) // let the spotlight settle first
             narrator.say(s.voice)
-        } else if (step == 0) {
+        } else {
             noVoice = true
             delay(3500)
             noVoice = false
+            onVoice(false)
         }
     }
 
@@ -182,20 +183,21 @@ internal fun SituationsTour(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (!litBelow) Notice(noVoice)
-            TourCard(s, step, steps.size, last, narrator, soundOn, onNext, onSkip)
+            TourCard(s, step, steps.size, last, voice, onVoice, onNext, onSkip)
             if (litBelow) Notice(noVoice)
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TourCard(
     s: TourStep,
     step: Int,
     count: Int,
     last: Boolean,
-    narrator: Narrator,
-    soundOn: Boolean,
+    voice: Boolean,
+    onVoice: (Boolean) -> Unit,
     onNext: () -> Unit,
     onSkip: () -> Unit,
 ) {
@@ -220,50 +222,28 @@ private fun TourCard(
         }
         Text(s.title, style = ZnakyType.title2, color = c.textPrimary, modifier = Modifier.padding(top = 8.dp))
         Text(s.text, style = ZnakyType.subhead, color = c.textSecondary, modifier = Modifier.padding(top = 4.dp))
-        Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            VoiceChip(speaking = narrator.speaking, enabled = soundOn && narrator.available) {
-                narrator.say(s.voice)
-            }
-            Spacer(Modifier.weight(1f))
-            Text(
-                "Пропустити",
-                style = ZnakyType.footnote, color = c.textSecondary,
-                modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onSkip).padding(horizontal = 10.dp, vertical = 10.dp),
+        // Wraps on narrow phones and with a large font.
+        FlowRow(
+            Modifier.fillMaxWidth().padding(top = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            ZButton(
+                if (voice) "Вимкнути голос" else "Озвучити",
+                onClick = { onVoice(!voice) },
+                kind = ButtonKind.Tinted,
+                icon = ImageVector.vectorResource(if (voice) R.drawable.ph_speaker_slash else R.drawable.ph_speaker_high),
             )
-            Spacer(Modifier.width(4.dp))
             ZButton(if (last) "Почати" else "Далі", onClick = onNext)
         }
-    }
-}
-
-/** Speaker with a small live waveform; a tap repeats the line. */
-@Composable
-private fun VoiceChip(speaking: Boolean, enabled: Boolean, onRepeat: () -> Unit) {
-    val c = ZnakyTheme.colors
-    val phase by rememberInfiniteTransition(label = "wave").animateFloat(
-        0f, 6.2832f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart), label = "phase",
-    )
-    Row(
-        Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(c.primaryTint)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onRepeat)
-            .padding(horizontal = 8.dp, vertical = 6.dp)
-            .semantics { contentDescription = if (enabled) "Повторити озвучення" else "Озвучення вимкнено" },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Box(Modifier.size(26.dp).clip(CircleShape).background(if (enabled) c.primary else c.textTertiary), contentAlignment = Alignment.Center) {
-            Icon(
-                painterResource(if (enabled) R.drawable.ph_speaker_high else R.drawable.ph_speaker_slash),
-                contentDescription = null, tint = c.onPrimary, modifier = Modifier.size(15.dp),
+        if (!last) {
+            Text(
+                "Пропустити",
+                style = ZnakyType.footnote, color = c.textSecondary, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(10.dp))
+                    .clickable(role = Role.Button, onClick = onSkip).padding(vertical = 14.dp),
             )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-            repeat(7) { i ->
-                val h = if (speaking) 4f + 12f * abs(sin(phase + i * 1.3f) * sin(phase * 0.5f + i * 0.7f)) else 4f
-                Box(Modifier.size(3.dp, h.dp).clip(CircleShape).background(c.onPrimaryTint))
-            }
         }
     }
 }

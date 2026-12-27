@@ -13,7 +13,7 @@ class VoiceTest {
         val steps = tourSteps(249)
         assertEquals(TourTarget.entries.toList(), steps.map { it.target })
         steps.forEach { assertEquals("${it.title}. ${it.text}", it.voice) }
-        assertTrue(steps[1].text.startsWith("У розділі 249 дорожніх ситуацій"))
+        assertTrue(steps[0].text.startsWith("У розділі 249 дорожніх ситуацій"))
     }
 
     @Test fun viewsAreNamedInTheOrderOfTheButtons() {
@@ -52,6 +52,37 @@ class VoiceTest {
         assertNull(p.tick(frame, true))
         p.pause(reading = true)
         assertEquals(v.cues[0].text, p.tick(frame, false))
+    }
+
+    @Test fun stepIsOpenedAtItsLine() {
+        val v = Situations3D.byId("right-hand")!!.right
+        val p = VoicedPlayback(v.cues, v.play.duration)
+        p.seek(1)
+        assertEquals(v.cues[1].t, p.time.value, 0.001f)
+        assertEquals(v.cues[1].text, p.tick(frame, false))
+        assertEquals(1, p.step)
+    }
+
+    /** The parts of the player line cover the whole breakdown, in order, in every situation. */
+    @Test fun stepsCoverTheBreakdown() {
+        for (s in Situations3D.all) for (v in listOf(s.right, s.crash)) {
+            val spans = stepSpans(v.cues, v.play.duration)
+            assertEquals(s.id, v.cues.size, spans.size)
+            assertEquals(s.id, 0f, spans.first().start, 0f)
+            assertEquals(s.id, v.play.duration, spans.last().endInclusive, 0.001f)
+            spans.zipWithNext { a, b -> assertEquals(s.id, a.endInclusive, b.start, 0.001f) }
+        }
+    }
+
+    @Test fun voiceButtonFollowsTheState() {
+        fun action(noVoice: Boolean = false, failed: Boolean = false, voice: Boolean = false, playing: Boolean = false, midway: Boolean = false) =
+            voiceAction(noVoice, failed, voice, playing, midway)
+        assertEquals(VoiceAction.START, action(playing = true, midway = true))
+        assertEquals(VoiceAction.MUTE, action(voice = true, playing = true, midway = true))
+        assertEquals(VoiceAction.RESUME, action(voice = true, midway = true))
+        assertEquals(VoiceAction.START, action(voice = true))
+        assertEquals(VoiceAction.FAILED, action(failed = true, playing = true))
+        assertEquals(VoiceAction.NO_VOICE, action(noVoice = true, voice = true, playing = true))
     }
 
     @Test fun silentPlaybackKeepsItsOwnPace() {
