@@ -10,12 +10,34 @@ import kotlinx.serialization.Serializable
 data class ContentPack(
     /** Bump on every content change; a higher version replaces the stored content. */
     val version: Int,
-    /** Edition of the road rules the pack is based on, shown to the user. */
+    /** The same as [sources] in one line, for the stored metadata. */
     val rulesEdition: String,
     val topics: List<TopicDto>,
     val questions: List<QuestionDto>,
     /** Rule point ("12.4") to the text of that clause, quoted under explanations. */
     val rules: Map<String, String> = emptyMap(),
+    /** Orders, dates and links behind the pack («Про базу питань»), written by tools/content/sources.py. */
+    val sources: SourcesDto? = null,
+)
+
+@Serializable
+data class SourcesDto(
+    val bank: SourceDto,
+    val rules: SourceDto,
+    val documents: List<SourceDto>,
+    val boat: List<SourceDto>,
+)
+
+/** Dates are ISO days; [checked] is null when nobody has compared the text with the official site. */
+@Serializable
+data class SourceDto(
+    val name: String,
+    val number: String? = null,
+    val date: String,
+    val change: String? = null,
+    val changeDate: String? = null,
+    val checked: String? = null,
+    val url: String,
 )
 
 @Serializable

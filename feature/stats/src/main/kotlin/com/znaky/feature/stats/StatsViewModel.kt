@@ -17,12 +17,14 @@ import com.znaky.core.domain.repository.QuestionRepository
 import com.znaky.core.domain.repository.SettingsRepository
 import com.znaky.core.domain.repository.ThemeMode
 import com.znaky.core.domain.reminder.ReminderScheduler
+import com.znaky.core.model.ContentSources
 import com.znaky.core.model.LicenseCategory
 import com.znaky.core.model.ExamResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -102,6 +104,10 @@ class StatsViewModel @Inject constructor(
         settings.eveningReview,
         settings.licenseCategory,
     ) { hour, days, alert, evening, category -> ProfileSettings(hour, days, alert, evening, category) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** For «Про базу питань» in the settings. */
+    val sources: StateFlow<ContentSources?> = flow { emit(questions.getSources()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Turns the daily reminder on at [hour]:00, or off with null. */
