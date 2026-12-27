@@ -101,6 +101,8 @@ data class HomeCounts(
     val saved: Int = 0,
     /** Questions of the course whose latest answer is wrong: exactly what «Мої помилки» opens with. */
     val mistakes: Int = 0,
+    /** At least one question of the course has been answered. */
+    val practised: Boolean = true,
 )
 
 sealed interface HomeUiState {
@@ -185,16 +187,6 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    private val tipClosed = MutableStateFlow(prefs.getBoolean(KEY_REORDER_TIP_CLOSED, false))
-
-    /** The «Головна, як тобі зручно» tip about rearranging tiles was closed with ×. */
-    val reorderTipClosed: StateFlow<Boolean> = tipClosed
-
-    fun closeReorderTip() {
-        prefs.edit().putBoolean(KEY_REORDER_TIP_CLOSED, true).apply()
-        tipClosed.value = true
-    }
-
     fun closeBanner() {
         prefs.edit().putBoolean(KEY_BANNER_CLOSED, true).apply()
         bannerClosed.value = true
@@ -260,8 +252,8 @@ class HomeViewModel @Inject constructor(
         )
     }
 
-    private val counts = combine(progress.observeDueForReview(), saved, route, progress.observeMistakes()) { due, s, r, m ->
-        HomeCounts(questions = r.sumOf { it.questions }, due = due.size, saved = s, mistakes = m.size)
+    private val counts = combine(progress.observeDueForReview(), saved, route, progress.observeMistakes(), progress.observeTopicProgress()) { due, s, r, m, p ->
+        HomeCounts(questions = r.sumOf { it.questions }, due = due.size, saved = s, mistakes = m.size, practised = p.any { it.answeredQuestions > 0 })
     }
 
     private val course = combine(resumeTarget(today), bannerClosed, courses.observeBoatLessons()) { r, b, l -> Triple(r, b, l) }
@@ -302,7 +294,6 @@ private val ResumeTarget.afterLesson: Boolean
     get() = this is ResumeTarget.TodayLesson || this is ResumeTarget.NextLesson || this is ResumeTarget.Extra
 
 private const val KEY_BANNER_CLOSED = "plan_banner_closed"
-private const val KEY_REORDER_TIP_CLOSED = "reorder_tip_closed"
 private const val KEY_TILE_ORDER = "tile_order"
 
 private fun orderKey(v: Vehicle) = "tile_order_${v.name.lowercase()}"

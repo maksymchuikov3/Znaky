@@ -174,18 +174,18 @@ def android_copy():
 # Progress made in a release, and where it has to be after this version is installed over it.
 UPDATES = {
     "0.1.54": (
-        ["Далі", "Далі", "Далі", "Не зараз", "Почати вчитись", "Загальні положення", "Як книга", "BACK", "BACK", "BACK", "Пробний іспит", "Почати іспит", "Пропустити", "Закрити", "Завершити", "RESTART"],
+        ["Далі", "Далі", "Далі", "Не зараз", "Почати вчитись", "Загальні положення", "Як книга", "BACK", "BACK", "BACK", "20 випадкових", "ANSWER", "RESTART"],
         ["SEE:Дата іспиту", "Підтвердити", "SEE:До іспиту", "SEE:Активний курс: Автомобіль", "SEE:Загальні положення"],
     ),
     "0.1.55": (
         ["Почати з категорії\u00a0B", "Додати дату іспиту", "Наступний місяць", EXAM_DAY, f"Зберегти {EXAM_DAY.split(',')[0]}", "Почати вчитись", "RESTART",
-         "Пробний іспит", "Почати іспит", "Пропустити", "Закрити", "Завершити", "RESTART"],
+         "20 випадкових", "ANSWER", "RESTART"],
         ["SEE:Активний курс: Автомобіль", "SEE:Загальні положення", "SEE:До іспиту"],
     ),
 }
 
 BACKUP_STEPS = [
-    "Почати з категорії\u00a0B", "Додати дату іспиту", "Наступний місяць", EXAM_DAY, f"Зберегти {EXAM_DAY.split(',')[0]}", "Почати вчитись", "RESTART",
+    "Почати з категорії\u00a0B", "Додати дату іспиту", "Наступний місяць", EXAM_DAY, f"Зберегти {EXAM_DAY.split(',')[0]}", "Почати вчитись", "RESTART", "20 випадкових", "ANSWER", "RESTART",
     # The progress file: saved through the system window, then a changed course is put back from it.
     "Налаштування", "Резервна копія", "SHOT:backup", "Зберегти у файл", "WAIT:3", "SHOT:backup-system-save", "SYSTEM_SAVE", "WAIT:3", "SEE:Файл збережено", "SHOT:backup-saved", "BACK",
     "Тип транспорту", "Мотоцикл", "Зберегти", "Резервна копія", "Відновити з файлу", "WAIT:3", "SHOT:backup-system-open", "FILE:.rushai", "WAIT:3", "SEE:Відновити з файлу?", "SHOT:backup-compare",
@@ -194,7 +194,7 @@ BACKUP_STEPS = [
     # the place and the exam date.
     "Налаштування", "Резервна копія", "Скасувати відновлення", "Повернути попередні дані", "WAIT:8", "SEE:Активний курс: Мотоцикл",
     "ANDROID_COPY", "SEE:Прогрес відновлено", "SEE:Активний курс: Мотоцикл", "SHOT:android-copy-restored",
-    "Налаштування", "Тип транспорту", "Автомобіль", "Зберегти", "BACK", "SEE:До іспиту", "SEE:Загальні положення", "SHOT:android-copy-car",
+    "Налаштування", "Тип транспорту", "Автомобіль", "Зберегти", "BACK", "SEE:До іспиту", "SEE:Загальні положення", "SHOT:android-copy-car", "TAB:Профіль", "SEE:1 із 1762",
 ]
 DEFAULT_STEPS = [
     # First launch: the vehicle is the only question. The exam date is added from home, and only its button saves it.
@@ -209,7 +209,7 @@ DEFAULT_STEPS = [
     # The gear on the home screen opens the settings, not the profile.
     "Налаштування", "Дата іспиту і план", "BACK", "SHOT:home-settings", "BACK",
     # Home: «Зміст» opens the contents and does not start the course; «Почати вчитись» opens the first section.
-    "Зміст", "BACK", "Почати вчитись", "SHOT:resume-section", "BACK", "BACK", "Активний курс: Автомобіль. Загальні положення · п. 1.1", "SHOT:home-resume",
+    "Зміст", "BACK", "Почати вчитись", "SHOT:resume-section", "BACK", "BACK", "Активний курс: Автомобіль · категорія B. Загальні положення. Розділ 1 · п. 1.1", "SHOT:home-resume",
     "Зміст", "Дорожні знаки",
     # The game is dark in the light theme too: the status bar icons must be light there.
     "Гра", "SHOT:game-status-bar", "BACK", "BACK",
@@ -226,9 +226,9 @@ DEFAULT_STEPS = [
     "Налаштування", "Тип транспорту", "Човен", "Зберегти", "BACK", "SHOT:home-boat", "TAB:Профіль", "SHOT:profile-boat", "Продовжити курс", "BACK", "TAB:Головна",
     "NIGHT:yes", "SHOT:home-boat-dark", "Налаштування", "Тип транспорту", "SHOT:vehicle-choice-dark", "Автомобіль", "Зберегти", "BACK", "SHOT:home-car-dark", "NIGHT:no",
     "Пробний іспит", "BACK",
-    # «Ситуації в 3D»: open the first scene, walk through the voiced tour (4 steps),
+    # «Ситуації в 3D»: open the first scene, walk through the silent tour (3 steps),
     # switch views, answer, watch both animations.
-    "Ситуації в 3D", "SHOT:situations-gallery", "Рівнозначні перехрестя", "SHOT:topic-preview", "BACK", "Почати", "Далі", "Далі", "Далі", "Почати", "SHOT:ticket", "Місто", "SHOT:city", "На весь екран", "Схема", "SHOT:situation-full", "Білет", "Згорнути", "Легковий, що наближається праворуч",
+    "Ситуації в 3D", "SHOT:situations-gallery", "Рівнозначні перехрестя", "SHOT:topic-preview", "BACK", "Почати", "Далі", "Далі", "Почати", "SHOT:ticket", "Місто", "SHOT:city", "На весь екран", "Схема", "SHOT:situation-full", "Білет", "Згорнути", "Легковий, що наближається праворуч",
     "На весь екран", "SHOT:review-full", "Згорнути", "SHOT:review-summary",
     "Приклад ДТП", "Правильний проїзд", "BACK", "BACK",
     "Збережене", "BACK",
@@ -331,6 +331,25 @@ def run(step):
         node = next(n for n in root.iter("node") if step[5:] in n.get("text", ""))
         x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
         adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+    elif step == "ANSWER":
+        # The first answer of the question on the screen, whatever it says.
+        w, h = screen_size()
+        for _ in range(8):
+            adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False)
+            root = ET.fromstring(adb("shell", "cat", "/sdcard/ui.xml"))
+            boxes = [list(map(int, re.findall(r"\d+", n.get("bounds")))) for n in root.iter("node") if n.get("class") == "android.widget.RadioButton"]
+            boxes = [b for b in boxes if b[3] < h * 4 // 5]
+            if boxes:
+                break
+            adb("shell", "input", "swipe", "8", str(h * 3 // 4), "8", str(h // 2), "400")
+            time.sleep(1)
+        else:
+            raise SystemExit("No answers on the screen")
+        adb("shell", "input", "tap", str((boxes[0][0] + boxes[0][2]) // 2), str((boxes[0][1] + boxes[0][3]) // 2))
+        time.sleep(2)
+        if "Відповісти" in {n.get("text") for n in root.iter("node")}:
+            tap_text("Відповісти")
+        shot("answered")
     elif step == "SYSTEM_SAVE":
         # The button of the system window: its words depend on the language and the Android version.
         adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
@@ -367,7 +386,7 @@ for version, (before, after) in UPDATES.items():
     # The version code of a CI build is lower than that of a release.
     adb("install", "-r", "-d", APK)
     launch()
-    for step in after + ["TAB:Профіль", "SEE:0 із 1", f"SHOT:updated-from-{version}"]:
+    for step in after + ["TAB:Профіль", "SEE:1 із 1762", f"SHOT:updated-from-{version}"]:
         run(step)
     print(f"Update from {version} keeps the progress", flush=True)
     adb("uninstall", PACKAGE)

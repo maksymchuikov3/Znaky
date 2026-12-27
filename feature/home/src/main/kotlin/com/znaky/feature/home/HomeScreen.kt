@@ -65,7 +65,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -76,6 +75,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -113,6 +113,7 @@ import com.znaky.core.domain.readiness.ReadinessCalculator
 import com.znaky.core.domain.repository.LessonProgress
 import com.znaky.core.domain.resume.ResumeTarget
 import com.znaky.core.model.ExamBlock
+import com.znaky.core.model.PDR_BOOK
 import com.znaky.core.model.Vehicle
 import com.znaky.core.model.questionsCount
 import java.time.LocalDate
@@ -164,12 +165,11 @@ fun NavGraphBuilder.homeScreen(
         val viewModel: HomeViewModel = hiltViewModel()
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         val tileOrder by viewModel.tileOrder.collectAsStateWithLifecycle()
-        val tipClosed by viewModel.reorderTipClosed.collectAsStateWithLifecycle()
         val restored by viewModel.restored.collectAsStateWithLifecycle()
         var pickingDate by rememberSaveable { mutableStateOf(false) }
         HomeScreen(
             state, tileOrder, onOpenSection, onOpenTopic, onResume, viewModel::closeBanner,
-            viewModel::setTileOrder, viewModel::resetTileOrder, tipClosed, viewModel::closeReorderTip,
+            viewModel::setTileOrder, viewModel::resetTileOrder,
             onAddDate = { pickingDate = true },
             restored = restored, onCloseRestored = viewModel::closeRestored,
         )
@@ -229,8 +229,9 @@ private val TileInk = Color(0xFF2B2622)
 
 
 /**
- * Home: the vehicle chosen in the settings with «Почати вчитись», a small exam-plan banner
- * that can be closed (lesson progress for the boat, which has no exam), and every section as a pastel tile. A long press on a tile starts
+ * Home: the next step of the chosen course with its button, a small exam-plan banner that can be closed
+ * (today's questions while the exam date is not chosen, lesson progress for the boat, which has no exam), and every section
+ * as a pastel tile: the first four are large, the others small. A long press on a tile or «Змінити порядок» starts
  * rearranging: tiles jiggle and can be dragged to a new place; the order is kept.
  */
 @Composable
@@ -243,8 +244,6 @@ internal fun HomeScreen(
     onCloseBanner: () -> Unit,
     onTileOrder: (List<String>) -> Unit,
     onResetTileOrder: () -> Unit,
-    reorderTipClosed: Boolean = true,
-    onCloseReorderTip: () -> Unit = {},
     onAddDate: () -> Unit = {},
     restored: RestoreNotice? = null,
     onCloseRestored: () -> Unit = {},
@@ -286,7 +285,10 @@ internal fun HomeScreen(
                         // Closing the plan leaves the mistakes in place.
                         TodayCard {
                             if (!state.bannerClosed) {
-                                if (state.plan.examDate == null) AddDateBanner(onAddDate)
+                                if (state.plan.examDate == null) {
+                                    if (state.plan.todayTarget > 0) TodayRow(state.plan, onOpen = { onOpenSection(HomeSection.PROGRESS) }, onAddDate = onAddDate)
+                                    else AddDateBanner(onAddDate)
+                                }
                                 else PlanBanner(state.plan, onOpen = { onOpenSection(HomeSection.PROGRESS) }, onClose = onCloseBanner)
                             }
                             if (state.mistakesToFix > 0) {
@@ -295,18 +297,7 @@ internal fun HomeScreen(
                             }
                         }
                     }
-                    if (!reorderTipClosed) item(key = "reorderTip") {
-                        // Tapping the tip itself starts the tile jiggle and hides the tip for good.
-                        ReorderTip(onTap = { editing = true; onCloseReorderTip() }, onClose = onCloseReorderTip)
-                    }
-                    item(key = "sectionsTitle") {
-                        Text(
-                            "РОЗДІЛИ",
-                            style = ZnakyType.caption,
-                            color = c.textTertiary,
-                            modifier = Modifier.padding(start = 6.dp, top = 4.dp).semantics { heading() },
-                        )
-                    }
+                    item(key = "sectionsTitle") { TilesTitle(if (defaults.size > LARGE_TILES) "НАВЧАННЯ" else "РОЗДІЛИ", Modifier.padding(top = 4.dp)) }
                     item(key = "tiles") {
                         TileGrid(
                             tiles = order.mapNotNull { byId[it] },
@@ -326,6 +317,20 @@ internal fun HomeScreen(
                             },
                         )
                     }
+                    if (!editing) item(key = "reorder") {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Box(
+                                Modifier
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable(role = Role.Button) { editing = true }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("Змінити порядок", style = ZnakyType.footnote, color = c.link)
+                            }
+                        }
+                    }
                 }
                 AnimatedVisibility(editing, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
                     EditBar(
@@ -340,6 +345,14 @@ internal fun HomeScreen(
             }
         }
     }
+}
+
+/** How many tiles are large; the rest of a longer list is small. */
+private const val LARGE_TILES = 4
+
+@Composable
+private fun TilesTitle(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = ZnakyType.caption, color = ZnakyTheme.colors.textTertiary, modifier = modifier.padding(start = 6.dp).semantics { heading() })
 }
 
 /** The saved order with unknown ids dropped and new tiles added at the end. */
@@ -399,6 +412,10 @@ private class HomeTile(
     val ink: Color,
     val section: HomeSection? = null,
     val topic: String? = null,
+    /** The subtitle is a number of the learner's own, so a small tile keeps it. */
+    val counts: Boolean = false,
+    /** Nothing to open yet. */
+    val empty: Boolean = false,
 ) {
     /** Own soft-3D illustration in place of the icon circle («D», Maks 2026-12-05); light and dark renders. */
     val art: Pair<Int, Int>? get() = TileArt[id]
@@ -454,10 +471,12 @@ private fun homeTiles(state: HomeUiState.Ready): List<HomeTile> {
     val repeat = HomeTile(
         "repeat", "Повторення", if (n.due > 0) "${n.due} на повтор" else "Усе повторено",
         R.drawable.ph_arrows_clockwise, Color(0xFFF4CFD9), Color(0xFF4A1C2A), HomeSection.REPETITION,
+        counts = true, empty = n.due == 0,
     )
     val saved = HomeTile(
         "saved", "Збережене", if (n.saved > 0) "${n.saved} ${savedWord(n.saved)}" else "Поки порожньо",
         R.drawable.ph_bookmark_simple, Color(0xFFECCDE9), Color(0xFF42193F), HomeSection.BOOKMARKS,
+        counts = true, empty = n.saved == 0,
     )
     val random = HomeTile("random", "20 випадкових", "Швидка розминка", R.drawable.ph_dice_five, Color(0xFFD8E8BC), Color(0xFF29390F), HomeSection.RANDOM)
     val glossary = HomeTile(
@@ -466,10 +485,12 @@ private fun homeTiles(state: HomeUiState.Ready): List<HomeTile> {
     )
     // The boat course has no official questions: its tests, repetition and bookmarks do not show.
     val tests = !water || n.questions > 0
-    return listOfNotNull(
+    val tiles = listOfNotNull(
         repeat.takeIf { tests }, exam.takeIf { tests }, all.takeIf { tests }, situations.takeIf { kind.situations3D },
         random.takeIf { tests }, glossary, saved.takeIf { tests }, overview,
     )
+    // Before the first answer there is nothing to repeat: the empty tiles wait at the end and take their places for good after it.
+    return if (n.practised) tiles else tiles.sortedBy { it.empty }
 }
 
 /** Where a tile sits and the animation that glides it there after the order changes. */
@@ -480,7 +501,7 @@ private class TileMotion {
 }
 
 /**
- * All tiles in one layout, so a tile keeps its gesture while it moves between rows.
+ * All tiles in one layout, the first four large and the others small under «ЩЕ», so a tile keeps its gesture while it moves between rows.
  * Long press lifts a tile; dragging it over another one swaps the two. While rearranging, a tap on a tile
  * shows two arrows on it that move it without dragging.
  */
@@ -493,10 +514,13 @@ private fun TileGrid(
     onDrop: () -> Unit,
     onOpen: (HomeTile) -> Unit,
 ) {
-    // Two tiles to a row, all of one size; an odd last tile keeps the same half width.
-    // With a very large phone font every tile takes a whole row: long names do not fit half of a narrow screen.
-    val perRow = if (LocalDensity.current.fontScale >= 1.5f) 1 else 2
-    val rows = tiles.indices.chunked(perRow)
+    // Two tiles to a row; an odd last tile keeps the same half width.
+    // With a very large phone font every tile takes a whole row: «Повторення» does not fit half of a narrow screen.
+    val fontScale = LocalDensity.current.fontScale
+    val perRow = if (fontScale >= 1.5f || (halfRow() - 30) / fontScale < 96f) 1 else 2
+    val large = if (tiles.size > LARGE_TILES) LARGE_TILES else tiles.size
+    val smallPerRow = if (smallTilesPair()) perRow else 1
+    val rows = (0 until large).chunked(perRow) + (large until tiles.size).chunked(smallPerRow)
     val motions = remember { mutableMapOf<String, TileMotion>() }
     val scope = rememberCoroutineScope()
     var dragId by remember { mutableStateOf<String?>(null) }
@@ -524,6 +548,7 @@ private fun TileGrid(
                     val lift by animateFloatAsState(if (dragged) 1.06f else 1f, label = "lift")
                     Tile(
                         tile = tile,
+                        small = index >= large,
                         editing = editing,
                         picked = editing && pickedId == tile.id && dragId == null,
                         isFirst = index == 0,
@@ -598,16 +623,23 @@ private fun TileGrid(
                     )
                 }
             }
+            if (large < tiles.size) TilesTitle("ЩЕ")
         },
     ) { measurables, constraints ->
         val width = constraints.maxWidth
         val gap = 10.dp.roundToPx()
         val rowGap = 12.dp.roundToPx()
-        val half = if (perRow == 1) width else (width - gap) / 2
         val placeables = arrayOfNulls<Placeable>(measurables.size)
         val positions = arrayOfNulls<IntOffset>(measurables.size)
         var y = 0
         rows.forEach { row ->
+            if (row.first() == large) {
+                val title = measurables[tiles.size].measure(Constraints(maxWidth = width))
+                placeables[tiles.size] = title
+                positions[tiles.size] = IntOffset(0, y + 4.dp.roundToPx())
+                y += 4.dp.roundToPx() + title.height + rowGap
+            }
+            val half = if ((if (row.first() >= large) smallPerRow else perRow) == 1) width else (width - gap) / 2
             val height = row.maxOf { measurables[it].maxIntrinsicHeight(half) }
             row.forEachIndexed { k, i ->
                 placeables[i] = measurables[i].measure(Constraints.fixed(half, height))
@@ -645,7 +677,8 @@ private fun Header(surface: Color, onSettings: () -> Unit) {
 @Composable
 private fun Hero(vehicle: Vehicle, resume: ResumeTarget, surface: Color, onResume: () -> Unit, onContents: () -> Unit) {
     val c = ZnakyTheme.colors
-    val place = resume.place()
+    val step = resume.nextStep(vehicle)
+    val course = "${vehicle.title} · ${vehicle.categories.replaceFirstChar(Char::lowercase)}"
     val largeFont = LocalDensity.current.fontScale > 1.3f
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(surface).padding(10.dp),
@@ -655,20 +688,17 @@ private fun Hero(vehicle: Vehicle, resume: ResumeTarget, surface: Color, onResum
             category = vehicle.category,
             dark = c.isDark,
             description = "",
-            // The line below names the course; the picture adds nothing for TalkBack and does not react to taps.
-            modifier = Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(18.dp)).clearAndSetSemantics { },
+            // The lines below name the course and the step; the picture adds nothing for TalkBack and does not react to taps.
+            modifier = Modifier.fillMaxWidth().height(88.dp).clip(RoundedCornerShape(18.dp)).clearAndSetSemantics { },
         )
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 6.dp)
-                .clearAndSetSemantics { contentDescription = "Активний курс: ${vehicle.title}. ${place?.text ?: vehicle.meta}" },
+                .clearAndSetSemantics { contentDescription = listOf("Активний курс: $course", step.title, step.detail).filter { it.isNotEmpty() }.joinToString(". ") },
+            verticalArrangement = Arrangement.spacedBy(1.dp),
         ) {
-            Text(vehicle.title, style = ZnakyType.headline, color = c.textPrimary)
-            if (place == null || largeFont) Text(place?.text ?: vehicle.meta, style = ZnakyType.footnote, color = c.textSecondary)
-            // A long title is cut, the number of the point or question never is.
-            else Row {
-                Text(place.title, style = ZnakyType.footnote, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (place.detail.isNotEmpty()) Text(" · ${place.detail}", style = ZnakyType.footnote, color = c.textSecondary, maxLines = 1)
-            }
+            Text(course, style = ZnakyType.footnote, color = c.textSecondary)
+            Text(step.title, style = ZnakyType.title2, color = c.textPrimary, maxLines = if (largeFont) 6 else 3, overflow = TextOverflow.Ellipsis)
+            if (step.detail.isNotEmpty()) Text(step.detail, style = ZnakyType.footnote, color = c.textSecondary)
         }
         val label = when {
             resume is ResumeTarget.Start -> "Почати вчитись"
@@ -727,19 +757,25 @@ private fun ContentsButton(vehicle: Vehicle, modifier: Modifier, onClick: () -> 
     }
 }
 
-/** The line under the vehicle's name: what the button opens. */
-internal data class PlaceLine(val title: String, val detail: String = "") {
-    val text: String get() = if (detail.isEmpty()) title else "$title · $detail"
-}
+/** The headline of the vehicle card: what the button opens; [detail] is the exact place in it. */
+internal data class NextStep(val title: String, val detail: String = "")
 
-/** Null for a course without history. */
-internal fun ResumeTarget.place(): PlaceLine? = when (this) {
-    is ResumeTarget.Start -> null
-    is ResumeTarget.Reading -> PlaceLine(title, if (place.label.isEmpty()) "" else "п. ${place.label}")
-    is ResumeTarget.Practice -> PlaceLine(practice.name, if (practice.isRetry) "повтор помилок" else "питання ${practice.index + 1} із ${practice.goal}")
-    is ResumeTarget.TodayLesson -> PlaceLine("Заняття на сьогодні", questionsCount(questions))
-    is ResumeTarget.NextLesson -> PlaceLine(lesson.title)
-    ResumeTarget.Extra -> PlaceLine("Додаткова практика", "20 випадкових")
+internal fun ResumeTarget.nextStep(vehicle: Vehicle): NextStep = when (this) {
+    is ResumeTarget.Start -> lesson?.let {
+        val points = if (it.points > 0) " · ${it.points} ${pointsWord(it.points)}" else ""
+        NextStep(if (it.book == PDR_BOOK) "Розділ ${it.section}. ${it.title}" else it.title, "Перший крок курсу$points")
+    } ?: NextStep(if (vehicle.roadRules) "Правила дорожнього руху" else "Правила плавання", "Перший крок курсу")
+    is ResumeTarget.Reading -> NextStep(
+        title,
+        listOfNotNull(
+            "Розділ ${place.section}".takeIf { place.book == PDR_BOOK },
+            "п. ${place.label}".takeIf { place.label.isNotEmpty() },
+        ).joinToString(" · "),
+    )
+    is ResumeTarget.Practice -> NextStep(practice.name, if (practice.isRetry) "Повтор помилок" else "Питання ${practice.index + 1} із ${practice.goal}")
+    is ResumeTarget.TodayLesson -> NextStep("Заняття на сьогодні", questionsCount(questions))
+    is ResumeTarget.NextLesson -> NextStep(lesson.title, if (lesson.book == PDR_BOOK) "Наступний розділ · ${lesson.section}" else "Наступний розділ")
+    ResumeTarget.Extra -> NextStep("Додаткова практика", "20 випадкових питань")
 }
 
 /** The dark-theme base the tiles are dimmed toward («Сутінки»). */
@@ -842,7 +878,57 @@ private fun PlanBanner(plan: HomePlan, onOpen: () -> Unit, onClose: () -> Unit) 
     }
 }
 
-/** The exam day is not chosen: the learner adds it when it is known; there is no countdown until then. */
+/** The exam day is not chosen: today's questions all the same, and the date beside them. */
+@Composable
+private fun TodayRow(plan: HomePlan, onOpen: () -> Unit, onAddDate: () -> Unit) {
+    val c = ZnakyTheme.colors
+    val done = plan.answeredToday.coerceAtMost(plan.todayTarget)
+
+    @Composable
+    fun today(modifier: Modifier) = Row(
+        modifier
+            .clickable(role = Role.Button, onClickLabel = "Відкрити план", onClick = onOpen)
+            .heightIn(min = 60.dp)
+            .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(c.primaryTint), contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ph_list_checks), contentDescription = null, tint = c.link, modifier = Modifier.size(22.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text("Сьогодні", style = ZnakyType.bodyStrong, color = c.textPrimary)
+            Text("$done з ${questionsCount(plan.todayTarget)}", style = ZnakyType.caption, color = c.textSecondary)
+        }
+    }
+
+    @Composable
+    fun date(modifier: Modifier) = Box(
+        modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClick = onAddDate)
+            .semantics { contentDescription = "Додати дату іспиту" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            "Додати дату",
+            style = ZnakyType.footnote,
+            color = c.link,
+            modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(c.primaryTint).padding(horizontal = 11.dp, vertical = 9.dp),
+        )
+    }
+
+    if (LocalDensity.current.fontScale > 1.3f) Column(Modifier.fillMaxWidth()) {
+        today(Modifier.fillMaxWidth())
+        date(Modifier.padding(start = 12.dp, bottom = 8.dp))
+    } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        today(Modifier.weight(1f))
+        date(Modifier.padding(end = 8.dp))
+    }
+}
+
+/** Neither the exam day nor questions for today: the learner adds it when it is known; there is no countdown until then. */
 @Composable
 private fun AddDateBanner(onClick: () -> Unit) {
     val c = ZnakyTheme.colors
@@ -944,10 +1030,14 @@ private fun Speedometer(readiness: ReadinessCalculator.Readiness?) {
 }
 
 
-/** A tonal section tile, all of one size: illustration (or icon circle) on top, title and subtitle at the bottom. */
+/**
+ * A tonal section tile: illustration (or icon circle) on top, title and subtitle at the bottom. A [small] one is a low row with
+ * the picture on the left; while it shows the arrows it is as tall as the large ones.
+ */
 @Composable
 private fun Tile(
     tile: HomeTile,
+    small: Boolean,
     editing: Boolean,
     picked: Boolean,
     isFirst: Boolean,
@@ -959,10 +1049,11 @@ private fun Tile(
     val dark = ZnakyTheme.colors.isDark
     val (fill, ink) = tileColors(tile, dark)
     val iconBg = Color.White.copy(alpha = if (dark) 0.30f else 0.55f)
-    val shape = RoundedCornerShape(32.dp)
+    val low = small && !picked
+    val shape = RoundedCornerShape(if (low) 22.dp else 32.dp)
     Box(
         modifier
-            .heightIn(min = 128.dp)
+            .heightIn(min = if (low) 64.dp else 128.dp)
             .then(if (dark) Modifier else Modifier.shadow(3.dp, shape, ambientColor = Color(0x1F28405A), spotColor = Color(0x1F28405A)))
             .clip(shape)
             .background(fill)
@@ -975,8 +1066,24 @@ private fun Tile(
                     CustomAccessibilityAction("Перемістити далі") { onMove(1); true },
                 )
             },
+        contentAlignment = Alignment.CenterStart,
     ) {
-        Column(Modifier.fillMaxWidth().heightIn(min = 128.dp).padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        // On a narrow screen the picture gives its place to the name.
+        val tight = halfRow() < 155 && smallTilesPair()
+        val picture = if (tight) 28.dp else 38.dp
+        if (low) Row(
+            Modifier.fillMaxWidth().padding(horizontal = if (tight) 8.dp else 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (tight) 6.dp else 8.dp),
+        ) {
+            val art = tile.art
+            if (art != null) Image(painterResource(if (dark) art.second else art.first), contentDescription = null, modifier = Modifier.size(picture))
+            else IconCircle(tile.icon, ink, iconBg, picture)
+            Column(Modifier.weight(1f)) {
+                Text(tile.title, style = ZnakyType.subhead.copy(fontWeight = FontWeight.Bold, lineHeight = 18.sp), color = ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                if (tile.counts) Text(tile.subtitle, style = ZnakyType.caption, color = ink.copy(alpha = 0.78f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        } else Column(Modifier.fillMaxWidth().heightIn(min = 128.dp).padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.SpaceBetween) {
             // Long names wrap instead of being cut on a narrow screen or with a large font; the tiles of a row grow together.
             val lines = if (LocalDensity.current.fontScale > 1.15f) 3 else 2
             val art = tile.art
@@ -1002,6 +1109,14 @@ private fun Tile(
         }
     }
 }
+
+/** Half of the screen less the margins and the gap, in dp: the width of a tile when two share a row. */
+@Composable
+private fun halfRow(): Int = (LocalConfiguration.current.screenWidthDp - 42) / 2
+
+/** The longest word on a small tile («випадкових») must fit beside the picture, or every small tile takes a whole row. */
+@Composable
+private fun smallTilesPair(): Boolean = (halfRow() - 50) / LocalDensity.current.fontScale >= 84f
 
 /** An arrow on the picked tile, in place of its picture; pale at the end of the list. */
 @Composable
@@ -1033,98 +1148,4 @@ internal fun ExamBlock.label() = when (this) {
     ExamBlock.ROAD_SAFETY -> "Основи безпеки руху"
     ExamBlock.VEHICLE -> "Будова й експлуатація авто"
     ExamBlock.FIRST_AID -> "Домедична допомога"
-}
-
-
-
-/**
- * A small tip under the plan banner: tiles can be rearranged with a long press. A tiny
- * looping demo shows a tile lifting and swapping places. A tap on the card starts reordering;
- * either a tap or × hides it for good.
- */
-@Composable
-private fun ReorderTip(onTap: () -> Unit, onClose: () -> Unit) {
-    val c = ZnakyTheme.colors
-    val shape = RoundedCornerShape(20.dp)
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .then(if (c.isDark) Modifier else Modifier.shadow(3.dp, shape, ambientColor = Color(0x1F28405A), spotColor = Color(0x1F28405A)))
-            .clip(shape)
-            .background(HomeBackdrop.surface(c.isDark))
-            .then(if (c.isDark) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = 0.7f), shape))
-            .clickable(role = Role.Button, onClickLabel = "Змінити порядок плиток", onClick = onTap),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 40.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            ReorderDemo()
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Головна на свій смак", style = ZnakyType.bodyStrong, color = c.textPrimary)
-                Text("Утримання плитки змінює порядок", style = ZnakyType.caption, color = c.textSecondary)
-            }
-        }
-        CloseButton(
-            onClick = onClose,
-            label = "Закрити підказку",
-            background = c.surfaceMuted,
-            tint = c.textSecondary,
-            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
-        )
-    }
-}
-
-private val DemoTiles = List(4) { Color(0xFFC9D5F2) }
-
-/** 2×2 mini tiles: the orange one is pressed, lifts, moves right, and the teal one slides into its place. 2 s loop. */
-@Composable
-private fun ReorderDemo() {
-    val dark = ZnakyTheme.colors.isDark
-    val t by rememberInfiniteTransition(label = "tip").animateFloat(
-        0f, 2f, infiniteRepeatable(tween(2000, easing = LinearEasing)), label = "tipT",
-    )
-    fun ez(x: Float) = if (x < 0.5f) 2 * x * x else 1 - (-2 * x + 2) * (-2 * x + 2) / 2
-    fun cl(x: Float) = x.coerceIn(0f, 1f)
-    val up = ez(cl((t - 0.1f) / 0.3f)) * (1 - ez(cl((t - 1.2f) / 0.25f)))
-    val mv = ez(cl((t - 0.4f) / 0.7f))
-    val sl = ez(cl((t - 0.55f) / 0.55f))
-    val finger = cl(t / 0.12f) * (1 - cl((t - 1.25f) / 0.15f))
-    val alpha = minOf(cl(t / 0.12f), cl((2f - t) / 0.18f))
-    val step = 46f
-    Box(Modifier.size(88.dp, 68.dp).graphicsLayer { this.alpha = alpha }.semantics { contentDescription = "" }) {
-        val fills = DemoTiles.map { SolidColor(if (dark) lerp(it, DuskBase, 0.62f) else TileFillLight) }
-        @Composable
-        fun mini(i: Int, x: Float, y: Float, lift: Float = 0f) {
-            Box(
-                Modifier
-                    .offset(x.dp, y.dp)
-                    .size(42.dp, 32.dp)
-                    .graphicsLayer {
-                        scaleX = 1 + 0.14f * lift; scaleY = scaleX; rotationZ = -5 * lift
-                        shadowElevation = 6.dp.toPx() * lift; shape = RoundedCornerShape(9.dp); clip = true
-                    }
-                    .background(fills[i]),
-            ) {
-                val bar = if (dark) Color.White.copy(alpha = 0.4f) else Color(0x592B2622)
-                Box(Modifier.offset(6.dp, 7.dp).size(18.dp, 4.dp).clip(CircleShape).background(bar))
-                Box(Modifier.offset(6.dp, 15.dp).size(12.dp, 4.dp).clip(CircleShape).background(bar.copy(alpha = bar.alpha * 0.6f)))
-            }
-        }
-        mini(2, 0f, 36f)
-        mini(3, step, 36f)
-        mini(1, step * (1 - sl), 0f)
-        mini(0, step * mv, 0f, up)
-        val ring = if (dark) Color(0xFFA9C2F8) else Color(0xFF4F7ACE)
-        Box(
-            Modifier
-                .offset((step * mv + 16).dp, 10.dp)
-                .size(22.dp)
-                .graphicsLayer { this.alpha = finger; val k = 1.3f - 0.3f * cl(t / 0.35f); scaleX = k; scaleY = k }
-                .clip(CircleShape)
-                .background(ring.copy(alpha = 0.28f))
-                .border(2.dp, ring.copy(alpha = 0.8f), CircleShape),
-        )
-    }
 }
