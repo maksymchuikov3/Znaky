@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.sp
 const val APP_NAME = "Старт ПДР"
 
 /** Colour of «ПДР» in the logo: mint on dark, a deeper shade of it on light, where mint cannot be read. */
-fun appNameAccent(dark: Boolean): Color = if (dark) Color(0xFF7FE8D2) else Color(0xFF0B6B5D)
+fun appNameAccent(dark: Boolean): Color = if (dark) Color(0xFF7FE8D2) else Color(0xFF054A3E)
 
 /**
  * The name on one line. With a large phone font on a narrow screen it gets smaller instead of being cut or wrapped.
