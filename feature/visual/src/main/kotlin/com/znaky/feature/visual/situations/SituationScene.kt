@@ -67,8 +67,8 @@ internal fun SituationScene(
     time: State<Float>,
     view: Int,
     showPaths: Boolean,
-    /** Playback position 0..1, shown as a thin line on the bottom edge; null hides it. */
-    progress: (() -> Float)? = null,
+    /** False while the breakdown stands still: nothing blinks, so the scene isn't redrawn on every frame. */
+    moving: Boolean = true,
     height: androidx.compose.ui.unit.Dp = 236.dp,
     /** Numbered badges instead of name pills (the names are in [SceneLegend]). */
     pins: Boolean = false,
@@ -120,17 +120,10 @@ internal fun SituationScene(
                 Traffic3D.draw(
                     this, stage, version.play, minOf(time.value, hold), cam, dark,
                     paths = showPaths || isScheme(view),
-                    blinkPhase = blink.value,
+                    blinkPhase = if (moving) blink.value else 0.2f,
                     labels = !pins,
                     pins = pins,
                 )
-            }
-        }
-        if (progress != null) {
-            val line = ZnakyTheme.colors.primary
-            Canvas(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp)) {
-                drawRect(Color.Black.copy(alpha = 0.12f))
-                drawRect(line, size = androidx.compose.ui.geometry.Size(size.width * progress(), size.height))
             }
         }
     }
