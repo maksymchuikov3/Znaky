@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -205,17 +206,24 @@ private fun ActionRow(icon: Int, title: String, subtitle: String?, onClick: () -
 @Composable
 private fun SavedBar(modifier: Modifier, onShare: () -> Unit, onClose: () -> Unit) {
     val c = ZnakyTheme.colors
+    val large = LocalDensity.current.fontScale >= 1.3f
+    @Composable
+    fun Send() = Box(
+        Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onShare).heightIn(min = 48.dp).padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text("Надіслати", style = ZnakyType.bodyStrong, color = c.background) }
     Row(
         modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).clip(RoundedCornerShape(18.dp)).background(c.textPrimary)
             .padding(start = 16.dp, end = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(DsR.drawable.ph_check), contentDescription = null, tint = c.background, modifier = Modifier.size(18.dp))
-        Text("Файл збережено", style = ZnakyType.bodyStrong, color = c.background, modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 12.dp))
-        Box(
-            Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onShare).heightIn(min = 48.dp).padding(horizontal = 10.dp),
-            contentAlignment = Alignment.Center,
-        ) { Text("Надіслати", style = ZnakyType.bodyStrong, color = c.background) }
+        // With a large phone font the action goes under the words.
+        if (!large) Icon(painterResource(DsR.drawable.ph_check), contentDescription = null, tint = c.background, modifier = Modifier.size(18.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Файл збережено", style = ZnakyType.bodyStrong, color = c.background, modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp))
+            if (large) Send()
+        }
+        if (!large) Send()
         CloseButton(onClose, "Закрити", c.background.copy(alpha = 0.16f), c.background)
     }
 }
@@ -233,7 +241,7 @@ internal fun BackupSheetContent(
         is BackupSheet.Restore -> Frame("Відновити з файлу?", busy, "Відновити", { onRestore(sheet.file) }, "Не змінювати", onDismiss) {
             Text("Файл збережено ${moment(sheet.file.createdAtMillis)}", style = ZnakyType.footnote, color = ZnakyTheme.colors.textSecondary)
             Compare(sheet.file.summary, sheet.phone)
-            Body("Прогрес і налаштування на телефоні буде замінено. Їх копія залишиться на 7 днів, відновлення можна скасувати")
+            Body("Прогрес і налаштування на телефоні буде замінено. Їх копія залишиться на 7\u00A0днів, відновлення можна скасувати")
         }
         BackupSheet.Undo -> Frame("Скасувати відновлення?", busy, "Повернути попередні дані", onUndo, "Не змінювати", onDismiss) {
             Body("На телефон повернуться дані, які були до відновлення. Прогрес, набраний після нього, буде втрачено")
@@ -287,14 +295,20 @@ private fun Compare(file: BackupSummary, phone: BackupSummary) {
         Triple("Уроки курсів", file.lessons, phone.lessons),
     ).filter { it.second > 0 || it.third > 0 }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surfaceMuted).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Three columns do not fit a large phone font: the numbers go under the name.
+        val large = LocalDensity.current.fontScale >= 1.3f
+        if (!large) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1.6f))
             Text("У файлі", style = ZnakyType.caption, color = c.textSecondary, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
             Text("На телефоні", style = ZnakyType.caption, color = c.textSecondary, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
         }
         if (rows.isEmpty()) Text("Відповідей ще немає, лише налаштування", style = ZnakyType.callout, color = c.textPrimary)
         rows.forEach { (name, inFile, onPhone) ->
-            Row(Modifier.semantics(mergeDescendants = true) { }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (large) Column(Modifier.semantics(mergeDescendants = true) { }) {
+                Text(name, style = ZnakyType.bodyStrong, color = c.textPrimary)
+                Text("У файлі: $inFile", style = ZnakyType.callout, color = c.textPrimary)
+                Text("На телефоні: $onPhone", style = ZnakyType.callout, color = c.textSecondary)
+            } else Row(Modifier.semantics(mergeDescendants = true) { }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(name, style = ZnakyType.callout, color = c.textPrimary, modifier = Modifier.weight(1.6f))
                 Text("$inFile", style = ZnakyType.bodyStrong, color = c.textPrimary, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
                 Text("$onPhone", style = ZnakyType.callout, color = c.textSecondary, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
