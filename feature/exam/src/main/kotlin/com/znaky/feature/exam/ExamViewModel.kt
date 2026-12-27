@@ -16,6 +16,7 @@ import com.znaky.core.domain.repository.SettingsRepository
 import com.znaky.core.domain.review.SimilarQuestionsUseCase
 import com.znaky.core.model.AnswerRecord
 import com.znaky.core.model.ExamResult
+import com.znaky.core.model.OfficialSource
 import com.znaky.core.model.Vehicle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -56,6 +57,8 @@ data class ExamHomeState(
     val daysLeft: Int?,
     /** Latest first. */
     val past: List<PastExam>,
+    /** Order the questions come from. */
+    val bank: OfficialSource? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -74,10 +77,10 @@ class ExamHomeViewModel @Inject constructor(
     // The course can change behind the tab, in the settings.
     private val course = settings.licenseCategory.mapLatest { category ->
         runCatching { questions.ensureContentLoaded() }
-        category.vehicle to questions.getQuestionPool(category).isNotEmpty()
+        Triple(category.vehicle, questions.getQuestionPool(category).isNotEmpty(), questions.getSources()?.bank)
     }
 
-    val state: StateFlow<ExamHomeState?> = combine(course, settings.examDate, progress.observeExamResults()) { (vehicle, available), date, exams ->
+    val state: StateFlow<ExamHomeState?> = combine(course, settings.examDate, progress.observeExamResults()) { (vehicle, available, bank), date, exams ->
         val today = LocalDate.now().toEpochDay()
         ExamHomeState(
             vehicle = vehicle,
@@ -85,6 +88,7 @@ class ExamHomeViewModel @Inject constructor(
             daysLeft = date?.takeIf { it >= today }?.let { ExamPlanner.daysLeft(today, it) },
             past = exams.sortedByDescending { it.finishedAtMillis }.take(PAST_EXAMS)
                 .map { PastExam(it.finishedAtMillis, it.correctAnswers, it.totalQuestions, it.passed, calculator.isInterrupted(it)) },
+            bank = bank,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

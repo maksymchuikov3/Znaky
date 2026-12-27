@@ -46,12 +46,13 @@ fun NavGraphBuilder.examScreens(
     onNoExam: () -> Unit,
     /** Opens «Будова» of a car («ice») or a motorcycle («moto»). */
     onOpenVehicle: (kind: String) -> Unit,
-    /** From the «Іспит» tab: the study plan, the settings, and home when the course has no exam. */
+    /** From the «Іспит» tab: the study plan, the settings, the sources, and home when the course has no exam. */
     onOpenPlan: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenSources: () -> Unit,
     onHome: () -> Unit,
 ) {
-    composable<ExamIntroRoute> { ExamHomeScreen(onStart = onStart, onOpenPlan = onOpenPlan, onOpenSettings = onOpenSettings, onNoExam = onHome) }
+    composable<ExamIntroRoute> { ExamHomeScreen(onStart = onStart, onOpenPlan = onOpenPlan, onOpenSettings = onOpenSettings, onOpenSources = onOpenSources, onNoExam = onHome) }
     composable<ExamRoute> { entry ->
         val answered by entry.savedStateHandle.getStateFlow(SIMILAR_ANSWERS, arrayListOf<String>()).collectAsStateWithLifecycle()
         ExamScreen(

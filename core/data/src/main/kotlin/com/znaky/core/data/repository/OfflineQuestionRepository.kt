@@ -2,10 +2,12 @@ package com.znaky.core.data.repository
 
 import com.znaky.core.data.content.ContentPackLoader
 import com.znaky.core.data.content.ContentPackValidator
+import com.znaky.core.data.content.toSources
 import com.znaky.core.database.dao.ContentDao
 import com.znaky.core.database.entity.ContentMetaEntity
 import com.znaky.core.domain.repository.QuestionRepository
 import com.znaky.core.domain.repository.SettingsRepository
+import com.znaky.core.model.ContentSources
 import com.znaky.core.model.LicenseCategory
 import com.znaky.core.model.Question
 import com.znaky.core.model.Topic
@@ -58,11 +60,18 @@ class OfflineQuestionRepository @Inject constructor(
             runCatching { loader.loadBundled().rules }.getOrDefault(emptyMap())
         }.also { ruleClauses = it }
 
+    @Volatile
+    private var sources: ContentSources? = null
+
+    override suspend fun getSources(): ContentSources? =
+        sources ?: withContext(Dispatchers.IO) { runCatching { loader.loadBundled().toSources() }.getOrNull() }.also { sources = it }
+
     override suspend fun ensureContentLoaded() = loadMutex.withLock {
         if (contentReady) return@withLock
         withContext(Dispatchers.IO) {
             val pack = loader.loadBundled()
             ruleClauses = pack.rules
+            sources = pack.toSources()
             val stored = dao.getMeta()
             if (stored != null && stored.version >= pack.version) return@withContext
 

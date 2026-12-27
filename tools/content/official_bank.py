@@ -207,7 +207,7 @@ def main():
     pack["topics"] = sorted(topics.values(), key=lambda t: [int(x) for x in t["number"].split(".")]) + \
         [t for t in pack["topics"] if t["id"].startswith(KEEP)]
     pack["questions"] = questions + [q for q in pack["questions"] if q["topicId"].startswith(KEEP)]
-    pack["rulesEdition"] = "Офіційні питання ГСЦ МВС (наказ № 225 від 29.10.2025), ПДР у чинній редакції"
+    # The order, its date and the day of the last check: tools/content/sources.py, to run after this import.
     pack["version"] = max(pack["version"], 4)
     PACK.write_text(json.dumps(pack, ensure_ascii=False, indent=1) + "\n")
     print(len(topics), "official topics,", len(questions), "official questions,",

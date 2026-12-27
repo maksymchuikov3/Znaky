@@ -44,6 +44,7 @@ class ExamAttemptsTest {
         override suspend fun getQuestions(ids: Collection<String>) = ids.mapNotNull { id -> all.firstOrNull { it.id == id } }
         override suspend fun getQuestionPool(category: LicenseCategory) = all
         override suspend fun getRuleClauses() = emptyMap<String, String>()
+        override suspend fun getSources() = null
         override suspend fun ensureContentLoaded() = Unit
     }
 

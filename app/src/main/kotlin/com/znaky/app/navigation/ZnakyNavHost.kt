@@ -92,6 +92,8 @@ import com.znaky.feature.practice.practiceScreens
 import com.znaky.feature.stats.StatsRoute
 import com.znaky.feature.stats.PlanSettingsRoute
 import com.znaky.feature.stats.SettingsRoute
+import com.znaky.feature.stats.SourceDocumentsRoute
+import com.znaky.feature.stats.SourcesRoute
 import com.znaky.feature.stats.PlanRoute
 import com.znaky.feature.stats.statsScreen
 import com.znaky.feature.visual.ExplainRoute
@@ -252,6 +254,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 onStart = { navController.navigateToExam(navOptions { launchSingleTop = true }) },
                 onOpenPlan = { open(PlanRoute) },
                 onOpenSettings = { open(SettingsRoute) },
+                onOpenSources = { open(SourcesRoute) },
                 onHome = { navController.popBackStack(HomeRoute, inclusive = false) },
                 onExit = { navController.popBackStack() },
                 // Replace the finished exam with a fresh one instead of stacking attempts.
@@ -276,6 +279,8 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 onOpenRepetition = { navController.navigate(RepetitionRoute) { launchSingleTop = true } },
                 onOpenSettings = { open(SettingsRoute) },
                 onOpenTopics = { navController.navigate(TopicsRoute) { launchSingleTop = true } },
+                onOpenSources = { open(SourcesRoute) },
+                onOpenDocuments = { open(SourceDocumentsRoute) },
             )
             learnScreens(navController, onPractice = { topics, title, count, filter ->
                 navController.navigate(PracticeRoute(mode = PracticeMode.TOPIC, topicId = topics, filter = filter, count = count, title = title))

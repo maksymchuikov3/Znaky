@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.znaky.core.designsystem.theme.ZnakyTheme
+import com.znaky.core.model.OfficialSource
 import com.znaky.core.model.Vehicle
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -28,6 +29,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.time.LocalDate
 
 /** The «Іспит» tab on a 320 dp screen, up to the largest phone font. CI prints the pictures from build/review-shots. */
 @RunWith(AndroidJUnit4::class)
@@ -44,6 +46,7 @@ class ExamHomeTest {
             PastExam(1_798_000_000_000L - 2 * day, 5, 20, passed = false, interrupted = true),
             PastExam(1_798_000_000_000L - 5 * day, 15, 20, passed = false),
         ),
+        bank = OfficialSource("Наказ ГСЦ МВС", "№ 225", LocalDate.of(2025, 10, 29), null, null, null, "https://hsc.gov.ua"),
     )
     private val first = taken.copy(daysLeft = null, past = emptyList())
 
@@ -58,7 +61,7 @@ class ExamHomeTest {
         rule.setContent {
             ZnakyTheme(darkTheme = dark) {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                    key(dark, fontScale) { ExamHome(state, interrupted, { opened += "start" }, { opened += "plan" }, { opened += "settings" }) }
+                    key(dark, fontScale) { ExamHome(state, interrupted, { opened += "start" }, { opened += "plan" }, { opened += "settings" }, { opened += "sources" }) }
                 }
             }
         }
@@ -78,7 +81,9 @@ class ExamHomeTest {
         rule.onNodeWithText("Почати іспит").assertHeightIsAtLeast(48.dp).performClick()
         rule.onNodeWithText("План підготовки").assertHeightIsAtLeast(48.dp).performClick()
         rule.onNodeWithContentDescription("Налаштування").assertHeightIsAtLeast(48.dp).performClick()
-        assertEquals(listOf("start", "plan", "settings"), opened)
+        rule.onNodeWithText("Питання ГСЦ МВС").assertHeightIsAtLeast(48.dp).performClick()
+        rule.onNodeWithText("Наказ № 225 від 29.10.2025", substring = true).assertIsDisplayed()
+        assertEquals(listOf("start", "plan", "settings", "sources"), opened)
         rule.onNodeWithText("Складено · 19 із 20").assertIsDisplayed()
         rule.onNodeWithText("Не складено · 15 із 20").assertIsDisplayed()
         rule.onNodeWithText("Перервано, не враховано").assertIsDisplayed()
