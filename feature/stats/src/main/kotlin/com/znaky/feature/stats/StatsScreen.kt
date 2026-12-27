@@ -106,6 +106,8 @@ fun NavGraphBuilder.statsScreen(
             onOpenTopics = onOpenTopics,
             onOpenCourse = onOpenCourse,
             onOpenBackup = onOpenBackup,
+            onMock = onMock,
+            onMistakes = onMistakes,
         )
     }
     composable<PlanRoute> { PlanScreen(onBack, onOpenSettings = onOpenPlan, onLesson = onLesson, onMistakes = onMistakes, onMock = onMock) }

@@ -70,6 +70,7 @@ import com.znaky.core.designsystem.component.SavedToastHost
 import com.znaky.core.designsystem.component.StudyAction
 import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.component.answerState
+import com.znaky.core.designsystem.component.shownReason
 import com.znaky.core.designsystem.component.rememberSavedToastState
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
@@ -245,6 +246,7 @@ internal fun QuestionPage(
                     state = answerState(question, answer, state.selectedAnswerId, state.revealed),
                     enabled = !state.revealed,
                     onClick = { onAnswer(answer.id) },
+                    reason = shownReason(question, answer, answerState(question, answer, state.selectedAnswerId, state.revealed)),
                 )
             }
             Reveal(state.revealed, Modifier.onPlaced { resultTop = it.positionInParent().y.roundToInt() }) {
