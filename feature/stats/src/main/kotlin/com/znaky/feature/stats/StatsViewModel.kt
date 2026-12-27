@@ -54,8 +54,6 @@ data class StatsUiState(
     val passedInARow: Int = 0,
     /** Questions of the course whose latest answer is wrong, as on home. */
     val mistakes: Int = 0,
-    /** Start times of the attempts left before the end; they do not count. */
-    val interruptedExams: Set<Long> = emptySet(),
 )
 
 @Immutable
@@ -72,7 +70,7 @@ data class ProfileState(
     val notStarted: List<TopicRow>,
 )
 
-/** What the «Налаштування» tab of the profile shows: reminders and the licence category. */
+/** What «Налаштування» shows: reminders and the licence category. */
 @Immutable
 data class ProfileSettings(
     /** Daily reminder hour, null = off. */
@@ -233,7 +231,6 @@ class StatsViewModel @Inject constructor(
             lastExamsCount = last5.size,
             passedInARow = last5.takeWhile { it.passed }.size,
             mistakes = mistakes.size,
-            interruptedExams = exams.filter(calculator::isInterrupted).map { it.startedAtMillis }.toSet(),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }

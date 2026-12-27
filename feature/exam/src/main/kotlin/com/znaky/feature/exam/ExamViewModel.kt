@@ -1,5 +1,6 @@
 package com.znaky.feature.exam
 
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.znaky.core.domain.StartExamUseCase
@@ -7,24 +8,31 @@ import com.znaky.core.domain.exam.ExamAttempt
 import com.znaky.core.domain.exam.ExamAttempts
 import com.znaky.core.domain.exam.ExamClock
 import com.znaky.core.domain.exam.ExamSession
+import com.znaky.core.domain.plan.ExamPlanner
+import com.znaky.core.domain.readiness.ReadinessCalculator
 import com.znaky.core.domain.repository.ProgressRepository
 import com.znaky.core.domain.repository.QuestionRepository
 import com.znaky.core.domain.repository.SettingsRepository
 import com.znaky.core.domain.review.SimilarQuestionsUseCase
 import com.znaky.core.model.AnswerRecord
 import com.znaky.core.model.ExamResult
+import com.znaky.core.model.Vehicle
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import javax.inject.Inject
 
 sealed interface ExamUiState {
@@ -34,26 +42,58 @@ sealed interface ExamUiState {
     data class Running(val session: ExamSession, val remainingSeconds: Int) : ExamUiState
 }
 
-/** The rules screen: whether the chosen category has questions for an exam at all. */
+/** An exam taken before. */
+@Immutable
+data class PastExam(val finishedAtMillis: Long, val correct: Int, val total: Int, val passed: Boolean, val interrupted: Boolean = false)
+
+/** The «Іспит» tab. */
+@Immutable
+data class ExamHomeState(
+    val vehicle: Vehicle,
+    /** Whether the course has questions for an exam at all. */
+    val available: Boolean,
+    /** Days to the exam, or null while its date is not chosen. */
+    val daysLeft: Int?,
+    /** Latest first. */
+    val past: List<PastExam>,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class ExamIntroViewModel @Inject constructor(
+class ExamHomeViewModel @Inject constructor(
     questions: QuestionRepository,
     settings: SettingsRepository,
+    progress: ProgressRepository,
+    calculator: ReadinessCalculator,
     attempts: ExamAttempts,
 ) : ViewModel() {
     /** The previous attempt was cut off by a restart of the phone. */
     private val _interrupted = MutableStateFlow(false)
     val interrupted: StateFlow<Boolean> = _interrupted.asStateFlow()
 
-    private val _available = MutableStateFlow<Boolean?>(null)
-    val available: StateFlow<Boolean?> = _available.asStateFlow()
+    // The course can change behind the tab, in the settings.
+    private val course = settings.licenseCategory.mapLatest { category ->
+        runCatching { questions.ensureContentLoaded() }
+        category.vehicle to questions.getQuestionPool(category).isNotEmpty()
+    }
+
+    val state: StateFlow<ExamHomeState?> = combine(course, settings.examDate, progress.observeExamResults()) { (vehicle, available), date, exams ->
+        val today = LocalDate.now().toEpochDay()
+        ExamHomeState(
+            vehicle = vehicle,
+            available = available,
+            daysLeft = date?.takeIf { it >= today }?.let { ExamPlanner.daysLeft(today, it) },
+            past = exams.sortedByDescending { it.finishedAtMillis }.take(PAST_EXAMS)
+                .map { PastExam(it.finishedAtMillis, it.correctAnswers, it.totalQuestions, it.passed, calculator.isInterrupted(it)) },
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {
-        viewModelScope.launch {
-            runCatching { questions.ensureContentLoaded() }
-            _available.value = questions.getQuestionPool(settings.licenseCategory.first()).isNotEmpty()
-            _interrupted.value = attempts.takeInterrupted()
-        }
+        viewModelScope.launch { _interrupted.value = attempts.takeInterrupted() }
+    }
+
+    private companion object {
+        const val PAST_EXAMS = 10
     }
 }
 

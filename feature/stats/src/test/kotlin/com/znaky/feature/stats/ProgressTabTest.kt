@@ -86,7 +86,6 @@ class ProgressTabTest {
             readiness = calculator.calculate(taken, listOf(TopicProgress("t", 1762, known, known))),
             week = emptyList(), streak = 0, recentExams = taken, weakTopics = emptyList(),
             mistakes = if (what == Case.FIRST_LAUNCH) 0 else 23,
-            interruptedExams = taken.filter(calculator::isInterrupted).map { it.startedAtMillis }.toSet(),
         )
     }
 
@@ -101,7 +100,7 @@ class ProgressTabTest {
                             if (case == Case.BOAT) BoatProgress(LessonProgress(2, 14)) { opened += "course" }
                             else ProgressTab(
                                 profile(case == Case.FIRST_LAUNCH), stats(case), category,
-                                onTrainTopic = { opened += it }, onOpenPlanOverview = { opened += "plan" },
+                                onTrainTopic = { opened += it },
                                 onOpenRepetition = { opened += "repetition" }, onOpenTopics = { opened += "topics" },
                                 onMock = { opened += "mock" }, onMistakes = { opened += "mistakes" },
                             )
@@ -126,10 +125,10 @@ class ProgressTabTest {
         rule.onNodeWithContentDescription("84%").assertIsDisplayed()
         rule.onNodeWithText("Опрацьовано питань").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
         rule.onNodeWithText("На повторення").performScrollTo().performClick()
-        rule.onNodeWithText("План підготовки").performScrollTo().performClick()
-        assertEquals(listOf("topics", "repetition", "plan"), opened)
+        // Past exams and the plan are in «Іспит».
         rule.onNodeWithText("Складено іспитів").performScrollTo().performClick()
-        rule.onNodeWithText("Не складено · 17 із 20").performScrollTo().assertIsDisplayed()
+        assertEquals(listOf("topics", "repetition", "mock"), opened)
+        rule.onNodeWithText("План підготовки").assertDoesNotExist()
     }
 
     /** On an ordinary phone the words stand next to the ring, and the vehicle stays clear of them. */
@@ -189,12 +188,10 @@ class ProgressTabTest {
     }
 
     @Test
-    fun anInterruptedExamIsListedButGivesNoRating() {
+    fun anInterruptedExamGivesNoRating() {
         case = Case.INTERRUPTED
         rule.onNodeWithContentDescription("Оцінки ще немає").assertIsDisplayed()
         rule.onNodeWithText("Пройти пробний іспит · 1 із 3").assertExists()
-        rule.onNodeWithText("Складено іспитів").performScrollTo().performClick()
-        rule.onNodeWithText("Перервано, не враховано · 5 із 20").performScrollTo().assertIsDisplayed()
     }
 
     @Test

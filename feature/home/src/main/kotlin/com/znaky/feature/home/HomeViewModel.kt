@@ -184,6 +184,11 @@ class HomeViewModel @Inject constructor(
         bannerClosed.value = true
     }
 
+    /** The progress of the course left behind stays with it. */
+    fun setVehicle(vehicle: Vehicle) {
+        viewModelScope.launch { settings.setLicenseCategory(vehicle.category) }
+    }
+
     /** Saves the chosen exam day; null removes it. */
     fun saveExamDate(date: LocalDate?) {
         viewModelScope.launch { settings.setExamDate(date?.toEpochDay()) }
