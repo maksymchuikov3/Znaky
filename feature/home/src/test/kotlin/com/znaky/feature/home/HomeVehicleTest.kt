@@ -249,6 +249,14 @@ class HomeVehicleTest {
     }
 
     @Test
+    @Config(qualifiers = "w320dp-h1200dp-xhdpi")
+    fun saveNarrowShots() {
+        save("narrow-100")
+        fontScale = 1.3f
+        save("narrow-130")
+    }
+
+    @Test
     @Config(qualifiers = "w390dp-h1130dp-xhdpi")
     fun saveMistakesShots() {
         save("mistakes-light")

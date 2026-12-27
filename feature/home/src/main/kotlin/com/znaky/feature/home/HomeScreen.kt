@@ -74,6 +74,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -509,7 +510,8 @@ private fun TileGrid(
     // With a very large phone font every tile takes a whole row: long names do not fit half of a narrow screen.
     val perRow = if (LocalDensity.current.fontScale >= 1.5f) 1 else 2
     val large = if (tiles.size > LARGE_TILES) LARGE_TILES else tiles.size
-    val rows = (0 until large).chunked(perRow) + (large until tiles.size).chunked(perRow)
+    val smallPerRow = if (smallTilesPair()) perRow else 1
+    val rows = (0 until large).chunked(perRow) + (large until tiles.size).chunked(smallPerRow)
     val motions = remember { mutableMapOf<String, TileMotion>() }
     val scope = rememberCoroutineScope()
     var dragId by remember { mutableStateOf<String?>(null) }
@@ -618,7 +620,6 @@ private fun TileGrid(
         val width = constraints.maxWidth
         val gap = 10.dp.roundToPx()
         val rowGap = 12.dp.roundToPx()
-        val half = if (perRow == 1) width else (width - gap) / 2
         val placeables = arrayOfNulls<Placeable>(measurables.size)
         val positions = arrayOfNulls<IntOffset>(measurables.size)
         var y = 0
@@ -629,6 +630,7 @@ private fun TileGrid(
                 positions[tiles.size] = IntOffset(0, y + 4.dp.roundToPx())
                 y += 4.dp.roundToPx() + title.height + rowGap
             }
+            val half = if ((if (row.first() >= large) smallPerRow else perRow) == 1) width else (width - gap) / 2
             val height = row.maxOf { measurables[it].maxIntrinsicHeight(half) }
             row.forEachIndexed { k, i ->
                 placeables[i] = measurables[i].measure(Constraints.fixed(half, height))
@@ -1051,14 +1053,17 @@ private fun Tile(
             },
         contentAlignment = Alignment.CenterStart,
     ) {
+        // On a narrow screen the picture gives its place to the name.
+        val tight = halfRow() < 155 && smallTilesPair()
+        val picture = if (tight) 28.dp else 38.dp
         if (low) Row(
-            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = if (tight) 8.dp else 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (tight) 6.dp else 8.dp),
         ) {
             val art = tile.art
-            if (art != null) Image(painterResource(if (dark) art.second else art.first), contentDescription = null, modifier = Modifier.size(38.dp))
-            else IconCircle(tile.icon, ink, iconBg, 38.dp)
+            if (art != null) Image(painterResource(if (dark) art.second else art.first), contentDescription = null, modifier = Modifier.size(picture))
+            else IconCircle(tile.icon, ink, iconBg, picture)
             Column(Modifier.weight(1f)) {
                 Text(tile.title, style = ZnakyType.subhead.copy(fontWeight = FontWeight.Bold, lineHeight = 18.sp), color = ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 if (tile.counts) Text(tile.subtitle, style = ZnakyType.caption, color = ink.copy(alpha = 0.78f), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -1089,6 +1094,14 @@ private fun Tile(
         }
     }
 }
+
+/** Half of the screen less the margins and the gap, in dp: the width of a tile when two share a row. */
+@Composable
+private fun halfRow(): Int = (LocalConfiguration.current.screenWidthDp - 42) / 2
+
+/** The longest word on a small tile («випадкових») must fit beside the picture, or every small tile takes a whole row. */
+@Composable
+private fun smallTilesPair(): Boolean = (halfRow() - 50) / LocalDensity.current.fontScale >= 84f
 
 /** An arrow on the picked tile, in place of its picture; pale at the end of the list. */
 @Composable
