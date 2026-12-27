@@ -236,11 +236,11 @@ class HomeVehicleTest {
         // An order of the learner's own is never changed.
         order = listOf("repeat", "exam", "all", "situations", "random", "glossary", "saved", "overview")
         rule.waitForIdle()
-        assertTrue(top("Повторення") < top("Усі питання"))
+        assertTrue(top("Повторення") < top("Словник водія"))
         order = emptyList()
         practised = true
         rule.waitForIdle()
-        assertTrue(top("Повторення") < top("Усі питання"))
+        assertTrue(top("Повторення") < top("Словник водія"))
     }
 
     @Test
