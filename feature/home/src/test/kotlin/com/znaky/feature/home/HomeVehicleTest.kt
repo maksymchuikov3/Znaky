@@ -75,6 +75,7 @@ class HomeVehicleTest {
     private var examDate by mutableStateOf<Long?>(20_000)
     private var practised by mutableStateOf(true)
     private var datesAsked = 0
+    private var vehicleAsked = 0
     private var order by mutableStateOf(emptyList<String>())
 
     @Before
@@ -97,6 +98,7 @@ class HomeVehicleTest {
                             onResume = { resumed += it },
                             onCloseBanner = { planClosed = true }, onTileOrder = { order = it }, onResetTileOrder = { order = emptyList() },
                             onAddDate = { datesAsked++ },
+                            onVehicle = { vehicleAsked++ },
                         )
                     }
                 }
@@ -135,6 +137,14 @@ class HomeVehicleTest {
         listOf("Авто", "Мото", "Човен").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
         category = LicenseCategory.A
         rule.onNodeWithContentDescription("Активний курс: Мотоцикл · категорії A і A1. Розділ 1. Загальні положення. Перший крок курсу · 10 пунктів").assertIsDisplayed()
+    }
+
+    /** The course changes from the card; the exam has a tab of its own. */
+    @Test
+    fun theCourseLineOpensTheChoice() {
+        rule.onNodeWithContentDescription("Змінити курс: Автомобіль · категорія B").assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(1, vehicleAsked)
+        rule.onAllNodesWithText("Пробний іспит").assertCountEquals(0)
     }
 
     @Test
@@ -260,7 +270,7 @@ class HomeVehicleTest {
         rule.onNodeWithText("Повторення").performTouchInput { longClick() }
         rule.onNodeWithText("Словник водія").performClick()
         rule.onNodeWithContentDescription("Словник водія: перемістити раніше").assertHeightIsAtLeast(48.dp).performClick()
-        assertEquals(listOf("repeat", "exam", "all", "situations", "glossary", "random", "saved", "overview"), order)
+        assertEquals(listOf("repeat", "all", "situations", "glossary", "random", "saved", "overview"), order)
         save("home-edit")
         rule.onNodeWithText("Готово").performClick()
         rule.onNodeWithText("Словник водія").performClick()

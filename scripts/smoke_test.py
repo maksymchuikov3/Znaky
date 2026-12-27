@@ -138,12 +138,12 @@ DEFAULT_STEPS = [
     "SHOT:first-launch", "Почати з категорії\u00a0B", "SHOT:first-home",
     "Додати дату іспиту", "Наступний місяць", EXAM_DAY, "SHOT:exam-date", f"Зберегти {EXAM_DAY.split(',')[0]}", "SHOT:home-with-date",
     # Exercise both paths to plan settings before any WebView or theme switches.
-    "TAB:Профіль", "SHOT:progress-home", "План підготовки", "SHOT:plan-today",
+    "TAB:Профіль", "SHOT:progress-home", "TAB:Іспит", "SHOT:exam-tab", "План підготовки", "SHOT:plan-today",
     "Час і дні навчання", "SHOT:progress-settings", "BACK", "PLAN_SCROLL", "SHOT:before-calendar",
     "Весь план", "SHOT:plan-calendar", "BACK", "SHOT:plan-return", "BACK",
-    "TOP", "Налаштування", "SHOT:profile-settings", "Прогрес", "SCROLL", "SHOT:progress-week", "TOP",
+    "TAB:Профіль", "SCROLL", "SHOT:progress-week", "TOP", "Налаштування", "SHOT:profile-settings", "BACK",
     "TAB:Головна",
-    # The gear on the home screen opens the settings, not the profile.
+    # Every gear opens the same settings screen.
     "Налаштування", "Дата іспиту і план", "BACK", "SHOT:home-settings", "BACK",
     # Home: «Зміст» opens the contents and does not start the course; «Почати вчитись» opens the first section.
     "Зміст", "BACK", "Почати вчитись", "SHOT:resume-section", "BACK", "BACK", "Активний курс: Автомобіль · категорія B. Загальні положення. Розділ 1 · п. 1.1", "SHOT:home-resume",
@@ -156,13 +156,13 @@ DEFAULT_STEPS = [
     "Медицина", "Серцево-легенева реанімація", "BACK", "BACK",
     "BACK",
     "Продовжити навчання", "BACK", "BACK",
-    # The vehicle changes only in the settings and only after «Зберегти»; closing the sheet keeps the old one.
-    "Налаштування", "Тип транспорту", "SHOT:vehicle-choice", "Мотоцикл", "Закрити без збереження", "BACK", "Продовжити навчання", "BACK", "BACK",
+    # The vehicle changes from the card or in the settings, only after «Зберегти»; closing the sheet keeps the old one.
+    "Змінити курс: Автомобіль · категорія B", "SHOT:vehicle-choice", "Мотоцикл", "Закрити без збереження", "Продовжити навчання", "BACK", "BACK",
     "Налаштування", "Тип транспорту", "Мотоцикл", "SHOT:vehicle-choice-moto", "Зберегти", "SHOT:settings-moto", "BACK", "SHOT:home-moto", "Почати вчитись", "BACK", "BACK",
     # The skipper course: lessons instead of the exam, on home and in the profile.
     "Налаштування", "Тип транспорту", "Човен", "Зберегти", "BACK", "SHOT:home-boat", "TAB:Профіль", "SHOT:profile-boat", "Продовжити курс", "BACK", "TAB:Головна",
     "NIGHT:yes", "SHOT:home-boat-dark", "Налаштування", "Тип транспорту", "SHOT:vehicle-choice-dark", "Автомобіль", "Зберегти", "BACK", "SHOT:home-car-dark", "NIGHT:no",
-    "Пробний іспит", "BACK",
+    "TAB:Іспит", "SHOT:exam-tab-date", "TAB:Головна",
     # «Ситуації в 3D»: open the first scene, walk through the voiced tour (4 steps),
     # switch views, answer, watch both animations.
     "Ситуації в 3D", "SHOT:situations-gallery", "Рівнозначні перехрестя", "SHOT:topic-preview", "BACK", "Почати", "Далі", "Далі", "Далі", "Почати", "SHOT:ticket", "Місто", "SHOT:city", "На весь екран", "Схема", "SHOT:situation-full", "Білет", "Згорнути", "Легковий, що наближається праворуч",
@@ -204,7 +204,7 @@ DEFAULT_STEPS = [
     "Мото", "SHOT:6-slovnyk-moto-light", "Човен", "SHOT:7-slovnyk-choven-light", "Авто",
     "ПДР 1.10", "Автобус", "SHOT:3-avtobus-light", "NIGHT:yes", "SHOT:4-avtobus-dark", "BACK",
     "SHOT:5-slovnyk-pdr-dark", "Мото", "SHOT:8-slovnyk-moto-dark", "Човен", "SHOT:9-slovnyk-choven-dark", "Авто", "NIGHT:no", "BACK",
-    "Пробний іспит", "Почати іспит", "SHOT:exam-first", "Пропустити", "SHOT:exam-next",
+    "TAB:Іспит", "Почати іспит", "SHOT:exam-first", "Пропустити", "SHOT:exam-next",
     # The system may close the app during an exam: it opens again on the same question.
     "RESTART", "Питання 2 з 20. Список питань", "SHOT:exam-restored",
     # The review of a finished exam, one question per screen with the official clause.

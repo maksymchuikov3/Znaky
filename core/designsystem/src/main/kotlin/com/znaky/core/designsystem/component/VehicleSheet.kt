@@ -1,4 +1,4 @@
-package com.znaky.feature.stats
+package com.znaky.core.designsystem.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,10 +34,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.znaky.core.designsystem.R as DsR
-import com.znaky.core.designsystem.component.CloseButton
-import com.znaky.core.designsystem.component.ZButton
-import com.znaky.core.designsystem.component.ZSheet
+import com.znaky.core.designsystem.R
 import com.znaky.core.designsystem.hero.HeroScene
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
@@ -67,9 +64,9 @@ private fun VehiclePicture(vehicle: Vehicle, width: Dp, height: Dp) {
     )
 }
 
-/** The only place that changes the vehicle after the first launch (Maks, 2026-12-26). */
+/** «Тип транспорту» in the settings. The course line on home opens the same [VehicleSheet] (Maks, 2026-12-27). */
 @Composable
-internal fun VehicleRow(vehicle: Vehicle, onClick: () -> Unit) {
+fun VehicleRow(vehicle: Vehicle, onClick: () -> Unit) {
     val c = ZnakyTheme.colors
     Row(
         Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 9.dp),
@@ -82,7 +79,7 @@ internal fun VehicleRow(vehicle: Vehicle, onClick: () -> Unit) {
             Text("Тип транспорту", style = ZnakyType.bodyStrong, color = c.textPrimary)
             Text(vehicle.short, style = ZnakyType.footnote, color = c.textSecondary)
         }
-        Icon(painterResource(DsR.drawable.ph_caret_right), contentDescription = null, tint = c.textTertiary, modifier = Modifier.size(16.dp))
+        Icon(painterResource(R.drawable.ph_caret_right), contentDescription = null, tint = c.textTertiary, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -91,12 +88,12 @@ internal fun VehicleRow(vehicle: Vehicle, onClick: () -> Unit) {
  * leave everything as it was.
  */
 @Composable
-internal fun VehicleSheet(current: Vehicle, onSave: (Vehicle) -> Unit, onDismiss: () -> Unit) {
+fun VehicleSheet(current: Vehicle, onSave: (Vehicle) -> Unit, onDismiss: () -> Unit) {
     ZSheet(onDismiss) { VehicleChoice(current, onSave, onDismiss) }
 }
 
 @Composable
-internal fun VehicleChoice(current: Vehicle, onSave: (Vehicle) -> Unit, onDismiss: () -> Unit, initial: Vehicle = current) {
+fun VehicleChoice(current: Vehicle, onSave: (Vehicle) -> Unit, onDismiss: () -> Unit, initial: Vehicle = current) {
     val c = ZnakyTheme.colors
     var chosen by rememberSaveable { mutableStateOf(initial) }
     Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -140,7 +137,7 @@ private fun VehicleOption(vehicle: Vehicle, selected: Boolean, onSelect: () -> U
                 .border(2.dp, if (selected) mark else c.textTertiary, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected) Icon(painterResource(DsR.drawable.ph_check), contentDescription = null, tint = if (c.isDark) c.background else c.onPrimary, modifier = Modifier.size(14.dp))
+            if (selected) Icon(painterResource(R.drawable.ph_check), contentDescription = null, tint = if (c.isDark) c.background else c.onPrimary, modifier = Modifier.size(14.dp))
         }
     }
 }
