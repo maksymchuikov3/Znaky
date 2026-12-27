@@ -481,7 +481,12 @@ private fun homeTiles(state: HomeUiState.Ready): List<HomeTile> {
         R.drawable.ph_path, Color(0xFFDCCFF5), Color(0xFF2E1F52), HomeSection.SITUATIONS,
     )
     val repeat = HomeTile(
-        "repeat", "Повторення", if (n.due > 0) "${n.due} на повтор" else "Усе повторено",
+        "repeat", "Повторення",
+        when {
+            n.due > 0 -> "${n.due} на повтор"
+            n.practised -> "Усе повторено"
+            else -> "Поки порожньо"
+        },
         R.drawable.ph_arrows_clockwise, Color(0xFFF4CFD9), Color(0xFF4A1C2A), HomeSection.REPETITION,
         counts = true, empty = n.due == 0,
     )
