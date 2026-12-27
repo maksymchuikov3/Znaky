@@ -5,6 +5,8 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.znaky.core.art.Situations3D
+import com.znaky.core.domain.backup.ProgressBackup
+import com.znaky.core.domain.backup.RestoreNotice
 import com.znaky.core.domain.plan.ExamPlanner
 import com.znaky.core.domain.plan.ObserveStudyDayUseCase
 import com.znaky.core.domain.plan.inStudyOrder
@@ -149,7 +151,13 @@ class HomeViewModel @Inject constructor(
     studyDay: ObserveStudyDayUseCase,
     resumeTarget: ObserveResumeUseCase,
     private val reminders: ReminderScheduler,
+    private val backup: ProgressBackup,
 ) : ViewModel() {
+    /** The progress has just come from another phone or a file. */
+    val restored: StateFlow<RestoreNotice?> = backup.notice
+
+    fun closeRestored() = backup.closeNotice()
+
     private val prefs = context.getSharedPreferences("home", Context.MODE_PRIVATE)
 
     private val bannerClosed = MutableStateFlow(prefs.getBoolean(KEY_BANNER_CLOSED, false))

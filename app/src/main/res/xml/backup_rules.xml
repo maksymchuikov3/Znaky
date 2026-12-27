@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    The same data as in the progress file (BackupPrefs.FILES in core:data; BackupRulesTest compares them).
+    The newest answers may still be in the database's -wal file, so it goes too. A running exam
+    (datastore/exam_attempt) and the state of the backup itself (backup_state) stay on the phone.
+-->
 <full-backup-content>
     <include domain="database" path="znaky.db" />
-    <include domain="sharedpref" path="." />
+    <include domain="database" path="znaky.db-wal" />
+    <include domain="file" path="datastore/settings.preferences_pb" />
+    <include domain="sharedpref" path="anatomy_steps.xml" />
+    <include domain="sharedpref" path="course_progress.xml" />
+    <include domain="sharedpref" path="glossary_game.xml" />
+    <include domain="sharedpref" path="home.xml" />
+    <include domain="sharedpref" path="overview_done.xml" />
+    <include domain="sharedpref" path="reader.xml" />
+    <include domain="sharedpref" path="situations3d.xml" />
+    <include domain="sharedpref" path="theory_read.xml" />
 </full-backup-content>

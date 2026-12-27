@@ -109,6 +109,7 @@ import com.znaky.core.designsystem.component.LoadingBox
 import com.znaky.core.designsystem.component.VehicleSheet
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
+import com.znaky.core.domain.backup.RestoreNotice
 import com.znaky.core.domain.readiness.ReadinessCalculator
 import com.znaky.core.domain.repository.LessonProgress
 import com.znaky.core.domain.resume.ResumeTarget
@@ -167,12 +168,14 @@ fun NavGraphBuilder.homeScreen(
         val viewModel: HomeViewModel = hiltViewModel()
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         val tileOrder by viewModel.tileOrder.collectAsStateWithLifecycle()
+        val restored by viewModel.restored.collectAsStateWithLifecycle()
         var pickingDate by rememberSaveable { mutableStateOf(false) }
         var choosingVehicle by rememberSaveable { mutableStateOf(false) }
         HomeScreen(
             state, tileOrder, onOpenSection, onOpenTopic, onResume, viewModel::closeBanner,
             viewModel::setTileOrder, viewModel::resetTileOrder,
             onAddDate = { pickingDate = true },
+            restored = restored, onCloseRestored = viewModel::closeRestored,
             onVehicle = { choosingVehicle = true },
         )
         val ready = state as? HomeUiState.Ready
@@ -252,6 +255,8 @@ internal fun HomeScreen(
     onTileOrder: (List<String>) -> Unit,
     onResetTileOrder: () -> Unit,
     onAddDate: () -> Unit = {},
+    restored: RestoreNotice? = null,
+    onCloseRestored: () -> Unit = {},
     onVehicle: () -> Unit = {},
 ) {
     val c = ZnakyTheme.colors
@@ -277,6 +282,7 @@ internal fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item(key = "header") { Header(surface, onSettings = { onOpenSection(HomeSection.SETTINGS) }) }
+                    if (restored != null) item(key = "restored") { RestoredCard(restored, surface, onCloseRestored) }
                     item(key = "hero") {
                         Hero(
                             vehicle, state.resume, surface,

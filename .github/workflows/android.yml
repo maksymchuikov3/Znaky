@@ -108,7 +108,7 @@ jobs:
     name: Launch release APK on emulator
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -124,7 +124,17 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Download earlier releases (their progress has to survive the update)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for v in 0.1.54 0.1.55; do
+            gh release download "v$v" --repo "$GITHUB_REPOSITORY" --pattern "rushai-$v.apk" --dir old
+          done
+
       - name: Run smoke test
+        env:
+          OLD_APKS: old
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34

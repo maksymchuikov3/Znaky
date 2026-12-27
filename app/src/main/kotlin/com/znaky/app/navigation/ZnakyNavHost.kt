@@ -91,6 +91,7 @@ import com.znaky.feature.practice.navigateToPractice
 import com.znaky.feature.practice.navigateToReview
 import com.znaky.feature.practice.navigateToTopic
 import com.znaky.feature.practice.practiceScreens
+import com.znaky.feature.stats.BackupRoute
 import com.znaky.feature.stats.StatsRoute
 import com.znaky.feature.stats.PlanSettingsRoute
 import com.znaky.feature.stats.SettingsRoute
@@ -239,6 +240,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 onDone = {
                     navController.navigate(HomeRoute) { popUpTo(OnboardingRoute) { inclusive = true } }
                 },
+                onRestore = { navController.navigate(BackupRoute(firstLaunch = true)) { launchSingleTop = true } },
             )
             homeScreen(onOpenSection = openSection, onOpenTopic = openTopic, onResume = openResume, onOpenReview = openReview)
             hubScreens(onOpenSection = openSection, onOpenTopic = openTopic, onBack = { navController.popBackStack() }, onOpenReview = openReview)
@@ -269,6 +271,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 onNoExam = { navController.popBackStack() },
             )
             statsScreen(
+                onOpenBackup = { navController.navigate(BackupRoute()) { launchSingleTop = true } },
                 onOpenCourse = { openSection(HomeSection.BOAT_COURSE) },
                 onMock = { navController.showExamTab() },
                 onTrainTopic = { navController.navigateToTopic(it) },

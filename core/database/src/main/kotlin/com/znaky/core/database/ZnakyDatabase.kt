@@ -2,6 +2,7 @@ package com.znaky.core.database
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import com.znaky.core.database.dao.BackupDao
 import com.znaky.core.database.dao.ContentDao
 import com.znaky.core.database.dao.ProgressDao
 import androidx.room.migration.Migration
@@ -30,6 +31,7 @@ import com.znaky.core.database.entity.TopicEntity
 abstract class ZnakyDatabase : RoomDatabase() {
     abstract fun contentDao(): ContentDao
     abstract fun progressDao(): ProgressDao
+    abstract fun backupDao(): BackupDao
 }
 
 /** Version 2 adds bookmarks; answers and review cards are kept. */

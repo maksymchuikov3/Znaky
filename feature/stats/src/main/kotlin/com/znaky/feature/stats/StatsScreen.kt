@@ -51,6 +51,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptions
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import com.znaky.core.designsystem.component.LargeTitle
 import com.znaky.core.designsystem.component.LinearBar
 import com.znaky.core.designsystem.component.LoadingBox
@@ -87,6 +88,10 @@ data object SourceDocumentsRoute
 @Serializable
 data object SettingsRoute
 
+/** «Резервна копія»; [firstLaunch] opens the choice of a file at once and offers only the restore. */
+@Serializable
+data class BackupRoute(val firstLaunch: Boolean = false)
+
 fun NavGraphBuilder.statsScreen(
     onTrainTopic: (String) -> Unit,
     onOpenPlan: () -> Unit = {},
@@ -98,6 +103,7 @@ fun NavGraphBuilder.statsScreen(
     onOpenTopics: () -> Unit = {},
     onMock: () -> Unit = {},
     onOpenCourse: () -> Unit = {},
+    onOpenBackup: () -> Unit = {},
     onOpenSources: () -> Unit = {},
     onOpenDocuments: () -> Unit = {},
 ) {
@@ -114,9 +120,10 @@ fun NavGraphBuilder.statsScreen(
     }
     composable<PlanRoute> { PlanScreen(onBack, onOpenSettings = onOpenPlan, onLesson = onLesson, onMistakes = onMistakes, onMock = onMock) }
     composable<PlanSettingsRoute> { PlanSettingsScreen(onBack) }
-    composable<SettingsRoute> { SettingsScreen(onBack, onOpenPlan, onOpenSources) }
+    composable<SettingsRoute> { SettingsScreen(onBack, onOpenPlan, onOpenBackup, onOpenSources) }
     composable<SourcesRoute> { SourcesScreen(onBack, onOpenDocuments) }
     composable<SourceDocumentsRoute> { SourceDocumentsScreen(onBack) }
+    composable<BackupRoute> { BackupScreen(firstLaunch = it.toRoute<BackupRoute>().firstLaunch, onBack = onBack) }
 }
 
 @Composable
