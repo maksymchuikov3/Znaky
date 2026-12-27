@@ -28,8 +28,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.znaky.core.designsystem.theme.ZnakyTheme
-import com.znaky.core.domain.readiness.ReadinessCalculator
 import com.znaky.core.domain.repository.Lesson
+import com.znaky.core.domain.readiness.ReadinessCalculator
 import com.znaky.core.domain.repository.LessonProgress
 import com.znaky.core.domain.resume.ReadingPlace
 import com.znaky.core.domain.resume.ResumeTarget
@@ -236,11 +236,11 @@ class HomeVehicleTest {
         // An order of the learner's own is never changed.
         order = listOf("repeat", "exam", "all", "situations", "random", "glossary", "saved", "overview")
         rule.waitForIdle()
-        assertTrue(top("Повторення") < top("Усі питання"))
+        assertTrue(top("Повторення") < top("Словник водія"))
         order = emptyList()
         practised = true
         rule.waitForIdle()
-        assertTrue(top("Повторення") < top("Усі питання"))
+        assertTrue(top("Повторення") < top("Словник водія"))
     }
 
     @Test
