@@ -1,6 +1,7 @@
 package com.znaky.feature.home
 
 import com.znaky.core.designsystem.hero.HeroScene
+import com.znaky.core.designsystem.hero.heroBannerHeight
 import com.znaky.core.designsystem.component.HomeBackdrop
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
@@ -65,6 +66,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -168,12 +170,13 @@ fun NavGraphBuilder.homeScreen(
         val viewModel: HomeViewModel = hiltViewModel()
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         val tileOrder by viewModel.tileOrder.collectAsStateWithLifecycle()
+        val tipClosed by viewModel.reorderTipClosed.collectAsStateWithLifecycle()
         val restored by viewModel.restored.collectAsStateWithLifecycle()
         var pickingDate by rememberSaveable { mutableStateOf(false) }
         var choosingVehicle by rememberSaveable { mutableStateOf(false) }
         HomeScreen(
             state, tileOrder, onOpenSection, onOpenTopic, onResume, viewModel::closeBanner,
-            viewModel::setTileOrder, viewModel::resetTileOrder,
+            viewModel::setTileOrder, viewModel::resetTileOrder, tipClosed, viewModel::closeReorderTip,
             onAddDate = { pickingDate = true },
             restored = restored, onCloseRestored = viewModel::closeRestored,
             onVehicle = { choosingVehicle = true },
@@ -241,7 +244,7 @@ private val TileInk = Color(0xFF2B2622)
 /**
  * Home: the next step of the chosen course with its button, a small exam-plan banner that can be closed
  * (today's questions while the exam date is not chosen, lesson progress for the boat), and every section
- * as a pastel tile: the first four are large, the others small. A long press on a tile or «Змінити порядок» starts
+ * as a pastel tile: the first four are large, the others small. A long press on a tile or a tap on the tip above them starts
  * rearranging: tiles jiggle and can be dragged to a new place; the order is kept.
  */
 @Composable
@@ -254,6 +257,8 @@ internal fun HomeScreen(
     onCloseBanner: () -> Unit,
     onTileOrder: (List<String>) -> Unit,
     onResetTileOrder: () -> Unit,
+    reorderTipClosed: Boolean = true,
+    onCloseReorderTip: () -> Unit = {},
     onAddDate: () -> Unit = {},
     restored: RestoreNotice? = null,
     onCloseRestored: () -> Unit = {},
@@ -309,6 +314,10 @@ internal fun HomeScreen(
                             }
                         }
                     }
+                    if (!reorderTipClosed) item(key = "reorderTip") {
+                        // Tapping the tip itself starts the tile jiggle and hides the tip for good.
+                        ReorderTip(onTap = { editing = true; onCloseReorderTip() }, onClose = onCloseReorderTip)
+                    }
                     item(key = "sectionsTitle") { TilesTitle(if (defaults.size > vehicle.largeTiles) "НАВЧАННЯ" else "РОЗДІЛИ", Modifier.padding(top = 4.dp)) }
                     item(key = "tiles") {
                         TileGrid(
@@ -329,20 +338,6 @@ internal fun HomeScreen(
                                 }
                             },
                         )
-                    }
-                    if (!editing) item(key = "reorder") {
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Box(
-                                Modifier
-                                    .heightIn(min = 48.dp)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .clickable(role = Role.Button) { editing = true }
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text("Змінити порядок", style = ZnakyType.footnote, color = c.link)
-                            }
-                        }
                     }
                 }
                 AnimatedVisibility(editing, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
@@ -702,13 +697,15 @@ private fun Hero(vehicle: Vehicle, resume: ResumeTarget, surface: Color, onVehic
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(surface).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        HeroScene(
-            category = vehicle.category,
-            dark = c.isDark,
-            description = "",
-            // The lines below name the course and the step; the picture adds nothing for TalkBack and does not react to taps.
-            modifier = Modifier.fillMaxWidth().height(88.dp).clip(RoundedCornerShape(18.dp)).clearAndSetSemantics { },
-        )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            HeroScene(
+                category = vehicle.category,
+                dark = c.isDark,
+                description = "",
+                // The lines below name the course and the step; the picture adds nothing for TalkBack and does not react to taps.
+                modifier = Modifier.fillMaxWidth().height(heroBannerHeight(maxWidth)).clip(RoundedCornerShape(18.dp)).clearAndSetSemantics { },
+            )
+        }
         Column {
             // Opens «Тип транспорту».
             Row(
@@ -1187,4 +1184,96 @@ internal fun ExamBlock.label() = when (this) {
     ExamBlock.ROAD_SAFETY -> "Основи безпеки руху"
     ExamBlock.VEHICLE -> "Будова й експлуатація авто"
     ExamBlock.FIRST_AID -> "Домедична допомога"
+}
+
+/**
+ * A small tip under the plan banner: tiles can be rearranged with a long press. A tiny
+ * looping demo shows a tile lifting and swapping places. A tap on the card starts reordering;
+ * either a tap or × hides it for good.
+ */
+@Composable
+private fun ReorderTip(onTap: () -> Unit, onClose: () -> Unit) {
+    val c = ZnakyTheme.colors
+    val shape = RoundedCornerShape(20.dp)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .then(if (c.isDark) Modifier else Modifier.shadow(3.dp, shape, ambientColor = Color(0x1F28405A), spotColor = Color(0x1F28405A)))
+            .clip(shape)
+            .background(HomeBackdrop.surface(c.isDark))
+            .then(if (c.isDark) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = 0.7f), shape))
+            .clickable(role = Role.Button, onClickLabel = "Змінити порядок плиток", onClick = onTap),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 40.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            ReorderDemo()
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Головна на свій смак", style = ZnakyType.bodyStrong, color = c.textPrimary)
+                Text("Утримання плитки змінює порядок", style = ZnakyType.caption, color = c.textSecondary)
+            }
+        }
+        CloseButton(
+            onClick = onClose,
+            label = "Закрити підказку",
+            background = c.surfaceMuted,
+            tint = c.textSecondary,
+            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+        )
+    }
+}
+
+private val DemoTiles = List(4) { Color(0xFFC9D5F2) }
+
+/** 2×2 mini tiles: the orange one is pressed, lifts, moves right, and the teal one slides into its place. 2 s loop. */
+@Composable
+private fun ReorderDemo() {
+    val dark = ZnakyTheme.colors.isDark
+    val t by rememberInfiniteTransition(label = "tip").animateFloat(
+        0f, 2f, infiniteRepeatable(tween(2000, easing = LinearEasing)), label = "tipT",
+    )
+    fun ez(x: Float) = if (x < 0.5f) 2 * x * x else 1 - (-2 * x + 2) * (-2 * x + 2) / 2
+    fun cl(x: Float) = x.coerceIn(0f, 1f)
+    val up = ez(cl((t - 0.1f) / 0.3f)) * (1 - ez(cl((t - 1.2f) / 0.25f)))
+    val mv = ez(cl((t - 0.4f) / 0.7f))
+    val sl = ez(cl((t - 0.55f) / 0.55f))
+    val finger = cl(t / 0.12f) * (1 - cl((t - 1.25f) / 0.15f))
+    val alpha = minOf(cl(t / 0.12f), cl((2f - t) / 0.18f))
+    val step = 46f
+    Box(Modifier.size(88.dp, 68.dp).graphicsLayer { this.alpha = alpha }.semantics { contentDescription = "" }) {
+        val fills = DemoTiles.map { SolidColor(if (dark) lerp(it, DuskBase, 0.62f) else TileFillLight) }
+        @Composable
+        fun mini(i: Int, x: Float, y: Float, lift: Float = 0f) {
+            Box(
+                Modifier
+                    .offset(x.dp, y.dp)
+                    .size(42.dp, 32.dp)
+                    .graphicsLayer {
+                        scaleX = 1 + 0.14f * lift; scaleY = scaleX; rotationZ = -5 * lift
+                        shadowElevation = 6.dp.toPx() * lift; shape = RoundedCornerShape(9.dp); clip = true
+                    }
+                    .background(fills[i]),
+            ) {
+                val bar = if (dark) Color.White.copy(alpha = 0.4f) else Color(0x592B2622)
+                Box(Modifier.offset(6.dp, 7.dp).size(18.dp, 4.dp).clip(CircleShape).background(bar))
+                Box(Modifier.offset(6.dp, 15.dp).size(12.dp, 4.dp).clip(CircleShape).background(bar.copy(alpha = bar.alpha * 0.6f)))
+            }
+        }
+        mini(2, 0f, 36f)
+        mini(3, step, 36f)
+        mini(1, step * (1 - sl), 0f)
+        mini(0, step * mv, 0f, up)
+        val ring = if (dark) Color(0xFFA9C2F8) else Color(0xFF4F7ACE)
+        Box(
+            Modifier
+                .offset((step * mv + 16).dp, 10.dp)
+                .size(22.dp)
+                .graphicsLayer { this.alpha = finger; val k = 1.3f - 0.3f * cl(t / 0.35f); scaleX = k; scaleY = k }
+                .clip(CircleShape)
+                .background(ring.copy(alpha = 0.28f))
+                .border(2.dp, ring.copy(alpha = 0.8f), CircleShape),
+        )
+    }
 }
