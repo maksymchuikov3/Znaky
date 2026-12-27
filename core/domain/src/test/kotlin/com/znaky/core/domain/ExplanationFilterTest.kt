@@ -2,6 +2,7 @@ package com.znaky.core.domain
 
 import com.znaky.core.model.Answer
 import com.znaky.core.model.ExamBlock
+import com.znaky.core.model.Explanation
 import com.znaky.core.model.Question
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -10,28 +11,24 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ExplanationFilterTest {
-    private fun q(explanation: String?, refs: List<String> = emptyList()) = Question(
-        id = "o-8-1", topicId = "tr-08", block = ExamBlock.values().first(),
-        text = "Сигнал світлофора відрізняється від сигналу регулювальника. Ви будете користуватись сигналом світлофора:",
-        answers = listOf(Answer("a", "Так"), Answer("b", "Ні")), correctAnswerId = "b",
-        ruleRefs = refs, explanation = explanation,
+    private fun q(explanation: Explanation?, refs: List<String> = emptyList()) = Question(
+        id = "o-35-26", topicId = "rs-35", block = ExamBlock.values().first(), text = "Що мається на увазі під зупинним шляхом?",
+        answers = listOf(Answer("a", "Від виявлення небезпеки"), Answer("b", "Від спрацьовування гальм"), Answer("c", "За характеристикою")),
+        correctAnswerId = "a", ruleRefs = refs, explanation = explanation,
     )
 
-    @Test fun answerOnlyIsHidden() {
-        assertNull(q("Ні").meaningfulExplanation)
-        assertNull(q(" ні. ").meaningfulExplanation)
-        assertFalse(q("Ні").hasExplanation)
+    @Test fun nothingToExplainWithoutClauseAndText() {
         assertFalse(q(null).hasExplanation)
-    }
-
-    @Test fun repeatedQuestionIsHidden() {
-        assertNull(q("Сигнал світлофора відрізняється від сигналу регулювальника. Ви будете користуватись сигналом світлофора").meaningfulExplanation)
-    }
-
-    @Test fun realClauseStays() {
-        val text = "Сигнали регулювальника мають перевагу перед сигналами світлофора і вимогами дорожніх знаків."
-        assertEquals(text, q(text).meaningfulExplanation)
-        assertFalse(q(text).hasExplanation)
+        assertNull(q(null).reasonFor("a"))
         assertTrue(q(null, listOf("8.8")).hasExplanation)
+    }
+
+    @Test fun everyAnswerHasItsOwnReason() {
+        val q = q(Explanation("Містить час реакції.", mapOf("b" to "Це гальмівний шлях.", "c" to " "), "Реакція + гальмування."))
+        assertTrue(q.hasExplanation)
+        assertEquals("Містить час реакції.", q.reasonFor("a"))
+        assertEquals("Це гальмівний шлях.", q.reasonFor("b"))
+        assertNull(q.reasonFor("c"))
+        assertNull(q.reasonFor("d"))
     }
 }

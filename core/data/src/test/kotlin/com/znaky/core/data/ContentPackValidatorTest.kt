@@ -3,6 +3,7 @@ package com.znaky.core.data
 import com.znaky.core.data.content.AnswerDto
 import com.znaky.core.data.content.ContentPack
 import com.znaky.core.data.content.ContentPackValidator
+import com.znaky.core.data.content.ExplanationDto
 import com.znaky.core.data.content.QuestionDto
 import com.znaky.core.data.content.TopicDto
 import org.junit.Assert.assertEquals
@@ -26,4 +27,12 @@ class ContentPackValidatorTest {
 
     @Test
     fun `detects duplicate ids`() = assertEquals(1, problems(question(), question()).size)
+
+    @Test
+    fun `explanation covers every wrong answer and only them`() {
+        val good = ExplanationDto("Чому так", mapOf("b" to "Чому ні"), "Правило")
+        assertEquals(0, problems(question().copy(explanation = good)).size)
+        assertEquals(1, problems(question().copy(explanation = good.copy(wrong = mapOf("a" to "Чому ні")))).size)
+        assertEquals(1, problems(question().copy(explanation = good.copy(rule = " "))).size)
+    }
 }

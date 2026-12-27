@@ -71,6 +71,13 @@ class BundledContentTest {
     }
 
     @Test
+    fun `only expert-checked explanations are bundled`() {
+        val checked = File("../../tools/content/explanations.txt").readLines()
+            .mapNotNull { Regex("""@ (\S+) перевірено: .+""").matchEntire(it)?.groupValues?.get(1) }
+        assertEquals(checked.sorted(), pack.questions.filter { it.explanation != null }.map { it.id }.sorted())
+    }
+
+    @Test
     fun `answers have no full stop at the end`() {
         val kept = listOf(" ін.", " д.", "т.д.", "т.п.", "...")
         val bad = pack.questions.flatMap { q -> q.answers.filter { it.text.endsWith(".") && kept.none { k -> it.text.endsWith(k) } }.map { q.id } }

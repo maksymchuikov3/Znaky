@@ -82,6 +82,8 @@ fun AnswerOption(
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Why the answer is right or wrong, once the result is shown: see [shownReason]. */
+    reason: String? = null,
 ) {
     val c = ZnakyTheme.colors
     val (frame, fill) = when (state) {
@@ -106,7 +108,7 @@ fun AnswerOption(
                 }
             }
             .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = if (reason == null) Alignment.CenterVertically else Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         when (state) {
@@ -115,7 +117,10 @@ fun AnswerOption(
             AnswerState.SELECTED -> NumberBadge("${index + 1}", c.primary, c.onPrimary)
             AnswerState.NEUTRAL -> NumberBadge("${index + 1}", c.surfaceMuted, c.textSecondary)
         }
-        Text(text, style = ZnakyType.callout.copy(fontWeight = ZnakyType.bodyStrong.fontWeight), color = c.textPrimary, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            Text(text, style = ZnakyType.callout.copy(fontWeight = ZnakyType.bodyStrong.fontWeight), color = c.textPrimary)
+            reason?.let { AnswerReason(it) }
+        }
     }
 }
 
@@ -133,6 +138,10 @@ fun answerState(question: Question, answer: Answer, selectedAnswerId: String?, r
     !revealed && answer.id == selectedAnswerId -> AnswerState.SELECTED
     else -> AnswerState.NEUTRAL
 }
+
+/** The reason belongs to the right and the chosen answer after the result; before it nothing hints at either. */
+fun shownReason(question: Question, answer: Answer, state: AnswerState): String? =
+    if (state == AnswerState.CORRECT || state == AnswerState.WRONG) question.reasonFor(answer.id) else null
 
 /** Question text, optional picture and the answers. */
 @Composable
