@@ -2,6 +2,7 @@ package com.znaky.feature.exam
 
 import com.znaky.core.designsystem.component.RuleQuote
 import com.znaky.core.designsystem.component.RuleTarget
+import com.znaky.core.designsystem.component.ruleMarks
 import com.znaky.core.designsystem.component.ruleQuotes
 import com.znaky.core.designsystem.component.ruleTarget
 import com.znaky.core.designsystem.component.sourceUrl
@@ -74,5 +75,31 @@ class TheoryLinksTest {
         assertEquals(33, sectionLink(q("tr-33-3"), emptyMap())?.section)
         assertNull(sectionLink(q("fa-37"), emptyMap()))
         assertNull(sectionLink(q("rs-35"), emptyMap()))
+    }
+
+    /** Bold words are a selection from the clause, never a rewording of it. */
+    @Test fun markedWordsAreInTheirClausesWordForWord() {
+        val json = File("../../core/data/src/main/assets/content/questions.json").readText()
+        val marks = ruleMarks()
+        assertTrue(marks.size >= 50)
+        marks.forEach { (ref, phrases) ->
+            val key = "\"$ref\":\""
+            assertTrue("no clause $ref", key in json)
+            val clause = json.substringAfter(key).substringBefore("\",\"")
+            phrases.forEach { phrase -> assertTrue("$ref: $phrase", clause.split(" … ").any { phrase in it }) }
+        }
+    }
+
+    @Test fun mistakesAreGroupedByTheClauseTheyShare() {
+        val data = ReviewData(rules = mapOf("16.11" to "a", "16.12" to "b", "9.4" to "c"), topicTitles = mapOf("cat-b-45" to "Будова автомобіля"))
+        val mistakes = listOf(
+            q("tr-16").copy(id = "1", ruleRefs = listOf("16.12", "16.11")),
+            q("tr-16").copy(id = "2", ruleRefs = listOf("16.11")),
+            q("cat-b-45").copy(id = "3"),
+        )
+        assertEquals(listOf("ПДР п. 16.11" to 2, "Будова автомобіля" to 1), mistakeTopics(mistakes, data))
+        assertEquals("Сьогодні", dueLabel(10, 10))
+        assertEquals("Завтра", dueLabel(11, 10))
+        assertEquals("Через 3 дні", dueLabel(13, 10))
     }
 }

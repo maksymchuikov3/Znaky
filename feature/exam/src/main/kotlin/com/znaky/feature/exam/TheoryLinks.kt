@@ -1,11 +1,16 @@
 package com.znaky.feature.exam
 
+import com.znaky.core.domain.review.SimilarQuestion
 import com.znaky.core.model.Question
 
 /** Clauses of the Rules and topic titles used by the mistakes review. */
 data class ReviewData(
     val rules: Map<String, String> = emptyMap(),
     val topicTitles: Map<String, String> = emptyMap(),
+    /** Exam question id to another official question on the same clause. */
+    val similar: Map<String, SimilarQuestion> = emptyMap(),
+    /** Question id to the local epoch day of its next repetition. */
+    val dueDays: Map<String, Long> = emptyMap(),
 )
 
 /** A link from the review to a whole section of the Rules, for a question that cites no point. */

@@ -10,14 +10,19 @@ import com.znaky.core.domain.exam.ExamSession
 import com.znaky.core.domain.repository.ProgressRepository
 import com.znaky.core.domain.repository.QuestionRepository
 import com.znaky.core.domain.repository.SettingsRepository
+import com.znaky.core.domain.review.SimilarQuestionsUseCase
 import com.znaky.core.model.AnswerRecord
 import com.znaky.core.model.ExamResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -59,6 +64,7 @@ class ExamViewModel @Inject constructor(
     private val progress: ProgressRepository,
     private val attempts: ExamAttempts,
     private val clock: ExamClock,
+    private val similarQuestions: SimilarQuestionsUseCase,
 ) : ViewModel() {
     /** Calendar start of the attempt, for the history. */
     private var startedAtWallMillis = 0L
@@ -69,20 +75,31 @@ class ExamViewModel @Inject constructor(
     private val _review = MutableStateFlow(ReviewData())
     val review: StateFlow<ReviewData> = _review.asStateFlow()
 
+    val bookmarks: StateFlow<Set<String>> = progress.observeBookmarks().map { it.toSet() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
     init {
         viewModelScope.launch {
             questions.ensureContentLoaded()
             launch {
-                _review.value = ReviewData(
-                    rules = questions.getRuleClauses(),
-                    topicTitles = questions.observeTopics().first().associate { it.id to it.title },
-                )
+                val rules = questions.getRuleClauses()
+                val titles = questions.observeTopics().first().associate { it.id to it.title }
+                _review.update { it.copy(rules = rules, topicTitles = titles) }
+            }
+            launch {
+                progress.observeReviewCards().collect { cards ->
+                    _review.update { data -> data.copy(dueDays = cards.associate { it.questionId to it.dueEpochDay }) }
+                }
             }
             // An attempt cut off when the system closed the app goes on with the time that is really left.
             val attempt = attempts.resume() ?: startExam()?.also { attempts.save(it) }
             if (attempt == null) {
                 _state.value = ExamUiState.NotEnoughQuestions
                 return@launch
+            }
+            launch {
+                val similar = similarQuestions(attempt.session.questions, onlyUnseen = true)
+                _review.update { it.copy(similar = similar) }
             }
             startedAtWallMillis = attempt.startedAtWallMillis
             val now = clock.elapsedMillis()
@@ -122,6 +139,11 @@ class ExamViewModel @Inject constructor(
     fun goTo(index: Int) {
         val running = _state.value as? ExamUiState.Running ?: return
         update(running.session.goTo(index))
+    }
+
+    fun toggleBookmark(questionId: String) {
+        val saved = questionId in bookmarks.value
+        viewModelScope.launch { progress.setBookmarked(questionId, !saved) }
     }
 
     fun abandon() {

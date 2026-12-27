@@ -10,6 +10,8 @@ import com.znaky.core.domain.repository.QuestionRepository
 import com.znaky.core.domain.repository.SettingsRepository
 import com.znaky.core.domain.resume.ResumeStore
 import com.znaky.core.domain.resume.StoredPractice
+import com.znaky.core.domain.review.SimilarQuestion
+import com.znaky.core.domain.review.SimilarQuestionsUseCase
 import com.znaky.core.model.AnswerRecord
 import com.znaky.core.model.ExamBlock
 import com.znaky.core.model.Question
@@ -49,6 +51,8 @@ data class PracticeUiState(
     val topicLabels: Map<String, String> = emptyMap(),
     /** Rule point to clause text, quoted under the explanation. */
     val rules: Map<String, String> = emptyMap(),
+    /** Question id to another official question on the same clause; filled soon after the session opens. */
+    val similar: Map<String, SimilarQuestion> = emptyMap(),
     /** Time of the latest mistake per question, captured when the session starts. */
     val lastMistakes: Map<String, Long> = emptyMap(),
     /** Repetition cards as they were when the session started. */
@@ -102,6 +106,7 @@ class PracticeViewModel @Inject constructor(
     private val progress: ProgressRepository,
     private val settings: SettingsRepository,
     private val planSession: PlanSessionUseCase,
+    private val similarQuestions: SimilarQuestionsUseCase,
     private val resume: ResumeStore,
 ) : ViewModel() {
     private val route = savedStateHandle.toRoute<PracticeRoute>()
@@ -163,6 +168,7 @@ class PracticeViewModel @Inject constructor(
                 cardAfter = if (revealed) cards[current.id] else null,
                 doubtful = saved.doubtful,
             )
+            findSimilar(list)
         }
     }
 
@@ -240,7 +246,13 @@ class PracticeViewModel @Inject constructor(
                 lastMistakes = progress.observeLastMistakes().first(),
                 cards = progress.observeReviewCards().first().associateBy { it.questionId },
             )
+            findSimilar(list)
         }
+    }
+
+    private suspend fun findSimilar(list: List<Question>) {
+        val similar = similarQuestions(list)
+        _state.update { it.copy(similar = similar) }
     }
 
     fun answer(answerId: String) {
