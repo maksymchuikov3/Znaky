@@ -6,8 +6,11 @@ other_docs.json); the days of the last check are in sources_checked.json, by han
 site was opened and shows no newer order on the questions (hsc.gov.ua) or no newer change of the Rules
 (zakon.rada.gov.ua). Never move a date without that check.
 
+`confirmed` in the same file is the owner's word that nothing has changed. It lets a release through for as long as
+a check does, but it is not a check: the app keeps showing the day of the last real one.
+
     python3 tools/content/sources.py              after a check or a change of any of those files
-    python3 tools/content/sources.py --max-age 30 fails when a check is older (the release workflow runs it)
+    python3 tools/content/sources.py --max-age 30 fails when the last check or confirmation is older (the release workflow runs it)
 """
 import argparse
 import datetime
@@ -65,9 +68,12 @@ def main():
     pack = load(PACK)
     if max_age is not None:
         today = datetime.date.today()
-        old = [k for k in ("bank", "rules") if (today - datetime.date.fromisoformat(pack["sources"][k]["checked"])).days > max_age]
+        confirmed = load(TOOLS / "sources_checked.json").get("confirmed", {})
+        # ISO dates: the later one is the greater string.
+        last = {k: max(pack["sources"][k]["checked"], confirmed.get(k, {}).get("date", "")) for k in ("bank", "rules")}
+        old = [k for k, day in last.items() if (today - datetime.date.fromisoformat(day)).days > max_age]
         for k in old:
-            print(f"::error::Last check of «{k}» was on {pack['sources'][k]['checked']}, over {max_age} days ago. "
+            print(f"::error::Last check or confirmation of «{k}» was on {last[k]}, over {max_age} days ago. "
                   f"Open {pack['sources'][k]['url']}, then update tools/content/sources_checked.json and run tools/content/sources.py")
         sys.exit(1 if old else 0)
 
