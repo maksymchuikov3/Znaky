@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -107,6 +108,7 @@ import com.znaky.core.designsystem.component.LinearBar
 import com.znaky.core.designsystem.component.LoadingBox
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
+import com.znaky.core.domain.readiness.ReadinessCalculator
 import com.znaky.core.domain.repository.LessonProgress
 import com.znaky.core.domain.resume.ResumeTarget
 import com.znaky.core.model.ExamBlock
@@ -804,7 +806,7 @@ private fun PlanBanner(plan: HomePlan, onOpen: () -> Unit, onClose: () -> Unit) 
         else -> "Іспит минув"
     }
     val sub = buildString {
-        append("Готовність ${plan.readiness}%")
+        append("Готовність ${plan.readiness?.label ?: "—"}")
         if (plan.todayTarget > 0) append(" · сьогодні ${plan.answeredToday.coerceAtMost(plan.todayTarget)} з ${plan.todayTarget}")
     }
     Box(
@@ -882,16 +884,21 @@ private fun LessonsBanner(lessons: LessonProgress, onOpen: () -> Unit) {
     }
 }
 
-/** A half-circle gauge: grey track with ticks, a coral arc and a needle at [percent], the number under the hub. */
+/**
+ * A half-circle gauge: grey track with ticks, a coral arc and a needle at the readiness, the number under the hub.
+ * The arc of a preliminary rating is dotted.
+ */
 @Composable
-private fun Speedometer(percent: Int) {
+private fun Speedometer(readiness: ReadinessCalculator.Readiness?) {
     val c = ZnakyTheme.colors
-    val p by animateFloatAsState(percent.coerceIn(0, 100) / 100f, label = "gauge")
+    val p by animateFloatAsState((readiness?.percent ?: 0) / 100f, label = "gauge")
     val track = if (c.isDark) Color(0xFF3A3E46) else Color(0xFFE3E5EA)
     val hub = if (c.isDark) Color.White else Color(0xFF1F2430)
     val needle = if (c.isDark) Color(0xFFEFA3BF) else Color(0xFFE0605A)
     val arc = if (c.isDark) GaugeBrushDark else BannerBrush
-    Box(Modifier.size(width = 52.dp, height = 44.dp).clearAndSetSemantics { contentDescription = "Готовність $percent%" }) {
+    val label = readiness?.label ?: "—"
+    // The line beside the gauge already says the readiness.
+    Box(Modifier.size(width = 52.dp, height = 44.dp).clearAndSetSemantics { }) {
         Canvas(Modifier.size(width = 52.dp, height = 32.dp)) {
             val w = 4.5f.dp.toPx()
             val r = size.width / 2 - w / 2
@@ -908,7 +915,8 @@ private fun Speedometer(percent: Int) {
                     strokeWidth = 1.5f.dp.toPx(), cap = StrokeCap.Round,
                 )
             }
-            if (p > 0f) drawArc(arc, 180f, 180f * p, false, tl, Size(r * 2, r * 2), style = Stroke(w, cap = StrokeCap.Round))
+            val dots = if (readiness?.isPreliminary == true) PathEffect.dashPathEffect(floatArrayOf(0.1f, w * 1.6f)) else null
+            if (p > 0f) drawArc(arc, 180f, 180f * p, false, tl, Size(r * 2, r * 2), style = Stroke(w, cap = StrokeCap.Round, pathEffect = dots))
             val a = Math.toRadians(180.0 + 180.0 * p)
             val len = r - w * 1.6f
             drawLine(
@@ -920,7 +928,7 @@ private fun Speedometer(percent: Int) {
         // Part of the drawing, so it keeps its size; the line beside it repeats the number in the phone's font size.
         val scale = LocalDensity.current.fontScale
         Text(
-            "$percent%",
+            label,
             Modifier.align(Alignment.BottomCenter),
             style = ZnakyType.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = (11 / scale).sp, lineHeight = (12 / scale).sp),
             color = c.textPrimary,

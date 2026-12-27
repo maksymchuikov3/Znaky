@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.znaky.core.designsystem.component.AnswerReason
 import com.znaky.core.designsystem.component.ButtonKind
 import com.znaky.core.designsystem.component.ExplanationContent
 import com.znaky.core.designsystem.component.NumberBadge
@@ -155,7 +156,8 @@ internal fun ReviewRow(number: Int, question: Question, chosenId: String?, onOpe
 
 /**
  * Variant 3 «Розбір і практика»: one question per screen — the picture, the chosen and the right answer, the
- * cited clause word for word — and then an official question on the same clause. Nothing of our own is added.
+ * cited clause word for word — and then an official question on the same clause. A reason of our own stands in the
+ * card of its answer, only once an expert has checked it.
  * [position] equal to the number of the questions is the end page.
  */
 @Composable
@@ -252,9 +254,9 @@ private fun ReviewPage(
         when (chosenId) {
             null -> AnswerLine("Без відповіді", null, Icons.Rounded.Remove, c.textSecondary, c.surfaceMuted)
             question.correctAnswerId -> Unit
-            else -> AnswerLine("Обрано", question.answerText(chosenId), Icons.Rounded.Close, c.error, c.errorTint)
+            else -> AnswerLine("Обрано", question.answerText(chosenId), Icons.Rounded.Close, c.error, c.errorTint, question.reasonFor(chosenId))
         }
-        AnswerLine("Правильно", question.answerText(question.correctAnswerId), Icons.Rounded.Check, c.success, c.successTint)
+        AnswerLine("Правильно", question.answerText(question.correctAnswerId), Icons.Rounded.Check, c.success, c.successTint, question.reasonFor(question.correctAnswerId))
         ExplanationContent(question, review.rules, onOpenVehicle = actions.onOpenVehicle, onOpenTheory = onOpenTheory)
         // No clause, but the topic is a section of the Rules: there is still a way into the theory.
         if (ruleQuotes(question.ruleRefs, review.rules).isEmpty()) {
@@ -266,7 +268,7 @@ private fun ReviewPage(
 private fun Question.answerText(id: String): String = answers.firstOrNull { it.id == id }?.text.orEmpty()
 
 @Composable
-private fun AnswerLine(label: String, text: String?, icon: ImageVector, color: Color, tint: Color) {
+private fun AnswerLine(label: String, text: String?, icon: ImageVector, color: Color, tint: Color, reason: String? = null) {
     val c = ZnakyTheme.colors
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(tint).semantics(mergeDescendants = true) {}
@@ -278,7 +280,8 @@ private fun AnswerLine(label: String, text: String?, icon: ImageVector, color: C
         }
         Column(Modifier.weight(1f)) {
             Text(label, style = ZnakyType.footnote.copy(fontWeight = FontWeight.Bold), color = color)
-            if (text != null) Text(text, style = ZnakyType.callout, color = c.textPrimary)
+            if (text != null) Text(text, style = ZnakyType.callout.copy(fontWeight = if (reason == null) ZnakyType.callout.fontWeight else FontWeight.SemiBold), color = c.textPrimary)
+            reason?.let { AnswerReason(it) }
         }
     }
 }

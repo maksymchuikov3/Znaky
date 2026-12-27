@@ -43,4 +43,39 @@ class ReadinessCalculatorTest {
         val timeOut = left.copy(finishedAtMillis = 1_200_004)
         assertEquals(Level.ALMOST, calc.calculate(passed + timeOut, topics).level)
     }
+
+    private val half = listOf(TopicProgress("t", 1762, 930, 881))
+    private fun interrupted(at: Long) =
+        ExamResult(startedAtMillis = at, finishedAtMillis = at + 60_000, totalQuestions = 20, correctAnswers = 1, mistakes = 0, passed = false)
+
+    @Test
+    fun `no rating before the first counted exam`() {
+        for (exams in listOf(emptyList(), listOf(interrupted(1)))) {
+            val r = calc.calculate(exams, half)
+            assertEquals(null, r.percent)
+            assertEquals("—", r.label)
+            assertEquals(false, r.isPreliminary)
+        }
+    }
+
+    @Test
+    fun `the rating is preliminary until the third exam`() {
+        assertEquals(listOf("≈74%", "≈74%", "74%"), (1L..3L).map { n -> calc.calculate((1..n).map { exam(18, it) }, half).label })
+        // An interrupted attempt does not bring the rating closer.
+        assertEquals("≈74%", calc.calculate(listOf(exam(18, 1), exam(18, 2), interrupted(3)), half).label)
+    }
+
+    @Test
+    fun `an exam that ran out of time opens the rating`() {
+        val timeOut = interrupted(0).copy(correctAnswers = 10, finishedAtMillis = 1_200_000)
+        assertEquals("≈50%", calc.calculate(listOf(timeOut), half).label)
+    }
+
+    @Test
+    fun `the shown parts add up to the score`() {
+        for (correct in 0..20) for (known in 0..100) {
+            val r = calc.calculate(listOf(exam(correct, 1)), listOf(TopicProgress("t", 100, 100, known)))
+            assertEquals(r.score, r.examPoints + r.coveragePoints)
+        }
+    }
 }

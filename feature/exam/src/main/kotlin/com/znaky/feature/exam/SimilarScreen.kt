@@ -43,6 +43,7 @@ import com.znaky.core.designsystem.component.QuestionImage
 import com.znaky.core.designsystem.component.RuleTarget
 import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.component.answerState
+import com.znaky.core.designsystem.component.shownReason
 import com.znaky.core.designsystem.component.ruleLabel
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
@@ -148,6 +149,7 @@ internal fun SimilarContent(
                     state = answerState(question, answer, state.selectedId, revealed),
                     enabled = !revealed,
                     onClick = { onAnswer(answer.id) },
+                    reason = shownReason(question, answer, answerState(question, answer, state.selectedId, revealed)),
                 )
             }
             if (revealed) ExplanationContent(
