@@ -76,6 +76,14 @@ data object PlanRoute
 @Serializable
 data object PlanSettingsRoute
 
+/** «Про базу питань»: orders, dates and version of the bank; for the boat course, its texts. */
+@Serializable
+data object SourcesRoute
+
+/** «Інші документи» quoted in explanations. */
+@Serializable
+data object SourceDocumentsRoute
+
 /** «Налаштування» opened from the gear of any tab. */
 @Serializable
 data object SettingsRoute
@@ -96,6 +104,8 @@ fun NavGraphBuilder.statsScreen(
     onMock: () -> Unit = {},
     onOpenCourse: () -> Unit = {},
     onOpenBackup: () -> Unit = {},
+    onOpenSources: () -> Unit = {},
+    onOpenDocuments: () -> Unit = {},
 ) {
     composable<StatsRoute> {
         ProfileScreen(
@@ -110,7 +120,9 @@ fun NavGraphBuilder.statsScreen(
     }
     composable<PlanRoute> { PlanScreen(onBack, onOpenSettings = onOpenPlan, onLesson = onLesson, onMistakes = onMistakes, onMock = onMock) }
     composable<PlanSettingsRoute> { PlanSettingsScreen(onBack) }
-    composable<SettingsRoute> { SettingsScreen(onBack, onOpenPlan, onOpenBackup) }
+    composable<SettingsRoute> { SettingsScreen(onBack, onOpenPlan, onOpenBackup, onOpenSources) }
+    composable<SourcesRoute> { SourcesScreen(onBack, onOpenDocuments) }
+    composable<SourceDocumentsRoute> { SourceDocumentsScreen(onBack) }
     composable<BackupRoute> { BackupScreen(firstLaunch = it.toRoute<BackupRoute>().firstLaunch, onBack = onBack) }
 }
 

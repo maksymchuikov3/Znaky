@@ -44,6 +44,7 @@ import com.znaky.core.designsystem.component.LoadingBox
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.domain.exam.ExamRules
+import com.znaky.core.model.dotted
 import com.znaky.core.model.pluralForm
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -58,6 +59,7 @@ internal fun ExamHomeScreen(
     onStart: () -> Unit,
     onOpenPlan: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenSources: () -> Unit,
     onNoExam: () -> Unit,
     viewModel: ExamHomeViewModel = hiltViewModel(),
 ) {
@@ -69,11 +71,18 @@ internal fun ExamHomeScreen(
         LaunchedEffect(Unit) { onNoExam() }
         return LoadingBox()
     }
-    ExamHome(s, interrupted, onStart, onOpenPlan, onOpenSettings)
+    ExamHome(s, interrupted, onStart, onOpenPlan, onOpenSettings, onOpenSources)
 }
 
 @Composable
-internal fun ExamHome(s: ExamHomeState, interrupted: Boolean, onStart: () -> Unit, onOpenPlan: () -> Unit, onOpenSettings: () -> Unit) {
+internal fun ExamHome(
+    s: ExamHomeState,
+    interrupted: Boolean,
+    onStart: () -> Unit,
+    onOpenPlan: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenSources: () -> Unit,
+) {
     val c = ZnakyTheme.colors
     val test = s.rules.partial
     Box(Modifier.fillMaxSize()) {
@@ -114,6 +123,16 @@ internal fun ExamHome(s: ExamHomeState, interrupted: Boolean, onStart: () -> Uni
                         },
                         onClick = onOpenPlan,
                     )
+                }
+            }
+            s.bank?.let { bank ->
+                item(key = "bank") {
+                    Group {
+                        LinkRow(
+                            R.drawable.ph_info, c.link, c.primaryTint, "Питання ГСЦ МВС",
+                            "Наказ ${bank.number} від ${bank.date.dotted()}", stacked = true, onClick = onOpenSources,
+                        )
+                    }
                 }
             }
             item(key = "pastTitle") {

@@ -54,7 +54,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -137,10 +136,11 @@ internal fun ProfileScreen(
 
 /** «Налаштування»: one screen behind every gear. */
 @Composable
-internal fun SettingsScreen(onBack: () -> Unit, onOpenPlan: () -> Unit, onOpenBackup: () -> Unit, viewModel: StatsViewModel = hiltViewModel()) {
+internal fun SettingsScreen(onBack: () -> Unit, onOpenPlan: () -> Unit, onOpenBackup: () -> Unit, onOpenSources: () -> Unit, viewModel: StatsViewModel = hiltViewModel()) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val theme by viewModel.themeMode.collectAsStateWithLifecycle()
     val settings by viewModel.profileSettings.collectAsStateWithLifecycle()
+    val sources by viewModel.sources.collectAsStateWithLifecycle()
     val p = profile ?: return LoadingBox()
     val s = settings ?: return LoadingBox()
     Box(Modifier.fillMaxSize()) {
@@ -156,6 +156,7 @@ internal fun SettingsScreen(onBack: () -> Unit, onOpenPlan: () -> Unit, onOpenBa
                     modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() })
             }
             item(key = "content") { SettingsTab(p, theme, s, viewModel, onOpenPlan, onOpenBackup) }
+            item(key = "about") { AboutSettings(sources, s.category.isWater, onOpenSources) }
         }
     }
 }
@@ -451,14 +452,6 @@ private fun SettingsTab(p: ProfileState, theme: ThemeMode, s: ProfileSettings, v
             }
         }
         DataSettings(onOpenBackup)
-
-        if (!water) Text(
-            "Питання з офіційної бази ГСЦ МВС",
-            style = ZnakyType.caption.copy(fontWeight = FontWeight.Medium),
-            color = c.textTertiary,
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            textAlign = TextAlign.Center,
-        )
     }
 }
 

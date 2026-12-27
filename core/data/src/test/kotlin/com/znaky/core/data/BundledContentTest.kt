@@ -2,7 +2,10 @@ package com.znaky.core.data
 
 import com.znaky.core.data.content.ContentPack
 import com.znaky.core.data.content.ContentPackValidator
+import com.znaky.core.data.content.toSources
 import com.znaky.core.domain.exam.ExamRules
+import com.znaky.core.model.LicenseCategory
+import com.znaky.core.model.dotted
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -78,6 +81,35 @@ class BundledContentTest {
         val checked = File("../../tools/content/explanations.txt").readLines()
             .mapNotNull { Regex("""@ (\S+) перевірено: .+""").matchEntire(it)?.groupValues?.get(1) }
         assertEquals(checked.sorted(), pack.questions.filter { it.explanation != null }.map { it.id }.sorted())
+    }
+
+    @Test
+    fun `sources name the documents the app ships`() {
+        val s = pack.toSources()!!
+        assertEquals("Наказ ГСЦ МВС № 225", s.bank.title)
+        assertEquals(2332, s.questions)
+        assertEquals(1762, s.questionsByCategory[LicenseCategory.B])
+        assertEquals(92, s.questionsByCategory[LicenseCategory.BOAT])
+        // The dates of the texts are not typed by hand: they have to be the ones in the texts themselves.
+        val pdr = Json.parseToJsonElement(File("../../feature/learn/src/main/assets/pdr/pdr.json").readText()).jsonObject
+        assertTrue(s.rules.date.dotted() in pdr.getValue("source").jsonPrimitive.content)
+        assertTrue("${s.rules.change} від ${s.rules.changeDate!!.dotted()}" in pdr.getValue("edition").jsonPrimitive.content)
+        // Every other document quoted in explanations is listed.
+        val quoted = pack.rules.keys.filter { " · " in it }.map { it.substringBefore(" · ") }.toSet()
+        assertEquals(emptySet<String>(), quoted - s.documents.map { it.name }.toSet())
+        // No check can be dated before the document it is about.
+        assertTrue(s.bank.checked!! >= s.bank.date && s.rules.checked!! >= s.rules.changeDate!!)
+    }
+
+    @Test
+    fun `no question id ever disappears`() {
+        // Progress is kept by id: a renumbered or lost question loses its answers. New ids go to question-ids.txt.
+        val known = javaClass.getResource("/question-ids.txt")!!.readText().trim().lines().flatMap { line ->
+            val (section, ranges) = line.split(" ", limit = 2)
+            ranges.split(" ").flatMap { r -> r.substringBefore("-").toInt().rangeTo(r.substringAfter("-").toInt()).map { "o-$section-$it" } }
+        }
+        assertEquals(2332 + 92, known.size)
+        assertEquals(emptySet<String>(), known.toSet() - pack.questions.map { it.id }.toSet())
     }
 
     @Test
