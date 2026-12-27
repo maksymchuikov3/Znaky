@@ -180,7 +180,7 @@ UPDATES = {
     "0.1.55": (
         ["Почати з категорії\u00a0B", "Додати дату іспиту", "Наступний місяць", EXAM_DAY, f"Зберегти {EXAM_DAY.split(',')[0]}", "Почати вчитись", "RESTART",
          "20 випадкових", "ANSWER", "RESTART"],
-        ["SEE:Активний курс: Автомобіль", "SEE:Загальні положення", "SEE:До іспиту"],
+        ["SEE:Активний курс: Автомобіль", "SEE:Питання 1 із 20", "SEE:До іспиту"],
     ),
 }
 
@@ -189,12 +189,12 @@ BACKUP_STEPS = [
     # The progress file: saved through the system window, then a changed course is put back from it.
     "Налаштування", "Резервна копія", "SHOT:backup", "Зберегти у файл", "WAIT:3", "SHOT:backup-system-save", "SYSTEM_SAVE", "WAIT:3", "SEE:Файл збережено", "SHOT:backup-saved", "BACK",
     "Тип транспорту", "Мотоцикл", "Зберегти", "Резервна копія", "Відновити з файлу", "WAIT:3", "SHOT:backup-system-open", "FILE:.rushai", "WAIT:3", "SEE:Відновити з файлу?", "SHOT:backup-compare",
-    "Відновити", "WAIT:8", "SEE:Прогрес відновлено", "SEE:Активний курс: Автомобіль", "SEE:Загальні положення", "SHOT:backup-restored", "Закрити повідомлення про відновлення",
+    "Відновити", "WAIT:8", "SEE:Прогрес відновлено", "SEE:Активний курс: Автомобіль", "SEE:Питання 1 із 20", "SHOT:backup-restored", "Закрити повідомлення про відновлення",
     # Back to what the phone had before the restore, then the same through Android: a new installation gets the course,
-    # the place and the exam date.
+    # the unfinished practice, the answer and the exam date.
     "Налаштування", "Резервна копія", "Скасувати відновлення", "Повернути попередні дані", "WAIT:8", "SEE:Активний курс: Мотоцикл",
     "ANDROID_COPY", "SEE:Прогрес відновлено", "SEE:Активний курс: Мотоцикл", "SHOT:android-copy-restored",
-    "Налаштування", "Тип транспорту", "Автомобіль", "Зберегти", "BACK", "SEE:До іспиту", "SEE:Загальні положення", "SHOT:android-copy-car", "TAB:Профіль", "SEE:1 із 1762",
+    "Налаштування", "Тип транспорту", "Автомобіль", "Зберегти", "BACK", "SEE:До іспиту", "SEE:Питання 1 із 20", "SHOT:android-copy-car", "TAB:Профіль", "SEE:1 із 1762",
 ]
 DEFAULT_STEPS = [
     # First launch: the vehicle is the only question. The exam date is added from home, and only its button saves it.
