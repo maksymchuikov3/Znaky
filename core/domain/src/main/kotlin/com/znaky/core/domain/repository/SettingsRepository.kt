@@ -24,10 +24,13 @@ interface SettingsRepository {
 
     suspend fun setOnboardingDone(done: Boolean)
 
-    /** Hour of the daily reminder (0..23), or null when reminders are off. */
-    val reminderHour: Flow<Int?>
+    /** Minute of the day the daily reminder comes at (0..1439), or null when reminders are off. */
+    val reminderAt: Flow<Int?>
 
-    suspend fun setReminderHour(hour: Int?)
+    suspend fun setReminderAt(minuteOfDay: Int?)
+
+    /** The time chosen last, also while reminders are off: switching them on again brings it back. */
+    val lastReminderAt: Flow<Int>
 
     val themeMode: Flow<ThemeMode>
 
@@ -72,7 +75,18 @@ interface SettingsRepository {
     val eveningReview: Flow<Boolean>
 
     suspend fun setEveningReview(on: Boolean)
+
+    /** Minute of the day the evening reminder comes at. */
+    val eveningAt: Flow<Int>
+
+    suspend fun setEveningAt(minuteOfDay: Int)
 }
+
+/** 19:00, until another time is chosen. */
+const val DEFAULT_REMINDER_AT = 19 * 60
+
+/** 20:00, until another time is chosen. */
+const val DEFAULT_EVENING_AT = 20 * 60
 
 /** Monday to Friday. */
 const val WEEKDAYS_MASK = 0b0011111

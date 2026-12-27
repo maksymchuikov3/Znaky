@@ -17,6 +17,7 @@ import com.znaky.core.domain.repository.QuestionRepository
 import com.znaky.core.domain.repository.SettingsRepository
 import com.znaky.core.domain.repository.ThemeMode
 import com.znaky.core.domain.reminder.ReminderScheduler
+import com.znaky.core.domain.reminder.scheduleSavedEvening
 import com.znaky.core.model.ContentSources
 import com.znaky.core.model.LicenseCategory
 import com.znaky.core.model.ExamResult
@@ -76,12 +77,16 @@ data class ProfileState(
 /** What «Налаштування» shows: reminders and the licence category. */
 @Immutable
 data class ProfileSettings(
-    /** Daily reminder hour, null = off. */
-    val reminderHour: Int?,
+    /** Minute of the day of the daily reminder, null = off. */
+    val reminderAt: Int?,
+    /** The time that comes back when the reminder is switched on. */
+    val lastReminderAt: Int,
     /** Bit d (0 = Monday) set = remind on that weekday. */
     val reminderDays: Int,
     val examAlert: Boolean,
     val eveningReview: Boolean,
+    /** Minute of the day. */
+    val eveningAt: Int,
     val category: LicenseCategory,
 )
 
@@ -98,23 +103,23 @@ class StatsViewModel @Inject constructor(
     studyDay: ObserveStudyDayUseCase,
 ) : ViewModel() {
     val profileSettings: StateFlow<ProfileSettings?> = combine(
-        settings.reminderHour,
+        combine(settings.reminderAt, settings.lastReminderAt, ::Pair),
         settings.reminderDays,
         settings.examAlert,
-        settings.eveningReview,
+        combine(settings.eveningReview, settings.eveningAt, ::Pair),
         settings.licenseCategory,
-    ) { hour, days, alert, evening, category -> ProfileSettings(hour, days, alert, evening, category) }
+    ) { (at, lastAt), days, alert, (evening, eveningAt), category -> ProfileSettings(at, lastAt, days, alert, evening, eveningAt, category) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** For «Про базу питань» in the settings. */
     val sources: StateFlow<ContentSources?> = flow { emit(questions.getSources()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** Turns the daily reminder on at [hour]:00, or off with null. */
-    fun setReminderHour(hour: Int?) {
+    /** Turns the daily reminder on at [minuteOfDay], or off with null. */
+    fun setReminderAt(minuteOfDay: Int?) {
         viewModelScope.launch {
-            settings.setReminderHour(hour)
-            reminders.schedule(hour)
+            settings.setReminderAt(minuteOfDay)
+            reminders.schedule(minuteOfDay)
         }
     }
 
@@ -133,7 +138,14 @@ class StatsViewModel @Inject constructor(
     fun setEveningReview(on: Boolean) {
         viewModelScope.launch {
             settings.setEveningReview(on)
-            reminders.scheduleEvening(on)
+            reminders.scheduleSavedEvening(settings)
+        }
+    }
+
+    fun setEveningAt(minuteOfDay: Int) {
+        viewModelScope.launch {
+            settings.setEveningAt(minuteOfDay)
+            reminders.scheduleSavedEvening(settings)
         }
     }
 
