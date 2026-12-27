@@ -1,7 +1,10 @@
 package com.znaky.feature.visual.situations
 
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import com.znaky.core.art.Situations3D
 
 /** Characters per second said by a typical Ukrainian voice. */
@@ -20,12 +23,24 @@ internal class VoicedPlayback(private val cues: List<Situations3D.Cue>, val dura
     /** The scene and the voice have both reached the end. */
     val ended: Boolean get() = clock.floatValue >= duration && next >= cues.size
 
-    private var next = 0
+    private var next by mutableIntStateOf(0)
+
+    /** The line of the step shown now, from 0; the scene before the first line belongs to the first step. */
+    val step: Int get() = (next - 1).coerceAtLeast(0)
+
     private var waited = 0f
 
     fun restart() {
         clock.floatValue = 0f
         next = 0
+        waited = 0f
+    }
+
+    /** Goes to the moment of line [index]; [tick] returns that line next. */
+    fun seek(index: Int) {
+        val cue = cues.getOrNull(index) ?: return
+        clock.floatValue = if (index == 0) 0f else cue.t
+        next = index
         waited = 0f
     }
 

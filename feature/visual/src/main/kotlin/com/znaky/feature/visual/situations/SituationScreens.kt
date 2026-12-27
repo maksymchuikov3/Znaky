@@ -52,7 +52,6 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -350,7 +349,7 @@ internal fun SituationScreen(
     val c = ZnakyTheme.colors
     val results by viewModel.results.collectAsStateWithLifecycle()
     val saved by viewModel.saved.collectAsStateWithLifecycle()
-    val sound by viewModel.sound.collectAsStateWithLifecycle()
+    val voiceNext by viewModel.voiceNext.collectAsStateWithLifecycle()
     // The set is fixed when the screen opens, so answering a mistake right doesn't reshuffle it.
     val ids = rememberSaveable(set) { ArrayList(situationSet(set, results).map { it.id }) }
     val items = remember(ids) { ids.mapNotNull { Situations3D.byId(it) }.ifEmpty { all } }
@@ -367,24 +366,25 @@ internal fun SituationScreen(
     val time = playback.time
     // Not tied to the tab: switching the version starts it right away.
     var playing by remember(index) { mutableStateOf(false) }
+    // The voice of this situation: off until «Озвучити» is tapped, unless the next ones were asked to be voiced.
+    var voice by remember(index) { mutableStateOf(voiceNext) }
     var menu by remember { mutableStateOf(false) }
     val toast = rememberSavedToastState()
     val narrator = rememberNarrator()
     val scope = rememberCoroutineScope()
     val scroll = rememberScrollState()
 
-    val soundOn by rememberUpdatedState(sound)
-
-    // Voiced tour on the first visit (or when asked for again from the hub).
+    // Tour on the first visit (or when asked for again from the hub), silent until its own «Озвучити».
+    var tourVoice by remember { mutableStateOf(false) }
     var tourStep by rememberSaveable { mutableIntStateOf(if (viewModel.tourPending) 0 else -1) }
     val tour = remember { tourSteps(all.size) }
     val targets = remember { mutableStateMapOf<TourTarget, Rect>() }
     val answersInView = remember { BringIntoViewRequester() }
-    fun endTour() { view = 0; narrator.stop(); tourStep = -1; viewModel.setTourSeen() }
+    fun endTour() { view = 0; narrator.stop(); tourVoice = false; tourStep = -1; viewModel.setTourSeen() }
     LaunchedEffect(tourStep, narrator.run) {
         when (tour.getOrNull(tourStep)?.target) {
             TourTarget.ANSWERS -> answersInView.bringIntoView()
-            TourTarget.SCENE, TourTarget.SOUND -> scroll.animateScrollTo(0)
+            TourTarget.SCENE -> scroll.animateScrollTo(0)
             TourTarget.VIEWS -> {
                 scroll.animateScrollTo(0)
                 // Each view opens when the voice names its button; without voice, at reading pace.
@@ -406,31 +406,70 @@ internal fun SituationScreen(
     fun pause() {
         if (playing) playback.pause(narrator.reading)
         playing = false
+        tourVoice = false
         narrator.stop()
     }
+    /** The only way a voice starts in a situation: from the beginning, after a tap. */
+    fun voiceFromStart() {
+        narrator.stop()
+        narrator.clearFailure()
+        playback.restart()
+        voice = true
+        playing = true
+    }
+    fun showVersion(right: Int) {
+        if (tab == right) return
+        narrator.stop()
+        tab = right
+        playing = true
+    }
+    androidx.compose.runtime.SideEffect { narrator.onInterrupted = { if (voice || tourVoice) pause() } }
+    // The scene goes on without the voice, and the panel offers to try again.
+    LaunchedEffect(narrator.failed, narrator.run) { if (narrator.failed) { voice = false; tourVoice = false } }
 
     LaunchedEffect(playback, playing) {
         if (!playing) return@LaunchedEffect
         if (playback.ended) playback.restart()
         var last = withFrameNanos { it }
+        var waited = 0f
         while (playing) {
             val now = withFrameNanos { it }
             if (!playing) break
-            playback.tick((now - last) / 1_000_000_000f, narrator.reading)?.let { if (soundOn) narrator.say(it) }
+            val passed = (now - last) / 1_000_000_000f
             last = now
+            // The speech engine takes a moment to start: the first line waits for it, but not for long.
+            if (voice && !narrator.ready && waited < 3f) { waited += passed; continue }
+            playback.tick(passed, narrator.reading)?.let { if (voice) narrator.say(it) }
             if (playback.ended && !narrator.reading) playing = false
         }
     }
     // Leaving the situation stops the voice.
-    LaunchedEffect(index) { narrator.stop() }
+    LaunchedEffect(index) { narrator.stop(); narrator.clearFailure() }
     // So does leaving the app.
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_PAUSE) { pause() }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { narrator.checkVoice() }
 
     val isSaved = s.id in saved
     val sceneKey = remember(s.id) { SceneKey.of(s) }
     var expanded by rememberSaveable(index) { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(enabled = expanded) { expanded = false }
     var keySheet by rememberSaveable(index) { mutableStateOf(false) }
+
+    val panel: @Composable () -> Unit = {
+        VoicePanel(
+            cues = version.cues,
+            playback = playback,
+            playing = playing,
+            voice = voice,
+            voiceNext = voiceNext,
+            narrator = narrator,
+            onToggle = { if (playing) pause() else playing = true },
+            onStep = { narrator.stop(); playback.seek(it); playing = true },
+            onVoice = ::voiceFromStart,
+            onMute = { voice = false; viewModel.setVoiceNext(false); narrator.stop() },
+            onVoiceNext = viewModel::setVoiceNext,
+        )
+    }
 
     Box(Modifier.fillMaxSize().background(c.background)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -458,16 +497,6 @@ internal fun SituationScreen(
                         }
                     }
                     RoundButton(
-                        if (sound) R.drawable.ph_speaker_high else R.drawable.ph_speaker_slash,
-                        if (sound) "Вимкнути голос" else "Увімкнути голос",
-                        c.primaryTint, c.link,
-                        Modifier.tourTarget(TourTarget.SOUND, targets),
-                    ) {
-                        viewModel.setSound(!sound)
-                        if (sound) narrator.stop()
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    RoundButton(
                         R.drawable.ph_bookmark_simple, if (isSaved) "Прибрати зі збереженого" else "Зберегти",
                         if (isSaved) c.accentTint else c.surface, c.accent, filled = isSaved,
                     ) {
@@ -477,6 +506,18 @@ internal fun SituationScreen(
                 }
     
             }
+            if (expanded) {
+                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        if (!answered) "Ситуація" else if (tab == 1) "Правильний проїзд" else "Приклад ДТП",
+                        style = ZnakyType.headline, color = c.textPrimary, modifier = Modifier.weight(1f).semantics { heading() },
+                    )
+                    Box(
+                        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { expanded = false }.padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("Згорнути", style = ZnakyType.bodyStrong, color = c.link) }
+                }
+            }
             // Keep the same scene and player mounted while the available height changes.
             SituationScene(
                 situation = s,
@@ -484,60 +525,36 @@ internal fun SituationScreen(
                 time = time,
                 view = view,
                 showPaths = answered,
-                progress = if (answered && duration > 0f) { { (time.value / duration).coerceIn(0f, 1f) } } else null,
+                moving = !answered || playing,
                 // Smaller on short phones so the breakdown text keeps room.
                 height = minOf(236.dp, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.32f),
                 pins = true,
                 modifier = (if (expanded) Modifier.weight(1f).fillMaxWidth() else Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp))
                     .tourTarget(TourTarget.SCENE, targets),
             )
-            // On narrow phones the view switch moves to its own line instead of being cut off.
-            FlowRow(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                if (answered) {
-                    MiniPlayer(
-                        playing = playing,
-                        time = time.value,
-                        duration = duration,
-                        onToggle = { if (playing) pause() else playing = true },
-                        onReplay = { narrator.stop(); playback.restart(); playing = true },
-                    )
-                }
-                ViewSwitch(view, Modifier.align(Alignment.CenterVertically).tourTarget(TourTarget.VIEWS, targets)) { view = it }
-                if (!expanded) {
-                    RoundButton(R.drawable.ph_arrows_out_simple, "На весь екран", c.primaryTint, c.link) { expanded = true }
-                } else {
-                    androidx.compose.foundation.Canvas(Modifier.size(48.dp).clip(CircleShape).background(c.surface)
-                        .clickable(role = Role.Button) { expanded = false }.semantics { contentDescription = "Згорнути" }) {
-                        val w = size.width
-                        val ink = c.textPrimary
-                        for (i in listOf(-1f, 1f)) for (j in listOf(-1f, 1f)) {
-                            val corner = androidx.compose.ui.geometry.Offset(w * (0.5f + i * 0.08f), w * (0.5f + j * 0.08f))
-                            drawLine(ink, corner, corner.copy(x = corner.x + i * w * 0.16f), 2.dp.toPx())
-                            drawLine(ink, corner, corner.copy(y = corner.y + j * w * 0.16f), 2.dp.toPx())
-                        }
-                    }
-                }
+            val expand: @Composable () -> Unit = {
+                if (!expanded) RoundButton(R.drawable.ph_arrows_out_simple, "На весь екран", c.primaryTint, c.link) { expanded = true }
             }
-            if (answered) {
-                Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    VersionChip("Правильний проїзд", tab == 1) { if (tab != 1) { narrator.stop(); tab = 1; playing = true } }
-                    VersionChip("Приклад ДТП", tab == 0) { if (tab != 0) { narrator.stop(); tab = 0; playing = true } }
+            val views = Modifier.tourTarget(TourTarget.VIEWS, targets)
+            // With a large font the three names need the whole width.
+            if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) {
+                Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ViewSwitch(view, views.fillMaxWidth()) { view = it }
+                    expand()
                 }
-                if (sound && !narrator.available) {
-                    Text(
-                        "Український голос недоступний на цьому телефоні",
-                        style = ZnakyType.caption.copy(fontWeight = FontWeight.Normal), color = c.textTertiary,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp),
-                    )
+            } else {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ViewSwitch(view, views.weight(1f)) { view = it }
+                    expand()
                 }
             }
 
             if (expanded) {
-                Spacer(Modifier.height(8.dp))
+                // The scene keeps at least half of the screen; with a large font the panel scrolls.
+                val room = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.5f
+                if (answered) {
+                    Column(Modifier.heightIn(max = room).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) { panel() }
+                } else Spacer(Modifier.height(8.dp))
             } else Column(
                 Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -564,6 +581,8 @@ internal fun SituationScreen(
                             modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { keySheet = true }.padding(vertical = 12.dp))
                     }
                 } else {
+                    VersionSwitch(right = tab == 1, onSelect = { showVersion(if (it) 1 else 0) })
+                    panel()
                     Verdict(s, selected!!)
                     WhyCard(s.explanation)
                     RuleCard(s.point, s.explanation + " " + s.answers[s.correct], onOpen = { pause(); onOpenRule(s.section, s.point) })
@@ -641,7 +660,8 @@ internal fun SituationScreen(
                 steps = tour,
                 targets = targets,
                 narrator = narrator,
-                soundOn = sound,
+                voice = tourVoice,
+                onVoice = { tourVoice = it },
                 onNext = { if (tourStep < tour.lastIndex) tourStep++ else endTour() },
                 onSkip = ::endTour,
             )
@@ -787,55 +807,6 @@ internal fun bestParagraph(paragraphs: List<String>, context: String): Int {
     return paragraphs.indices.maxByOrNull { i -> stems(paragraphs[i]).count { it in ctx } * 100 - i } ?: 0
 }
 
-/** Play/pause and start again, in one small row. The voiced text is not shown. */
-@Composable
-private fun MiniPlayer(
-    playing: Boolean,
-    time: Float,
-    duration: Float,
-    onToggle: () -> Unit,
-    onReplay: () -> Unit,
-) {
-    val c = ZnakyTheme.colors
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier
-                .size(48.dp)
-                .clickable(role = Role.Button, onClick = onToggle)
-                .semantics { contentDescription = if (playing) "Пауза" else "Відтворити" },
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(Modifier.size(36.dp).clip(CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
-                Icon(painterResource(if (playing) R.drawable.ph_pause else R.drawable.ph_play), contentDescription = null, tint = c.onPrimary, modifier = Modifier.size(18.dp))
-            }
-        }
-        Text("${clock(time)} / ${clock(duration)}", style = ZnakyType.footnote, color = c.textSecondary, maxLines = 1)
-        SmallIcon(R.drawable.ph_arrow_counter_clockwise, "Спочатку", c.textSecondary, onReplay)
-    }
-}
-
-@Composable
-private fun SmallIcon(@DrawableRes icon: Int, label: String, tint: Color, onClick: () -> Unit) {
-    Box(
-        Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) { Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp)) }
-}
-
-@Composable
-private fun VersionChip(label: String, on: Boolean, onClick: () -> Unit) {
-    val c = ZnakyTheme.colors
-    Box(
-        Modifier
-            .heightIn(min = 36.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (on) c.primaryTint else c.surfaceMuted)
-            .selectable(selected = on, role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) { Text(label, style = ZnakyType.footnote.copy(fontWeight = FontWeight.SemiBold), color = if (on) c.link else c.textSecondary, maxLines = 1) }
-}
-
 /** «Білет | Місто | Схема», under the scene so it never covers the picture. */
 @Composable
 internal fun ViewSwitch(selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
@@ -848,23 +819,19 @@ internal fun ViewSwitch(selected: Int, modifier: Modifier = Modifier, onSelect: 
             val on = i == selected
             Box(
                 Modifier
-                    .heightIn(min = 36.dp)
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
                     .then(if (on) Modifier.shadow(1.dp, RoundedCornerShape(11.dp)) else Modifier)
                     .clip(RoundedCornerShape(11.dp))
                     .background(if (on) c.primary else Color.Transparent)
                     .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) })
-                    .padding(horizontal = 9.dp),
+                    .padding(horizontal = 2.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(label, style = ZnakyType.footnote.copy(fontWeight = FontWeight.SemiBold), color = if (on) c.onPrimary else c.textSecondary, maxLines = 1)
             }
         }
     }
-}
-
-private fun clock(t: Float): String {
-    val s = t.toInt().coerceAtLeast(0)
-    return "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
 }
 
 /** Text with **bold** parts. */
