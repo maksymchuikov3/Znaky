@@ -155,11 +155,13 @@ def shot(name):
         f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout)
 
 
+LOCAL_TRANSPORT = "com.android.localtransport/.LocalTransport"
+
+
 def android_copy():
     """Android's own backup into the emulator, a removal of the app and a new installation: the progress has to be back."""
-    local = "com.android.localtransport/.LocalTransport"
     adb("shell", "bmgr", "enable", "true")
-    print(adb("shell", "bmgr", "transport", local))
+    print(adb("shell", "bmgr", "transport", LOCAL_TRANSPORT))
     adb("shell", "settings", "put", "secure", "backup_local_transport_parameters", "is_encrypted=true")
     out = adb("shell", "bmgr", "backupnow", PACKAGE)
     if f"Package {PACKAGE} with result: Success" not in out:
@@ -374,6 +376,9 @@ if not sys.argv[3:]:
     launch()
     for step in BACKUP_STEPS:
         run(step)
+    # Otherwise Android would bring this progress to the next installation too.
+    adb("shell", "bmgr", "wipe", LOCAL_TRANSPORT, PACKAGE)
+    adb("shell", "bmgr", "enable", "false")
     adb("uninstall", PACKAGE)
 adb("install", "-r", APK)
 launch()
