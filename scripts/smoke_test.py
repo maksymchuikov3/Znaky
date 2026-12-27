@@ -172,7 +172,7 @@ def android_copy():
 # Progress made in a release, and where it has to be after this version is installed over it.
 UPDATES = {
     "0.1.54": (
-        ["Далі", "Далі", "Далі", "Не зараз", "Почати вчитись", "Загальні положення", "BACK", "BACK", "Пробний іспит", "Почати іспит", "Пропустити", "Закрити", "Завершити", "RESTART"],
+        ["Далі", "Далі", "Далі", "Не зараз", "Почати вчитись", "Загальні положення", "Як книга", "BACK", "BACK", "BACK", "Пробний іспит", "Почати іспит", "Пропустити", "Закрити", "Завершити", "RESTART"],
         ["SEE:Дата іспиту", "Підтвердити", "SEE:До іспиту", "SEE:Активний курс: Автомобіль", "SEE:Загальні положення"],
     ),
     "0.1.55": (
@@ -182,6 +182,18 @@ UPDATES = {
     ),
 }
 
+BACKUP_STEPS = [
+    "Почати з категорії\u00a0B", "Додати дату іспиту", "Наступний місяць", EXAM_DAY, f"Зберегти {EXAM_DAY.split(',')[0]}", "Почати вчитись", "RESTART",
+    # The progress file: saved through the system window, then a changed course is put back from it.
+    "Налаштування", "Резервна копія", "SHOT:backup", "Зберегти у файл", "WAIT:3", "SHOT:backup-system-save", "SYSTEM_SAVE", "WAIT:3", "SEE:Файл збережено", "SHOT:backup-saved", "BACK",
+    "Тип транспорту", "Мотоцикл", "Зберегти", "Резервна копія", "Відновити з файлу", "WAIT:3", "SHOT:backup-system-open", "FILE:.rushai", "WAIT:3", "SEE:Відновити з файлу?", "SHOT:backup-compare",
+    "Відновити", "WAIT:8", "SEE:Прогрес відновлено", "SEE:Активний курс: Автомобіль", "SEE:Загальні положення", "SHOT:backup-restored", "Закрити повідомлення про відновлення",
+    # Back to what the phone had before the restore, then the same through Android: a new installation gets the course,
+    # the place and the exam date.
+    "Налаштування", "Резервна копія", "Скасувати відновлення", "Повернути попередні дані", "WAIT:8", "SEE:Активний курс: Мотоцикл",
+    "ANDROID_COPY", "SEE:Прогрес відновлено", "SEE:Активний курс: Мотоцикл", "SHOT:android-copy-restored",
+    "Налаштування", "Тип транспорту", "Автомобіль", "Зберегти", "BACK", "SEE:До іспиту", "SEE:Загальні положення", "SHOT:android-copy-car",
+]
 DEFAULT_STEPS = [
     # First launch: the vehicle is the only question. The exam date is added from home, and only its button saves it.
     "SHOT:first-launch", "Почати з категорії\u00a0B", "SHOT:first-home",
@@ -258,13 +270,6 @@ DEFAULT_STEPS = [
     "RESTART", "Питання 2 з 20. Список питань", "SHOT:exam-restored",
     # The review of a finished exam, one question per screen with the official clause.
     "Закрити", "Завершити", "SHOT:exam-result", "Розібрати 20 питань", "SHOT:exam-review", "Наступне", "SHOT:exam-review-2", "BACK",
-    # The progress file: saved through the system window, then a changed course is put back from it.
-    "RESTART", "Налаштування", "Резервна копія", "SHOT:backup", "Зберегти у файл", "WAIT:3", "SHOT:backup-system-save", "SAVE", "WAIT:3", "SEE:Файл збережено", "SHOT:backup-saved", "BACK",
-    "Тип транспорту", "Мотоцикл", "Зберегти", "Резервна копія", "Відновити з файлу", "WAIT:3", "SHOT:backup-system-open", "FILE:.rushai", "WAIT:3", "SEE:Відновити з файлу?", "SHOT:backup-compare",
-    "Відновити", "WAIT:8", "SEE:Прогрес відновлено", "SEE:Активний курс: Автомобіль", "SHOT:backup-restored", "Закрити повідомлення про відновлення",
-    # The same through Android: the course, the place, the exam date and the 3D results come to a new installation.
-    "Налаштування", "Тип транспорту", "Мотоцикл", "Зберегти", "BACK", "ANDROID_COPY", "SEE:Прогрес відновлено", "SEE:Активний курс: Мотоцикл", "SHOT:android-copy-restored",
-    "Налаштування", "Тип транспорту", "Автомобіль", "Зберегти", "BACK", "SEE:До іспиту", "SEE:Активний курс: Автомобіль", "SHOT:android-copy-car",
 ]
 
 
@@ -324,6 +329,13 @@ def run(step):
         node = next(n for n in root.iter("node") if step[5:] in n.get("text", ""))
         x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
         adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+    elif step == "SYSTEM_SAVE":
+        # The button of the system window: its words depend on the language and the Android version.
+        adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+        root = ET.fromstring(adb("shell", "cat", "/sdcard/ui.xml"))
+        node = next(n for n in root.iter("node") if n.get("resource-id") == "android:id/button1" or n.get("text", "").lower() == "save")
+        x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
+        adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
     elif step == "ANDROID_COPY":
         android_copy()
     elif step.startswith("SEE:"):
@@ -356,6 +368,12 @@ for version, (before, after) in UPDATES.items():
     for step in after + ["TAB:Профіль", "SEE:0 із 1", f"SHOT:updated-from-{version}"]:
         run(step)
     print(f"Update from {version} keeps the progress", flush=True)
+    adb("uninstall", PACKAGE)
+if not sys.argv[3:]:
+    adb("install", APK)
+    launch()
+    for step in BACKUP_STEPS:
+        run(step)
     adb("uninstall", PACKAGE)
 adb("install", "-r", APK)
 launch()
