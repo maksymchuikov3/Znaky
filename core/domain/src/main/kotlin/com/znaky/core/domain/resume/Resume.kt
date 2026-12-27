@@ -121,7 +121,6 @@ fun resumeTarget(
     answeredBefore: Boolean,
     questionsLeft: Int,
     today: Long,
-    hasQuestions: Boolean = true,
 ): ResumeTarget {
     val here = reading?.let { r -> lessons.indexOfFirst { it.book == r.book && it.section == r.section } } ?: -1
     val unread = reading?.takeIf { here >= 0 && !it.finished }
@@ -137,7 +136,7 @@ fun resumeTarget(
     val last = route.indexOfLast { it.index <= here } + 1
     val next = nextLesson(last.coerceAtLeast(1), read, route.size)
     if (next != null) return ResumeTarget.NextLesson(route[next - 1].value)
-    return if (hasQuestions) ResumeTarget.Extra else ResumeTarget.Start(route.firstOrNull()?.value)
+    return ResumeTarget.Extra
 }
 
 /** The lesson left halfway, or the first one that is not finished; after the last lesson the course starts over. */

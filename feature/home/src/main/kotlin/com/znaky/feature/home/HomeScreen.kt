@@ -435,6 +435,7 @@ private val TileArt = mapOf(
     "saved" to (R.drawable.tile_ill_saved to R.drawable.tile_ill_saved_dark),
     "repeat" to (R.drawable.tile_ill_rep to R.drawable.tile_ill_rep_dark),
     "situations" to (R.drawable.tile_ill_sit to R.drawable.tile_ill_sit_dark),
+    "guide" to (R.drawable.tile_ill_list to R.drawable.tile_ill_list_dark),
     "signs" to (R.drawable.tile_water_sign to R.drawable.tile_water_sign),
     "overview" to (R.drawable.tile_ill_car to R.drawable.tile_ill_car_dark),
 )

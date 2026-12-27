@@ -91,6 +91,14 @@ class ExamAttemptsTest {
     }
 
     @Test
+    fun `the test for skippers comes back with its own rules`() = runTest {
+        bank.all = List(12) { testQuestion("o-w-$it").copy(topicId = "bt-ruh") }
+        val ticket = TicketGenerator(ExamRules.Boat, Random(1), shuffleAnswers = false).generate(bank.all)
+        attempts.save(ExamAttempt(ExamSession.start(ExamRules.Boat, ticket, clock.elapsed), clock.wall))
+        assertEquals(ExamRules.Boat, attempts.resume()?.session?.rules)
+    }
+
+    @Test
     fun `ticket with a question gone from the bank is dropped`() = runTest {
         val attempt = running()
         attempts.save(attempt)

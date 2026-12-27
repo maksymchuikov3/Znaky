@@ -127,7 +127,20 @@ class ReviewShotsTest {
         ),
     )
 
-    private enum class Case { EXAM, RESULT, SIMILAR, REASON }
+    /** The test of the boat course: 8 of 10, the mistakes with the clause of the rules for skippers. */
+    private val overtaking = Question(
+        id = "o-w-273", topicId = "bt-rozkhodzhennia", block = ExamBlock.TRAFFIC_RULES,
+        text = "Коли обгін неможливий через небезпеку зіткнення судно, що обганяють повинне подати?",
+        answers = listOf(Answer("a", "«Шість, коротких звуків», що означає: «Мене обганяти не можна»"), Answer("b", "«П’ять, коротких звуків», що означає: «Мене обганяти не можна»")),
+        correctAnswerId = "b", ruleRefs = listOf("Правила судноплавства п. 6.10.7"),
+    )
+    private val boatTest = ExamSession(
+        rules = ExamRules.Boat, questions = listOf(overtaking) + List(9) { q("w$it", "Питання") }, startedAtMillis = 0,
+        answers = mapOf("o-w-273" to "a", "w0" to "a") + (1..8).associate { "w$it" to "b" },
+        finishReason = ExamSession.FinishReason.ALL_ANSWERED, finishedAtMillis = 660_000,
+    )
+
+    private enum class Case { EXAM, RESULT, SIMILAR, REASON, TEST }
 
     private var case by mutableStateOf(Case.EXAM)
     private var fontScale by mutableStateOf(1f)
@@ -147,6 +160,14 @@ class ReviewShotsTest {
                             finished, data, {}, {}, { opened += "theory ${it.point}" },
                             ReviewActions(onSimilar = { opened += "similar ${it.questionId}" }, onOpenVehicle = { opened += "vehicle $it" }, similarResults = mapOf("e5" to true)),
                             today = 0,
+                        )
+                        Case.TEST -> ExamResultContent(
+                            boatTest,
+                            data.copy(
+                                rules = data.rules + ("Правила судноплавства п. 6.10.7" to "Коли обгін неможливий через небезпеку зіткнення судно, що обганяють, повинне подати \"п'ять коротких звуків\"."),
+                                dueDays = mapOf("o-w-273" to 1L),
+                            ),
+                            {}, {}, { opened += "${it.book} ${it.section} ${it.point}" }, today = 0,
                         )
                         Case.REASON -> ExamReview(
                             finished.copy(questions = listOf(explained), answers = mapOf("e6" to "a")), ReviewGroup.MISTAKES, 0, data,
@@ -184,6 +205,23 @@ class ReviewShotsTest {
         rule.onNodeWithText("Готово").performClick()
         rule.onNodeWithText("Не складено").assertIsDisplayed()
         assertEquals(listOf("similar e5", "vehicle ice"), opened)
+    }
+
+    @Test
+    fun theTestOfTheBoatCourseCountsAndQuotes() {
+        case = Case.TEST
+        show()
+        rule.onNodeWithText("8 із 10").assertIsDisplayed()
+        rule.onNodeWithText("Складено").assertDoesNotExist()
+        rule.onNodeWithText("Розібрати 2 помилки").performClick()
+        rule.onNodeWithText("Правила судноплавства п. 6.10.7").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Відкрити в теорії").performScrollTo().performClick()
+        assertEquals(listOf("psvv 6 6.10.7"), opened)
+        rule.onNodeWithText("Наступне").performClick()
+        rule.onNodeWithText("Завершити").performClick()
+        rule.onNodeWithText("Наступне повторення").assertDoesNotExist()
+        rule.onNodeWithText("Готово").performClick()
+        rule.onNodeWithText("Новий тест").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -230,6 +268,11 @@ class ReviewShotsTest {
             save("review-similar-$tag")
             case = Case.REASON
             save("review-reason-$tag")
+            case = Case.TEST
+            save("test-result-$tag")
+            rule.onNodeWithText("Розібрати 2 помилки").performScrollTo().performClick()
+            save("test-review-$tag")
+            rule.onNodeWithContentDescription("Закрити розбір").performClick()
             case = Case.RESULT
             save("review-result-$tag")
             rule.onNodeWithText("Розібрати 3 помилки").performScrollTo().performClick()

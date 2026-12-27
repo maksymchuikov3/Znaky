@@ -45,7 +45,10 @@ class BundledContentTest {
     @Test
     fun `cited clauses are word for word from the official texts`() {
         fun norm(s: String) = s.replace(Regex("""\s+"""), " ").trim()
-        val sections = Json.parseToJsonElement(File("../../feature/learn/src/main/assets/pdr/pdr.json").readText()).jsonObject.getValue("sections").jsonArray
+        // The Rules of the road and the two books of the skipper course.
+        val sections = listOf("pdr", "boat", "psvv").flatMap {
+            Json.parseToJsonElement(File("../../feature/learn/src/main/assets/pdr/$it.json").readText()).jsonObject.getValue("sections").jsonArray
+        }
         val official = norm(
             sections.flatMap { it.jsonObject.getValue("points").jsonArray }.flatMap { it.jsonObject.getValue("blocks").jsonArray }
                 .joinToString(" ") { b ->
@@ -87,7 +90,10 @@ class BundledContentTest {
     @Test
     fun `quotes are closed as in the official text`() {
         // Dropping the final full stop must not take the closing » with it («Головна дорога» → «Головна дорога).
+        // Printed so in the list of questions for skippers: «Класифікаційне товариство «Регістр судноплавства України».
+        val nested = setOf("o-w-60", "o-w-62")
         val bad = pack.questions.filter { q ->
+            q.id !in nested &&
             (listOf(q.text) + q.answers.map { it.text }).any { t -> t.count { it == '«' } != t.count { it == '»' } }
         }.map { it.id }
         assertEquals(emptyList<String>(), bad)
@@ -114,10 +120,22 @@ class BundledContentTest {
 
     @Test
     fun `the whole official bank is bundled with its pictures`() {
-        val official = pack.questions.filter { it.id.startsWith("o-") }
+        val official = pack.questions.filter { !it.id.startsWith("o-w-") }
         assertEquals(2332, official.size)
         val pictures = official.mapNotNull { it.image }
         assertEquals(1166, pictures.size)
+        pictures.forEach { assertTrue("missing $it", File("src/main/assets/$it").exists()) }
+    }
+
+    @Test
+    fun `skippers get only questions proven by a clause`() {
+        val boat = pack.questions.filter { "BOAT" in it.categories }
+        assertEquals(92, boat.size)
+        assertEquals(boat.map { it.id }, pack.questions.filter { it.id.startsWith("o-w-") }.map { it.id })
+        assertTrue(boat.all { it.ruleRefs.isNotEmpty() && it.answers.size == 3 && it.categories == listOf("BOAT") && it.topicId.startsWith("bt-") })
+        assertTrue(boat.size >= ExamRules.Boat.questionCount)
+        val pictures = boat.mapNotNull { it.image }
+        assertEquals(13, pictures.size)
         pictures.forEach { assertTrue("missing $it", File("src/main/assets/$it").exists()) }
     }
 
