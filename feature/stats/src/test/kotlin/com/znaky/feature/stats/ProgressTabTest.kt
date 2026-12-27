@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -31,7 +32,9 @@ import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.domain.readiness.ReadinessCalculator
 import com.znaky.core.domain.repository.LessonProgress
 import com.znaky.core.model.ExamResult
+import com.znaky.core.model.LicenseCategory
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -51,6 +54,7 @@ class ProgressTabTest {
 
     private var dark by mutableStateOf(false)
     private var fontScale by mutableStateOf(1f)
+    private var category by mutableStateOf(LicenseCategory.B)
     private var case by mutableStateOf(Case.STUDYING)
     private val opened = mutableListOf<String>()
 
@@ -78,10 +82,10 @@ class ProgressTabTest {
             ZnakyTheme(darkTheme = dark) {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                     Box(Modifier.fillMaxSize().background(ZnakyTheme.colors.background).verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) {
-                        key(dark, fontScale, case) {
+                        key(dark, fontScale, case, category) {
                             if (case == Case.BOAT) BoatProgress(LessonProgress(2, 14)) { opened += "course" }
                             else ProgressTab(
-                                profile(case == Case.FIRST_LAUNCH), stats(case == Case.FIRST_LAUNCH),
+                                profile(case == Case.FIRST_LAUNCH), stats(case == Case.FIRST_LAUNCH), category,
                                 onTrainTopic = { opened += it }, onOpenPlanOverview = { opened += "plan" },
                                 onOpenRepetition = { opened += "repetition" }, onOpenTopics = { opened += "topics" },
                             )
@@ -112,6 +116,30 @@ class ProgressTabTest {
         rule.onNodeWithText("Не складено · 17 із 20").performScrollTo().assertIsDisplayed()
     }
 
+    /** On an ordinary phone the words stand next to the ring, and the vehicle stays clear of them. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w390dp-h820dp-xhdpi")
+    fun wordsStandNextToTheRing() {
+        val ring = rule.onNodeWithContentDescription("84%").getUnclippedBoundsInRoot()
+        val title = rule.onNodeWithText("Готовність до іспиту").getUnclippedBoundsInRoot()
+        assertTrue(title.left > ring.right && title.top < ring.bottom)
+        for (night in listOf(false, true)) for (what in listOf(LicenseCategory.B, LicenseCategory.A, LicenseCategory.BOAT)) {
+            dark = night
+            category = what
+            case = if (what == LicenseCategory.BOAT) Case.BOAT else Case.STUDYING
+            rule.waitForIdle()
+            save("progress-wide-${what.name.lowercase()}-${if (night) "dark" else "light"}")
+        }
+        category = LicenseCategory.B
+        case = Case.FIRST_LAUNCH
+        rule.waitForIdle()
+        save("progress-wide-first-dark")
+        case = Case.STUDYING
+        rule.onNodeWithText("Як рахуємо?").assertHeightIsAtLeast(48.dp).performClick()
+        rule.onNodeWithText("Це орієнтир для навчання", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Згорнути").assertIsDisplayed()
+    }
+
     @Test
     fun noScoreBeforeTheFirstExam() {
         case = Case.FIRST_LAUNCH
@@ -124,7 +152,8 @@ class ProgressTabTest {
     @Test
     fun boatShowsLessonsOnly() {
         case = Case.BOAT
-        rule.onNodeWithText("Пройдено 2 із 14 уроків").assertIsDisplayed()
+        rule.onNodeWithContentDescription("14%").assertIsDisplayed()
+        rule.onNodeWithText("2 із 14").assertIsDisplayed()
         rule.onNodeWithText("Готовність до іспиту").assertDoesNotExist()
         rule.onNodeWithText("Продовжити курс").performScrollTo().performClick()
         assertEquals(listOf("course"), opened)
