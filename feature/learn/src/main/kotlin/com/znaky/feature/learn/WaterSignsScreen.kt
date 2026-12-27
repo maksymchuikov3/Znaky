@@ -19,9 +19,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -149,8 +147,8 @@ internal fun WaterSigns(groups: List<WaterSignGroup>, onBack: () -> Unit, onPlay
         }
         item(key = "search", span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // The field brings its own side padding of the screen; the grid has it already.
-                SearchField(query, { query = it }, "Назва або номер знака")
+                // The grid has the side padding of the screen already.
+                SearchField(query, { query = it }, "Назва або номер знака", sidePadding = 0.dp)
                 if (query.isBlank()) SegmentedControl(listOf("Сигнальні знаки", "Обстановка"), tab, { tab = it })
             }
         }
@@ -186,12 +184,12 @@ internal fun WaterSigns(groups: List<WaterSignGroup>, onBack: () -> Unit, onPlay
     }
 }
 
-/** The sign, its purpose word for word and its row of the official table; a tap on the table enlarges it. */
+/** The sign, its purpose word for word and its row of the official table; a tap on the table enlarges it. The sheet scrolls it. */
 @Composable
 internal fun SignDetails(sign: WaterSign, onOpenPoint: () -> Unit) {
     val c = ZnakyTheme.colors
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("${sign.index} · ${sign.name}", style = ZnakyType.title2, color = c.textPrimary, modifier = Modifier.semantics { heading() })

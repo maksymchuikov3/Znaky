@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.znaky.core.designsystem.theme.ZnakyTheme
@@ -110,6 +111,15 @@ class WaterSignsTest {
         assertEquals(listOf("game"), opened)
         rule.onNode(hasSetTextAction()).performTextInput("нема такого")
         rule.onNodeWithText("Такого знака в додатках немає").assertIsDisplayed()
+    }
+
+    @Test
+    fun aSignOpensInTheSheetAndLeadsToItsPoint() {
+        show()
+        rule.onNodeWithText("А.1").performClick()
+        rule.onNodeWithText("А.1 · ${signs.first().name}").assertIsDisplayed()
+        rule.onNodeWithText("Відкрити пункт").performScrollTo().performClick()
+        assertEquals(listOf("А.1"), opened)
     }
 
     @Test

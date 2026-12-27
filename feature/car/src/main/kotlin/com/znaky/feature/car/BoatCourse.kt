@@ -228,7 +228,7 @@ internal fun BoatLessonCards(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                CourseScenes.Kind.of(card.scene)?.let { CourseSceneView(it, Modifier.fillMaxWidth().height(200.dp)) }
+                CourseScenes.Kind.of(card.scene)?.let { CourseSceneView(it, Modifier.fillMaxWidth().height(240.dp)) }
                 Text(card.title, style = ZnakyType.title, color = c.textPrimary, modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() })
                 card.quotes.forEach { WaterQuoteBlock(it, onOpenTheory) }
             }
