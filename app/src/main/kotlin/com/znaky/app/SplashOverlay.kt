@@ -38,12 +38,17 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import com.znaky.core.designsystem.component.APP_NAME
+import com.znaky.core.designsystem.component.AppName
+import com.znaky.core.designsystem.component.appNameAccent
 import com.znaky.core.designsystem.R as DsR
 
 /** Soft splash colours: peach to lilac by day, plum dusk at night. Match values(-night)/colors.xml. */
@@ -60,7 +65,7 @@ private class SplashPalette(dark: Boolean) {
 }
 
 /**
- * Opening screen of Rushai, drawn over the app while it starts: the icon pops in, the name and the
+ * Opening screen of the app, drawn over the app while it starts: the icon pops in, the name and the
  * slogan rise, and a little car drives along the road under them. Then everything fades into the
  * app and [onFinished] removes the overlay.
  */
@@ -88,7 +93,7 @@ fun SplashOverlay(dark: Boolean, onFinished: () -> Unit) {
             .fillMaxSize()
             .graphicsLayer { alpha = fade.value }
             .background(Brush.verticalGradient(listOf(p.top, p.bottom)))
-            .semantics { contentDescription = "Rushai" },
+            .semantics { contentDescription = APP_NAME },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxSize()) {
@@ -120,8 +125,8 @@ fun SplashOverlay(dark: Boolean, onFinished: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text("Rushai", fontSize = 40.sp, fontWeight = FontWeight.Black, color = p.ink, letterSpacing = (-0.5).sp)
-                Text("ПРАВА З ПЕРШОЇ СПРОБИ", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.6.sp, color = p.ink2)
+                AppName(TextStyle(fontSize = 40.sp, fontWeight = FontWeight.Black, letterSpacing = (-0.5).sp), p.ink, Modifier.padding(horizontal = 20.dp), accent = appNameAccent(dark))
+                Text("ПРАВА З ПЕРШОЇ СПРОБИ", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.6.sp, color = p.ink2, textAlign = TextAlign.Center)
             }
         }
         // A short road at the bottom with the car driving across it.

@@ -180,7 +180,7 @@ internal fun GlossaryScreen(
             }
             item(key = "note") {
                 Text(
-                    "Терміни Правил і поняття з інших розділів ПДР наведені дослівно з чинної редакції Правил дорожнього руху України. Терміни для малих суден з позначкою ПСВВШУ чи «Правила» — дослівно з Правил судноплавства на внутрішніх водних шляхах України та типової форми правил плавання. Решта — довідка Rushai, вона не є офіційним текстом. Малюнки власні.",
+                    "Терміни Правил і поняття з інших розділів ПДР наведені дослівно з чинної редакції Правил дорожнього руху України. Терміни для малих суден з позначкою ПСВВШУ чи «Правила» — дослівно з Правил судноплавства на внутрішніх водних шляхах України та типової форми правил плавання. Решта — довідка застосунку, вона не є офіційним текстом. Малюнки власні.",
                     style = ZnakyType.footnote,
                     color = c.textTertiary,
                     modifier = Modifier.padding(20.dp).navigationBarsPadding(),
@@ -425,7 +425,7 @@ private fun TermSheet(
                     )
                 }
             }
-            if (!term.official) Text(if (term.category == TermCategory.WATER) "Довідка Rushai, не текст правил" else "Довідка Rushai, не текст ПДР", style = ZnakyType.footnote, color = c.textTertiary)
+            if (!term.official) Text(if (term.category == TermCategory.WATER) "Довідка застосунку, не текст правил" else "Довідка застосунку, не текст ПДР", style = ZnakyType.footnote, color = c.textTertiary)
             val related = relatedItems(term.see)
             if (related.isNotEmpty()) {
                 Text("ПОВ’ЯЗАНІ", style = ZnakyType.caption.copy(fontWeight = FontWeight.Bold), color = c.textTertiary, modifier = Modifier.padding(top = 4.dp))
@@ -466,7 +466,7 @@ private fun TermSheet(
     }
 }
 
-/** Rushai's own text; «1) … 2) …» meanings become a numbered list. */
+/** The app's own text; «1) … 2) …» meanings become a numbered list. */
 @Composable
 private fun Definition(text: String) {
     val c = ZnakyTheme.colors

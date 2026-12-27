@@ -56,8 +56,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.znaky.core.designsystem.R as DsR
+import com.znaky.core.designsystem.component.AppName
 import com.znaky.core.designsystem.component.PolicySheet
 import com.znaky.core.designsystem.component.ZButton
+import com.znaky.core.designsystem.component.appNameAccent
 import com.znaky.core.designsystem.hero.HeroScene
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
@@ -112,10 +114,10 @@ internal fun OnboardingScreen(vehicle: Vehicle, onSelect: (Vehicle) -> Unit, onS
                 Crossfade(vehicle, animationSpec = tween(350), label = "scene") { v ->
                     HeroScene(v.category, c.isDark, description = "", modifier = Modifier.fillMaxSize(), tall = true)
                 }
-                Text(
-                    "Rushai",
+                AppName(
                     style = ZnakyType.largeTitle,
                     color = if (c.isDark) Color.White else Color(0xFF24344F),
+                    accent = appNameAccent(c.isDark),
                     modifier = Modifier.statusBarsPadding().padding(horizontal = 22.dp, vertical = 12.dp).semantics { heading() },
                 )
             }

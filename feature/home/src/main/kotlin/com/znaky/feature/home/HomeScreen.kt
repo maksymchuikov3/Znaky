@@ -1,5 +1,6 @@
 package com.znaky.feature.home
 
+import com.znaky.core.designsystem.component.AppName
 import com.znaky.core.designsystem.hero.HeroScene
 import com.znaky.core.designsystem.component.HomeBackdrop
 import androidx.activity.compose.BackHandler
@@ -677,7 +678,7 @@ internal fun savedWord(n: Int): String = plural(n, "збережене", "збе
 private fun Header(surface: Color, onSettings: () -> Unit) {
     val c = ZnakyTheme.colors
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Rushai", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.weight(1f).semantics { heading() })
+        AppName(ZnakyType.largeTitle, c.textPrimary, modifier = Modifier.weight(1f).semantics { heading() })
         Box(
             Modifier
                 .size(44.dp)

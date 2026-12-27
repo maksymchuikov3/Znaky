@@ -3,8 +3,8 @@ name: Release APK
 # Every push to main publishes a new APK on the Releases page.
 # A pushed tag like v0.2.0 publishes that exact version.
 # A tag with -rc (v0.1.47-rc2) publishes a TEST build: a pre-release, never
-# "Latest", with only the debug APK «Rushai Test» (com.znaky.app.debug), which
-# installs next to the stable Rushai instead of replacing it. The tag must match
+# "Latest", with only the debug APK «Старт ПДР Тест» (com.znaky.app.debug), which
+# installs next to the stable app instead of replacing it. The tag must match
 # versionName in app/build.gradle.kts, so tag, PR title and APK all say the same.
 # "Run workflow" on the Actions tab does the same by hand; pick the branch and
 # type the version (0.1.47-rc2) to publish a test build without a tag push.
@@ -99,43 +99,43 @@ jobs:
           ./gradlew :app:assembleRelease --stacktrace \
             -PversionCode=${{ steps.ver.outputs.code }} \
             -PversionName=${{ steps.ver.outputs.name }}
-          cp app/build/outputs/apk/release/*.apk "rushai-${{ steps.ver.outputs.name }}.apk"
+          cp app/build/outputs/apk/release/*.apk "start-pdr-${{ steps.ver.outputs.name }}.apk"
 
-      - name: Assemble test APK (Rushai Test)
+      - name: Assemble test APK (Старт ПДР Тест)
         if: steps.ver.outputs.rc == 'true'
         run: |
           ./gradlew :app:assembleDebug --stacktrace \
             -PversionCode=${{ steps.ver.outputs.code }} \
             -PversionName=${{ steps.ver.outputs.name }}
-          cp app/build/outputs/apk/debug/*.apk "rushai-test-${{ steps.ver.outputs.name }}.apk"
+          cp app/build/outputs/apk/debug/*.apk "start-pdr-test-${{ steps.ver.outputs.name }}.apk"
 
       - name: Publish test pre-release
         if: steps.ver.outputs.rc == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
-          name: Rushai Test ${{ steps.ver.outputs.name }}
+          name: Старт ПДР Тест ${{ steps.ver.outputs.name }}
           target_commitish: ${{ github.sha }}
           generate_release_notes: true
           body: |
             Тестова збірка, не для щоденного користування.
-            Завантажте `rushai-test-${{ steps.ver.outputs.name }}.apk` нижче і відкрийте його на телефоні.
-            «Rushai Test» встановлюється поруч зі стабільним Rushai і не замінює його; дані в них окремі.
+            Завантажте `start-pdr-test-${{ steps.ver.outputs.name }}.apk` нижче і відкрийте його на телефоні.
+            «Старт ПДР Тест» встановлюється поруч зі стабільним «Старт ПДР» і не замінює його; дані в них окремі.
           prerelease: true
           make_latest: false
-          files: rushai-test-${{ steps.ver.outputs.name }}.apk
+          files: start-pdr-test-${{ steps.ver.outputs.name }}.apk
 
       - name: Publish release
         if: steps.ver.outputs.rc != 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
-          name: Rushai ${{ steps.ver.outputs.name }}
+          name: Старт ПДР ${{ steps.ver.outputs.name }}
           target_commitish: ${{ github.sha }}
           generate_release_notes: true
           body: |
-            Завантажте `rushai-${{ steps.ver.outputs.name }}.apk` нижче і відкрийте його на телефоні.
+            Завантажте `start-pdr-${{ steps.ver.outputs.name }}.apk` нижче і відкрийте його на телефоні.
             Нова версія встановлюється поверх попередньої, дані зберігаються.
           prerelease: false
           make_latest: true
-          files: rushai-${{ steps.ver.outputs.name }}.apk
+          files: start-pdr-${{ steps.ver.outputs.name }}.apk

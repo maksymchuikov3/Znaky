@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -17,7 +18,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -28,15 +31,22 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.znaky.core.designsystem.component.AppName
 import com.znaky.core.designsystem.theme.ZnakyTheme
+import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.domain.repository.SettingsRepository
 import com.znaky.core.domain.resume.ResumeTarget
 import com.znaky.core.model.LicenseCategory
 import com.znaky.core.model.Vehicle
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -129,6 +139,26 @@ class OnboardingTest {
         rule.onNodeWithText("Почати з категорії\u00A0B").assertIsDisplayed()
         rule.onNodeWithText("Умовами користування", substring = true).assertIsDisplayed()
         rule.onNodeWithContentDescription("Човен. Маломірні судна").performScrollTo().assertIsDisplayed()
+    }
+
+    /** Home, the first launch and the opening screen: one whole line, never cut. */
+    @Test
+    fun theNameFitsWithTheLargestFont() {
+        fontScale = 2f
+        var size by mutableStateOf(32)
+        show {
+            // The width left for the name on home, next to the settings button.
+            Box(Modifier.width(236.dp)) { AppName(ZnakyType.largeTitle.copy(fontSize = size.sp), Color.Black) }
+        }
+        for (s in listOf(32, 40)) {
+            size = s
+            rule.waitForIdle()
+            val layouts = mutableListOf<TextLayoutResult>()
+            rule.onNodeWithText("Старт ПДР").performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertEquals(1, layouts.single().lineCount)
+            assertFalse(layouts.single().hasVisualOverflow)
+        }
+        save("name-320-200")
     }
 
     @Test

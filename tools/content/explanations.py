@@ -81,7 +81,7 @@ def review(items, questions, target):
     doc = Document()
     doc.styles["Normal"].font.name = "Arial"
     doc.styles["Normal"].font.size = Pt(10)
-    doc.add_heading("Rushai: пояснення до питань на перевірку", 0)
+    doc.add_heading("Старт ПДР: пояснення до питань на перевірку", 0)
     drafts = {k: v for k, v in items.items() if v["status"] == "чернетка"}
     doc.add_paragraph(
         f"{len(drafts)} питань категорії B, до яких немає норми в ПДР. Питання й відповіді — з офіційної бази ГСЦ МВС, вони не змінюються. "

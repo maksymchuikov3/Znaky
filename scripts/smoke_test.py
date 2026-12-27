@@ -158,6 +158,40 @@ def shot(name):
         f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout)
 
 
+APP_NAME = "Старт ПДР"
+
+
+def check_name():
+    """The name outside the app (Android settings, launcher) and inside it on a narrow screen with the largest font."""
+    adb("shell", "am", "start", "-W", "-a", "android.settings.APPLICATION_DETAILS_SETTINGS", "-d", f"package:{PACKAGE}")
+    see(APP_NAME)
+    shot("name-android-settings")
+    w, h = screen_size()
+    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    time.sleep(2)
+    adb("shell", "input", "swipe", str(w // 2), str(h * 4 // 5), str(w // 2), str(h // 5), "300")
+    shot("name-launcher")
+    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    # 320 dp wide.
+    adb("shell", "wm", "density", str(w * 160 // 320))
+    adb("shell", "settings", "put", "system", "font_scale", "2.0")
+    try:
+        adb("shell", "am", "force-stop", PACKAGE)
+        adb("shell", "am", "start", "-n", f"{PACKAGE}/com.znaky.app.MainActivity")
+        for i in range(3):
+            with open(f"shots/name-splash-{i}.png", "wb") as f:
+                f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout)
+            time.sleep(0.4)
+        time.sleep(5)
+        see(APP_NAME)
+        shot("name-narrow-large-font")
+    finally:
+        adb("shell", "wm", "density", "reset")
+        adb("shell", "settings", "put", "system", "font_scale", "1.0")
+    adb("shell", "am", "force-stop", PACKAGE)
+    launch()
+
+
 LOCAL_TRANSPORT = "com.android.localtransport/.LocalTransport"
 
 
@@ -191,7 +225,7 @@ BACKUP_STEPS = [
     "Почати з категорії\u00a0B", "Додати дату іспиту", "Наступний місяць", EXAM_DAY, f"Зберегти {EXAM_DAY.split(',')[0]}", "Почати вчитись", "RESTART", "20 випадкових", "ANSWER", "RESTART",
     # The progress file: saved through the system window, then a changed course is put back from it.
     "Налаштування", "Резервна копія", "SHOT:backup", "Зберегти у файл", "WAIT:3", "SHOT:backup-system-save", "SYSTEM_SAVE", "WAIT:3", "SEE:Файл збережено", "SHOT:backup-saved", "BACK",
-    "Тип транспорту", "Мотоцикл", "Зберегти", "Резервна копія", "Відновити з файлу", "WAIT:3", "SHOT:backup-system-open", "FILE:.rushai", "WAIT:3", "SEE:Відновити з файлу?", "SHOT:backup-compare",
+    "Тип транспорту", "Мотоцикл", "Зберегти", "Резервна копія", "Відновити з файлу", "WAIT:3", "SHOT:backup-system-open", "FILE:.backup", "WAIT:3", "SEE:Відновити з файлу?", "SHOT:backup-compare",
     "Відновити", "WAIT:8", "SEE:Прогрес відновлено", "SEE:Активний курс: Автомобіль", "SEE:Питання 1 із 20", "SHOT:backup-restored", "Закрити повідомлення про відновлення",
     # Back to what the phone had before the restore, then the same through Android: a new installation gets the course,
     # the unfinished practice, the answer and the exam date.
@@ -259,13 +293,13 @@ DEFAULT_STEPS = [
     "Механічна КПП", "SHOT:gearbox-open", "1-ша", "SHOT:gearbox-first", "CHECK_MUTED", "BACK",
     "Механічна КПП", "CHECK_MUTED", "BACK", "Акумулятор", "BACK", "BACK",
     # «Огляд ТЗ» 3D: x-ray, taken apart, one group in focus; screenshots in light and dark.
-    "Огляд ТЗ", "WAIT:5", "SWIPE:240", "WAIT:15", "SHOT:overview-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-light-2", "LOG:Rushai3D",
+    "Огляд ТЗ", "WAIT:5", "SWIPE:240", "WAIT:15", "SHOT:overview-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-light-2", "LOG:StartPdr3D",
     "TOP", "Мото", "WAIT:5", "SHOT:studio-moto", "3D · 360°", "SHOT:live-moto", "SWIPE:240", "SHOT:overview-moto-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-light-2",
     "Зібрати", "SWIPE:500", "SHOT:catalog-moto-light", "Ходова й гальма", "SWIPE:400", "SHOT:catalog-moto-group-light",
     "TOP", "Схема", "SHOT:schema-moto-light", "Каталог",
     "TOP", "Човен", "WAIT:5", "SWIPE:240", "SHOT:overview-boat-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-boat-light-2",
     "TOP", "Електро", "WAIT:5", "SHOT:studio-ev", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-ev-light-2", "TOP", "Авто", "WAIT:5",
-    "SWIPE:240", "Трансмісія", "WAIT:3", "SHOT:overview-light-3", "SCROLL", "SHOT:overview-light-4", "LOG:Rushai3D", "BACK",
+    "SWIPE:240", "Трансмісія", "WAIT:3", "SHOT:overview-light-3", "SCROLL", "SHOT:overview-light-4", "LOG:StartPdr3D", "BACK",
     "NIGHT:yes", "Огляд ТЗ", "WAIT:5", "SWIPE:240", "WAIT:15", "SHOT:overview-dark-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-dark-2",
     "Трансмісія", "WAIT:3", "SHOT:overview-dark-3", "SCROLL", "SHOT:overview-dark-4",
     "BACK", "Огляд ТЗ", "TOP", "Мото", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-dark-2",
@@ -397,6 +431,9 @@ for version, (before, after) in UPDATES.items():
         run(step)
     # The version code of a CI build is lower than that of a release.
     adb("install", "-r", "-d", APK)
+    packages = adb("shell", "pm", "list", "packages", "com.znaky").split()
+    if packages != [f"package:{PACKAGE}"]:
+        raise SystemExit(f"The update made a second app: {packages}")
     launch()
     for step in after + ["TAB:Профіль", "SEE:1 із 1762", f"SHOT:updated-from-{version}"]:
         run(step)
@@ -416,6 +453,8 @@ launch()
 check("launch")
 check_portrait()
 check("portrait lock")
+check_name()
+check("name")
 for step in sys.argv[3:] or DEFAULT_STEPS:
     run(step)
 print("Smoke test passed")
