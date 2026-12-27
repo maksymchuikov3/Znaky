@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -83,6 +84,20 @@ class CourseSwitchTest {
         assertEquals(1, progress.observeExamResults().first().size)
         assertEquals(20_000L, settings.examDate.first())
         assertEquals(StudyPlan(weekdays = 0b1010100, minutesPerDay = 40, extraDays = setOf(19_990L), keptAfterMissed = 19_980L), settings.studyPlan.first())
+    }
+
+    @Test
+    fun aDateFromAnEarlierVersionIsCheckedOnce() = runTest {
+        store.edit { it[longPreferencesKey("exam_date_car")] = 20_000L }
+        assertTrue(settings.examDateUnchecked.first())
+        settings.confirmExamDate()
+        assertEquals(false, settings.examDateUnchecked.first())
+        assertEquals(20_000L, settings.examDate.first())
+        // Another course without a date has nothing to check, and a chosen date is never questioned.
+        settings.setLicenseCategory(LicenseCategory.A)
+        assertEquals(false, settings.examDateUnchecked.first())
+        settings.setExamDate(20_010)
+        assertEquals(false, settings.examDateUnchecked.first())
     }
 
     @Test

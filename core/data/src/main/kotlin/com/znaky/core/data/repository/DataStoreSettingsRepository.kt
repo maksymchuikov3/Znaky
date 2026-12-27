@@ -7,7 +7,6 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.znaky.core.domain.repository.ALL_DAYS_MASK
-import com.znaky.core.domain.repository.ExamHorizon
 import com.znaky.core.domain.repository.SettingsRepository
 import com.znaky.core.domain.repository.StudyPlan
 import com.znaky.core.domain.repository.ThemeMode
@@ -26,12 +25,12 @@ class DataStoreSettingsRepository @Inject constructor(
 ) : SettingsRepository {
     private val categoryKey = CATEGORY_KEY
     private val onboardingKey = booleanPreferencesKey("onboarding_done")
-    private val horizonKey = stringPreferencesKey("exam_horizon")
     private val reminderKey = intPreferencesKey("reminder_hour")
     private val themeKey = stringPreferencesKey("theme_mode")
     private val reminderDaysKey = intPreferencesKey("reminder_days")
     private val examAlertKey = booleanPreferencesKey("exam_alert")
     private val eveningKey = booleanPreferencesKey("evening_review")
+    private val reminderOfferKey = booleanPreferencesKey("reminder_offer")
 
     override val licenseCategory: Flow<LicenseCategory> = dataStore.data.map { it.category }.distinctUntilChanged()
 
@@ -43,14 +42,6 @@ class DataStoreSettingsRepository @Inject constructor(
 
     override suspend fun setOnboardingDone(done: Boolean) {
         dataStore.edit { it[onboardingKey] = done }
-    }
-
-    override val examHorizon: Flow<ExamHorizon> = dataStore.data.map { prefs ->
-        prefs[horizonKey]?.let { runCatching { ExamHorizon.valueOf(it) }.getOrNull() } ?: ExamHorizon.MONTH
-    }
-
-    override suspend fun setExamHorizon(horizon: ExamHorizon) {
-        dataStore.edit { it[horizonKey] = horizon.name }
     }
 
     /** Stored as -1 when off. */
@@ -72,11 +63,29 @@ class DataStoreSettingsRepository @Inject constructor(
         Vehicle.entries.firstOrNull { it.key == prefs[LEGACY_COURSE_KEY] } ?: Vehicle.CAR
     }
 
-    /** Of the chosen course. Without a chosen date, the date follows the onboarding horizon from the first launch: unknown means none. */
+    /** Of the chosen course; stored as -1 when removed. */
     override val examDate: Flow<Long?> = dataStore.data.map { prefs -> prefs[examDateKey(prefs.category.vehicle)]?.takeIf { it > 0 } }
 
     override suspend fun setExamDate(epochDay: Long?) {
-        dataStore.edit { it[examDateKey(it.category.vehicle)] = epochDay ?: -1L }
+        dataStore.edit {
+            it[examDateKey(it.category.vehicle)] = epochDay ?: -1L
+            it[examDateCheckedKey(it.category.vehicle)] = true
+        }
+    }
+
+    override val examDateUnchecked: Flow<Boolean> = dataStore.data.map { prefs ->
+        val v = prefs.category.vehicle
+        (prefs[examDateKey(v)] ?: 0) > 0 && prefs[examDateCheckedKey(v)] != true
+    }
+
+    override suspend fun confirmExamDate() {
+        dataStore.edit { it[examDateCheckedKey(it.category.vehicle)] = true }
+    }
+
+    override val reminderOffer: Flow<Boolean> = dataStore.data.map { it[reminderOfferKey] ?: false }
+
+    override suspend fun setReminderOffer(pending: Boolean) {
+        dataStore.edit { it[reminderOfferKey] = pending }
     }
 
     override val studyPlan: Flow<StudyPlan> = dataStore.data.map { prefs ->

@@ -3,6 +3,7 @@ package com.znaky.core.data.repository
 import android.content.Context
 import androidx.datastore.core.DataMigration
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -20,6 +21,9 @@ internal val Preferences.category: LicenseCategory
     get() = this[CATEGORY_KEY]?.let { runCatching { LicenseCategory.valueOf(it) }.getOrNull() } ?: LicenseCategory.B
 
 internal fun examDateKey(v: Vehicle) = longPreferencesKey("exam_date_${v.key}")
+
+/** The learner chose or confirmed the exam date of [v]; absent for dates saved by 0.1.54 and earlier. */
+internal fun examDateCheckedKey(v: Vehicle) = booleanPreferencesKey("exam_date_checked_${v.key}")
 internal fun planDaysKey(v: Vehicle) = intPreferencesKey("plan_days_${v.key}")
 internal fun planWeekdaysKey(v: Vehicle) = intPreferencesKey("plan_weekdays_${v.key}")
 internal fun planExtraDaysKey(v: Vehicle) = stringSetPreferencesKey("plan_extra_days_${v.key}")

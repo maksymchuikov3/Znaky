@@ -4,14 +4,6 @@ import com.znaky.core.model.LicenseCategory
 import com.znaky.core.model.Vehicle
 import kotlinx.coroutines.flow.Flow
 
-/** When the user plans to take the exam, chosen during onboarding. */
-enum class ExamHorizon(val label: String, val days: Int?) {
-    TWO_WEEKS("За 2 тижні", 14),
-    MONTH("За місяць", 30),
-    TWO_MONTHS("За 2 місяці", 60),
-    UNKNOWN("Ще не знаю", null),
-}
-
 /** App colours: light by default, or dark, or following the phone. */
 enum class ThemeMode(val label: String) {
     LIGHT("Світла"),
@@ -27,14 +19,10 @@ interface SettingsRepository {
     /** The course that owns the progress saved before every course got its own. */
     val legacyCourse: Flow<Vehicle>
 
-    /** Whether the three onboarding steps were completed (or skipped). */
+    /** The vehicle was chosen on the first launch. */
     val onboardingDone: Flow<Boolean>
 
     suspend fun setOnboardingDone(done: Boolean)
-
-    val examHorizon: Flow<ExamHorizon>
-
-    suspend fun setExamHorizon(horizon: ExamHorizon)
 
     /** Hour of the daily reminder (0..23), or null when reminders are off. */
     val reminderHour: Flow<Int?>
@@ -48,7 +36,22 @@ interface SettingsRepository {
     /** Exam day of the chosen course at the ТСЦ as a local epoch day, or null when not chosen yet. */
     val examDate: Flow<Long?>
 
+    /** Saves a date the learner chose; it needs no check after that. */
     suspend fun setExamDate(epochDay: Long?)
+
+    /**
+     * The date of the chosen course was saved by 0.1.54 or earlier. The first launch used to put a date in
+     * 30 days there when its steps were skipped, so the learner has to confirm it once.
+     */
+    val examDateUnchecked: Flow<Boolean>
+
+    /** Keeps the saved date and does not ask about it again. */
+    suspend fun confirmExamDate()
+
+    /** Reminders are to be offered once, after the first finished lesson. */
+    val reminderOffer: Flow<Boolean>
+
+    suspend fun setReminderOffer(pending: Boolean)
 
     /** Study plan of the chosen course: the days of the week and minutes a day the learner wants to study. */
     val studyPlan: Flow<StudyPlan>

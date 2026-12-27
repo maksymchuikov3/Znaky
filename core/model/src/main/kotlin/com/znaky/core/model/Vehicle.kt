@@ -18,12 +18,10 @@ enum class Vehicle(
     val roadRules: Boolean,
     /** «Ситуації в 3D» are road situations. */
     val situations3D: Boolean,
-    /** What the final exam is. */
-    val examNote: String,
 ) {
-    CAR("Авто", "Автомобіль", "Категорія B", LicenseCategory.B, roadRules = true, situations3D = true, examNote = "Іспит у ТСЦ: 20 питань, 20 хвилин, до 2 помилок"),
-    MOTO("Мото", "Мотоцикл", "Категорії A і A1", LicenseCategory.A, roadRules = true, situations3D = true, examNote = "Іспит у ТСЦ: 20 питань, 20 хвилин, до 2 помилок"),
-    BOAT("Човен", "Човен", "Маломірні судна", LicenseCategory.BOAT, roadRules = false, situations3D = false, examNote = "Іспит на судноводія: кваліфікаційна комісія, з 18 років"),
+    CAR("Авто", "Автомобіль", "Категорія B", LicenseCategory.B, roadRules = true, situations3D = true),
+    MOTO("Мото", "Мотоцикл", "Категорії A і A1", LicenseCategory.A, roadRules = true, situations3D = true),
+    BOAT("Човен", "Човен", "Маломірні судна", LicenseCategory.BOAT, roadRules = false, situations3D = false),
     ;
 
     /** Marks what is kept for this kind of vehicle in storage: every course has its own progress. */

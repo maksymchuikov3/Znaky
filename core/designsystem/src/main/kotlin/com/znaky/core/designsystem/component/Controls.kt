@@ -68,7 +68,7 @@ fun ZButton(
             .clip(if (LocalPillStyle.current) CircleShape else RoundedCornerShape(18.dp))
             .background(if (enabled) bg else c.surfaceMuted)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = if (text.isEmpty()) 0.dp else 18.dp),
+            .padding(horizontal = if (text.isEmpty()) 0.dp else 18.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {

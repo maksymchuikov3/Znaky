@@ -4,6 +4,7 @@
 Usage: smoke_test.py <apk> <package>
 Catches problems unit tests can't see, such as R8 removing a class the app needs.
 """
+import datetime
 import os
 import re
 import subprocess
@@ -121,9 +122,21 @@ time.sleep(6)
 check("launch")
 check_portrait()
 check("portrait lock")
+
+def exam_day():
+    """The 15th of the next month as the calendar on home names it: «15 січня, п’ятниця»."""
+    months = "січня лютого березня квітня травня червня липня серпня вересня жовтня листопада грудня".split()
+    days = "понеділок вівторок середа четвер п’ятниця субота неділя".split()
+    now = datetime.date.fromisoformat(adb("shell", "date", "+%Y-%m-%d").strip())
+    day = (now.replace(day=1) + datetime.timedelta(days=32)).replace(day=15)
+    return f"15 {months[day.month - 1]}, {days[day.weekday()]}"
+
+
+EXAM_DAY = exam_day()
 DEFAULT_STEPS = [
-    # First launch: onboarding (welcome, category, exam date, reminder).
-    "Далі", "Далі", "Далі", "Не зараз",
+    # First launch: the vehicle is the only question. The exam date is added from home, and only its button saves it.
+    "SHOT:first-launch", "Почати з категорії\u00a0B", "SHOT:first-home",
+    "Додати дату іспиту", "Наступний місяць", EXAM_DAY, "SHOT:exam-date", f"Зберегти {EXAM_DAY.split(',')[0]}", "SHOT:home-with-date",
     # Exercise both paths to plan settings before any WebView or theme switches.
     "TAB:Профіль", "SHOT:progress-home", "План підготовки", "SHOT:plan-today",
     "Час і дні навчання", "SHOT:progress-settings", "BACK", "PLAN_SCROLL", "SHOT:before-calendar",

@@ -1,0 +1,198 @@
+package com.znaky.feature.home
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import androidx.lifecycle.SavedStateHandle
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.znaky.core.designsystem.theme.ZnakyTheme
+import com.znaky.core.domain.repository.SettingsRepository
+import com.znaky.core.domain.resume.ResumeTarget
+import com.znaky.core.model.LicenseCategory
+import com.znaky.core.model.Vehicle
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.lang.reflect.Proxy
+import java.time.LocalDate
+
+/** The first launch and what home asks later, on a 320 dp screen. Pictures go to build/onboarding-shots. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], qualifiers = "w320dp-h690dp-xhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class OnboardingTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private var dark by mutableStateOf(false)
+    private var fontScale by mutableStateOf(1f)
+    private var vehicle by mutableStateOf(Vehicle.CAR)
+    private val today = LocalDate.of(2026, 12, 26)
+
+    private fun show(content: @Composable () -> Unit) {
+        Settings.Global.putFloat(rule.activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        rule.setContent {
+            ZnakyTheme(darkTheme = dark) {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                    Box(Modifier.fillMaxSize().background(ZnakyTheme.colors.surface)) { content() }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun Sheet(content: @Composable () -> Unit) {
+        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { content() }
+    }
+
+    private fun save(name: String) {
+        repeat(3) { Thread.sleep(150); rule.waitForIdle() }
+        val view = rule.activity.window.decorView
+        val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        rule.runOnUiThread { view.draw(Canvas(bmp)) }
+        File("build/onboarding-shots").apply { mkdirs() }.let { File(it, "$name.png") }.outputStream()
+            .use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** Writes made through the settings, by name. */
+    private val writes = mutableListOf<Pair<String, Any?>>()
+    private val settings = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(SettingsRepository::class.java)) { _, method, args ->
+        writes += method.name to args?.firstOrNull()
+        Unit
+    } as SettingsRepository
+
+    @Test
+    fun onlyTheVehicleIsSaved() {
+        val handle = SavedStateHandle()
+        val vm = OnboardingViewModel(handle, settings)
+        vm.select(Vehicle.MOTO)
+        // Closed by the system before the choice was confirmed: the choice is back, nothing is written.
+        assertEquals(Vehicle.MOTO, OnboardingViewModel(handle, settings).vehicle.value)
+        assertTrue(writes.isEmpty())
+        vm.start()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(
+            listOf("setLicenseCategory" to LicenseCategory.A, "setReminderOffer" to true, "setOnboardingDone" to true),
+            writes,
+        )
+        assertTrue(vm.finished.value)
+    }
+
+    @Test
+    fun theButtonNamesTheCourse() {
+        var started = 0
+        show { OnboardingScreen(vehicle, { vehicle = it }, { started++ }) }
+        rule.onNodeWithContentDescription("Автомобіль. Категорія B").assertIsSelected()
+        rule.onNodeWithText("Почати з категорії\u00A0B").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Човен. Маломірні судна").performClick()
+        rule.onNodeWithContentDescription("Човен. Маломірні судна").assertIsSelected()
+        rule.onNodeWithText("Почати курс для човна").performClick()
+        assertEquals(1, started)
+    }
+
+    @Test
+    fun everythingIsReachableWithTheLargestFont() {
+        fontScale = 2f
+        show { OnboardingScreen(vehicle, { vehicle = it }, {}) }
+        rule.onNodeWithText("Почати з категорії\u00A0B").assertIsDisplayed()
+        rule.onNodeWithText("Умовами користування", substring = true).assertIsDisplayed()
+        rule.onNodeWithContentDescription("Човен. Маломірні судна").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun theDateIsSavedOnlyByTheButton() {
+        var saved: LocalDate? = null
+        show { Sheet { ExamDateChoice(today, null, { saved = it }, {}) } }
+        rule.onNodeWithText("Зберегти").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("25 грудня, п’ятниця").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Наступний місяць").performClick()
+        rule.onNodeWithContentDescription("21 січня, четвер").performClick()
+        assertNull(saved)
+        rule.onNodeWithText("Зберегти 21 січня").performClick()
+        assertEquals(LocalDate.of(2027, 1, 21), saved)
+    }
+
+    @Test
+    fun theReminderNamesItsDays() {
+        var accepted: Pair<Int, Int>? = null
+        show { Sheet { ReminderChoice(false, {}, { h, d -> accepted = h to d }, {}) } }
+        rule.onNodeWithText("Нагадувати в будні о 19:00").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Субота").performClick()
+        rule.onNodeWithContentDescription("Неділя").performClick()
+        rule.onNodeWithContentDescription("Пізніше").performClick()
+        rule.onNode(hasText("Нагадувати щодня о 20:00") and hasClickAction()).performClick()
+        assertEquals(20 to 0b1111111, accepted)
+    }
+
+    @Test
+    fun homeAsksOneThingAtATime() {
+        val done = ResumeTarget.TodayLesson(5)
+        assertNull(homePrompt(Vehicle.CAR, checkDate = false, offerReminder = true, resume = ResumeTarget.Start(null)))
+        assertEquals(HomePrompt.REMINDER, homePrompt(Vehicle.CAR, checkDate = false, offerReminder = true, resume = done))
+        assertEquals(HomePrompt.CHECK_DATE, homePrompt(Vehicle.CAR, checkDate = true, offerReminder = true, resume = done))
+        assertNull(homePrompt(Vehicle.CAR, checkDate = false, offerReminder = false, resume = done))
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h800dp-xhdpi")
+    fun saveShots() {
+        var page by mutableStateOf("start")
+        show {
+            key(page) {
+                when (page) {
+                    "date" -> Sheet { ExamDateChoice(today, LocalDate.of(2027, 1, 21), {}, {}) }
+                    "check" -> Sheet { CheckDate(LocalDate.of(2027, 1, 19), {}, {}, {}) }
+                    "reminder" -> Sheet { ReminderChoice(false, {}, { _, _ -> }, {}) }
+                    "blocked" -> Sheet { ReminderChoice(true, {}, { _, _ -> }, {}) }
+                    else -> OnboardingScreen(vehicle, {}, {})
+                }
+            }
+        }
+        for (night in listOf(false, true)) {
+            dark = night
+            page = "start"
+            for (v in Vehicle.entries) { vehicle = v; save("start-${v.key}-${if (night) "dark" else "light"}") }
+            for (p in listOf("date", "check", "reminder", "blocked")) { page = p; save("$p-${if (night) "dark" else "light"}") }
+        }
+    }
+
+    @Test
+    fun saveLargeFontShots() {
+        show { OnboardingScreen(vehicle, {}, {}) }
+        save("start-320")
+        fontScale = 2f
+        save("start-320-200")
+    }
+}
