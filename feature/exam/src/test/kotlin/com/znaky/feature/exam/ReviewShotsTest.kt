@@ -30,6 +30,7 @@ import com.znaky.core.domain.exam.ExamSession
 import com.znaky.core.domain.review.SimilarQuestion
 import com.znaky.core.model.Answer
 import com.znaky.core.model.ExamBlock
+import com.znaky.core.model.Explanation
 import com.znaky.core.model.Question
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -116,7 +117,17 @@ class ReviewShotsTest {
         dueDays = mapOf("e0" to 1L, "o-45-10" to 1L, "o-37-58" to 1L),
     )
 
-    private enum class Case { EXAM, RESULT, SIMILAR }
+    /** A checked explanation: the reasons stand in the cards of the answers, the clause folds out under the rule. */
+    private val explained = long.copy(
+        id = "e6",
+        explanation = Explanation(
+            why = "Смуга призначена лише для маршрутних транспортних засобів, тому зупинятися на ній не можна.",
+            wrong = mapOf("a" to "Посадка пасажира не є винятком: заборонено і рух, і зупинку на цій смузі."),
+            rule = "Смуга зі знаком 5.8 або 5.11 — лише для маршрутних транспортних засобів.",
+        ),
+    )
+
+    private enum class Case { EXAM, RESULT, SIMILAR, REASON }
 
     private var case by mutableStateOf(Case.EXAM)
     private var fontScale by mutableStateOf(1f)
@@ -136,6 +147,10 @@ class ReviewShotsTest {
                             finished, data, {}, {}, { opened += "theory ${it.point}" },
                             ReviewActions(onSimilar = { opened += "similar ${it.questionId}" }, onOpenVehicle = { opened += "vehicle $it" }, similarResults = mapOf("e5" to true)),
                             today = 0,
+                        )
+                        Case.REASON -> ExamReview(
+                            finished.copy(questions = listOf(explained), answers = mapOf("e6" to "a")), ReviewGroup.MISTAKES, 0, data,
+                            ReviewActions(), today = 0, onPosition = {}, onClose = {}, onOpenTheory = { opened += "theory ${it.point}" },
                         )
                         Case.SIMILAR -> SimilarContent(
                             SimilarUiState(long.copy(id = "e5", ruleRefs = listOf("2.10")), data.rules, "a"), "2.10", fromExam = true,
@@ -172,6 +187,19 @@ class ReviewShotsTest {
     }
 
     @Test
+    fun checkedReasonStandsInTheCardOfItsAnswer() {
+        case = Case.REASON
+        show()
+        rule.onNodeWithText("Посадка пасажира не є винятком", substring = true).assertExists()
+        rule.onNodeWithText("Смуга призначена лише", substring = true).assertExists()
+        rule.onNodeWithText("Перевірено експертом").assertExists()
+        // The clause is folded and opens word for word.
+        rule.onNodeWithText("забороняються рух і зупинка", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("ПДР п. 17.1").performScrollTo().performClick()
+        rule.onNodeWithText("забороняються рух і зупинка", substring = true).assertExists()
+    }
+
+    @Test
     fun skippedQuestionIsNotAWrongChoice() {
         case = Case.RESULT
         show()
@@ -200,6 +228,8 @@ class ReviewShotsTest {
             if (scale == 1f) save("review-strip-$tag")
             case = Case.SIMILAR
             save("review-similar-$tag")
+            case = Case.REASON
+            save("review-reason-$tag")
             case = Case.RESULT
             save("review-result-$tag")
             rule.onNodeWithText("Розібрати 3 помилки").performScrollTo().performClick()

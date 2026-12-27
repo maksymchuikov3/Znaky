@@ -26,6 +26,10 @@ object ContentPackValidator {
             if (q.answers.none { it.id == q.correctAnswerId }) add("Question ${q.id}: correct answer not in answers")
             if (q.categories.isEmpty()) add("Question ${q.id}: no licence categories")
             q.categories.filter { it !in categories }.forEach { add("Question ${q.id}: unknown category $it") }
+            q.explanation?.let { e ->
+                if (e.wrong.keys != q.answers.map { it.id }.toSet() - q.correctAnswerId) add("Question ${q.id}: explanation does not cover the wrong answers")
+                if ((e.wrong.values + e.why + e.rule).any { it.isBlank() }) add("Question ${q.id}: empty explanation text")
+            }
             if (pack.rules.isNotEmpty()) {
                 q.ruleRefs.filter { it !in pack.rules }.forEach { add("Question ${q.id}: rule $it has no clause text") }
             }

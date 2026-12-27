@@ -1,5 +1,6 @@
 package com.znaky.core.data.repository
 
+import com.znaky.core.data.content.ExplanationDto
 import com.znaky.core.data.content.QuestionDto
 import com.znaky.core.data.content.TopicDto
 import com.znaky.core.database.dao.TopicProgressRow
@@ -10,6 +11,7 @@ import com.znaky.core.database.entity.TopicEntity
 import com.znaky.core.model.Answer
 import com.znaky.core.model.ExamBlock
 import com.znaky.core.model.ExamResult
+import com.znaky.core.model.Explanation
 import com.znaky.core.model.LicenseCategory
 import com.znaky.core.model.Question
 import com.znaky.core.model.Topic
@@ -31,7 +33,7 @@ internal fun QuestionDto.toEntity(block: String) = QuestionEntity(
     correctAnswerId = correctAnswerId,
     imageAsset = image,
     ruleRefs = ruleRefs.joinToString(","),
-    explanation = explanation,
+    explanation = explanation?.let { json.encodeToString(ExplanationDto.serializer(), it) },
     categories = categories.joinToString(","),
 )
 
@@ -44,7 +46,7 @@ internal fun QuestionEntity.toModel() = Question(
     correctAnswerId = correctAnswerId,
     imageAsset = imageAsset,
     ruleRefs = ruleRefs.split(',').filter { it.isNotBlank() },
-    explanation = explanation,
+    explanation = explanation?.let { json.decodeFromString(ExplanationDto.serializer(), it) }?.let { Explanation(it.why, it.wrong, it.rule) },
     categories = categories.split(',').filter { it.isNotBlank() }.map(LicenseCategory::valueOf).toSet(),
 )
 
