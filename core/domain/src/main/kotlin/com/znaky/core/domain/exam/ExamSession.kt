@@ -8,7 +8,7 @@ import com.znaky.core.model.Question
  *
  * Rules mirrored from the real exam:
  * - an answer cannot be changed once given;
- * - the attempt ends as soon as mistakes exceed [ExamRules.maxMistakes];
+ * - the attempt ends as soon as mistakes exceed [ExamRules.maxMistakes], if the rules say so;
  * - the attempt ends when time runs out.
  */
 data class ExamSession(
@@ -60,7 +60,7 @@ data class ExamSession(
 
         val updated = copy(answers = answers + (questionId to answerId))
         return when {
-            updated.mistakes > rules.maxMistakes ->
+            rules.endsOnMistakes && updated.mistakes > rules.maxMistakes ->
                 updated.finish(FinishReason.TOO_MANY_MISTAKES, nowMillis)
             updated.answers.size == questions.size ->
                 updated.finish(FinishReason.ALL_ANSWERED, nowMillis)

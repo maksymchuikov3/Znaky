@@ -1,5 +1,6 @@
 package com.znaky.core.domain.resume
 
+import com.znaky.core.domain.repository.BoatCourse
 import com.znaky.core.domain.repository.Lesson
 import com.znaky.core.domain.repository.nextLesson
 import com.znaky.core.model.ReviewCard
@@ -92,6 +93,19 @@ sealed interface ResumeTarget {
 
     data class NextLesson(val lesson: Lesson) : ResumeTarget
 
+    /** Lesson [number] of [total] of the skipper course, open at [card] (from 0). */
+    data class BoatLesson(
+        val id: String,
+        val number: Int,
+        val total: Int,
+        val title: String,
+        val card: Int = 0,
+        /** Something of the course has been read before. */
+        val started: Boolean = false,
+        /** Every lesson is finished: the course starts over. */
+        val courseDone: Boolean = false,
+    ) : ResumeTarget
+
     /** Everything is read and done for today. */
     data object Extra : ResumeTarget
 }
@@ -124,6 +138,24 @@ fun resumeTarget(
     val next = nextLesson(last.coerceAtLeast(1), read, route.size)
     if (next != null) return ResumeTarget.NextLesson(route[next - 1].value)
     return if (hasQuestions) ResumeTarget.Extra else ResumeTarget.Start(route.firstOrNull()?.value)
+}
+
+/** The lesson left halfway, or the first one that is not finished; after the last lesson the course starts over. */
+fun boatTarget(course: BoatCourse): ResumeTarget {
+    val lessons = course.lessons
+    if (lessons.isEmpty()) return ResumeTarget.Start(null)
+    val left = lessons.indexOfFirst { it.id == course.lastLesson && !it.done }
+    val at = if (left >= 0) left else lessons.indexOfFirst { !it.done }
+    val lesson = lessons[at.coerceAtLeast(0)]
+    return ResumeTarget.BoatLesson(
+        id = lesson.id,
+        number = at.coerceAtLeast(0) + 1,
+        total = lessons.size,
+        title = lesson.title,
+        card = if (left >= 0) course.lastCard.coerceIn(0, (lesson.cards - 1).coerceAtLeast(0)) else 0,
+        started = left >= 0 || lessons.any { it.done },
+        courseDone = at < 0,
+    )
 }
 
 /**

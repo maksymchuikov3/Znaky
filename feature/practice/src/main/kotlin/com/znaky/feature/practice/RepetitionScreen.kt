@@ -84,7 +84,7 @@ class RepetitionViewModel @Inject constructor(
         dueTopics,
         progress.observeMistakes(),
         progress.observeAnswerTimesBefore(today.toEpochDay()),
-        combine(settings.licenseCategory, courses.observeBoatLessons()) { category, lessons -> category to lessons },
+        combine(settings.licenseCategory, courses.observeBoatCourse()) { category, course -> category to course.progress },
     ) { cards, topics, mistakes, times, (category, lessons) ->
         repetitionState(today, category, cards, topics, mistakes.size, ExamPlanner.pace(times), lessons)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

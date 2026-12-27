@@ -253,7 +253,7 @@ class HomeViewModel @Inject constructor(
         HomeCounts(questions = r.sumOf { it.questions }, due = due.size, saved = s, mistakes = m.size, practised = p.any { it.answeredQuestions > 0 })
     }
 
-    private val course = combine(resumeTarget(today), bannerClosed, courses.observeBoatLessons()) { r, b, l -> Triple(r, b, l) }
+    private val course = combine(resumeTarget(today), bannerClosed, courses.observeBoatCourse()) { r, b, l -> Triple(r, b, l.progress) }
 
     private val asks = combine(settings.examDateUnchecked, settings.examDate, settings.reminderOffer, settings.reminderHour) { unchecked, date, offer, hour ->
         (unchecked && date != null && date >= today) to (offer && hour == null)
@@ -288,7 +288,8 @@ internal fun homePrompt(vehicle: Vehicle, checkDate: Boolean, offerReminder: Boo
 
 /** Something was finished in the course and nothing is left halfway. */
 private val ResumeTarget.afterLesson: Boolean
-    get() = this is ResumeTarget.TodayLesson || this is ResumeTarget.NextLesson || this is ResumeTarget.Extra
+    get() = this is ResumeTarget.TodayLesson || this is ResumeTarget.NextLesson || this is ResumeTarget.Extra ||
+        this is ResumeTarget.BoatLesson && started && card == 0
 
 private const val KEY_BANNER_CLOSED = "plan_banner_closed"
 private const val KEY_TILE_ORDER = "tile_order"

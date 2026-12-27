@@ -68,7 +68,7 @@ import java.time.LocalDate
 internal fun ExamScreen(
     onExit: () -> Unit,
     onRetry: () -> Unit,
-    onOpenTheory: (section: Int, point: String?) -> Unit,
+    onOpenTheory: (RuleTarget) -> Unit,
     onNoExam: () -> Unit,
     onSimilar: (SimilarQuestion) -> Unit,
     onOpenVehicle: (kind: String) -> Unit,
@@ -94,7 +94,7 @@ internal fun ExamScreen(
             is ExamUiState.Running ->
                 if (s.session.isFinished) {
                     ExamResultContent(
-                        s.session, review, onExit, onRetry, { onOpenTheory(it.section, it.point) },
+                        s.session, review, onExit, onRetry, onOpenTheory,
                         ReviewActions(onSimilar, onOpenVehicle, bookmarks, viewModel::toggleBookmark, similarResults),
                     )
                 } else {
@@ -121,15 +121,16 @@ internal fun RunningExam(
         onDispose { view.keepScreenOn = false }
     }
     // Leaving mid-exam ends the attempt, so both the X and the system Back ask first.
+    val name = if (session.rules.partial) "тест" else "іспит"
     var confirmExit by rememberSaveable { mutableStateOf(false) }
     BackHandler { confirmExit = true }
     if (confirmExit) {
         AlertDialog(
             onDismissRequest = { confirmExit = false },
-            title = { Text("Завершити іспит?") },
+            title = { Text("Завершити $name?") },
             text = { Text("Спробу буде перервано, і її не можна буде продовжити.") },
             confirmButton = { TextButton(onClick = { confirmExit = false; onAbandon() }) { Text("Завершити") } },
-            dismissButton = { TextButton(onClick = { confirmExit = false }) { Text("Продовжити іспит") } },
+            dismissButton = { TextButton(onClick = { confirmExit = false }) { Text("Продовжити $name") } },
         )
     }
     // The choice is only committed with "Відповісти", like in the service-centre software.
@@ -239,6 +240,13 @@ internal fun ExamResultContent(
 ) {
     val c = ZnakyTheme.colors
     val passed = session.isPassed
+    // A test covers only a part of the exam: the count is its verdict, never «Складено».
+    val test = session.rules.partial
+    val verdict = when {
+        test -> "${session.correctAnswers} із ${session.questions.size}"
+        passed -> "Складено"
+        else -> "Не складено"
+    }
     val groups = ReviewGroup.entries.associateWith { session.inGroup(it) }
     val mistakes = groups.getValue(ReviewGroup.MISTAKES).size
     val skipped = groups.getValue(ReviewGroup.SKIPPED).size
@@ -260,7 +268,7 @@ internal fun ExamResultContent(
     }
     LazyColumn(
         // The title of the pane is what TalkBack says when the exam gives way to the result.
-        Modifier.fillMaxSize().semantics { paneTitle = "$reason. " + if (passed) "Іспит складено" else "Іспит не складено" },
+        Modifier.fillMaxSize().semantics { paneTitle = "$reason. " + if (test) "Правильно $verdict" else "Іспит ${verdict.lowercase()}" },
         state = listState,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -269,9 +277,9 @@ internal fun ExamResultContent(
             Column(
                 Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp).clip(RoundedCornerShape(24.dp)).background(c.surface).padding(18.dp),
             ) {
-                Text("КВИТОК · ПРОБНИЙ ІСПИТ", style = ZnakyType.caption.copy(letterSpacing = 1.4.sp), color = c.textTertiary)
+                Text(if (test) "ТЕСТ ЗА ПРАВИЛАМИ" else "КВИТОК · ПРОБНИЙ ІСПИТ", style = ZnakyType.caption.copy(letterSpacing = 1.4.sp), color = c.textTertiary)
                 Text(
-                    if (passed) "Складено" else "Не складено",
+                    verdict,
                     style = ZnakyType.title,
                     color = if (passed) c.success else c.error,
                     modifier = Modifier.padding(top = 6.dp),
@@ -304,7 +312,7 @@ internal fun ExamResultContent(
         item(key = "buttons") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Spacer(Modifier.height(6.dp))
-                ZButton("Новий квиток", onClick = onRetry, kind = ButtonKind.Tinted, modifier = Modifier.fillMaxWidth())
+                ZButton(if (test) "Новий тест" else "Новий квиток", onClick = onRetry, kind = ButtonKind.Tinted, modifier = Modifier.fillMaxWidth())
                 ZButton("На головну", onClick = onExit, kind = ButtonKind.Tinted, modifier = Modifier.fillMaxWidth())
             }
         }
@@ -362,11 +370,12 @@ internal fun AnswerStrip(session: ExamSession, modifier: Modifier = Modifier, on
 
 private fun reasonText(session: ExamSession) = when (session.finishReason) {
     ExamSession.FinishReason.ALL_ANSWERED ->
-        if (session.isPassed) "Усі питання пройдено в межах дозволених помилок" else "Забагато помилок"
+        if (session.rules.partial) "Потрібно ${session.rules.minCorrectToPass} правильних"
+        else if (session.isPassed) "Усі питання пройдено в межах дозволених помилок" else "Забагато помилок"
     ExamSession.FinishReason.TOO_MANY_MISTAKES ->
         "Іспит завершено на ${session.answers.size}-му питанні: допущено більше ${session.rules.maxMistakes} помилок"
     ExamSession.FinishReason.TIME_OUT -> "Час вичерпано"
-    ExamSession.FinishReason.ABANDONED, null -> "Іспит завершено достроково"
+    ExamSession.FinishReason.ABANDONED, null -> if (session.rules.partial) "Тест завершено достроково" else "Іспит завершено достроково"
 }
 
 @Composable
