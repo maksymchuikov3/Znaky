@@ -84,7 +84,10 @@ def tap_text(text, last=False):
         if up:
             adb("shell", "input", "swipe", x, str(h * 2 // 5), x, str(h * 3 // 4), "400", check=False)
         else:
-            adb("shell", "input", "swipe", x, str(h * 9 // 10), x, str(h * 11 // 20), "400", check=False)
+            # A swipe that starts on the middle tab of the floating bar does not scroll the screen under it.
+            tabs = {"Головна", "Профіль"} <= {n.get("text") for n in root.iter("node")}
+            start, end = (h * 3 // 4, h * 2 // 5) if tabs else (h * 9 // 10, h * 11 // 20)
+            adb("shell", "input", "swipe", x, str(start), x, str(end), "400", check=False)
         time.sleep(1)
     seen = [n.get("text") or n.get("content-desc") for n in root.iter("node") if n.get("text") or n.get("content-desc")]
     raise SystemExit(f"'{text}' not found on screen. Visible: {seen}")
