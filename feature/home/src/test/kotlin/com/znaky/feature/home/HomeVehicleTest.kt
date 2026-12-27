@@ -28,12 +28,14 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.znaky.core.designsystem.theme.ZnakyTheme
+import com.znaky.core.domain.repository.Lesson
 import com.znaky.core.domain.repository.LessonProgress
 import com.znaky.core.domain.resume.ReadingPlace
 import com.znaky.core.domain.resume.ResumeTarget
 import com.znaky.core.domain.resume.StoredPractice
 import com.znaky.core.model.LicenseCategory
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -43,6 +45,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 private val reading = ResumeTarget.Reading(ReadingPlace("pdr", 16, "16.5", "16.5", 4), "Проїзд перехресть")
+private val start = ResumeTarget.Start(Lesson("pdr", 1, "Загальні положення", points = 10))
 private val practice = ResumeTarget.Practice(
     StoredPractice(
         mode = "topic", name = "Проїзд перехресть", questionIds = List(20) { "q$it" }, answerOrder = emptyMap(), goal = 20, index = 7,
@@ -65,6 +68,9 @@ class HomeVehicleTest {
     private var resume by mutableStateOf<ResumeTarget>(reading)
     private var mistakes by mutableStateOf(8)
     private var planClosed by mutableStateOf(false)
+    private var examDate by mutableStateOf<Long?>(20_000)
+    private var practised by mutableStateOf(true)
+    private var datesAsked = 0
     private var order by mutableStateOf(emptyList<String>())
 
     @Before
@@ -77,8 +83,8 @@ class HomeVehicleTest {
                         HomeScreen(
                             state = HomeUiState.Ready(
                                 saved = 3, streak = 2, category = category,
-                                plan = HomePlan(examDate = 20_000, daysLeft = 24, readiness = 38, answeredToday = 12, todayTarget = 40),
-                                counts = HomeCounts(questions = if (category.isWater) 0 else 1762, due = 23, saved = 3, mistakes = mistakes),
+                                plan = HomePlan(examDate = examDate, daysLeft = examDate?.let { 24 }, readiness = 38, answeredToday = 12, todayTarget = 40),
+                                counts = HomeCounts(questions = if (category.isWater) 0 else 1762, due = if (practised) 23 else 0, saved = if (practised) 3 else 0, mistakes = mistakes, practised = practised),
                                 resume = resume, lessons = LessonProgress(3, 14), bannerClosed = planClosed,
                             ),
                             tileOrder = order,
@@ -86,7 +92,7 @@ class HomeVehicleTest {
                             onOpenTopic = {},
                             onResume = { resumed += it },
                             onCloseBanner = { planClosed = true }, onTileOrder = { order = it }, onResetTileOrder = { order = emptyList() },
-                            reorderTipClosed = true, onCloseReorderTip = {},
+                            onAddDate = { datesAsked++ },
                         )
                     }
                 }
@@ -105,11 +111,11 @@ class HomeVehicleTest {
 
     @Test
     fun onlyTheActiveCourseIsShown() {
-        resume = ResumeTarget.Start(null)
-        rule.onNodeWithContentDescription("Активний курс: Автомобіль. Категорія B · 34 розділи ПДР").assertIsDisplayed().assertHasNoClickAction()
+        resume = start
+        rule.onNodeWithContentDescription("Активний курс: Автомобіль · категорія B. Розділ 1. Загальні положення. Перший крок курсу · 10 пунктів").assertIsDisplayed().assertHasNoClickAction()
         listOf("Авто", "Мото", "Човен").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
         category = LicenseCategory.A
-        rule.onNodeWithContentDescription("Активний курс: Мотоцикл. Категорії A і A1 · 34 розділи ПДР").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Активний курс: Мотоцикл · категорії A і A1. Розділ 1. Загальні положення. Перший крок курсу · 10 пунктів").assertIsDisplayed()
     }
 
     @Test
@@ -125,20 +131,20 @@ class HomeVehicleTest {
 
     @Test
     fun theButtonNamesThePlaceAndOpensIt() {
-        rule.onNodeWithContentDescription("Активний курс: Автомобіль. Проїзд перехресть · п. 16.5").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Активний курс: Автомобіль · категорія B. Проїзд перехресть. Розділ 16 · п. 16.5").assertIsDisplayed()
         rule.onNodeWithText("Продовжити навчання").performClick()
         assertEquals(listOf<ResumeTarget>(reading), resumed)
         resume = practice
-        rule.onNodeWithContentDescription("Активний курс: Автомобіль. Проїзд перехресть · питання 8 із 20").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Активний курс: Автомобіль · категорія B. Проїзд перехресть. Питання 8 із 20").assertIsDisplayed()
         resume = ResumeTarget.TodayLesson(12)
-        rule.onNodeWithContentDescription("Активний курс: Автомобіль. Заняття на сьогодні · 12 питань").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Активний курс: Автомобіль · категорія B. Заняття на сьогодні. 12 питань").assertIsDisplayed()
         rule.onNodeWithText("Продовжити навчання").assertIsDisplayed()
     }
 
     @Test
     fun aNewCourseStarts() {
-        resume = ResumeTarget.Start(null)
-        rule.onNodeWithContentDescription("Активний курс: Автомобіль. Категорія B · 34 розділи ПДР").assertIsDisplayed()
+        resume = start
+        rule.onNodeWithContentDescription("Активний курс: Автомобіль · категорія B. Розділ 1. Загальні положення. Перший крок курсу · 10 пунктів").assertIsDisplayed()
         rule.onNodeWithText("Почати вчитись").assertIsDisplayed()
         rule.onNodeWithText("Зміст").performClick()
         assertEquals(listOf(HomeSection.RULES), opened)
@@ -175,6 +181,60 @@ class HomeVehicleTest {
         hidden()
     }
 
+    /** The first launch: no date, no answers. */
+    private fun newcomer() {
+        resume = start
+        examDate = null
+        practised = false
+        mistakes = 0
+    }
+
+    @Test
+    fun todayIsShownWithoutTheExamDate() {
+        newcomer()
+        rule.onNodeWithText("12 з 40 питань").assertIsDisplayed().performClick()
+        assertEquals(listOf(HomeSection.PROGRESS), opened)
+        rule.onNodeWithContentDescription("Додати дату іспиту").assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(1, datesAsked)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h1200dp-xhdpi")
+    fun emptyTilesWaitAtTheEndUntilTheFirstAnswer() {
+        fun top(title: String) = rule.onNodeWithText(title).fetchSemanticsNode().positionInRoot.y
+        newcomer()
+        assertTrue(top("Повторення") > top("Словник водія"))
+        // An order of the learner's own is never changed.
+        order = listOf("repeat", "exam", "all", "situations", "random", "glossary", "saved", "overview")
+        rule.waitForIdle()
+        assertTrue(top("Повторення") < top("Усі питання"))
+        order = emptyList()
+        practised = true
+        rule.waitForIdle()
+        assertTrue(top("Повторення") < top("Усі питання"))
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h1200dp-xhdpi")
+    fun theOrderChangesOnRequest() {
+        rule.onNodeWithText("Змінити порядок").assertHeightIsAtLeast(48.dp).performClick()
+        rule.onNodeWithText("Готово").performClick()
+        rule.onNodeWithText("Змінити порядок").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun theStepAndItsButtonFitASmallScreen() {
+        rule.onNodeWithText("Продовжити навчання").assertIsDisplayed()
+        save("small-active")
+        newcomer()
+        rule.onNodeWithText("Почати вчитись").assertIsDisplayed()
+        rule.onNodeWithText("Сьогодні").assertIsDisplayed()
+        save("small-newcomer")
+        dark = true
+        save("small-newcomer-dark")
+    }
+
     @Test
     @Config(qualifiers = "w320dp-h1200dp-xhdpi")
     fun tilesMoveWithoutDragging() {
@@ -202,7 +262,7 @@ class HomeVehicleTest {
     @Test
     @Config(qualifiers = "w390dp-h800dp-xhdpi")
     fun saveResumeShots() {
-        for ((name, target) in listOf("reading" to reading, "practice" to practice, "today" to ResumeTarget.TodayLesson(12), "start" to ResumeTarget.Start(null))) {
+        for ((name, target) in listOf("reading" to reading, "practice" to practice, "today" to ResumeTarget.TodayLesson(12), "start" to start)) {
             resume = target
             dark = name == "practice"
             save("resume-$name")

@@ -36,7 +36,12 @@ class OfflineCourseRepository @Inject constructor(@ApplicationContext private va
             val sections = root.getJSONArray("sections")
             (0 until sections.length()).map { sections.getJSONObject(it) }
                 .filter { it.getJSONArray("points").length() > 0 }
-                .map { Lesson(book, it.getInt("n"), it.getString("title"), appendix = labels?.has("${it.getInt("n")}") == true) }
+                .map {
+                    Lesson(
+                        book, it.getInt("n"), it.getString("title"),
+                        appendix = labels?.has("${it.getInt("n")}") == true, points = it.getJSONArray("points").length(),
+                    )
+                }
         }.getOrDefault(emptyList())
     }
 

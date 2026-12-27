@@ -146,7 +146,7 @@ DEFAULT_STEPS = [
     # The gear on the home screen opens the settings, not the profile.
     "Налаштування", "Дата іспиту і план", "BACK", "SHOT:home-settings", "BACK",
     # Home: «Зміст» opens the contents and does not start the course; «Почати вчитись» opens the first section.
-    "Зміст", "BACK", "Почати вчитись", "SHOT:resume-section", "BACK", "BACK", "Активний курс: Автомобіль. Загальні положення · п. 1.1", "SHOT:home-resume",
+    "Зміст", "BACK", "Почати вчитись", "SHOT:resume-section", "BACK", "BACK", "Активний курс: Автомобіль · категорія B. Загальні положення. Розділ 1 · п. 1.1", "SHOT:home-resume",
     "Зміст", "Дорожні знаки",
     # The game is dark in the light theme too: the status bar icons must be light there.
     "Гра", "SHOT:game-status-bar", "BACK", "BACK",
