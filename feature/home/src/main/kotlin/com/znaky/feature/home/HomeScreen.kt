@@ -65,7 +65,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -516,8 +515,9 @@ private fun TileGrid(
     onOpen: (HomeTile) -> Unit,
 ) {
     // Two tiles to a row; an odd last small tile takes the whole row.
-    // With a very large phone font every tile takes a whole row: long names do not fit half of a narrow screen.
-    val perRow = if (LocalDensity.current.fontScale >= 1.5f) 1 else 2
+    // With a very large phone font every tile takes a whole row: «Повторення» does not fit half of a narrow screen.
+    val fontScale = LocalDensity.current.fontScale
+    val perRow = if (fontScale >= 1.5f || (halfRow() - 30) / fontScale < 96f) 1 else 2
     val large = if (tiles.size > LARGE_TILES) LARGE_TILES else tiles.size
     val smallPerRow = if (smallTilesPair()) perRow else 1
     val rows = (0 until large).chunked(perRow) + (large until tiles.size).chunked(smallPerRow)

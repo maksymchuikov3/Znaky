@@ -28,8 +28,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.znaky.core.designsystem.theme.ZnakyTheme
-import com.znaky.core.domain.readiness.ReadinessCalculator
 import com.znaky.core.domain.repository.Lesson
+import com.znaky.core.domain.readiness.ReadinessCalculator
 import com.znaky.core.domain.repository.LessonProgress
 import com.znaky.core.domain.resume.ReadingPlace
 import com.znaky.core.domain.resume.ResumeTarget
