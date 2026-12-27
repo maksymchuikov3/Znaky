@@ -248,7 +248,6 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 onOpenPage = { book, section, page -> navController.navigate(com.znaky.feature.learn.ReaderRoute(section, book, page, peek = true)) },
                 onBack = { navController.popBackStack() },
                 onOpenTopics = { navController.navigate(TopicsRoute) { launchSingleTop = true } },
-                onOpenBackup = { navController.navigate(BackupRoute()) { launchSingleTop = true } },
                 onOpenCourse = { openSection(HomeSection.BOAT_COURSE) },
                 onOpenTheory = openTheory,
                 onOpenVehicle = { kind -> navController.navigate(AnatomyRoute(kind)) { launchSingleTop = true } },
