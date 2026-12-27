@@ -97,7 +97,23 @@ private const val SKY_FADE = 110f
 /** One loop of the animation. Every motion repeats a whole number of times in it. */
 private const val LOOP_MS = 16_000
 
-private enum class HeroKind { CAR, MOTO, BOAT }
+/** The middle of the vehicle in an aside scene, as a share of the visible width right of the centre. */
+private const val ASIDE_AT = 0.315f
+
+/** [ground]: where the vehicle touches the road or the water; [aside]: its size in an aside scene. */
+private enum class HeroKind(val ground: Offset, val aside: Float) {
+    CAR(Offset(596f, 424f), 0.65f), MOTO(Offset(600f, 424f), 0.95f), BOAT(Offset(570f, 440f), 0.54f),
+}
+
+/** Moves the vehicle to [x] and makes it smaller; null leaves it where it is. */
+private inline fun DrawScope.placed(kind: HeroKind, x: Float?, crossinline draw: DrawScope.() -> Unit) {
+    withTransform({
+        if (x != null) {
+            translate(x - kind.ground.x, 0f)
+            scale(kind.aside, kind.aside, pivot = kind.ground)
+        }
+    }) { draw() }
+}
 
 private class HeroSpec(
     val kind: HeroKind,
@@ -147,10 +163,11 @@ private val Waves = listOf(
 /**
  * The animated vehicle scene of the home hero. Fills [modifier] like ContentScale.Crop would; a [tall] one
  * (the first launch) keeps the vehicle near the bottom and continues the sky upwards.
+ * [aside] draws a smaller vehicle on the right, so that figures fit on the left.
  * With animations turned off in the phone's settings, or when [frozen] (small previews), it stays still.
  */
 @Composable
-fun HeroScene(category: LicenseCategory, dark: Boolean, description: String, modifier: Modifier = Modifier, forPlan: Boolean = false, frozen: Boolean = false, tall: Boolean = false) {
+fun HeroScene(category: LicenseCategory, dark: Boolean, description: String, modifier: Modifier = Modifier, aside: Boolean = false, frozen: Boolean = false, tall: Boolean = false) {
     val spec = heroSpec(category)
     val background = ImageBitmap.imageResource(if (dark) spec.night else spec.day)
     val vehicle = (if (dark) spec.vehicleNight else spec.vehicle)?.let { ImageBitmap.imageResource(it) }
@@ -181,7 +198,7 @@ fun HeroScene(category: LicenseCategory, dark: Boolean, description: String, mod
                     translate((size.width - SCENE_W * k) / 2f, top)
                     scale(k, k, pivot = Offset.Zero)
                 }) {
-                    drawScene(spec, background, vehicle, ink, dark, t, 0f)
+                    drawScene(spec, background, vehicle, ink, dark, t, null)
                 }
                 if (top > 0f) {
                     drawRect(Brush.verticalGradient(0f to sky, top / (top + SKY_FADE * k) to sky, 1f to sky.copy(alpha = 0f), endY = top + SKY_FADE * k), size = Size(size.width, top + SKY_FADE * k))
@@ -194,12 +211,12 @@ fun HeroScene(category: LicenseCategory, dark: Boolean, description: String, mod
             translate((size.width - SCENE_W * s) / 2f, (size.height - SCENE_H * s) / 2f)
             scale(s, s, pivot = Offset.Zero)
         }) {
-            drawScene(spec, background, vehicle, ink, dark, t, if (forPlan) 260f else 0f)
+            drawScene(spec, background, vehicle, ink, dark, t, if (aside) SCENE_W / 2f + size.width / s * ASIDE_AT else null)
         }
     }
 }
 
-private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle: ImageBitmap?, ink: HeroInk, dark: Boolean, t: Float, shift: Float) {
+private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle: ImageBitmap?, ink: HeroInk, dark: Boolean, t: Float, asideX: Float?) {
     val wave = 2f * PI.toFloat() * t
     // Far landscape: a touch larger than the frame, swaying once per loop. Scaling around the
     // horizon keeps its bottom row where the near layer starts, so the seam never shows.
@@ -221,13 +238,13 @@ private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle
             for (k in 0..24) drawRect(ink.post, Offset(k * 52f - run % 52f, 354f), Size(6f, 18f))
             for (k in 0..14) drawRoundRect(ink.dash, Offset(k * 88f + 20f - run % 88f, 404f), Size(44f, 6f), CornerRadius(3f))
             val bump = sin(wave * 56f) * 1.2f
-            if (spec.kind == HeroKind.CAR) {
+            placed(spec.kind, asideX) { if (spec.kind == HeroKind.CAR) {
                 // The onboarding sedan (Maks, 2026-12-06).
-                translate(spec.vehicleAt.x + shift, spec.vehicleAt.y - bump) {
+                translate(spec.vehicleAt.x, spec.vehicleAt.y - bump) {
                     sideCar(width = CAR_W, wheelAngle = t * CAR_SPIN, groundOffset = bump, beam = dark)
                 }
             } else {
-                translate(shift, 0f) { scale(MOTO_SCALE, MOTO_SCALE, pivot = MotoGround) {
+                scale(MOTO_SCALE, MOTO_SCALE, pivot = MotoGround) {
                     // Shadow on the road under both wheels.
                     drawOval(Color.Black.copy(alpha = 0.2f), Offset(440f, 416f), Size(320f, 16f))
                     translate(0f, -bump) {
@@ -235,9 +252,9 @@ private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle
                         drawMotoWheel(Offset(708.6f, 383.9f), t * MOTO_SPIN)
                         drawImage(vehicle!!, spec.vehicleAt)
                         motoRider()
-                    } }
+                    }
                 }
-            }
+            } }
         }
         HeroKind.BOAT -> {
             // The sunny shore the trees stand on; at sunset it is already in the background.
@@ -252,7 +269,7 @@ private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle
             }
             val bob = sin(wave * 8f) * 3f
             val tilt = sin(wave * 8f + 0.9f) * 1.3f
-            translate(shift, 0f) { scale(BOAT_SCALE, BOAT_SCALE, pivot = BoatWater) {
+            placed(spec.kind, asideX) { scale(BOAT_SCALE, BOAT_SCALE, pivot = BoatWater) {
                 rotate(tilt, pivot = Offset(580f, 400f)) {
                     translate(0f, bob) { drawImage(vehicle!!, spec.vehicleAt) } }
                 }
