@@ -35,9 +35,12 @@ internal class SituationsViewModel @Inject constructor(
         .map { ids -> ids.filter { it.startsWith(Situations3D.BOOKMARK_PREFIX) }.map { it.removePrefix(Situations3D.BOOKMARK_PREFIX) }.toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
-    /** Sound on or off; remembered between launches. */
-    private val _sound = MutableStateFlow(prefs.getBoolean(KEY_SOUND, true))
-    val sound: StateFlow<Boolean> = _sound.asStateFlow()
+    /**
+     * «Озвучувати наступні ситуації»: off until switched on by hand, remembered between launches. The key is the one of the
+     * former sound button, written only on a tap, so a stored «on» was chosen knowingly.
+     */
+    private val _voiceNext = MutableStateFlow(prefs.getBoolean(KEY_SOUND, false))
+    val voiceNext: StateFlow<Boolean> = _voiceNext.asStateFlow()
 
     private fun load(): Map<String, Boolean> =
         Situations3D.all.mapNotNull { s -> if (prefs.contains(s.id)) s.id to prefs.getBoolean(s.id, false) else null }.toMap()
@@ -47,9 +50,9 @@ internal class SituationsViewModel @Inject constructor(
         _results.value = _results.value + (id to correct)
     }
 
-    fun setSound(on: Boolean) {
+    fun setVoiceNext(on: Boolean) {
         prefs.edit().putBoolean(KEY_SOUND, on).apply()
-        _sound.value = on
+        _voiceNext.value = on
     }
 
     /** The guided tour over the question screen has not been shown yet (or was asked for again from the hub). */
