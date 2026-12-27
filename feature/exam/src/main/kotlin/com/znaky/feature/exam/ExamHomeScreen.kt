@@ -191,7 +191,7 @@ private fun PastExamRow(exam: PastExam) {
 
 /** The time of an exam cannot be followed through a restart of the phone, so that attempt is over. */
 @Composable
-private fun InterruptedNote() {
+internal fun InterruptedNote() {
     val c = ZnakyTheme.colors
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.sandTint)
