@@ -107,11 +107,11 @@ private const val ASIDE_AT = 0.315f
  * [top] and [bottom]: the rows the drawn vehicle takes, with its shadow, the rider and the rocking of the boat.
  */
 internal enum class HeroKind(val ground: Offset, val aside: Float, val top: Float, val bottom: Float) {
-    CAR(Offset(596f, 424f), 0.65f, 245f, 436f), MOTO(Offset(600f, 424f), 0.95f, 208f, 432f), BOAT(Offset(570f, 440f), 0.54f, 182f, 463f),
+    CAR(Offset(596f, 424f), 0.65f, 245f, 432f), MOTO(Offset(600f, 424f), 0.95f, 208f, 432f), BOAT(Offset(570f, 440f), 0.54f, 182f, 463f),
 }
 
-/** The road or water kept under the vehicle in a low frame. */
-private const val UNDER = 10f
+/** Rows kept under the vehicle in a low frame: the frame ends on the road, before the grass that starts at row 434. */
+private const val UNDER = 2f
 
 /** A low picture shows at least this many rows of the scene, so that the tallest vehicle, the boat, fits. */
 private const val BANNER_ROWS = 300f
