@@ -52,6 +52,10 @@ data class StatsUiState(
     val passedOfLast5: Int = 0,
     val lastExamsCount: Int = 0,
     val passedInARow: Int = 0,
+    /** Questions of the course whose latest answer is wrong, as on home. */
+    val mistakes: Int = 0,
+    /** Start times of the attempts left before the end; they do not count. */
+    val interruptedExams: Set<Long> = emptySet(),
 )
 
 @Immutable
@@ -62,8 +66,6 @@ data class ProfileState(
     val accuracy: Int,
     val answered: Int,
     val totalQuestions: Int,
-    val examsPassed: Int,
-    val examsTaken: Int,
     val strong: List<TopicRow>,
     val learning: List<TopicRow>,
     val weak: List<TopicRow>,
@@ -172,8 +174,7 @@ class StatsViewModel @Inject constructor(
         progress.observeDueForReview(),
         progress.observeTopicProgress(),
         questions.observeTopics(),
-        progress.observeExamResults(),
-    ) { examDate, due, topicProgress, topics, exams ->
+    ) { examDate, due, topicProgress, topics ->
         val todayDay = today.toEpochDay()
         val exam = examDate?.takeIf { it >= todayDay }
         val byId = topicProgress.associateBy { it.topicId }
@@ -188,8 +189,6 @@ class StatsViewModel @Inject constructor(
             accuracy = if (answered == 0) 0 else correct * 100 / answered,
             answered = answered,
             totalQuestions = topics.sumOf { it.questionCount },
-            examsPassed = exams.count { it.passed },
-            examsTaken = exams.size,
             strong = rows.filter { it.first.completion >= 0.85f }.map { it.first },
             learning = rows.filter { it.first.completion >= 0.7f && it.first.completion < 0.85f }.map { it.first },
             weak = rows.filter { it.first.completion < 0.7f && it.second > 0 }.map { it.first },
@@ -203,7 +202,8 @@ class StatsViewModel @Inject constructor(
         questions.observeTopics(),
         // 60 days back is enough to count a realistic streak.
         progress.observeActiveDays(today.minusDays(60).toEpochDay()),
-    ) { exams, topicProgress, topics, activeDays ->
+        progress.observeMistakes(),
+    ) { exams, topicProgress, topics, activeDays, mistakes ->
         val week = (0..6).map { i ->
             val day = monday.plusDays(i.toLong())
             WeekDay(dayLabels[i], day.toEpochDay() in activeDays, day == today)
@@ -232,6 +232,8 @@ class StatsViewModel @Inject constructor(
             passedOfLast5 = last5.count { it.passed },
             lastExamsCount = last5.size,
             passedInARow = last5.takeWhile { it.passed }.size,
+            mistakes = mistakes.size,
+            interruptedExams = exams.filter(calculator::isInterrupted).map { it.startedAtMillis }.toSet(),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }
