@@ -29,11 +29,14 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.domain.repository.Lesson
+import com.znaky.core.domain.readiness.ReadinessCalculator
 import com.znaky.core.domain.repository.LessonProgress
 import com.znaky.core.domain.resume.ReadingPlace
 import com.znaky.core.domain.resume.ResumeTarget
 import com.znaky.core.domain.resume.StoredPractice
+import com.znaky.core.model.ExamResult
 import com.znaky.core.model.LicenseCategory
+import com.znaky.core.model.TopicProgress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -67,6 +70,7 @@ class HomeVehicleTest {
     private val resumed = mutableListOf<ResumeTarget>()
     private var resume by mutableStateOf<ResumeTarget>(reading)
     private var mistakes by mutableStateOf(8)
+    private var readiness by mutableStateOf(rating(5))
     private var planClosed by mutableStateOf(false)
     private var examDate by mutableStateOf<Long?>(20_000)
     private var practised by mutableStateOf(true)
@@ -83,7 +87,7 @@ class HomeVehicleTest {
                         HomeScreen(
                             state = HomeUiState.Ready(
                                 saved = 3, streak = 2, category = category,
-                                plan = HomePlan(examDate = examDate, daysLeft = examDate?.let { 24 }, readiness = 38, answeredToday = 12, todayTarget = 40),
+                                plan = HomePlan(examDate = examDate, daysLeft = examDate?.let { 24 }, readiness = readiness, answeredToday = 12, todayTarget = 40),
                                 counts = HomeCounts(questions = if (category.isWater) 0 else 1762, due = if (practised) 23 else 0, saved = if (practised) 3 else 0, mistakes = mistakes, practised = practised),
                                 resume = resume, lessons = LessonProgress(3, 14), bannerClosed = planClosed,
                             ),
@@ -97,6 +101,21 @@ class HomeVehicleTest {
                     }
                 }
             }
+        }
+    }
+
+    private fun rating(exams: Int) = ReadinessCalculator().calculate(
+        List(exams) { ExamResult(it.toLong(), it.toLong(), it.toLong(), 20, 18, 2, true) }, listOf(TopicProgress("t", 1762, 930, 881)),
+    )
+
+    /** The same three states as in the profile. */
+    @Test
+    fun readinessNeedsAnExam() {
+        for ((exams, text) in listOf(0 to "—", 1 to "≈74%", 3 to "74%")) {
+            readiness = rating(exams)
+            rule.waitForIdle()
+            rule.onNodeWithText("Готовність $text · сьогодні 12 з 40").assertExists()
+            save("home-readiness-$exams")
         }
     }
 
@@ -122,7 +141,7 @@ class HomeVehicleTest {
     fun theBoatHasLessonsAndNoExam() {
         category = LicenseCategory.BOAT
         rule.onNodeWithText("Пройдено 3 з 14 уроків").assertIsDisplayed()
-        listOf("Пробний іспит", "38%", "Дата іспиту").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
+        listOf("Пробний іспит", "74%", "Дата іспиту").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
         rule.onNodeWithText("Продовжити курс").performClick()
         assertEquals(listOf<ResumeTarget>(reading), resumed)
         rule.onNodeWithText("Зміст").performClick()

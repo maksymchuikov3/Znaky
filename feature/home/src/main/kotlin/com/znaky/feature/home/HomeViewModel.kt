@@ -84,8 +84,8 @@ data class HomePlan(
     /** Exam day as a local epoch day, or null when not chosen. */
     val examDate: Long? = null,
     val daysLeft: Int? = null,
-    /** 0..100 */
-    val readiness: Int = 0,
+    /** The same rating as in the profile; null while loading. */
+    val readiness: ReadinessCalculator.Readiness? = null,
     /** Of the daily goal of the study plan; both are 0 on days without a lesson. */
     val answeredToday: Int = 0,
     val todayTarget: Int = 0,
@@ -238,7 +238,7 @@ class HomeViewModel @Inject constructor(
         HomePlan(
             examDate = exam,
             daysLeft = exam?.let { ExamPlanner.daysLeft(today, it) },
-            readiness = calculator.calculate(exams, topicProgress).score,
+            readiness = calculator.calculate(exams, topicProgress),
             answeredToday = day.goal.done,
             todayTarget = day.goal.total,
         )

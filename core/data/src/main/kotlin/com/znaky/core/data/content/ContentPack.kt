@@ -35,8 +35,17 @@ data class QuestionDto(
     val correctAnswerId: String,
     val image: String? = null,
     val ruleRefs: List<String> = emptyList(),
-    val explanation: String? = null,
+    /** Only expert-checked texts: tools/content/explanations.py leaves the drafts out. */
+    val explanation: ExplanationDto? = null,
     val categories: List<String>,
+)
+
+/** Why the right answer is right, why each other one is wrong (by answer id) and the rule to remember. */
+@Serializable
+data class ExplanationDto(
+    val why: String,
+    val wrong: Map<String, String>,
+    val rule: String,
 )
 
 @Serializable

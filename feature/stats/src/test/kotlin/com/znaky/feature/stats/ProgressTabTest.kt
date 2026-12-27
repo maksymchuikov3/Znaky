@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -31,7 +32,10 @@ import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.domain.readiness.ReadinessCalculator
 import com.znaky.core.domain.repository.LessonProgress
 import com.znaky.core.model.ExamResult
+import com.znaky.core.model.LicenseCategory
+import com.znaky.core.model.TopicProgress
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -47,10 +51,11 @@ import java.io.File
 class ProgressTabTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
-    private enum class Case { STUDYING, FIRST_LAUNCH, BOAT }
+    private enum class Case { STUDYING, FIRST_LAUNCH, ONE_EXAM, INTERRUPTED, BOAT }
 
     private var dark by mutableStateOf(false)
     private var fontScale by mutableStateOf(1f)
+    private var category by mutableStateOf(LicenseCategory.B)
     private var case by mutableStateOf(Case.STUDYING)
     private val opened = mutableListOf<String>()
 
@@ -62,14 +67,28 @@ class ProgressTabTest {
     private fun profile(new: Boolean) = ProfileState(
         examDate = null, daysLeft = if (new) null else 24, dueToday = if (new) 0 else 23, accuracy = if (new) 0 else 92,
         answered = if (new) 0 else 1524, totalQuestions = 1762,
-        examsPassed = if (new) 0 else 4, examsTaken = if (new) 0 else 5,
         strong = emptyList(), learning = emptyList(), weak = emptyList(), notStarted = listOf(section),
     )
 
-    private fun stats(new: Boolean) = StatsUiState(
-        readiness = ReadinessCalculator.Readiness(if (new) 12 else 84, ReadinessCalculator.Level.ALMOST, if (new) 0 else 5, 0.8f),
-        week = emptyList(), streak = 0, recentExams = if (new) emptyList() else exams, weakTopics = emptyList(),
-    )
+    private val left = ExamResult(1, 1, 60_001, 20, 5, 0, false)
+
+    /** Counted by the real calculator, so the screen and the rule cannot drift apart. */
+    private fun stats(what: Case): StatsUiState {
+        val calculator = ReadinessCalculator()
+        val taken = when (what) {
+            Case.ONE_EXAM -> exams.takeLast(1)
+            Case.INTERRUPTED -> listOf(left)
+            Case.FIRST_LAUNCH, Case.BOAT -> emptyList()
+            Case.STUDYING -> exams
+        }
+        val known = when (what) { Case.FIRST_LAUNCH -> 0; Case.STUDYING -> 1322; else -> 881 }
+        return StatsUiState(
+            readiness = calculator.calculate(taken, listOf(TopicProgress("t", 1762, known, known))),
+            week = emptyList(), streak = 0, recentExams = taken, weakTopics = emptyList(),
+            mistakes = if (what == Case.FIRST_LAUNCH) 0 else 23,
+            interruptedExams = taken.filter(calculator::isInterrupted).map { it.startedAtMillis }.toSet(),
+        )
+    }
 
     @Before
     fun show() {
@@ -78,12 +97,13 @@ class ProgressTabTest {
             ZnakyTheme(darkTheme = dark) {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                     Box(Modifier.fillMaxSize().background(ZnakyTheme.colors.background).verticalScroll(rememberScrollState()).padding(vertical = 16.dp)) {
-                        key(dark, fontScale, case) {
+                        key(dark, fontScale, case, category) {
                             if (case == Case.BOAT) BoatProgress(LessonProgress(2, 14)) { opened += "course" }
                             else ProgressTab(
-                                profile(case == Case.FIRST_LAUNCH), stats(case == Case.FIRST_LAUNCH),
+                                profile(case == Case.FIRST_LAUNCH), stats(case), category,
                                 onTrainTopic = { opened += it }, onOpenPlanOverview = { opened += "plan" },
                                 onOpenRepetition = { opened += "repetition" }, onOpenTopics = { opened += "topics" },
+                                onMock = { opened += "mock" }, onMistakes = { opened += "mistakes" },
                             )
                         }
                     }
@@ -112,6 +132,37 @@ class ProgressTabTest {
         rule.onNodeWithText("Не складено · 17 із 20").performScrollTo().assertIsDisplayed()
     }
 
+    /** On an ordinary phone the words stand next to the ring, and the vehicle stays clear of them. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w390dp-h820dp-xhdpi")
+    fun wordsStandNextToTheRing() {
+        val ring = rule.onNodeWithContentDescription("84%").getUnclippedBoundsInRoot()
+        val title = rule.onNodeWithText("Готовність до іспиту").getUnclippedBoundsInRoot()
+        assertTrue(title.left > ring.right && title.top < ring.bottom)
+        for (night in listOf(false, true)) for (what in listOf(LicenseCategory.B, LicenseCategory.A, LicenseCategory.BOAT)) {
+            dark = night
+            category = what
+            case = if (what == LicenseCategory.BOAT) Case.BOAT else Case.STUDYING
+            rule.waitForIdle()
+            save("progress-wide-${what.name.lowercase()}-${if (night) "dark" else "light"}")
+        }
+        category = LicenseCategory.B
+        case = Case.FIRST_LAUNCH
+        rule.waitForIdle()
+        save("progress-wide-first-dark")
+        case = Case.ONE_EXAM
+        for (night in listOf(false, true)) {
+            dark = night
+            rule.waitForIdle()
+            save("progress-wide-one-exam-${if (night) "dark" else "light"}")
+        }
+        case = Case.STUDYING
+        rule.onNodeWithText("Як рахуємо?").assertHeightIsAtLeast(48.dp).performClick()
+        rule.onNodeWithText("+54%").assertIsDisplayed()
+        rule.onNodeWithText("+30%").assertIsDisplayed()
+        rule.onNodeWithText("а не прогнозом результату", substring = true).assertExists()
+    }
+
     @Test
     fun noScoreBeforeTheFirstExam() {
         case = Case.FIRST_LAUNCH
@@ -122,9 +173,35 @@ class ProgressTabTest {
     }
 
     @Test
+    fun aPreliminaryRatingAsksForAnotherExam() {
+        case = Case.ONE_EXAM
+        rule.onNodeWithContentDescription("Попередньо 74%").assertIsDisplayed()
+        rule.onNodeWithText("Пройти пробний іспит · 2 із 3").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(listOf("mock"), opened)
+        rule.onNodeWithText("Як рахуємо?").performScrollTo().performClick()
+        rule.onNodeWithText("1 із 3").assertExists()
+    }
+
+    @Test
+    fun aFullRatingLeadsToTheMistakes() {
+        rule.onNodeWithText("Опрацювати 23 помилки").performScrollTo().performClick()
+        assertEquals(listOf("mistakes"), opened)
+    }
+
+    @Test
+    fun anInterruptedExamIsListedButGivesNoRating() {
+        case = Case.INTERRUPTED
+        rule.onNodeWithContentDescription("Оцінки ще немає").assertIsDisplayed()
+        rule.onNodeWithText("Пройти пробний іспит · 1 із 3").assertExists()
+        rule.onNodeWithText("Складено іспитів").performScrollTo().performClick()
+        rule.onNodeWithText("Перервано, не враховано · 5 із 20").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun boatShowsLessonsOnly() {
         case = Case.BOAT
-        rule.onNodeWithText("Пройдено 2 із 14 уроків").assertIsDisplayed()
+        rule.onNodeWithContentDescription("14%").assertIsDisplayed()
+        rule.onNodeWithText("2 із 14").assertIsDisplayed()
         rule.onNodeWithText("Готовність до іспиту").assertDoesNotExist()
         rule.onNodeWithText("Продовжити курс").performScrollTo().performClick()
         assertEquals(listOf("course"), opened)
