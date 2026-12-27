@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -32,6 +33,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -41,11 +43,16 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.znaky.core.designsystem.component.AppName
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
+import com.znaky.core.domain.repository.BoatCourse
+import com.znaky.core.domain.repository.BoatLesson
+import com.znaky.core.domain.repository.CourseRepository
 import com.znaky.core.domain.repository.SettingsRepository
 import com.znaky.core.domain.resume.ResumeTarget
 import com.znaky.core.model.LicenseCategory
 import com.znaky.core.model.Vehicle
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -103,21 +110,71 @@ class OnboardingTest {
         Unit
     } as SettingsRepository
 
+    private val courses = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(CourseRepository::class.java)) { _, _, _ ->
+        flowOf(BoatCourse(listOf(BoatLesson("rules", "Правила", 4), BoatLesson("signs", "Знаки", 3))))
+    } as CourseRepository
+
     @Test
-    fun onlyTheVehicleIsSaved() {
+    fun theVehicleAndTheConfirmedDateAreSaved() {
         val handle = SavedStateHandle()
-        val vm = OnboardingViewModel(handle, settings)
+        val vm = OnboardingViewModel(handle, settings, courses)
         vm.select(Vehicle.MOTO)
         // Closed by the system before the choice was confirmed: the choice is back, nothing is written.
-        assertEquals(Vehicle.MOTO, OnboardingViewModel(handle, settings).vehicle.value)
+        assertEquals(Vehicle.MOTO, OnboardingViewModel(handle, settings, courses).vehicle.value)
         assertTrue(writes.isEmpty())
         vm.start()
         shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(vm.askDate.value)
+        assertTrue(writes.isEmpty())
+        val date = LocalDate.of(2027, 1, 21)
+        vm.finish(date)
+        // A second quick tap changes nothing.
+        vm.finish(null)
+        shadowOf(Looper.getMainLooper()).idle()
         assertEquals(
-            listOf("setLicenseCategory" to LicenseCategory.A, "setReminderOffer" to true, "setOnboardingDone" to true),
+            listOf("setLicenseCategory" to LicenseCategory.A, "setExamDate" to date.toEpochDay(), "setReminderOffer" to true, "setOnboardingDone" to true),
             writes,
         )
-        assertTrue(vm.finished.value)
+        assertEquals(FirstLesson.Questions, vm.finished.value)
+    }
+
+    @Test
+    fun noDateIsMadeUp() {
+        val vm = OnboardingViewModel(SavedStateHandle(), settings, courses)
+        vm.start()
+        vm.finish(null)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(writes.none { it.first == "setExamDate" })
+        assertEquals(FirstLesson.Questions, vm.finished.value)
+    }
+
+    @Test
+    fun theBoatStartsWithItsFirstLesson() {
+        val vm = OnboardingViewModel(SavedStateHandle(), settings, courses)
+        vm.select(Vehicle.BOAT)
+        vm.start()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(vm.askDate.value)
+        assertEquals(FirstLesson.Boat("rules"), vm.finished.value)
+    }
+
+    @Test
+    fun wheelsStayInsideTheRealDates() {
+        val day = LocalDate.of(2027, 1, 31)
+        assertEquals(LocalDate.of(2027, 2, 28), wheelDate(day, today, month = 2))
+        assertEquals(today, wheelDate(LocalDate.of(2027, 12, 3), today, year = 2026))
+        assertEquals(LocalDate.of(2028, 12, 26), wheelDate(LocalDate.of(2027, 12, 31), today, year = 2028))
+    }
+
+    @Test
+    fun theButtonNamesTheDate() {
+        val finished = mutableListOf<LocalDate?>()
+        show { OnboardingScreen(vehicle, {}, {}, askDate = true, onFinish = { finished += it }, today = today) }
+        rule.onNodeWithText("Іспит 26 січня").assertIsDisplayed()
+        rule.onNodeWithContentDescription("День").performSemanticsAction(SemanticsActions.SetProgress) { it(20f) }
+        rule.onNodeWithText("Іспит 21 січня").performClick()
+        rule.onNodeWithText("Без дати").performClick()
+        assertEquals(listOf(LocalDate.of(2027, 1, 21), null), finished)
     }
 
     @Test
@@ -206,6 +263,7 @@ class OnboardingTest {
                     "check" -> Sheet { CheckDate(LocalDate.of(2027, 1, 19), {}, {}, {}) }
                     "reminder" -> Sheet { ReminderChoice(false, {}, { _, _ -> }, {}) }
                     "blocked" -> Sheet { ReminderChoice(true, {}, { _, _ -> }, {}) }
+                    "exam" -> OnboardingScreen(vehicle, {}, {}, askDate = true, today = today)
                     else -> OnboardingScreen(vehicle, {}, {})
                 }
             }
@@ -214,15 +272,21 @@ class OnboardingTest {
             dark = night
             page = "start"
             for (v in Vehicle.entries) { vehicle = v; save("start-${v.key}-${if (night) "dark" else "light"}") }
+            page = "exam"
+            vehicle = if (night) Vehicle.MOTO else Vehicle.CAR
+            save("exam-${if (night) "dark" else "light"}")
             for (p in listOf("date", "check", "reminder", "blocked")) { page = p; save("$p-${if (night) "dark" else "light"}") }
         }
     }
 
     @Test
     fun saveLargeFontShots() {
-        show { OnboardingScreen(vehicle, {}, {}) }
+        var askDate by mutableStateOf(false)
+        show { OnboardingScreen(vehicle, {}, {}, askDate = askDate, today = today) }
         save("start-320")
         fontScale = 2f
         save("start-320-200")
+        askDate = true
+        save("exam-320-200")
     }
 }

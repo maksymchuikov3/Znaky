@@ -51,16 +51,16 @@ import com.znaky.core.domain.repository.WEEKDAYS_MASK
 import java.time.LocalDate
 import java.time.YearMonth
 
-private val MonthsGen = listOf("січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня")
+internal val MonthsGen = listOf("січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня")
 private val MonthsNom = listOf("Січень", "Лютий", "Березень", "Квітень", "Травень", "Червень", "Липень", "Серпень", "Вересень", "Жовтень", "Листопад", "Грудень")
 private val WeekdaysShort = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд")
 private val WeekdaysFull = listOf("понеділок", "вівторок", "середа", "четвер", "п’ятниця", "субота", "неділя")
 
 /** «21 січня». */
-private fun LocalDate.dayMonth(): String = "$dayOfMonth ${MonthsGen[monthValue - 1]}"
+internal fun LocalDate.dayMonth(): String = "$dayOfMonth ${MonthsGen[monthValue - 1]}"
 
 /** How far ahead an exam can be planned. */
-private const val MONTHS_AHEAD = 24L
+internal const val MONTHS_AHEAD = 24L
 
 /** What home asks about, one thing at a time. */
 enum class HomePrompt {
@@ -84,7 +84,7 @@ private fun SheetBody(title: String, onClose: () -> Unit, content: @Composable (
 
 /** A quiet action under the main button. */
 @Composable
-private fun TextAction(text: String, onClick: () -> Unit) {
+internal fun TextAction(text: String, onClick: () -> Unit) {
     Box(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(8.dp),
         contentAlignment = Alignment.Center,

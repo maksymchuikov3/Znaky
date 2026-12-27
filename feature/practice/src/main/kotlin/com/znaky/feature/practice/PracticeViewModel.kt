@@ -208,7 +208,7 @@ class PracticeViewModel @Inject constructor(
                     .filter { reviewTopic == null || it.topicId == reviewTopic }
                     .let { due -> if (count == null) due else due.take(count.coerceAtLeast(1)) }
                 PracticeMode.PLAN -> planSession(LocalDate.now().toEpochDay())
-                PracticeMode.RANDOM -> questions.getQuestionPool(settings.licenseCategory.first()).shuffled().take(RANDOM_COUNT)
+                PracticeMode.RANDOM -> questions.getQuestionPool(settings.licenseCategory.first()).shuffled().take(route.count ?: RANDOM_COUNT)
                 PracticeMode.MISTAKES -> {
                     // Only the mistakes that belong to the chosen vehicle's question pool.
                     val pool = questions.getQuestionPool(settings.licenseCategory.first()).map { it.id }.toSet()
@@ -229,7 +229,7 @@ class PracticeViewModel @Inject constructor(
             val title = when (route.mode) {
                 PracticeMode.REVIEW -> "Повторення"
                 PracticeMode.PLAN -> "Заняття"
-                PracticeMode.RANDOM -> "$RANDOM_COUNT випадкових"
+                PracticeMode.RANDOM -> route.title ?: "$RANDOM_COUNT випадкових"
                 PracticeMode.MISTAKES -> "Мої помилки"
                 PracticeMode.BOOKMARKS -> "Збережене"
                 else -> route.title ?: topics.firstOrNull { it.id == route.topicId }?.title ?: "Тема"
