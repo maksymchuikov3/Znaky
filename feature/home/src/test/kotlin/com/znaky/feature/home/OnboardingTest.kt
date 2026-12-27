@@ -25,6 +25,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -33,12 +34,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.znaky.core.designsystem.component.AppName
+import com.znaky.core.designsystem.component.TimeChoice
+import com.znaky.core.designsystem.component.reminderTime
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.domain.repository.SettingsRepository
@@ -181,9 +185,37 @@ class OnboardingTest {
         rule.onNodeWithText("Нагадувати в будні о 19:00").assertIsDisplayed()
         rule.onNodeWithContentDescription("Субота").performClick()
         rule.onNodeWithContentDescription("Неділя").performClick()
-        rule.onNodeWithContentDescription("Пізніше").performClick()
-        rule.onNode(hasText("Нагадувати щодня о 20:00") and hasClickAction()).performClick()
-        assertEquals(20 to 0b1111111, accepted)
+        rule.onNode(hasText("Нагадувати щодня о 19:00") and hasClickAction()).performClick()
+        assertEquals(19 * 60 to 0b1111111, accepted)
+    }
+
+    @Test
+    fun theTimeIsChosenInTheClock() {
+        var accepted: Pair<Int, Int>? = null
+        show { Sheet { ReminderChoice(false, {}, { at, d -> accepted = at to d }, {}) } }
+        rule.onNode(hasText("19:00") and hasClickAction()).performClick()
+        rule.onNodeWithText("Ввести цифрами").performClick()
+        rule.onAllNodes(hasSetTextAction())[0].performTextReplacement("07")
+        assertNull(accepted)
+        rule.onNodeWithText("Зберегти 07:00").performClick()
+        rule.onNode(hasText("Нагадувати в будні о 07:00") and hasClickAction()).performClick()
+        assertEquals(7 * 60 to 0b0011111, accepted)
+    }
+
+    @Test
+    fun theTimeIsReadAsAWord() {
+        assertEquals("щодня об 11:05", reminderTime(0b1111111, 11 * 60 + 5))
+        assertEquals("у вихідні о 00:30", reminderTime(0b1100000, 30))
+    }
+
+    @Test
+    fun theClockFitsASmallScreen() {
+        var saved: Int? = null
+        show { TimeChoice(19 * 60 + 35, "Час нагадування", { saved = it }, {}) }
+        rule.onNodeWithText("Скасувати").assertIsDisplayed()
+        save("time-320")
+        rule.onNodeWithText("Зберегти 19:35").assertIsDisplayed().performClick()
+        assertEquals(19 * 60 + 35, saved)
     }
 
     @Test
@@ -205,6 +237,7 @@ class OnboardingTest {
                     "date" -> Sheet { ExamDateChoice(today, LocalDate.of(2027, 1, 21), {}, {}) }
                     "check" -> Sheet { CheckDate(LocalDate.of(2027, 1, 19), {}, {}, {}) }
                     "reminder" -> Sheet { ReminderChoice(false, {}, { _, _ -> }, {}) }
+                    "time" -> TimeChoice(19 * 60 + 35, "Час нагадування", {}, {})
                     "blocked" -> Sheet { ReminderChoice(true, {}, { _, _ -> }, {}) }
                     else -> OnboardingScreen(vehicle, {}, {})
                 }
@@ -214,7 +247,7 @@ class OnboardingTest {
             dark = night
             page = "start"
             for (v in Vehicle.entries) { vehicle = v; save("start-${v.key}-${if (night) "dark" else "light"}") }
-            for (p in listOf("date", "check", "reminder", "blocked")) { page = p; save("$p-${if (night) "dark" else "light"}") }
+            for (p in listOf("date", "check", "reminder", "time", "blocked")) { page = p; save("$p-${if (night) "dark" else "light"}") }
         }
     }
 

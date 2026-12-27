@@ -15,6 +15,9 @@ import androidx.core.content.ContextCompat
 import com.znaky.app.MainActivity
 import com.znaky.app.R
 import com.znaky.core.domain.reminder.ReminderScheduler
+import com.znaky.core.domain.reminder.scheduleSaved
+import com.znaky.core.domain.reminder.scheduleSavedDaily
+import com.znaky.core.domain.reminder.scheduleSavedEvening
 import com.znaky.core.domain.repository.SettingsRepository
 import dagger.Binds
 import dagger.Module
@@ -32,16 +35,19 @@ import java.util.Calendar
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** The daily reminder as an inexact repeating alarm: no exact-alarm permission needed, battery friendly. */
+/**
+ * One alarm at a time: the receiver sets the next day's one. A repeating alarm may come hours late, this one comes
+ * within ten minutes of the chosen time without the exact-alarm permission.
+ */
 @Singleton
 class AlarmReminderScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : ReminderScheduler {
-    override fun schedule(hour: Int?) = set(REQUEST_CODE, hour, evening = false)
+    override fun schedule(minuteOfDay: Int?) = set(REQUEST_CODE, minuteOfDay, evening = false)
 
-    override fun scheduleEvening(on: Boolean) = set(EVENING_CODE, if (on) 20 else null, evening = true)
+    override fun scheduleEvening(minuteOfDay: Int?) = set(EVENING_CODE, minuteOfDay, evening = true)
 
-    private fun set(code: Int, hour: Int?, evening: Boolean) {
+    private fun set(code: Int, minuteOfDay: Int?, evening: Boolean) {
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return
         val intent = PendingIntent.getBroadcast(
             context,
@@ -50,20 +56,23 @@ class AlarmReminderScheduler @Inject constructor(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         alarms.cancel(intent)
-        if (hour == null) return
+        if (minuteOfDay == null) return
         val next = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, hour)
-            set(Calendar.MINUTE, 0)
+            set(Calendar.HOUR_OF_DAY, minuteOfDay / 60)
+            set(Calendar.MINUTE, minuteOfDay % 60)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
             if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
         }
-        alarms.setInexactRepeating(AlarmManager.RTC_WAKEUP, next.timeInMillis, AlarmManager.INTERVAL_DAY, intent)
+        alarms.setWindow(AlarmManager.RTC_WAKEUP, next.timeInMillis, WINDOW_MILLIS, intent)
     }
 
     private companion object {
         const val REQUEST_CODE = 19
         const val EVENING_CODE = 20
+
+        /** The shortest window Android 12 and later allow. */
+        const val WINDOW_MILLIS = 10 * 60 * 1000L
     }
 }
 
@@ -73,17 +82,20 @@ class AlarmReminderScheduler @Inject constructor(
  */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
         val evening = intent.getBooleanExtra(EXTRA_EVENING, false)
         val entry = EntryPointAccessors.fromApplication(context.applicationContext, ReminderEntryPoint::class.java)
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val settings = entry.settings()
+                // The next alarm first: it has to be there whatever today's reminder does. Only this one: the other
+                // reminder may be due within its own window right now and would be moved to tomorrow.
+                if (evening) entry.scheduler().scheduleSavedEvening(settings) else entry.scheduler().scheduleSavedDaily(settings)
+                if (Build.VERSION.SDK_INT >= 33 &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    return@launch
+                }
                 val today = LocalDate.now()
                 val dayBit = 1 shl (today.dayOfWeek.value - 1)
                 if ((settings.reminderDays.first() and dayBit) == 0) return@launch
@@ -140,7 +152,7 @@ interface ReminderEntryPoint {
     fun scheduler(): ReminderScheduler
 }
 
-/** Alarms are cleared on reboot; this puts the daily reminder back. */
+/** Alarms are cleared on reboot; this puts the reminders back. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
@@ -148,8 +160,7 @@ class BootReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                entry.scheduler().schedule(entry.settings().reminderHour.first())
-                entry.scheduler().scheduleEvening(entry.settings().eveningReview.first())
+                entry.scheduler().scheduleSaved(entry.settings())
             } finally {
                 pending.finish()
             }

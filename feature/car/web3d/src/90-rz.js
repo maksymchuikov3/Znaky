@@ -24,8 +24,8 @@ const GROUP=KIND==='moto'?{motoEngine:'orange',motoRadiator:'orange',motoTank:'o
  :EV?{evbattery:'green',port:'green',cooling:'green',hvcables:'green',motor:'blue',inverter:'blue',reducer:'blue',regen:'blue',cv:'blue'}
  :{engine:'orange',radiator:'orange',tank:'orange',exhaust:'orange',airfilter:'orange',oil:'orange',clutch:'purple',gearbox:'purple',cv:'purple',
    suspension:'blue',steering:'blue',wheels:'blue',brakefluid:'red',safety:'red',battery12:'yellow',electric:'yellow',lights:'yellow',horn:'yellow',wipers:'yellow',dash:'yellow',pedals:'green',kit:'green'};
-const HUE={light:{orange:0xF2A673,purple:0xA894E6,blue:0x7FA4EA,red:0xEE8F98,yellow:0xEAC766,green:0x84CDA2,body:0xB9C9F2,none:0xC9CFDA},
- dark:{orange:0xE79A68,purple:0x9D8BE0,blue:0x7499E0,red:0xE2848E,yellow:0xDDBB5C,green:0x78C196,body:0x5E6F99,none:0x6B7383}};
+const HUE={light:{orange:0xF2A673,purple:0xA894E6,blue:0x7FA4EA,red:0xEE8F98,yellow:0xEAC766,green:0x84CDA2,body:0x8FA6EA,none:0xC9CFDA},
+ dark:{orange:0xE79A68,purple:0x9D8BE0,blue:0x7499E0,red:0xE2848E,yellow:0xDDBB5C,green:0x78C196,body:0x6C80B8,none:0x6B7383}};
 const NAME={motoEngine:'Двигун',motoRadiator:'Радіатор',motoTank:'Паливний бак',motoExhaust:'Вихлоп',chain:'Ланцюг',wetClutch:'Зчеплення',seqBox:'Коробка передач',
  motoBrakes:'Гальма',fork:'Вилка',rearShock:'Задній амортизатор',motoTyres:'Шини',controls:'Органи керування',helmet:'Шолом',motoMirrors:'Дзеркала',motoLights:'Фара',
  motoBattery:'Акумулятор',stand:'Підніжка',pillion:'Місце пасажира',
@@ -45,13 +45,13 @@ const EX=KIND==='moto'?{motoEngine:[0,-14,0],wetClutch:[0,-14,26],seqBox:[-8,-34
   motoTyres:[0,0,0],controls:[10,40,0],motoTank:[8,44,0],motoLights:[34,16,0],motoMirrors:[4,46,0,'zs',8],motoRadiator:[30,-4,0],motoExhaust:[-6,-26,26],
   motoBattery:[-4,48,-18],stand:[0,-18,-22],pillion:[-18,34,0],helmet:[-14,70,0]}
  :KIND==='boat'?{transom:[-24,0,0],outboard:[-40,14,0],propeller:[-52,-24,0],killcord:[0,70,-30],console:[0,40,-20],throttle:[0,70,24],fueltank:[0,22,0],
-  boatBattery:[-6,40,30],bilge:[-12,10,0],vests:[0,46,0,'zs',14],lifebuoy:[0,36,-34],navlights:[16,50,0],boatHorn:[10,64,0],anchor:[30,46,0],paddles:[0,30,30],fireext:[0,48,-30],idnumber:[0,0,0,'zs',14]}
+  boatBattery:[-6,40,30],bilge:[-12,10,0],vests:[0,46,0,'zs',14],lifebuoy:[0,36,-34],navlights:[16,50,0],boatHorn:[10,64,0],anchor:[30,46,0],paddles:[0,30,30],fireext:[0,48,-30],idnumber:[0,-30,0]}
  :{engine:[22,34,0],radiator:[52,14,0],airfilter:[18,62,0],oil:[30,52,0],electric:[30,40,18],clutch:[10,6,-26],gearbox:[10,-4,-44],cv:[8,-18,0,'zs',16],
  tank:[-14,-36,0],exhaust:[0,-56,0],suspension:[0,12,0,'zs',22],steering:[22,-26,0],wheels:[0,0,0,'zs',40],battery12:[18,58,24],lights:[0,6,0,'xs',26],horn:[60,0,0],
  wipers:[4,52,0],brakefluid:[6,70,-18],safety:[0,40,0],dash:[-6,52,0],pedals:[-2,-14,0],kit:[-40,40,0],
  evbattery:[0,-44,0],motor:[-14,10,-30],reducer:[-14,10,30],inverter:[-10,40,0],port:[-24,44,24],hvcables:[0,-24,0],cooling:[46,16,0],regen:[0,0,0,'zs',30]};
 
-const ALL=[];carGroup.traverse(o=>{if(o.isMesh)ALL.push(o)});
+const ALL=[];carGroup.traverse(o=>{if(o.isMesh&&!o.userData.depth)ALL.push(o)});
 for(const id in partMeshes)partMeshes[id].forEach(obj=>{obj.userData.p0=obj.position.clone();obj.traverse(o=>{if(!o.isMesh)return;
  o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone()})});
 ALL.forEach(o=>{const ms=Array.isArray(o.material)?o.material:[o.material];o.userData.ms=ms;ms.forEach(m=>{if(m.userData.c0)return;
@@ -64,9 +64,9 @@ const shellMeshes=new Set();shell.group.traverse(o=>{if(o.isMesh)shellMeshes.add
 const DEF=KIND==='moto'?{az:72,el:9,dist:470,tx:0,ty:12,tz:0}:KIND==='boat'?{az:58,el:16,dist:420,tx:0,ty:-14,tz:0}:{az:57,el:15,dist:470,tx:0,ty:-6,tz:0};
 const EXP=KIND==='moto'?{az:46,el:20,dist:760,tx:-6,ty:24,tz:0}:KIND==='boat'?{az:46,el:26,dist:500,tx:-8,ty:6,tz:0}:{az:52,el:24,dist:900,tx:4,ty:42,tz:0};
 // Big dark parts (tyres) take only a hint of their group colour.
-const SOFT=new Set(['wheels','motoTyres']);
+const SOFT=new Set(['wheels','motoTyres','lights','navlights','helmet','lifebuoy']);
 Object.assign(DEF,{tx:center3.x,ty:center3.y,tz:center3.z});
-const SHELL_OP=KIND==='moto'?0.76:KIND==='boat'?0.42:0.31;
+const SHELL_OP=KIND==='moto'?0.8:KIND==='boat'?0.45:0.34;
 const LIFT=KIND==='moto'?70:KIND==='boat'?-30:95;
 const cur={...DEF,explode:0,focusAmt:0};let goal={...cur};let focus=null,theme=document.body.dataset.theme||'light',from=null,t0=0,dur=600;
 const col=new THREE.Color(),hue=new THREE.Color();
@@ -77,10 +77,10 @@ function applyLook(){
  shell.group.position.y=e*LIFT;
  const fa=cur.focusAmt;
  ALL.forEach(o=>{
-  if(shellMeshes.has(o)){o.userData.ms.forEach(m=>{const u=m.userData,paint=m===shell.paint;m.color.copy(paint?hue.setHex(P.body):u.c0);
-   if(!m.transparent){m.transparent=true;m.needsUpdate=true}m.opacity=(paint?SHELL_OP:Math.min(u.op0,Math.max(0.12,SHELL_OP*0.8)))*(1-0.15*e)*(1-0.7*fa);m.depthWrite=false});return}
+  if(shellMeshes.has(o)){o.userData.ms.forEach(m=>{const u=m.userData;m.color.copy(u.paint?hue.setHex(P.body):u.c0);if(o.renderOrder!==2)o.renderOrder=2;
+   if(!m.transparent){m.transparent=true;m.needsUpdate=true}m.opacity=(u.skin?SHELL_OP:u.show??Math.min(u.op0,SHELL_OP))*(1-0.15*e)*(1-0.7*fa);m.depthWrite=false});return}
   const g=GROUP[o.userData.pid];const inF=!focus||g===focus;
-  o.userData.ms.forEach(m=>{const u=m.userData;col.copy(u.c0);col.lerp(hue.setHex(P[g||'none']),g?(SOFT.has(o.userData.pid)?0.025:0.22+0.38*fa):0.03);
+  o.userData.ms.forEach(m=>{const u=m.userData;u.paint?col.setHex(P.body):col.copy(u.c0);col.lerp(hue.setHex(P[g||'none']),g?(SOFT.has(o.userData.pid)?0:0.4+0.2*fa):0.03);
    if(!inF&&fa>0)col.lerp(hue.setHex(theme==='dark'?0x252b38:0xD9DDE6),0.8*fa);m.color.copy(col);
    if(m.emissive){if(inF&&focus&&fa>0){m.emissive.setHex(0xff832c);m.emissiveIntensity=0.38*fa}else{m.emissive.copy(u.e0);m.emissiveIntensity=u.ei0}}
    const ghost=!inF&&fa>0;const transparent=ghost||u.tr0;if(m.transparent!==transparent){m.transparent=transparent;m.needsUpdate=true}m.opacity=ghost?u.op0*(1-0.82*fa):u.op0;m.depthWrite=ghost&&fa>0.5?false:u.dw0})});

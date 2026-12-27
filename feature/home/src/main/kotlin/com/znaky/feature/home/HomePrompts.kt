@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.znaky.core.designsystem.R
 import com.znaky.core.designsystem.component.CloseButton
 import com.znaky.core.designsystem.component.DayChips
-import com.znaky.core.designsystem.component.HourStepper
+import com.znaky.core.designsystem.component.TimeRow
 import com.znaky.core.designsystem.component.NotificationsBlocked
 import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.component.ZSheet
@@ -47,6 +47,7 @@ import com.znaky.core.designsystem.component.rememberNotificationAccess
 import com.znaky.core.designsystem.component.reminderTime
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
+import com.znaky.core.domain.repository.DEFAULT_REMINDER_AT
 import com.znaky.core.domain.repository.WEEKDAYS_MASK
 import java.time.LocalDate
 import java.time.YearMonth
@@ -194,32 +195,32 @@ internal fun CheckDate(date: LocalDate, onConfirm: () -> Unit, onChange: () -> U
 
 /** «Нагадування»: turned on only when the phone really lets them through. */
 @Composable
-internal fun ReminderSheet(onAccept: (hour: Int, days: Int) -> Unit, onDismiss: () -> Unit) {
+internal fun ReminderSheet(onAccept: (minuteOfDay: Int, days: Int) -> Unit, onDismiss: () -> Unit) {
     val access = rememberNotificationAccess()
     var refused by rememberSaveable { mutableStateOf(false) }
     ZSheet(onDismiss) {
         ReminderChoice(
             blocked = refused && !access.allowed,
             onOpenSettings = access::openSettings,
-            onAccept = { hour, days -> access.request { ok -> if (ok) onAccept(hour, days) else refused = true } },
+            onAccept = { at, days -> access.request { ok -> if (ok) onAccept(at, days) else refused = true } },
             onDismiss = onDismiss,
         )
     }
 }
 
 @Composable
-internal fun ReminderChoice(blocked: Boolean, onOpenSettings: () -> Unit, onAccept: (hour: Int, days: Int) -> Unit, onDismiss: () -> Unit) {
-    var hour by rememberSaveable { mutableIntStateOf(19) }
+internal fun ReminderChoice(blocked: Boolean, onOpenSettings: () -> Unit, onAccept: (minuteOfDay: Int, days: Int) -> Unit, onDismiss: () -> Unit) {
+    var at by rememberSaveable { mutableIntStateOf(DEFAULT_REMINDER_AT) }
     var days by rememberSaveable { mutableIntStateOf(WEEKDAYS_MASK) }
     SheetBody("Нагадування", onDismiss) {
         if (blocked) NotificationsBlocked(onOpenSettings)
         Column {
             // At least one day stays on, otherwise the reminder never comes.
             DayChips(days) { d -> (days xor (1 shl d)).let { if (it != 0) days = it } }
-            HourStepper(hour) { hour = it }
+            TimeRow(at, "Час нагадування") { at = it }
         }
         // «в» after a vowel: «Нагадувати в будні».
-        ZButton("Нагадувати ${reminderTime(days, hour).replace(Regex("^у "), "в ")}", { onAccept(hour, days) }, Modifier.fillMaxWidth())
+        ZButton("Нагадувати ${reminderTime(days, at).replace(Regex("^у "), "в ")}", { onAccept(at, days) }, Modifier.fillMaxWidth())
         TextAction("Не зараз", onDismiss)
     }
 }
