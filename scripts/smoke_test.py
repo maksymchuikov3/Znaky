@@ -207,6 +207,8 @@ DEFAULT_STEPS = [
     "Пробний іспит", "Почати іспит", "SHOT:exam-first", "Пропустити", "SHOT:exam-next",
     # The system may close the app during an exam: it opens again on the same question.
     "RESTART", "Питання 2 з 20. Список питань", "SHOT:exam-restored",
+    # The review of a finished exam, one question per screen with the official clause.
+    "Закрити", "Завершити", "SHOT:exam-result", "Розібрати 20 питань", "SHOT:exam-review", "Наступне", "SHOT:exam-review-2", "BACK",
 ]
 for step in sys.argv[3:] or DEFAULT_STEPS:
     if step == "BACK":

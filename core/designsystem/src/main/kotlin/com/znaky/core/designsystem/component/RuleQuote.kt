@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -21,17 +22,27 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
+import com.znaky.core.model.Question
 
 /** Where the reader opens a clause: a point of a section («16.12» of 16) or, without one, the whole section. */
 data class RuleTarget(val section: Int, val point: String?)
@@ -103,6 +114,11 @@ private val DOCUMENTS = mapOf(
 /** Page of the document on the site of the Verkhovna Rada; null for the Rules, which open in the reader. */
 fun sourceUrl(ref: String): String? = DOCUMENTS[ref.substringBefore(" · ")]?.let { LAWS + it }
 
+/** A clause longer than this many characters is folded; the button opens the rest. */
+private const val LONG_CLAUSE = 400
+private const val CITED_LINES = 7
+private const val HEAD_LINES = 2
+
 /** Parts of a stored clause: the head of a list and the cited item are kept as «head … г) item». */
 internal fun clauseParts(text: String): List<String> = text.split(" … ")
 
@@ -128,8 +144,38 @@ fun RuleQuoteBlock(quote: RuleQuote, modifier: Modifier = Modifier, onOpen: ((Ru
             Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(quote.label, style = ZnakyType.subhead.copy(fontWeight = FontWeight.Bold), color = c.link)
                 val parts = clauseParts(quote.text)
+                val long = quote.text.length > LONG_CLAUSE
+                var whole by rememberSaveable(quote.label) { mutableStateOf(!long) }
+                var cut by remember(quote.label) { mutableStateOf(false) }
+                val mark = SpanStyle(background = c.primaryTint, fontWeight = FontWeight.SemiBold)
                 parts.forEachIndexed { i, part ->
-                    Text(part, style = ZnakyType.subhead, color = if (i == parts.lastIndex) c.textPrimary else c.textSecondary)
+                    val last = i == parts.lastIndex
+                    Text(
+                        remember(quote.label, part, mark) {
+                            buildAnnotatedString {
+                                append(part)
+                                markRanges(quote.label, part).forEach { addStyle(mark, it.first, it.last + 1) }
+                            }
+                        },
+                        style = ZnakyType.subhead,
+                        color = if (last) c.textPrimary else c.textSecondary,
+                        // The cited item matters more than the head of its list, so the head gives way first.
+                        maxLines = if (whole) Int.MAX_VALUE else if (last) CITED_LINES else HEAD_LINES,
+                        overflow = TextOverflow.Ellipsis,
+                        onTextLayout = { if (it.hasVisualOverflow) cut = true },
+                    )
+                }
+                if (long && cut) {
+                    Text(
+                        if (whole) "Згорнути" else "Показати повністю",
+                        style = ZnakyType.subhead.copy(fontWeight = FontWeight.SemiBold),
+                        color = c.link,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.Button) { whole = !whole }
+                            .heightIn(min = 48.dp)
+                            .wrapContentHeight(Alignment.CenterVertically),
+                    )
                 }
             }
             val source = quote.sourceUrl
@@ -162,6 +208,79 @@ fun RuleQuoteBlock(quote: RuleQuote, modifier: Modifier = Modifier, onOpen: ((Ru
                     Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = c.link, modifier = Modifier.size(20.dp))
                 }
             }
+        }
+    }
+}
+
+/**
+ * Questions the Rules or another document do have a norm for, but the official answer differs from its
+ * current text or the picture does not settle which item applies. Nothing is said about the norm there.
+ */
+private val DISPUTED = setOf(
+    "o-14-52", "o-36-8", "o-39-5", "o-46-3", "o-48-51", "o-48-53", "o-48-54", "o-48-55", "o-48-64", "o-48-65",
+    "o-52-21", "o-52-22", "o-52-26", "o-52-30", "o-52-33", "o-52-42", "o-52-45", "o-52-53", "o-52-54", "o-52-62", "o-52-63", "o-52-64",
+    "o-54-9", "o-54-14", "o-54-19",
+)
+
+/** «Будова» that a technical question belongs to: «ice» for a car, «moto» for a motorcycle; null for other questions. */
+fun vehicleKind(question: Question): String? = when (question.topicId) {
+    "cat-b-45" -> "ice"
+    "cat-a-43" -> "moto"
+    else -> null
+}
+
+/** What an official question without a clause to quote says instead: where its answer comes from. */
+@Composable
+fun NoRuleBlock(question: Question, modifier: Modifier = Modifier, onOpenVehicle: ((kind: String) -> Unit)? = null) {
+    val c = ZnakyTheme.colors
+    val kind = vehicleKind(question)
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.background)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            if (question.id !in DISPUTED) {
+                Text("Окремої норми в ПДР немає", style = ZnakyType.subhead.copy(fontWeight = FontWeight.Bold), color = c.textPrimary)
+            }
+            Text("Відповідь — за офіційною базою ГСЦ МВС", style = ZnakyType.subhead, color = c.textSecondary)
+        }
+        if (kind != null && onOpenVehicle != null) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(c.separator))
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { onOpenVehicle(kind) }.padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    if (kind == "moto") "Будова мотоцикла" else "Будова авто",
+                    style = ZnakyType.subhead.copy(fontWeight = FontWeight.SemiBold), color = c.link, modifier = Modifier.weight(1f),
+                )
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = c.link, modifier = Modifier.size(20.dp))
+            }
+        }
+    }
+}
+
+/**
+ * «Чому так?»: every cited clause word for word, or the source of the answer when there is none to quote.
+ * The same after an answer in practice, in the review of the exam and after a similar question.
+ */
+@Composable
+fun ExplanationContent(
+    question: Question,
+    rules: Map<String, String>,
+    modifier: Modifier = Modifier,
+    onOpenVehicle: ((kind: String) -> Unit)? = null,
+    onOpenTheory: (RuleTarget) -> Unit,
+) {
+    val c = ZnakyTheme.colors
+    val quotes = ruleQuotes(question.ruleRefs, rules)
+    if (quotes.isEmpty() && !question.official) return
+    Column(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (quotes.isEmpty()) NoRuleBlock(question, onOpenVehicle = onOpenVehicle)
+        else {
+            Text("Чому так?", style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.semantics { heading() })
+            quotes.forEach { RuleQuoteBlock(it, onOpen = onOpenTheory) }
         }
     }
 }

@@ -26,6 +26,7 @@ import com.znaky.core.domain.repository.SettingsRepository
 import com.znaky.core.domain.resume.ObserveResumeUseCase
 import com.znaky.core.domain.resume.ResumeStore
 import com.znaky.core.domain.review.LeitnerScheduler
+import com.znaky.core.domain.review.SimilarQuestionsUseCase
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -83,16 +84,19 @@ internal object DomainModule {
         StartExamUseCase(questions, settings, clock)
 
     @Provides
-    fun provideExamAttempts(questions: QuestionRepository, store: ExamAttemptStore, clock: ExamClock) =
-        ExamAttempts(questions, store, clock)
-
-    @Provides
     fun provideStudyDay(progress: ProgressRepository, questions: QuestionRepository, settings: SettingsRepository) =
         ObserveStudyDayUseCase(progress, questions, settings)
 
     @Provides
     fun providePlanSession(day: ObserveStudyDayUseCase, progress: ProgressRepository, questions: QuestionRepository, settings: SettingsRepository) =
         PlanSessionUseCase(day, progress, questions, settings)
+
+    @Provides
+    fun provideExamAttempts(questions: QuestionRepository, store: ExamAttemptStore, clock: ExamClock) =
+        ExamAttempts(questions, store, clock)
+
+    @Provides
+    fun provideSimilarQuestions(questions: QuestionRepository, settings: SettingsRepository) = SimilarQuestionsUseCase(questions, settings)
 
     @Provides
     fun provideResume(settings: SettingsRepository, store: ResumeStore, courses: CourseRepository, progress: ProgressRepository, day: ObserveStudyDayUseCase) =

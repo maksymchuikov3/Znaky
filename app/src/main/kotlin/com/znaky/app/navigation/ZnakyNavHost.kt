@@ -64,6 +64,7 @@ import com.znaky.feature.exam.ExamIntroRoute
 import com.znaky.feature.exam.ExamRoute
 import com.znaky.feature.exam.examScreens
 import com.znaky.feature.exam.navigateToExam
+import com.znaky.feature.exam.navigateToSimilar
 import com.znaky.feature.home.HomeRoute
 import com.znaky.feature.home.HomeSection
 import com.znaky.feature.home.LearnHubRoute
@@ -226,8 +227,12 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 onOpenTopics = { navController.navigate(TopicsRoute) { launchSingleTop = true } },
                 onOpenCourse = { navController.navigate(LearnHubRoute) },
                 onOpenTheory = openTheory,
+                onOpenVehicle = { kind -> navController.navigate(AnatomyRoute(kind)) { launchSingleTop = true } },
+                onOpenSimilar = { id, ref -> navController.navigateToSimilar(id, ref) },
             )
             examScreens(
+                navController,
+                onOpenVehicle = { kind -> navController.navigate(AnatomyRoute(kind)) { launchSingleTop = true } },
                 onStart = { navController.navigateToExam() },
                 onExit = { navController.popBackStack() },
                 // Replace the finished exam with a fresh one instead of stacking attempts.

@@ -56,6 +56,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.znaky.core.designsystem.component.AnswerOption
 import com.znaky.core.designsystem.component.ButtonKind
+import com.znaky.core.designsystem.component.ExplanationContent
 import com.znaky.core.designsystem.component.Group
 import com.znaky.core.designsystem.component.IosSwitch
 import com.znaky.core.designsystem.component.LinearBar
@@ -64,16 +65,15 @@ import com.znaky.core.designsystem.component.Pill
 import com.znaky.core.designsystem.component.ProgressRing
 import com.znaky.core.designsystem.component.QuestionImage
 import com.znaky.core.designsystem.component.QuietAction
-import com.znaky.core.designsystem.component.RuleQuoteBlock
 import com.znaky.core.designsystem.component.RuleTarget
 import com.znaky.core.designsystem.component.SavedToastHost
 import com.znaky.core.designsystem.component.StudyAction
 import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.component.answerState
 import com.znaky.core.designsystem.component.rememberSavedToastState
-import com.znaky.core.designsystem.component.ruleQuotes
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
+import com.znaky.core.domain.review.SimilarQuestion
 import com.znaky.core.model.Question
 import com.znaky.core.model.questionsCount
 import java.time.Instant
@@ -83,7 +83,13 @@ import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
 @Composable
-internal fun PracticeScreen(onBack: () -> Unit, onOpenTheory: (RuleTarget) -> Unit = {}, viewModel: PracticeViewModel = hiltViewModel()) {
+internal fun PracticeScreen(
+    onBack: () -> Unit,
+    onOpenTheory: (RuleTarget) -> Unit = {},
+    onOpenVehicle: (kind: String) -> Unit = {},
+    onSimilar: (SimilarQuestion) -> Unit = {},
+    viewModel: PracticeViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val c = ZnakyTheme.colors
@@ -120,7 +126,7 @@ internal fun PracticeScreen(onBack: () -> Unit, onOpenTheory: (RuleTarget) -> Un
             state.isFinished -> Finished(state.correctCount, state.goal, onBack)
             question != null -> QuestionPage(
                 state, question, question.id in bookmarks, viewModel::answer, viewModel::next, onOpenTheory, viewModel::setDoubtful,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f), onOpenVehicle = onOpenVehicle, onSimilar = onSimilar,
             )
         }
     }
@@ -198,6 +204,8 @@ internal fun QuestionPage(
     onOpenTheory: (RuleTarget) -> Unit,
     onDoubtful: (Boolean) -> Unit,
     modifier: Modifier,
+    onOpenVehicle: (kind: String) -> Unit = {},
+    onSimilar: (SimilarQuestion) -> Unit = {},
 ) {
     val c = ZnakyTheme.colors
     val scroll = rememberScrollState()
@@ -242,18 +250,31 @@ internal fun QuestionPage(
             Reveal(state.revealed, Modifier.onPlaced { resultTop = it.positionInParent().y.roundToInt() }) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (state.isTracked) NextReview(state, LocalDate.now().toEpochDay(), onDoubtful)
-                    // The explanation is a clause of the Rules word for word; a question that cites none gets no card
-                    // (the marked answers already show the correct one). The mock exam shows nothing until the end.
-                    ExplanationCard(question, state.rules, onOpenTheory)
+                    // A clause word for word, or the source of the answer when there is none to quote.
+                    // The mock exam shows nothing until the end.
+                    ExplanationContent(
+                        question, state.rules, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        onOpenVehicle = onOpenVehicle, onOpenTheory = onOpenTheory,
+                    )
                 }
             }
         }
         Reveal(state.revealed) {
-            ZButton(
-                if (state.index + 1 >= state.questions.size) "Завершити" else "Далі",
-                onClick = onNext,
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
-            )
+            // After a mistake the same clause can be checked in another situation right away.
+            val similar = state.similar[question.id]?.takeIf { state.results.getOrNull(state.index) == false }
+            val next = if (state.index + 1 >= state.questions.size) "Завершити" else "Далі"
+            val bar = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp)
+            if (similar != null && LocalDensity.current.fontScale >= 1.3f) {
+                Column(bar, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ZButton("Схоже питання", onClick = { onSimilar(similar) }, kind = ButtonKind.Tinted, modifier = Modifier.fillMaxWidth())
+                    ZButton(next, onClick = onNext, modifier = Modifier.fillMaxWidth())
+                }
+            } else {
+                Row(bar, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (similar != null) ZButton("Схоже питання", onClick = { onSimilar(similar) }, kind = ButtonKind.Tinted, modifier = Modifier.weight(1f))
+                    ZButton(next, onClick = onNext, modifier = Modifier.weight(1f))
+                }
+            }
         }
     }
 }
@@ -284,35 +305,6 @@ internal fun daysWord(n: Int): String {
         else -> "днів"
     }
 }
-
-/**
- * «ПОЯСНЕННЯ»: the correct answer and under it each cited official clause word for word
- * with the link that opens it in the theory or on the official site.
- * Shown only when there is a clause to quote: never the bare answer, never text of our own.
- */
-@Composable
-internal fun ExplanationCard(question: Question, rules: Map<String, String>, onOpenTheory: (RuleTarget) -> Unit) {
-    val quotes = ruleQuotes(question.ruleRefs, rules)
-    if (quotes.isEmpty()) return
-    val c = ZnakyTheme.colors
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(c.surface)
-            .padding(16.dp)
-            .semantics { liveRegion = LiveRegionMode.Polite },
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        // Neutral grey: the test itself already shows whether the answer was right.
-        Text("ПОЯСНЕННЯ", style = ZnakyType.caption, color = c.textTertiary)
-        Text(question.meaningfulExplanation ?: correctAnswerText(question), style = ZnakyType.callout, color = c.textSecondary)
-        quotes.forEach { RuleQuoteBlock(it, onOpen = onOpenTheory) }
-    }
-}
-
-/** The official answer has no full stop on its button; as the first sentence of the explanation it gets one. */
-private fun correctAnswerText(q: Question): String = q.answers.first { it.id == q.correctAnswerId }.text.trimEnd('.') + "."
 
 /** When the question comes back, and the mark for a right answer given without certainty. */
 @Composable

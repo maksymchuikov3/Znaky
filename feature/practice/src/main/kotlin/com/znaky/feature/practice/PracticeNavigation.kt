@@ -69,12 +69,21 @@ fun NavGraphBuilder.practiceScreens(
     onOpenPage: (String, Int, Int) -> Unit = { _, _, _ -> },
     /** Opens a clause quoted in an explanation: ПДР section and point (null = the whole section). */
     onOpenTheory: (section: Int, point: String?) -> Unit = { _, _ -> },
+    /** Opens «Будова» of a car or a motorcycle from a technical question. */
+    onOpenVehicle: (kind: String) -> Unit = {},
+    /** Opens another official question on the clause [ref]. */
+    onOpenSimilar: (questionId: String, ref: String) -> Unit = { _, _ -> },
 ) {
     composable<TopicsRoute> {
         TopicsScreen(onTopicClick = { navController.navigateToTopic(it) }, onBack = onBack)
     }
     composable<PracticeRoute> {
-        PracticeScreen(onBack = onBack, onOpenTheory = { onOpenTheory(it.section, it.point) })
+        PracticeScreen(
+            onBack = onBack,
+            onOpenTheory = { onOpenTheory(it.section, it.point) },
+            onOpenVehicle = onOpenVehicle,
+            onSimilar = { onOpenSimilar(it.questionId, it.ref) },
+        )
     }
     composable<RepetitionRoute> {
         RepetitionScreen(
