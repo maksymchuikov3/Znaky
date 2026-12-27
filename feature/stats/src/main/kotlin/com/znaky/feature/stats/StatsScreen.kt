@@ -76,7 +76,7 @@ data object PlanRoute
 @Serializable
 data object PlanSettingsRoute
 
-/** «Налаштування» opened from the gear on the home screen. */
+/** «Налаштування» opened from the gear of any tab. */
 @Serializable
 data object SettingsRoute
 
@@ -91,7 +91,7 @@ fun NavGraphBuilder.statsScreen(
     onOpenRepetition: () -> Unit = {},
     onLesson: () -> Unit = {},
     onMistakes: () -> Unit = {},
-    onOpenPlanOverview: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onOpenTopics: () -> Unit = {},
     onMock: () -> Unit = {},
     onOpenCourse: () -> Unit = {},
@@ -100,12 +100,10 @@ fun NavGraphBuilder.statsScreen(
     composable<StatsRoute> {
         ProfileScreen(
             onTrainTopic = onTrainTopic,
-            onOpenPlan = onOpenPlan,
-            onOpenPlanOverview = onOpenPlanOverview,
+            onOpenSettings = onOpenSettings,
             onOpenRepetition = onOpenRepetition,
             onOpenTopics = onOpenTopics,
             onOpenCourse = onOpenCourse,
-            onOpenBackup = onOpenBackup,
             onMock = onMock,
             onMistakes = onMistakes,
         )

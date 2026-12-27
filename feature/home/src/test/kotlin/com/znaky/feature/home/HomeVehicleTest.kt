@@ -49,6 +49,7 @@ import java.io.File
 
 private val reading = ResumeTarget.Reading(ReadingPlace("pdr", 16, "16.5", "16.5", 4), "Проїзд перехресть")
 private val start = ResumeTarget.Start(Lesson("pdr", 1, "Загальні положення", points = 10))
+private val lesson = ResumeTarget.BoatLesson("w3", 3, 8, "Розходження та обгін", card = 1, started = true)
 private val practice = ResumeTarget.Practice(
     StoredPractice(
         mode = "topic", name = "Проїзд перехресть", questionIds = List(20) { "q$it" }, answerOrder = emptyMap(), goal = 20, index = 7,
@@ -75,6 +76,7 @@ class HomeVehicleTest {
     private var examDate by mutableStateOf<Long?>(20_000)
     private var practised by mutableStateOf(true)
     private var datesAsked = 0
+    private var vehicleAsked = 0
     private var order by mutableStateOf(emptyList<String>())
 
     @Before
@@ -88,8 +90,8 @@ class HomeVehicleTest {
                             state = HomeUiState.Ready(
                                 saved = 3, streak = 2, category = category,
                                 plan = HomePlan(examDate = examDate, daysLeft = examDate?.let { 24 }, readiness = readiness, answeredToday = 12, todayTarget = 40),
-                                counts = HomeCounts(questions = if (category.isWater) 0 else 1762, due = if (practised) 23 else 0, saved = if (practised) 3 else 0, mistakes = mistakes, practised = practised),
-                                resume = resume, lessons = LessonProgress(3, 14), bannerClosed = planClosed,
+                                counts = HomeCounts(questions = if (category.isWater) 92 else 1762, due = if (practised) 23 else 0, saved = if (practised) 3 else 0, mistakes = mistakes, practised = practised),
+                                resume = resume, lessons = LessonProgress(2, 8), bannerClosed = planClosed,
                             ),
                             tileOrder = order,
                             onOpenSection = { opened += it },
@@ -97,6 +99,7 @@ class HomeVehicleTest {
                             onResume = { resumed += it },
                             onCloseBanner = { planClosed = true }, onTileOrder = { order = it }, onResetTileOrder = { order = emptyList() },
                             onAddDate = { datesAsked++ },
+                            onVehicle = { vehicleAsked++ },
                         )
                     }
                 }
@@ -137,15 +140,38 @@ class HomeVehicleTest {
         rule.onNodeWithContentDescription("Активний курс: Мотоцикл · категорії A і A1. Розділ 1. Загальні положення. Перший крок курсу · 10 пунктів").assertIsDisplayed()
     }
 
+    /** The course changes from the card; the exam has a tab of its own. */
     @Test
+    fun theCourseLineOpensTheChoice() {
+        rule.onNodeWithContentDescription("Змінити курс: Автомобіль · категорія B").assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(1, vehicleAsked)
+        rule.onAllNodesWithText("Пробний іспит").assertCountEquals(0)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h1200dp-xhdpi")
     fun theBoatHasLessonsAndNoExam() {
         category = LicenseCategory.BOAT
-        rule.onNodeWithText("Пройдено 3 з 14 уроків").assertIsDisplayed()
-        listOf("Пробний іспит", "74%", "Дата іспиту").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
-        rule.onNodeWithText("Продовжити курс").performClick()
-        assertEquals(listOf<ResumeTarget>(reading), resumed)
-        rule.onNodeWithText("Зміст").performClick()
-        assertEquals(listOf(HomeSection.LEARN), opened)
+        resume = lesson
+        rule.onNodeWithContentDescription("Активний курс: Човен · маломірні судна. Розходження та обгін. Урок 3 з 8 · картка 2").assertIsDisplayed()
+        listOf("Пробний іспит", "74%", "Дата іспиту", "Повторення", "Усі питання").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
+        rule.onNodeWithText("Продовжити урок 3").performClick()
+        assertEquals(listOf<ResumeTarget>(lesson), resumed)
+        for (text in listOf("Уроки", "Курс · Пройдено 2 із 8 уроків", "Знаки", "Довідник", "Збережене", "Будова судна")) rule.onNodeWithText(text).performClick()
+        assertEquals(
+            listOf(HomeSection.BOAT_COURSE, HomeSection.BOAT_COURSE, HomeSection.BOAT_SIGNS, HomeSection.LEARN, HomeSection.BOOKMARKS, HomeSection.ANATOMY_BOAT),
+            opened,
+        )
+    }
+
+    @Test
+    fun theBoatCourseStartsAndEnds() {
+        category = LicenseCategory.BOAT
+        resume = ResumeTarget.BoatLesson("w1", 1, 8, "Судно, документи і посвідчення")
+        rule.onNodeWithText("Почати урок 1").assertIsDisplayed()
+        resume = ResumeTarget.BoatLesson("w1", 1, 8, "Судно, документи і посвідчення", started = true, courseDone = true)
+        rule.onNodeWithContentDescription("Активний курс: Човен · маломірні судна. Курс завершено. 8 з 8 уроків").assertIsDisplayed()
+        rule.onNodeWithText("Повторити").assertIsDisplayed()
     }
 
     @Test
@@ -226,11 +252,11 @@ class HomeVehicleTest {
         // An order of the learner's own is never changed.
         order = listOf("repeat", "exam", "all", "situations", "random", "glossary", "saved", "overview")
         rule.waitForIdle()
-        assertTrue(top("Повторення") < top("Усі питання"))
+        assertTrue(top("Повторення") < top("Словник водія"))
         order = emptyList()
         practised = true
         rule.waitForIdle()
-        assertTrue(top("Повторення") < top("Усі питання"))
+        assertTrue(top("Повторення") < top("Словник водія"))
     }
 
     @Test
@@ -260,7 +286,7 @@ class HomeVehicleTest {
         rule.onNodeWithText("Повторення").performTouchInput { longClick() }
         rule.onNodeWithText("Словник водія").performClick()
         rule.onNodeWithContentDescription("Словник водія: перемістити раніше").assertHeightIsAtLeast(48.dp).performClick()
-        assertEquals(listOf("repeat", "exam", "all", "situations", "glossary", "random", "saved", "overview"), order)
+        assertEquals(listOf("repeat", "all", "situations", "glossary", "random", "saved", "overview"), order)
         save("home-edit")
         rule.onNodeWithText("Готово").performClick()
         rule.onNodeWithText("Словник водія").performClick()
@@ -301,6 +327,7 @@ class HomeVehicleTest {
         for (night in listOf(false, true)) for (c in listOf(LicenseCategory.B, LicenseCategory.A, LicenseCategory.BOAT)) for (scale in listOf(1f, 2f)) {
             dark = night
             category = c
+            resume = if (c.isWater) lesson else reading
             fontScale = scale
             save("home-${c.vehicle.key}-${if (night) "dark" else "light"}-${(scale * 100).toInt()}")
         }

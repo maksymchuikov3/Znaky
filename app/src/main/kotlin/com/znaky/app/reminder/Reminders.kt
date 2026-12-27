@@ -87,7 +87,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 val today = LocalDate.now()
                 val dayBit = 1 shl (today.dayOfWeek.value - 1)
                 if ((settings.reminderDays.first() and dayBit) == 0) return@launch
-                // The boat course has neither an exam nor questions to repeat.
+                // The boat course has no whole exam and no repetition of questions.
                 val water = settings.licenseCategory.first().isWater
                 if (water && evening) return@launch
                 val examDate = settings.examDate.first().takeIf { !water }

@@ -8,6 +8,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.znaky.core.designsystem.component.RuleTarget
 import kotlinx.serialization.Serializable
 
 @Serializable data class CarTopicRoute(val id: String, val step: Int = 0)
@@ -22,7 +23,10 @@ import kotlinx.serialization.Serializable
 
 /** A theory course outside the car programme: «moto» (A, A1) or «boat» (судноводій). */
 @Serializable data class CourseRoute(val id: String)
-@Serializable data class CourseLessonRoute(val courseId: String, val chapterId: String)
+@Serializable data class CourseLessonRoute(val courseId: String, val chapterId: String, val card: Int = 0)
+
+/** Its lessons are clauses of the rules, unlike the other courses. */
+private const val BOAT_COURSE = "boat"
 
 /** «Огляд ТЗ»: [vehicle] is car, ev, moto or boat. */
 @Serializable data class OverviewRoute(val vehicle: String = "car")
@@ -31,10 +35,10 @@ import kotlinx.serialization.Serializable
 fun NavGraphBuilder.carScreens(
     navController: NavController,
     onTrainTopic: (topicId: String) -> Unit,
-    /** Opens the full rules for a course: ПДР for «moto», the small-vessel rules for «boat». */
-    onOpenRules: (courseId: String) -> Unit,
+    /** Opens the full ПДР from the moto course. */
+    onOpenRules: () -> Unit,
     /** Opens a cited clause of the Rules in the theory. */
-    onOpenTheory: (section: Int, point: String?) -> Unit,
+    onOpenTheory: (RuleTarget) -> Unit,
 ) {
     val back: () -> Unit = { navController.popBackStack() }
     composable<CarTopicRoute> { entry ->
@@ -63,20 +67,22 @@ fun NavGraphBuilder.carScreens(
     composable<CourseRoute> { entry ->
         val id = entry.toRoute<CourseRoute>().id
         SectionTheme {
-            CourseScreen(
+            if (id == BOAT_COURSE) BoatCourseScreen(onBack = back, onOpenLesson = { lesson, card -> navController.navigate(CourseLessonRoute(id, lesson, card)) })
+            else CourseScreen(
                 courseId = id,
                 onBack = back,
                 onOpenChapter = { navController.navigate(CourseLessonRoute(id, it)) },
                 onOpenAnatomy = { navController.navigate(AnatomyRoute(it)) },
                 onTrain = onTrainTopic,
-                onOpenRules = { onOpenRules(id) },
+                onOpenRules = onOpenRules,
             )
         }
     }
     composable<CourseLessonRoute> { entry ->
         val route = entry.toRoute<CourseLessonRoute>()
         SectionTheme {
-            CourseLessonScreen(
+            if (route.courseId == BOAT_COURSE) BoatLessonScreen(route.chapterId, route.card, onBack = back, onOpenTheory = onOpenTheory)
+            else CourseLessonScreen(
                 courseId = route.courseId,
                 chapterId = route.chapterId,
                 onBack = back,
@@ -97,7 +103,7 @@ fun NavGraphBuilder.carScreens(
                 onOpenLesson = { lesson -> navController.navigate(lesson.topic?.let { CarTopicRoute(it) } ?: OverviewSystemRoute(lesson.id)) },
                 onOpenCourse = { navController.navigate(CourseRoute(it)) },
                 onOpenGlossary = { navController.navigate(GlossaryRoute) },
-                onOpenTheory = { onOpenTheory(it.section, it.point) },
+                onOpenTheory = onOpenTheory,
             )
         }
     }

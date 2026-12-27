@@ -58,6 +58,29 @@ class SectionContentTest {
         }
     }
 
+    /** The cards of the skipper lessons are clauses of the two books, and every link leads to its point. */
+    @Test
+    fun boatLessonsAreTheRulesWordForWord() {
+        fun norm(s: String) = s.replace(Regex("""\s+"""), " ").trim()
+        val course = parseWaterCourse(File(assets, "courses/boat.json").readText())
+        assertEquals(8, course.lessons.size)
+        assertEquals(41, course.lessons.sumOf { it.cards.size })
+        assertEquals(8, course.lessons.distinctBy { it.id }.size)
+        val books = listOf("boat", "psvv").associateWith { id ->
+            json.parseToJsonElement(File("../learn/src/main/assets/pdr/$id.json").readText()).jsonObject.getValue("sections").jsonArray.map { it.jsonObject }
+        }
+        course.lessons.flatMap { it.cards }.flatMap { it.quotes }.forEach { quote ->
+            val section = books.getValue(quote.book).first { it.getValue("n").jsonPrimitive.content == "${quote.section}" }
+            val points = section.getValue("points").jsonArray.map { it.jsonObject }.filter { it["n"]?.jsonPrimitive?.content == quote.point }
+            assertTrue(quote.label, points.isNotEmpty())
+            val official = norm(
+                points.flatMap { it.getValue("blocks").jsonArray }
+                    .joinToString(" ") { b -> listOf("mark", "text").mapNotNull { b.jsonObject[it]?.jsonPrimitive?.content }.joinToString(" ") },
+            )
+            quote.text.filter { it != "…" }.forEach { assertTrue("${quote.label}: $it", norm(it) in official) }
+        }
+    }
+
     @Test
     fun everyPointOfTheSchematicHasItsPartAndPicture() {
         val data = json.decodeFromString(AnatomyData.serializer(), File(assets, "anatomy/parts.json").readText())

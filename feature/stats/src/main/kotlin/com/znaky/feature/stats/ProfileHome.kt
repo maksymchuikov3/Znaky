@@ -1,7 +1,6 @@
 package com.znaky.feature.stats
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -34,7 +33,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -78,6 +76,8 @@ import com.znaky.core.designsystem.component.LoadingBox
 import com.znaky.core.designsystem.component.QuietAction
 import com.znaky.core.designsystem.component.StudyAction
 import com.znaky.core.designsystem.component.TopBar
+import com.znaky.core.designsystem.component.VehicleRow
+import com.znaky.core.designsystem.component.VehicleSheet
 import com.znaky.core.designsystem.component.ZSheet
 import com.znaky.core.designsystem.hero.HeroScene
 import com.znaky.core.designsystem.theme.ZnakyTheme
@@ -85,39 +85,30 @@ import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.domain.readiness.ReadinessCalculator
 import com.znaky.core.domain.repository.LessonProgress
 import com.znaky.core.domain.repository.ThemeMode
-import com.znaky.core.model.ExamResult
 import com.znaky.core.model.LicenseCategory
 import com.znaky.core.model.pluralForm
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlin.math.roundToInt
 
-/** Progress of the active course, and the settings behind the gear. */
+/** «Профіль»: the progress of the active course. The gear opens the same settings screen as on home. */
 @Composable
 internal fun ProfileScreen(
     onTrainTopic: (String) -> Unit,
-    onOpenPlan: () -> Unit,
-    onOpenPlanOverview: () -> Unit,
+    onOpenSettings: () -> Unit,
     onOpenRepetition: () -> Unit,
     onOpenTopics: () -> Unit,
     onOpenCourse: () -> Unit,
-    onOpenBackup: () -> Unit,
     onMock: () -> Unit,
     onMistakes: () -> Unit,
     viewModel: StatsViewModel = hiltViewModel(),
 ) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val stats by viewModel.state.collectAsStateWithLifecycle()
-    val theme by viewModel.themeMode.collectAsStateWithLifecycle()
     val settings by viewModel.profileSettings.collectAsStateWithLifecycle()
     val lessons by viewModel.boatLessons.collectAsStateWithLifecycle()
     val p = profile ?: return LoadingBox()
     val s = settings ?: return LoadingBox()
     val category = s.category
     val c = ZnakyTheme.colors
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    androidx.activity.compose.BackHandler(enabled = tab == 1) { tab = 0 }
     Box(Modifier.fillMaxSize()) {
         HomeBackdrop.Draw(Modifier.matchParentSize())
         LazyColumn(
@@ -128,31 +119,23 @@ internal fun ProfileScreen(
             item(key = "title") {
                 Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(if (tab == 0) "Профіль" else "Налаштування", style = ZnakyType.largeTitle,
-                            color = c.textPrimary, modifier = Modifier.semantics { heading() })
-                        if (tab == 0) Text("${category.vehicle.label} · ${category.vehicle.categories}", style = ZnakyType.footnote, color = c.textSecondary)
+                        Text("Профіль", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.semantics { heading() })
+                        Text("${category.vehicle.label} · ${category.vehicle.categories}", style = ZnakyType.footnote, color = c.textSecondary)
                     }
-                    Icon(painterResource(if (tab == 0) DsR.drawable.ph_gear_six else DsR.drawable.ph_chart_bar),
-                        if (tab == 0) "Налаштування" else "Прогрес", tint = c.link,
+                    Icon(painterResource(DsR.drawable.ph_gear_six), "Налаштування", tint = c.link,
                         modifier = Modifier.size(48.dp).clip(CircleShape).background(c.surface)
-                            .clickable(role = Role.Button) { tab = 1 - tab }.padding(12.dp))
+                            .clickable(role = Role.Button, onClick = onOpenSettings).padding(12.dp))
                 }
             }
             item(key = "content") {
-                Crossfade(tab, label = "profileTab") { t ->
-                    if (t == 0) {
-                        if (category.isWater) BoatProgress(lessons, onOpenCourse)
-                        else ProgressTab(p, stats, category, onTrainTopic, onOpenPlanOverview, onOpenRepetition, onOpenTopics, onMock, onMistakes)
-                    } else {
-                        SettingsTab(p, theme, s, viewModel, onOpenPlan, onOpenBackup)
-                    }
-                }
+                if (category.isWater) BoatProgress(lessons, onOpenCourse)
+                else ProgressTab(p, stats, category, onTrainTopic, onOpenRepetition, onOpenTopics, onMock, onMistakes)
             }
         }
     }
 }
 
-/** The profile's settings as a screen of their own, for the gear on the home screen. */
+/** «Налаштування»: one screen behind every gear. */
 @Composable
 internal fun SettingsScreen(onBack: () -> Unit, onOpenPlan: () -> Unit, onOpenBackup: () -> Unit, viewModel: StatsViewModel = hiltViewModel()) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
@@ -167,7 +150,7 @@ internal fun SettingsScreen(onBack: () -> Unit, onOpenPlan: () -> Unit, onOpenBa
             contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "bar") { TopBar(onBack = onBack, backLabel = "Головна") }
+            item(key = "bar") { TopBar(onBack = onBack) }
             item(key = "title") {
                 Text("Налаштування", style = ZnakyType.largeTitle, color = ZnakyTheme.colors.textPrimary,
                     modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() })
@@ -182,14 +165,13 @@ internal fun SettingsScreen(onBack: () -> Unit, onOpenPlan: () -> Unit, onOpenBa
 /** Sections of the ПДР. */
 private const val PDR_SECTIONS = 34
 
-/** Exam readiness in a ring on the vehicle's scene (Maks, 2026-12-27), the four figures behind it, then the plan and the sections. */
+/** Exam readiness in a ring on the vehicle's scene (Maks, 2026-12-27), the four figures behind it and the sections. The plan and past exams are in «Іспит». */
 @Composable
 internal fun ProgressTab(
     p: ProfileState,
     stats: StatsUiState?,
     category: LicenseCategory,
     onTrainTopic: (String) -> Unit,
-    onOpenPlanOverview: () -> Unit,
     onOpenRepetition: () -> Unit,
     onOpenTopics: () -> Unit,
     onMock: () -> Unit,
@@ -197,9 +179,7 @@ internal fun ProgressTab(
 ) {
     val c = ZnakyTheme.colors
     var explain by rememberSaveable { mutableStateOf(false) }
-    var history by rememberSaveable { mutableStateOf(false) }
     val readiness = stats?.readiness
-    val exams = stats?.recentExams.orEmpty()
     if (explain && readiness?.percent != null) ReadinessSheet(readiness) { explain = false }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val rated = readiness?.percent != null
@@ -211,14 +191,13 @@ internal fun ProgressTab(
             onAction = { explain = true },
         )
         if (stats != null) NextStep(stats.readiness, stats.mistakes, onMock, onMistakes)
+        Label("Прогрес")
         Group {
             FigureRow("Опрацьовано питань", "${p.answered} із ${p.totalQuestions}", onOpenTopics)
             FigureDivider()
             FigureRow("Точність відповідей", if (p.answered == 0) "—" else "${p.accuracy}%")
             FigureDivider()
-            FigureRow("Складено іспитів", readiness?.takeIf { it.examsTaken > 0 }?.let { "${it.examsPassed} із ${it.examsTaken}" } ?: "0",
-                if (exams.isEmpty()) null else ({ history = !history }))
-            if (history) ExamHistory(exams, stats?.interruptedExams.orEmpty())
+            FigureRow("Складено іспитів", readiness?.takeIf { it.examsTaken > 0 }?.let { "${it.examsPassed} із ${it.examsTaken}" } ?: "0", onMock)
             FigureDivider()
             FigureRow("На повторення", "${p.dueToday}", onOpenRepetition)
         }
@@ -227,13 +206,6 @@ internal fun ProgressTab(
             QuietAction("Почати навчання", { onTrainTopic(first.id) }, Modifier.padding(horizontal = 16.dp))
         }
         Group {
-            LinkRow(DsR.drawable.ph_calendar_blank, c.success, c.successTint, "План підготовки",
-                when (val days = p.daysLeft) {
-                    null -> "Обрати дату"
-                    0 -> "Іспит сьогодні"
-                    else -> "$days ${daysWord(days)}"
-                }, onClick = onOpenPlanOverview)
-            Divider()
             LinkRow(DsR.drawable.ph_book_open_text, c.purple, c.purpleTint, "Розділи ПДР",
                 // 33.1, 33.2… are parts of one section; the bank also numbers a few exam topics after the last section.
                 "${(p.strong + p.learning + p.weak + p.notStarted).mapNotNull { it.number.substringBefore('.').toIntOrNull() }.filter { it <= PDR_SECTIONS }.distinct().size}", onClick = onOpenTopics)
@@ -291,7 +263,7 @@ private fun ReadinessPart(title: String, value: String, note: String) {
     }
 }
 
-/** The boat course is measured in lessons: it has no questions, no exam and no exam plan. */
+/** The boat course is measured in lessons: it has no whole exam and no exam plan. */
 @Composable
 internal fun BoatProgress(lessons: LessonProgress?, onOpenCourse: () -> Unit) {
     val l = lessons ?: return LoadingBox()
@@ -412,20 +384,6 @@ private fun FigureRow(title: String, value: String, onClick: (() -> Unit)? = nul
 @Composable
 private fun FigureDivider() {
     HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 1.dp, color = ZnakyTheme.colors.separator)
-}
-
-@Composable
-private fun ExamHistory(exams: List<ExamResult>, interrupted: Set<Long>) {
-    val c = ZnakyTheme.colors
-    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        exams.sortedByDescending { it.finishedAtMillis }.forEach { exam ->
-            Column {
-                Text(SimpleDateFormat("dd.MM · HH:mm", Locale.ROOT).format(Date(exam.finishedAtMillis)), style = ZnakyType.footnote, color = c.textSecondary)
-                Text((if (exam.startedAtMillis in interrupted) "Перервано, не враховано" else if (exam.passed) "Складено" else "Не складено") + " · ${exam.correctAnswers} із ${exam.totalQuestions}",
-                    style = ZnakyType.footnote, color = if (exam.passed) c.success else c.textPrimary)
-            }
-        }
-    }
 }
 
 // ---------------------------------------------------------------- Налаштування

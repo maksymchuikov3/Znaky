@@ -52,6 +52,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navOptions
 import com.znaky.app.AppViewModel
 import com.znaky.core.designsystem.R
+import com.znaky.core.designsystem.component.RuleTarget
 import com.znaky.core.domain.resume.ResumeTarget
 import com.znaky.core.model.PDR_BOOK
 import com.znaky.core.designsystem.theme.ZnakyTheme
@@ -77,6 +78,7 @@ import com.znaky.feature.learn.MarkingsRoute
 import com.znaky.feature.learn.ReaderRoute
 import com.znaky.feature.learn.RuleSectionRoute
 import com.znaky.feature.learn.RulesRoute
+import com.znaky.feature.learn.WaterSignsRoute
 import com.znaky.feature.learn.SignSprintRoute
 import com.znaky.feature.learn.OfficerGuideRoute
 import com.znaky.feature.learn.learnScreens
@@ -100,16 +102,20 @@ import com.znaky.feature.visual.SituationRoute
 import com.znaky.feature.visual.SituationsRoute
 import com.znaky.feature.visual.visualScreens
 import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 
-/** Two tabs: home with every section, and the profile with statistics and the exam plan. */
+/** Three tabs: home with every section, the exam («Тест» of the boat course) with its plan and results, and the profile with the progress. */
 private enum class Tab(val label: String, @DrawableRes val icon: Int, val route: Any, val matches: (NavDestination) -> Boolean) {
     HOME("Головна", R.drawable.ph_house_simple_fill, HomeRoute, { it.hasRoute<HomeRoute>() }),
+    EXAM("Іспит", R.drawable.ph_timer_fill, ExamIntroRoute, { it.hasRoute<ExamIntroRoute>() }),
     PROFILE("Профіль", R.drawable.ph_user_circle_fill, StatsRoute, { it.hasRoute<StatsRoute>() }),
 }
 
 private fun NavDestination?.tab(): Tab? = this?.let { d -> Tab.entries.firstOrNull { it.matches(d) } }
 
-/** Only the two tabs, Головна and Профіль, show the tab bar; every other screen is full screen. */
+/** Only the tabs themselves show the tab bar; every other screen, a running exam too, is full screen. */
 private fun NavDestination?.showsTabBar(): Boolean = tab() != null
 
 /** Switches tabs the standard way: one copy of each tab, state kept when you come back. */
@@ -122,9 +128,19 @@ private fun NavController.openTab(tab: Tab) = navigate(
     },
 )
 
+/**
+ * Opens «Іспит» from another screen (the plan, the profile): always the tab itself, never a screen left open above it,
+ * and «Назад» leads home.
+ */
+private fun NavController.showExamTab() = navigate(ExamIntroRoute) {
+    popUpTo(HomeRoute)
+    launchSingleTop = true
+}
+
 @Composable
 fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
     val done by appViewModel.onboardingDone.collectAsStateWithLifecycle()
+    val onlyTest by appViewModel.onlyTest.collectAsStateWithLifecycle()
     val c = ZnakyTheme.colors
     // The start screen is decided once, when the setting is first read; finishing
     // onboarding later must not rebuild the navigation graph.
@@ -141,33 +157,36 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
     // The tab bar floats over the content and stays put while scrolling.
     Box(Modifier.fillMaxSize().background(c.background)) {
         NavHost(navController = navController, startDestination = startRoute, modifier = Modifier.fillMaxSize()) {
+            // A second tap on the same entry does not stack a second copy of the screen.
+            fun open(route: Any) = navController.navigate(route) { launchSingleTop = true }
             val openSection: (HomeSection) -> Unit = { section ->
                 when (section) {
                     HomeSection.EXAM -> navController.navigateToExam()
-                    HomeSection.EXAM_INTRO -> navController.navigate(ExamIntroRoute)
-                    HomeSection.TOPICS -> navController.navigate(TopicsRoute) { launchSingleTop = true }
+                    HomeSection.EXAM_INTRO -> navController.showExamTab()
+                    HomeSection.TOPICS -> open(TopicsRoute)
                     HomeSection.PROGRESS -> navController.openTab(Tab.PROFILE)
-                    HomeSection.SETTINGS -> navController.navigate(SettingsRoute) { launchSingleTop = true }
-                    HomeSection.LEARN -> navController.navigate(LearnHubRoute) { launchSingleTop = true }
-                    HomeSection.TRAINING -> navController.navigate(TrainingRoute) { launchSingleTop = true }
-                    HomeSection.SIGNS -> navController.navigate(SignsRoute)
-                    HomeSection.RULES -> navController.navigate(RulesRoute())
-                    HomeSection.MARKINGS -> navController.navigate(MarkingsRoute)
-                    HomeSection.EXPLAIN -> navController.navigate(ExplainRoute)
-                    HomeSection.CAR -> navController.navigate(OverviewRoute("car"))
-                    HomeSection.SIGN_GAME -> navController.navigate(SignSprintRoute)
-                    HomeSection.REPETITION -> navController.navigate(RepetitionRoute) { launchSingleTop = true }
+                    HomeSection.SETTINGS -> open(SettingsRoute)
+                    HomeSection.LEARN -> open(LearnHubRoute)
+                    HomeSection.TRAINING -> open(TrainingRoute)
+                    HomeSection.SIGNS -> open(SignsRoute)
+                    HomeSection.RULES -> open(RulesRoute())
+                    HomeSection.MARKINGS -> open(MarkingsRoute)
+                    HomeSection.EXPLAIN -> open(ExplainRoute)
+                    HomeSection.CAR -> open(OverviewRoute("car"))
+                    HomeSection.SIGN_GAME -> open(SignSprintRoute)
+                    HomeSection.REPETITION -> open(RepetitionRoute)
                     HomeSection.MISTAKES -> navController.navigateToPractice(PracticeMode.MISTAKES, once = true)
-                    HomeSection.BOOKMARKS -> navController.navigate(BookmarksRoute) { launchSingleTop = true }
+                    HomeSection.BOOKMARKS -> open(BookmarksRoute)
                     HomeSection.RANDOM -> navController.navigateToPractice(PracticeMode.RANDOM, once = true)
-                    HomeSection.ANATOMY -> navController.navigate(AnatomyRoute())
-                    HomeSection.GLOSSARY -> navController.navigate(GlossaryRoute)
-                    HomeSection.OFFICER -> navController.navigate(OfficerGuideRoute)
-                    HomeSection.MOTO_COURSE -> navController.navigate(CourseRoute("moto"))
-                    HomeSection.BOAT_COURSE -> navController.navigate(CourseRoute("boat"))
-                    HomeSection.ANATOMY_MOTO -> navController.navigate(OverviewRoute("moto"))
-                    HomeSection.ANATOMY_BOAT -> navController.navigate(OverviewRoute("boat"))
-                    HomeSection.SITUATIONS -> navController.navigate(SituationsRoute)
+                    HomeSection.ANATOMY -> open(AnatomyRoute())
+                    HomeSection.GLOSSARY -> open(GlossaryRoute)
+                    HomeSection.OFFICER -> open(OfficerGuideRoute)
+                    HomeSection.MOTO_COURSE -> open(CourseRoute("moto"))
+                    HomeSection.BOAT_COURSE -> open(CourseRoute("boat"))
+                    HomeSection.BOAT_SIGNS -> open(WaterSignsRoute)
+                    HomeSection.ANATOMY_MOTO -> open(OverviewRoute("moto"))
+                    HomeSection.ANATOMY_BOAT -> open(OverviewRoute("boat"))
+                    HomeSection.SITUATIONS -> open(SituationsRoute)
                 }
             }
             val openTopic: (String) -> Unit = { id ->
@@ -177,21 +196,19 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                     id.startsWith("pdr:") -> id.split(':').let { parts ->
                         navController.navigate(RuleSectionRoute(parts[1].toInt(), moto = parts.getOrNull(2) == "moto"))
                     }
-                    // Boat rules from the boat «Вчити»: «boat:all» the contents, «boat:2» a section, «boatread:2» the reader.
+                    // The books of «Довідник правил»: «boat:all» and «psvv:all» are their contents.
                     id == "boat:all" -> navController.navigate(RulesRoute(book = "boat"))
-                    id.startsWith("boat:") -> navController.navigate(RuleSectionRoute(id.substringAfter(':').toInt(), book = "boat"))
-                    id.startsWith("boatread:") -> navController.navigate(ReaderRoute(id.substringAfter(':').toInt(), book = "boat"))
-                    // The same for the ПСВВШУ (Правила судноплавства на ВВШ): «psvv:all», «psvv:9», «psvvread:9».
                     id == "psvv:all" -> navController.navigate(RulesRoute(book = "psvv"))
-                    id.startsWith("psvv:") -> navController.navigate(RuleSectionRoute(id.substringAfter(':').toInt(), book = "psvv"))
-                    id.startsWith("psvvread:") -> navController.navigate(ReaderRoute(id.substringAfter(':').toInt(), book = "psvv"))
                     id.startsWith("course:") -> id.split(':').let { (_, course, chapter) -> navController.navigate(CourseLessonRoute(course, chapter)) }
                     else -> navController.navigateToTopic(id)
                 }
             }
             val openReview: () -> Unit = { navController.navigateToReview() }
-            val openTheory: (Int, String?) -> Unit = { section, point ->
-                navController.navigate(if (point != null) ReaderRoute(section, point = point, peek = true) else RuleSectionRoute(section, peek = true))
+            val openTheory: (RuleTarget) -> Unit = { t ->
+                val point = t.point
+                navController.navigate(
+                    if (point != null) ReaderRoute(t.section, t.book, point = point, at = t.index, peek = true) else RuleSectionRoute(t.section, t.book, peek = true),
+                )
             }
             // The contents stay under the section: «Назад» leads there, with signs, markings and the rest.
             fun openLesson(section: RuleSectionRoute) {
@@ -210,6 +227,10 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                         navController.navigate(PracticeRoute(mode = mode, topicId = topicId, filter = filter, count = count, title = title, resume = true))
                     }
                     is ResumeTarget.TodayLesson -> navController.navigateToPractice(PracticeMode.PLAN)
+                    is ResumeTarget.BoatLesson -> {
+                        openSection(HomeSection.BOAT_COURSE)
+                        navController.navigate(CourseLessonRoute("boat", target.id, target.card))
+                    }
                     ResumeTarget.Extra -> navController.navigateToPractice(PracticeMode.RANDOM)
                 }
             }
@@ -220,14 +241,15 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 onRestore = { navController.navigate(BackupRoute(firstLaunch = true)) { launchSingleTop = true } },
             )
             homeScreen(onOpenSection = openSection, onOpenTopic = openTopic, onResume = openResume, onOpenReview = openReview)
-            hubScreens(onOpenSection = openSection, onOpenTopic = openTopic, onOpenReview = openReview)
+            hubScreens(onOpenSection = openSection, onOpenTopic = openTopic, onBack = { navController.popBackStack() }, onOpenReview = openReview)
             practiceScreens(
                 navController,
                 onOpenSituation = { id -> navController.navigate(SituationRoute(id)) },
                 onOpenPage = { book, section, page -> navController.navigate(com.znaky.feature.learn.ReaderRoute(section, book, page, peek = true)) },
                 onBack = { navController.popBackStack() },
                 onOpenTopics = { navController.navigate(TopicsRoute) { launchSingleTop = true } },
-                onOpenCourse = { navController.navigate(LearnHubRoute) },
+                onOpenBackup = { navController.navigate(BackupRoute()) { launchSingleTop = true } },
+                onOpenCourse = { openSection(HomeSection.BOAT_COURSE) },
                 onOpenTheory = openTheory,
                 onOpenVehicle = { kind -> navController.navigate(AnatomyRoute(kind)) { launchSingleTop = true } },
                 onOpenSimilar = { id, ref -> navController.navigateToSimilar(id, ref) },
@@ -235,30 +257,28 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
             examScreens(
                 navController,
                 onOpenVehicle = { kind -> navController.navigate(AnatomyRoute(kind)) { launchSingleTop = true } },
-                onStart = { navController.navigateToExam() },
+                onStart = { navController.navigateToExam(navOptions { launchSingleTop = true }) },
+                onOpenPlan = { open(PlanRoute) },
+                onOpenSettings = { open(SettingsRoute) },
+                onHome = { navController.popBackStack(HomeRoute, inclusive = false) },
                 onExit = { navController.popBackStack() },
                 // Replace the finished exam with a fresh one instead of stacking attempts.
                 onRetry = { navController.navigateToExam(navOptions { popUpTo(ExamRoute) { inclusive = true } }) },
                 onOpenTheory = openTheory,
-                // The boat course has no exam questions: any way into the exam leads back to the course.
-                onNoExam = {
-                    navController.navigate(LearnHubRoute) {
-                        popUpTo(HomeRoute)
-                        launchSingleTop = true
-                    }
-                },
+                // Too few questions for a ticket: back to where the exam was opened.
+                onNoExam = { navController.popBackStack() },
             )
             statsScreen(
                 onOpenBackup = { navController.navigate(BackupRoute()) { launchSingleTop = true } },
-                onOpenCourse = { navController.navigate(LearnHubRoute) { launchSingleTop = true } },
-                onMock = { navController.navigate(ExamIntroRoute) { launchSingleTop = true } },
+                onOpenCourse = { openSection(HomeSection.BOAT_COURSE) },
+                onMock = { navController.showExamTab() },
                 onTrainTopic = { navController.navigateToTopic(it) },
                 onOpenPlan = { navController.navigate(PlanSettingsRoute) },
                 onBack = { navController.popBackStack() },
                 onLesson = { navController.navigateToPractice(PracticeMode.PLAN) },
                 onMistakes = { navController.navigateToPractice(PracticeMode.MISTAKES, once = true) },
                 onOpenRepetition = { navController.navigate(RepetitionRoute) { launchSingleTop = true } },
-                onOpenPlanOverview = { navController.navigate(PlanRoute) { launchSingleTop = true } },
+                onOpenSettings = { open(SettingsRoute) },
                 onOpenTopics = { navController.navigate(TopicsRoute) { launchSingleTop = true } },
             )
             learnScreens(navController, onPractice = { topics, title, count, filter ->
@@ -272,7 +292,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
             carScreens(
                 navController,
                 onTrainTopic = { navController.navigateToTopic(it) },
-                onOpenRules = { course -> navController.navigate(if (course == "boat") RulesRoute(book = "boat") else RulesRoute(moto = true)) },
+                onOpenRules = { navController.navigate(RulesRoute(moto = true)) },
                 onOpenTheory = openTheory,
             )
         }
@@ -288,21 +308,22 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
             exit = slideOutVertically { it } + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            TabBar(currentTab ?: Tab.HOME) { navController.openTab(it) }
+            TabBar(currentTab ?: Tab.HOME, onlyTest) { navController.openTab(it) }
         }
     }
 }
 
 /**
- * One floating capsule with both tabs, no panel behind it: a filled icon and a short label,
+ * One floating capsule with the tabs, no panel behind it: a filled icon and a short label,
  * the selected tab tinted. The capsule is solid (opaque) so nothing shows through it.
  */
 @Composable
-private fun TabBar(current: Tab, onSelect: (Tab) -> Unit) {
+private fun TabBar(current: Tab, onlyTest: Boolean, onSelect: (Tab) -> Unit) {
     val dark = ZnakyTheme.colors.isDark
     val shape = RoundedCornerShape(36.dp)
     val capsule = if (dark) Color(0xFF2A2C31) else Color(0xFFFFFFFF)
     val active = if (dark) Color(0xFF9DB6E6) else Color(0xFF4F7ACE)
+    val density = LocalDensity.current
     val idle = if (dark) Color(0xFFA9ACB3) else Color(0xFF8C9098)
     Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 10.dp), contentAlignment = Alignment.Center) {
         Row(
@@ -313,7 +334,7 @@ private fun TabBar(current: Tab, onSelect: (Tab) -> Unit) {
                 .border(1.dp, if (dark) Color(0x14FFFFFF) else Color(0xFFE7E9ED), shape)
                 .padding(6.dp)
                 .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Tab.entries.forEach { tab ->
                 val selected = tab == current
@@ -321,17 +342,20 @@ private fun TabBar(current: Tab, onSelect: (Tab) -> Unit) {
                 val bg by animateColorAsState(if (selected) active.copy(alpha = 0.12f) else Color.Transparent, label = "tab")
                 Column(
                     Modifier
-                        .widthIn(min = 96.dp)
+                        .widthIn(min = 88.dp)
                         .heightIn(min = 56.dp)
                         .clip(RoundedCornerShape(30.dp))
                         .background(bg)
                         .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(tab) })
-                        .padding(horizontal = 10.dp),
+                        .padding(horizontal = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Icon(painterResource(tab.icon), contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
-                    Text(tab.label, style = ZnakyType.caption, color = color, maxLines = 1)
+                    // Three tabs have to fit a 320 dp screen with any phone font.
+                    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.4f))) {
+                        Text(if (onlyTest && tab == Tab.EXAM) "Тест" else tab.label, style = ZnakyType.caption, color = color, maxLines = 1)
+                    }
                 }
             }
         }

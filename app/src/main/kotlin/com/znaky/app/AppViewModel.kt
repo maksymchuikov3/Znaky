@@ -9,6 +9,7 @@ import com.znaky.core.domain.repository.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -25,6 +26,10 @@ class AppViewModel @Inject constructor(settings: SettingsRepository, private val
 
     val onboardingDone: StateFlow<Boolean?> = settings.onboardingDone
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The boat course has a test by the rules, not the whole exam: its tab is «Тест». */
+    val onlyTest: StateFlow<Boolean> = settings.licenseCategory.map { it.isWater }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     val themeMode: StateFlow<ThemeMode> = settings.themeMode
         .stateIn(viewModelScope, SharingStarted.Eagerly, ThemeMode.LIGHT)

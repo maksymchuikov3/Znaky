@@ -4,6 +4,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptions
 import androidx.navigation.compose.composable
+import com.znaky.core.designsystem.component.RuleTarget
 import com.znaky.core.domain.resume.StoredPractice
 import kotlinx.serialization.Serializable
 
@@ -67,8 +68,8 @@ fun NavGraphBuilder.practiceScreens(
     onOpenSituation: (String) -> Unit = {},
     /** Opens a theory page saved in the reader: book, section, page. */
     onOpenPage: (String, Int, Int) -> Unit = { _, _, _ -> },
-    /** Opens a clause quoted in an explanation: ПДР section and point (null = the whole section). */
-    onOpenTheory: (section: Int, point: String?) -> Unit = { _, _ -> },
+    /** Opens a clause quoted in an explanation: its book, section and point (null = the whole section). */
+    onOpenTheory: (RuleTarget) -> Unit = {},
     /** Opens «Будова» of a car or a motorcycle from a technical question. */
     onOpenVehicle: (kind: String) -> Unit = {},
     /** Opens another official question on the clause [ref]. */
@@ -80,7 +81,7 @@ fun NavGraphBuilder.practiceScreens(
     composable<PracticeRoute> {
         PracticeScreen(
             onBack = onBack,
-            onOpenTheory = { onOpenTheory(it.section, it.point) },
+            onOpenTheory = onOpenTheory,
             onOpenVehicle = onOpenVehicle,
             onSimilar = { onOpenSimilar(it.questionId, it.ref) },
         )

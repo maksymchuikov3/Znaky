@@ -23,6 +23,9 @@ import kotlinx.serialization.Serializable
     val section: Int, val book: String = "pdr", val page: Int = -1, val point: String = "", val at: Int = -1, val peek: Boolean = false,
 )
 @Serializable data object MarkingsRoute
+/** «Знаки й сигнали» of the skipper course (annexes 4 and 5) and the game over them. */
+@Serializable data object WaterSignsRoute
+@Serializable data object WaterSignsGameRoute
 /** The traffic officer's signals (п. 8.8–8.11), laid out like the sign catalogue. */
 @Serializable data object OfficerGuideRoute
 /** «Медицина»: first aid after a crash. */
@@ -50,6 +53,14 @@ fun NavGraphBuilder.learnScreens(
         val route = entry.toRoute<SignCardsRoute>()
         SignCardsScreen(route.group, route.startCode, onBack = back)
     }
+    composable<WaterSignsRoute> {
+        WaterSignsScreen(
+            onBack = back,
+            onPlay = { navController.navigate(WaterSignsGameRoute) },
+            onOpenPoint = { navController.navigate(ReaderRoute(it.section, "psvv", point = it.index, at = it.at, peek = true)) },
+        )
+    }
+    composable<WaterSignsGameRoute> { WaterSignsGameScreen(onBack = back) }
     composable<SignSprintRoute> { SignSprintScreen(onBack = back) }
     composable<RulesRoute> { entry ->
         val r = entry.toRoute<RulesRoute>()

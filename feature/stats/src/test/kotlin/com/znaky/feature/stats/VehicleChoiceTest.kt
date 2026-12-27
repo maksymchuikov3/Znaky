@@ -28,6 +28,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.znaky.core.designsystem.component.VehicleChoice
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.model.Vehicle
 import org.junit.Assert.assertEquals

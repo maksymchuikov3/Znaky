@@ -106,6 +106,7 @@ import com.znaky.core.designsystem.component.CloseButton
 import com.znaky.core.designsystem.component.Divider
 import com.znaky.core.designsystem.component.LinearBar
 import com.znaky.core.designsystem.component.LoadingBox
+import com.znaky.core.designsystem.component.VehicleSheet
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.domain.backup.RestoreNotice
@@ -129,7 +130,7 @@ enum class HomeSection {
     RULES, SIGNS, MARKINGS, EXPLAIN, CAR, SIGN_GAME,
     /** Starts a mock exam right away. */
     EXAM,
-    /** The mock exam rules screen with a start button. */
+    /** The «Іспит» tab. */
     EXAM_INTRO,
     TOPICS, PROGRESS, LEARN, TRAINING,
     /** Theme, reminders and exam category: the gear in the home header. */
@@ -148,6 +149,8 @@ enum class HomeSection {
     /** Theory courses outside the car programme and their 3D models. */
     MOTO_COURSE,
     BOAT_COURSE,
+    /** «Знаки й сигнали» of the skipper course. */
+    BOAT_SIGNS,
     ANATOMY_MOTO,
     ANATOMY_BOAT,
     /** «Ситуації в 3D»: hard topics as 3D scenes with a voiced breakdown. */
@@ -167,15 +170,22 @@ fun NavGraphBuilder.homeScreen(
         val tileOrder by viewModel.tileOrder.collectAsStateWithLifecycle()
         val restored by viewModel.restored.collectAsStateWithLifecycle()
         var pickingDate by rememberSaveable { mutableStateOf(false) }
+        var choosingVehicle by rememberSaveable { mutableStateOf(false) }
         HomeScreen(
             state, tileOrder, onOpenSection, onOpenTopic, onResume, viewModel::closeBanner,
             viewModel::setTileOrder, viewModel::resetTileOrder,
             onAddDate = { pickingDate = true },
             restored = restored, onCloseRestored = viewModel::closeRestored,
+            onVehicle = { choosingVehicle = true },
         )
         val ready = state as? HomeUiState.Ready
         val examDate = ready?.plan?.examDate?.let(LocalDate::ofEpochDay)
         when {
+            choosingVehicle && ready != null -> VehicleSheet(
+                ready.category.vehicle,
+                onSave = { viewModel.setVehicle(it); choosingVehicle = false },
+                onDismiss = { choosingVehicle = false },
+            )
             pickingDate -> ExamDateSheet(
                 today = LocalDate.now(),
                 initial = examDate,
@@ -230,7 +240,7 @@ private val TileInk = Color(0xFF2B2622)
 
 /**
  * Home: the next step of the chosen course with its button, a small exam-plan banner that can be closed
- * (today's questions while the exam date is not chosen, lesson progress for the boat, which has no exam), and every section
+ * (today's questions while the exam date is not chosen, lesson progress for the boat), and every section
  * as a pastel tile: the first four are large, the others small. A long press on a tile or «Змінити порядок» starts
  * rearranging: tiles jiggle and can be dragged to a new place; the order is kept.
  */
@@ -247,6 +257,7 @@ internal fun HomeScreen(
     onAddDate: () -> Unit = {},
     restored: RestoreNotice? = null,
     onCloseRestored: () -> Unit = {},
+    onVehicle: () -> Unit = {},
 ) {
     val c = ZnakyTheme.colors
     when (state) {
@@ -275,12 +286,13 @@ internal fun HomeScreen(
                     item(key = "hero") {
                         Hero(
                             vehicle, state.resume, surface,
+                            onVehicle = onVehicle,
                             onResume = { onResume(state.resume) },
-                            onContents = { onOpenSection(if (vehicle.roadRules) HomeSection.RULES else HomeSection.LEARN) },
+                            onContents = { onOpenSection(if (vehicle.roadRules) HomeSection.RULES else HomeSection.BOAT_COURSE) },
                         )
                     }
                     if (!vehicle.roadRules) item(key = "lessons") {
-                        LessonsBanner(state.lessons, onOpen = { onOpenSection(HomeSection.LEARN) })
+                        LessonsBanner(state.lessons, onOpen = { onOpenSection(HomeSection.BOAT_COURSE) })
                     } else if (!state.bannerClosed || state.mistakesToFix > 0) item(key = "plan") {
                         // Closing the plan leaves the mistakes in place.
                         TodayCard {
@@ -297,10 +309,11 @@ internal fun HomeScreen(
                             }
                         }
                     }
-                    item(key = "sectionsTitle") { TilesTitle(if (defaults.size > LARGE_TILES) "НАВЧАННЯ" else "РОЗДІЛИ", Modifier.padding(top = 4.dp)) }
+                    item(key = "sectionsTitle") { TilesTitle(if (defaults.size > vehicle.largeTiles) "НАВЧАННЯ" else "РОЗДІЛИ", Modifier.padding(top = 4.dp)) }
                     item(key = "tiles") {
                         TileGrid(
                             tiles = order.mapNotNull { byId[it] },
+                            largeTiles = vehicle.largeTiles,
                             editing = editing,
                             onStartEditing = { editing = true },
                             onSwap = { a, b ->
@@ -348,7 +361,7 @@ internal fun HomeScreen(
 }
 
 /** How many tiles are large; the rest of a longer list is small. */
-private const val LARGE_TILES = 4
+private val Vehicle.largeTiles: Int get() = if (roadRules) 4 else 2
 
 @Composable
 private fun TilesTitle(text: String, modifier: Modifier = Modifier) {
@@ -422,19 +435,20 @@ private class HomeTile(
 }
 
 private val TileArt = mapOf(
-    "exam" to (R.drawable.tile_ill_exam to R.drawable.tile_ill_exam_dark),
     "all" to (R.drawable.tile_ill_list to R.drawable.tile_ill_list_dark),
     "random" to (R.drawable.tile_ill_dice to R.drawable.tile_ill_dice_dark),
     "glossary" to (R.drawable.tile_ill_dict to R.drawable.tile_ill_dict_dark),
     "saved" to (R.drawable.tile_ill_saved to R.drawable.tile_ill_saved_dark),
     "repeat" to (R.drawable.tile_ill_rep to R.drawable.tile_ill_rep_dark),
     "situations" to (R.drawable.tile_ill_sit to R.drawable.tile_ill_sit_dark),
+    "guide" to (R.drawable.tile_ill_list to R.drawable.tile_ill_list_dark),
+    "signs" to (R.drawable.tile_water_sign to R.drawable.tile_water_sign),
     "overview" to (R.drawable.tile_ill_car to R.drawable.tile_ill_car_dark),
 )
 
 /**
  * Every home tile in the default order (Maks, 2026-12-26: repetition first, situations higher): all of one size, two to a row. The theory has no tile here:
- * «Почати вчитись» on the card above opens it.
+ * «Почати вчитись» on the card above opens it. The mock exam is the «Іспит» tab.
  */
 private fun homeTiles(state: HomeUiState.Ready): List<HomeTile> {
     val n = state.counts
@@ -446,9 +460,9 @@ private fun homeTiles(state: HomeUiState.Ready): List<HomeTile> {
     )
     val overview = HomeTile(
         "overview",
-        "Огляд ТЗ",
+        if (water) "Будова судна" else "Огляд ТЗ",
         when (kind) {
-            Vehicle.BOAT -> "Будова судна"
+            Vehicle.BOAT -> "Катер у 3D"
             Vehicle.MOTO -> "Будова мотоцикла"
             Vehicle.CAR -> "Будова авто й електромобіля"
         },
@@ -465,9 +479,6 @@ private fun homeTiles(state: HomeUiState.Ready): List<HomeTile> {
         "situations", "Ситуації в 3D", "Перехрестя, кільце, обгін",
         R.drawable.ph_path, Color(0xFFDCCFF5), Color(0xFF2E1F52), HomeSection.SITUATIONS,
     )
-    val exam = HomeTile(
-        "exam", "Пробний іспит", "20 питань, 20 хвилин", R.drawable.ph_timer, Color(0xFFF2DDB0), Color(0xFF45310A), HomeSection.EXAM_INTRO,
-    )
     val repeat = HomeTile(
         "repeat", "Повторення", if (n.due > 0) "${n.due} на повтор" else "Усе повторено",
         R.drawable.ph_arrows_clockwise, Color(0xFFF4CFD9), Color(0xFF4A1C2A), HomeSection.REPETITION,
@@ -483,12 +494,17 @@ private fun homeTiles(state: HomeUiState.Ready): List<HomeTile> {
         "glossary", if (water) "Словник" else "Словник водія", "Терміни простими словами",
         R.drawable.ph_books, Color(0xFFE9D9C8), Color(0xFF3D2B19), HomeSection.GLOSSARY,
     )
-    // The boat course has no official questions: its tests, repetition and bookmarks do not show.
-    val tests = !water || n.questions > 0
-    val tiles = listOfNotNull(
-        repeat.takeIf { tests }, exam.takeIf { tests }, all.takeIf { tests }, situations.takeIf { kind.situations3D },
-        random.takeIf { tests }, glossary, saved.takeIf { tests }, overview,
-    )
+    if (water) {
+        // Lessons are on the card above, the questions in the «Тест» tab.
+        val signs = HomeTile(
+            "signs", "Знаки", "Додатки 4 і 5", R.drawable.ph_anchor, Color(0xFFBFE3E6), Color(0xFF0F393D), HomeSection.BOAT_SIGNS,
+        )
+        val guide = HomeTile(
+            "guide", "Довідник", "2 документи", R.drawable.ph_book_open_text, Color(0xFFC9D5F2), Color(0xFF1E2B4A), HomeSection.LEARN,
+        )
+        return listOf(signs, guide, saved, glossary, overview)
+    }
+    val tiles = listOfNotNull(repeat, all, situations.takeIf { kind.situations3D }, random, glossary, saved, overview)
     // Before the first answer there is nothing to repeat: the empty tiles wait at the end and take their places for good after it.
     return if (n.practised) tiles else tiles.sortedBy { it.empty }
 }
@@ -501,24 +517,25 @@ private class TileMotion {
 }
 
 /**
- * All tiles in one layout, the first four large and the others small under «ЩЕ», so a tile keeps its gesture while it moves between rows.
+ * All tiles in one layout, the first [largeTiles] large and the others small under «ЩЕ», so a tile keeps its gesture while it moves between rows.
  * Long press lifts a tile; dragging it over another one swaps the two. While rearranging, a tap on a tile
  * shows two arrows on it that move it without dragging.
  */
 @Composable
 private fun TileGrid(
     tiles: List<HomeTile>,
+    largeTiles: Int,
     editing: Boolean,
     onStartEditing: () -> Unit,
     onSwap: (String, String) -> Unit,
     onDrop: () -> Unit,
     onOpen: (HomeTile) -> Unit,
 ) {
-    // Two tiles to a row; an odd last tile keeps the same half width.
+    // Two tiles to a row; an odd last small tile takes the whole row.
     // With a very large phone font every tile takes a whole row: «Повторення» does not fit half of a narrow screen.
     val fontScale = LocalDensity.current.fontScale
     val perRow = if (fontScale >= 1.5f || (halfRow() - 30) / fontScale < 96f) 1 else 2
-    val large = if (tiles.size > LARGE_TILES) LARGE_TILES else tiles.size
+    val large = tiles.size.coerceAtMost(largeTiles)
     val smallPerRow = if (smallTilesPair()) perRow else 1
     val rows = (0 until large).chunked(perRow) + (large until tiles.size).chunked(smallPerRow)
     val motions = remember { mutableMapOf<String, TileMotion>() }
@@ -639,7 +656,8 @@ private fun TileGrid(
                 positions[tiles.size] = IntOffset(0, y + 4.dp.roundToPx())
                 y += 4.dp.roundToPx() + title.height + rowGap
             }
-            val half = if ((if (row.first() >= large) smallPerRow else perRow) == 1) width else (width - gap) / 2
+            val small = row.first() >= large
+            val half = if ((if (small) smallPerRow else perRow) == 1 || small && row.size == 1) width else (width - gap) / 2
             val height = row.maxOf { measurables[it].maxIntrinsicHeight(half) }
             row.forEachIndexed { k, i ->
                 placeables[i] = measurables[i].measure(Constraints.fixed(half, height))
@@ -675,7 +693,7 @@ private fun Header(surface: Color, onSettings: () -> Unit) {
 }
 
 @Composable
-private fun Hero(vehicle: Vehicle, resume: ResumeTarget, surface: Color, onResume: () -> Unit, onContents: () -> Unit) {
+private fun Hero(vehicle: Vehicle, resume: ResumeTarget, surface: Color, onVehicle: () -> Unit, onResume: () -> Unit, onContents: () -> Unit) {
     val c = ZnakyTheme.colors
     val step = resume.nextStep(vehicle)
     val course = "${vehicle.title} · ${vehicle.categories.replaceFirstChar(Char::lowercase)}"
@@ -691,19 +709,37 @@ private fun Hero(vehicle: Vehicle, resume: ResumeTarget, surface: Color, onResum
             // The lines below name the course and the step; the picture adds nothing for TalkBack and does not react to taps.
             modifier = Modifier.fillMaxWidth().height(88.dp).clip(RoundedCornerShape(18.dp)).clearAndSetSemantics { },
         )
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 6.dp)
-                .clearAndSetSemantics { contentDescription = listOf("Активний курс: $course", step.title, step.detail).filter { it.isNotEmpty() }.joinToString(". ") },
-            verticalArrangement = Arrangement.spacedBy(1.dp),
-        ) {
-            Text(course, style = ZnakyType.footnote, color = c.textSecondary)
-            Text(step.title, style = ZnakyType.title2, color = c.textPrimary, maxLines = if (largeFont) 6 else 3, overflow = TextOverflow.Ellipsis)
-            if (step.detail.isNotEmpty()) Text(step.detail, style = ZnakyType.footnote, color = c.textSecondary)
+        Column {
+            // Opens «Тип транспорту».
+            Row(
+                Modifier.clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button, onClick = onVehicle)
+                    .heightIn(min = 48.dp).padding(horizontal = 6.dp)
+                    .semantics { contentDescription = "Змінити курс: $course" },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(course, style = ZnakyType.footnote, color = c.link, modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics { })
+                Icon(painterResource(R.drawable.ph_caret_down), contentDescription = null, tint = c.link, modifier = Modifier.size(14.dp))
+            }
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 6.dp)
+                    .clearAndSetSemantics { contentDescription = listOf("Активний курс: $course", step.title, step.detail).filter { it.isNotEmpty() }.joinToString(". ") },
+                verticalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
+                Text(step.title, style = ZnakyType.title2, color = c.textPrimary, maxLines = if (largeFont) 6 else 3, overflow = TextOverflow.Ellipsis)
+                if (step.detail.isNotEmpty()) Text(step.detail, style = ZnakyType.footnote, color = c.textSecondary)
+            }
         }
         val label = when {
+            resume is ResumeTarget.BoatLesson -> when {
+                resume.courseDone -> "Повторити"
+                // A lesson is «continued» only when it was left halfway or others are behind.
+                resume.started -> "Продовжити урок ${resume.number}"
+                else -> "Почати урок ${resume.number}"
+            }
             resume is ResumeTarget.Start -> "Почати вчитись"
-            vehicle.roadRules -> "Продовжити навчання"
-            else -> "Продовжити курс"
+            else -> "Продовжити навчання"
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (largeFont || maxWidth < 300.dp) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -749,11 +785,11 @@ private fun ContentsButton(vehicle: Vehicle, modifier: Modifier, onClick: () -> 
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(c.primaryTint)
-            .clickable(role = Role.Button, onClickLabel = if (vehicle.roadRules) "Усі розділи ПДР" else "Усі розділи курсу", onClick = onClick)
+            .clickable(role = Role.Button, onClickLabel = if (vehicle.roadRules) "Усі розділи ПДР" else "Усі уроки курсу", onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text("Зміст", style = ZnakyType.subhead.copy(fontWeight = FontWeight.Bold), color = c.link, textAlign = TextAlign.Center)
+        Text(if (vehicle.roadRules) "Зміст" else "Уроки", style = ZnakyType.subhead.copy(fontWeight = FontWeight.Bold), color = c.link, textAlign = TextAlign.Center)
     }
 }
 
@@ -775,6 +811,9 @@ internal fun ResumeTarget.nextStep(vehicle: Vehicle): NextStep = when (this) {
     is ResumeTarget.Practice -> NextStep(practice.name, if (practice.isRetry) "Повтор помилок" else "Питання ${practice.index + 1} із ${practice.goal}")
     is ResumeTarget.TodayLesson -> NextStep("Заняття на сьогодні", questionsCount(questions))
     is ResumeTarget.NextLesson -> NextStep(lesson.title, if (lesson.book == PDR_BOOK) "Наступний розділ · ${lesson.section}" else "Наступний розділ")
+    is ResumeTarget.BoatLesson ->
+        if (courseDone) NextStep("Курс завершено", "$total з $total уроків")
+        else NextStep(title, "Урок $number з $total" + if (card > 0) " · картка ${card + 1}" else "")
     ResumeTarget.Extra -> NextStep("Додаткова практика", "20 випадкових питань")
 }
 
@@ -949,7 +988,7 @@ private fun AddDateBanner(onClick: () -> Unit) {
     }
 }
 
-/** The boat course has no exam: how many lessons are read, in place of the exam strip. */
+/** The boat course is measured in lessons: how many are finished, in place of the exam strip. */
 @Composable
 private fun LessonsBanner(lessons: LessonProgress, onOpen: () -> Unit) {
     val c = ZnakyTheme.colors
@@ -970,7 +1009,7 @@ private fun LessonsBanner(lessons: LessonProgress, onOpen: () -> Unit) {
             Icon(painterResource(R.drawable.ph_book_open_text), contentDescription = null, tint = c.link, modifier = Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Пройдено ${lessons.done} з ${lessons.total} уроків", style = ZnakyType.bodyStrong, color = c.textPrimary)
+            Text("Курс · Пройдено ${lessons.done} із ${lessons.total} уроків", style = ZnakyType.bodyStrong, color = c.textPrimary)
             LinearBar(lessons.share, Modifier.fillMaxWidth(), height = 6.dp, color = if (c.isDark) StartGreenDark else StartGreen)
         }
     }
