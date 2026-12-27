@@ -7,6 +7,7 @@ import com.znaky.core.domain.StartExamUseCase
 import com.znaky.core.domain.exam.ExamAttempt
 import com.znaky.core.domain.exam.ExamAttempts
 import com.znaky.core.domain.exam.ExamClock
+import com.znaky.core.domain.exam.ExamRules
 import com.znaky.core.domain.exam.ExamSession
 import com.znaky.core.domain.plan.ExamPlanner
 import com.znaky.core.domain.readiness.ReadinessCalculator
@@ -50,6 +51,7 @@ data class PastExam(val finishedAtMillis: Long, val correct: Int, val total: Int
 @Immutable
 data class ExamHomeState(
     val vehicle: Vehicle,
+    val rules: ExamRules,
     /** Whether the course has questions for an exam at all. */
     val available: Boolean,
     /** Days to the exam, or null while its date is not chosen. */
@@ -74,13 +76,14 @@ class ExamHomeViewModel @Inject constructor(
     // The course can change behind the tab, in the settings.
     private val course = settings.licenseCategory.mapLatest { category ->
         runCatching { questions.ensureContentLoaded() }
-        category.vehicle to questions.getQuestionPool(category).isNotEmpty()
+        category to questions.getQuestionPool(category).isNotEmpty()
     }
 
-    val state: StateFlow<ExamHomeState?> = combine(course, settings.examDate, progress.observeExamResults()) { (vehicle, available), date, exams ->
+    val state: StateFlow<ExamHomeState?> = combine(course, settings.examDate, progress.observeExamResults()) { (category, available), date, exams ->
         val today = LocalDate.now().toEpochDay()
         ExamHomeState(
-            vehicle = vehicle,
+            vehicle = category.vehicle,
+            rules = ExamRules.of(category),
             available = available,
             daysLeft = date?.takeIf { it >= today }?.let { ExamPlanner.daysLeft(today, it) },
             past = exams.sortedByDescending { it.finishedAtMillis }.take(PAST_EXAMS)

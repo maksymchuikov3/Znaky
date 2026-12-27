@@ -53,6 +53,7 @@ class ReadinessCalculator(
 
     /** Left before the end: questions unanswered although neither the time nor the allowed mistakes had run out. */
     fun isInterrupted(exam: ExamResult): Boolean = with(exam) {
+        val rules = if (totalQuestions == ExamRules.Boat.questionCount) ExamRules.Boat else rules
         !passed && mistakes <= rules.maxMistakes &&
             correctAnswers + mistakes < totalQuestions && finishedAtMillis - startedAtMillis < rules.durationSeconds * 1000L
     }

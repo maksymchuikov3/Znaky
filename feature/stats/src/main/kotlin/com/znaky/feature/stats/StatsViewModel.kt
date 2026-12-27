@@ -23,6 +23,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
@@ -131,7 +132,7 @@ class StatsViewModel @Inject constructor(
     }
 
     /** Lessons of the boat course, which has no questions and no exam. */
-    val boatLessons: StateFlow<LessonProgress?> = courses.observeBoatLessons()
+    val boatLessons: StateFlow<LessonProgress?> = courses.observeBoatCourse().map { it.progress }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun setCategory(category: LicenseCategory) {

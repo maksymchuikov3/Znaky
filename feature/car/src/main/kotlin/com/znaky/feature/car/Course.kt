@@ -73,7 +73,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -261,12 +260,8 @@ internal fun CourseScreen(
         item(key = "rules") {
             GroupedList(Modifier.padding(horizontal = 16.dp), header = "Повний текст правил") {
                 ListRow(
-                    title = if (course.id == "boat") "Правила плавання малих суден" else "ПДР для мотоцикліста",
-                    subtitle = if (course.id == "boat") {
-                        "Офіційний текст по розділах і пунктах"
-                    } else {
-                        "Усі 34 розділи, пункти про мотоцикли й мопеди позначені"
-                    },
+                    title = "ПДР для мотоцикліста",
+                    subtitle = "Усі 34 розділи, пункти про мотоцикли й мопеди позначені",
                     onClick = onOpenRules,
                 )
             }
@@ -299,8 +294,7 @@ private fun CourseHero(course: CourseData, doneCount: Int, next: CourseChapter?,
             .background(c.surface),
     ) {
         // Animated cover: the course's first scene, playing.
-        val cover = if (course.id == "boat") CourseScenes.Kind.BOAT_HEADON else CourseScenes.Kind.MOTO_VISIBLE
-        CourseSceneView(cover, Modifier.fillMaxWidth().height(170.dp), radius = 0)
+        CourseSceneView(CourseScenes.Kind.MOTO_VISIBLE, Modifier.fillMaxWidth().height(170.dp), radius = 0)
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(course.subtitle.uppercase(), style = ZnakyType.caption, color = accent)
             Text(course.title, style = ZnakyType.title.copy(fontSize = 28.sp, lineHeight = 34.sp), color = c.textPrimary, modifier = Modifier.semantics { heading() })
@@ -363,14 +357,14 @@ private fun ChapterRow(index: Int, chapter: CourseChapter, accent: Color, isDone
     }
 }
 
-private fun stepsWord(n: Int) = when {
+internal fun stepsWord(n: Int) = when {
     n % 10 == 1 && n % 100 != 11 -> "картка"
     n % 10 in 2..4 && n % 100 !in 12..14 -> "картки"
     else -> "карток"
 }
 
 @Composable
-private fun Sources(sources: List<CourseSource>) {
+internal fun Sources(sources: List<CourseSource>) {
     if (sources.isEmpty()) return
     val c = ZnakyTheme.colors
     val uri = LocalUriHandler.current
@@ -445,7 +439,7 @@ internal fun CourseLessonScreen(
                         step.ref?.let { RefChip(it) }
                     }
                 }
-                if (step.scene == "boat_parts" || step.scene == "moto_check") {
+                if (step.scene == "moto_check") {
                     ZButton("Відкрити схему будови", onClick = { onOpenAnatomy(course.anatomy) }, kind = ButtonKind.Tinted, icon = Icons.Rounded.ViewInAr, modifier = Modifier.fillMaxWidth())
                 }
                 Spacer(Modifier.height(8.dp))

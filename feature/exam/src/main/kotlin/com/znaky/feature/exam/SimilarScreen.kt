@@ -49,6 +49,7 @@ import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.domain.repository.ProgressRepository
 import com.znaky.core.domain.repository.QuestionRepository
+import com.znaky.core.model.BOAT_TOPIC_PREFIX
 import com.znaky.core.model.AnswerRecord
 import com.znaky.core.model.Question
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -162,7 +163,7 @@ internal fun SimilarContent(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (fromExam) Text(
-                "Результат іспиту не змінюється",
+                if (question.topicId.startsWith(BOAT_TOPIC_PREFIX)) "Результат тесту не змінюється" else "Результат іспиту не змінюється",
                 style = ZnakyType.footnote.copy(fontWeight = FontWeight.Normal), color = c.textSecondary,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
             )

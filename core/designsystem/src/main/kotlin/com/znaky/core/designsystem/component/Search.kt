@@ -22,18 +22,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 
 @Composable
 /** [outlined]: a light card with a thin border instead of the muted fill (the glossary uses it, as in its mockup). */
-fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, outlined: Boolean = false) {
+fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, outlined: Boolean = false, sidePadding: Dp = 16.dp) {
     val c = ZnakyTheme.colors
     Row(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = sidePadding)
             .height(if (outlined) 48.dp else 44.dp)
             .clip(RoundedCornerShape(if (outlined) 14.dp else 12.dp))
             .background(if (outlined) c.surface else c.surfaceMuted)

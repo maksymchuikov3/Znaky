@@ -1,6 +1,7 @@
 package com.znaky.core.domain.exam
 
 import com.znaky.core.domain.repository.QuestionRepository
+import com.znaky.core.model.BOAT_TOPIC_PREFIX
 
 /** What is kept of a running attempt so that it survives the app being closed by the system. */
 data class StoredAttempt(
@@ -31,7 +32,6 @@ class ExamAttempts(
     private val questions: QuestionRepository,
     private val store: ExamAttemptStore,
     private val clock: ExamClock,
-    private val rules: ExamRules = ExamRules.Default,
 ) {
     /** Whether an attempt can be continued, or its result shown when the time has run out meanwhile. */
     suspend fun hasRunning(): Boolean {
@@ -49,6 +49,7 @@ class ExamAttempts(
             store.clear()
             return null
         }
+        val rules = if (ticket.all { it.topicId.startsWith(BOAT_TOPIC_PREFIX) }) ExamRules.Boat else ExamRules.Default
         val session = ExamSession(rules, ticket, saved.startedAtMillis, saved.answers, saved.currentIndex)
         return ExamAttempt(session, saved.startedAtWallMillis)
     }

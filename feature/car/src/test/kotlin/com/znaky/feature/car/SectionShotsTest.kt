@@ -11,6 +11,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -20,6 +22,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.znaky.core.designsystem.component.RuleTarget
 import com.znaky.core.designsystem.theme.ZnakyTheme
+import com.znaky.core.domain.repository.BoatCourse
+import com.znaky.core.domain.repository.BoatLesson
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -103,6 +107,39 @@ class SectionShotsTest {
             rule.onNodeWithText("Відкрити в теорії").performClick()
             assertEquals(15, target?.section)
         }
+    }
+
+    /** The lessons of the skipper course: the list, a card and the way to the clause. */
+    @Test
+    fun boatCourse() {
+        val course = parseWaterCourse(app.assets.open("courses/boat.json").bufferedReader().use { it.readText() })
+        val progress = BoatCourse(course.lessons.mapIndexed { i, l -> BoatLesson(l.id, l.title, l.cards.size, done = i < 2) }, course.lessons[2].id, 1)
+        var lesson by mutableStateOf<Pair<String, Int>?>(null)
+        var target: RuleTarget? = null
+        var seen = -1
+        var finished = 0
+        walk({
+            val open = lesson
+            if (open == null) BoatLessons(course, progress, onBack = {}) { id, card -> lesson = id to card }
+            else BoatLessonCards(3, course.lessons[2], open.second, onBack = {}, onCard = { seen = it }, onFinish = { finished++; lesson = null }, onOpenTheory = { target = it })
+        }) {
+            shot("boat-course")
+            rule.onNodeWithText("Картка 2 з ${course.lessons[2].cards.size}").assertIsDisplayed()
+            tap(course.lessons[2].title)
+            assertEquals("the lesson opens on the card it was left at", course.lessons[2].id to 1, lesson)
+            settle()
+            rule.onNodeWithText(course.lessons[2].cards[1].title).assertIsDisplayed()
+            shot("boat-lesson")
+            rule.onAllNodesWithText("Відкрити пункт").onFirst().performScrollTo().performClick()
+            assertEquals(course.lessons[2].cards[1].quotes[0].point, target?.point)
+            repeat(course.lessons[2].cards.size - 2) { tap("Далі") }
+            settle()
+            assertEquals(course.lessons[2].cards.lastIndex, seen)
+            tap("Завершити урок")
+            settle()
+            rule.onNodeWithText("Уроки").assertIsDisplayed()
+        }
+        assertEquals(2, finished)
     }
 
     @Test

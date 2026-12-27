@@ -7,6 +7,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptions
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.znaky.core.designsystem.component.RuleTarget
 import kotlinx.serialization.Serializable
 
 /** «Іспит» tab: the start of an exam, the study plan and the exams taken before. */
@@ -34,7 +35,7 @@ fun NavController.navigateToExam(navOptions: NavOptions? = null) = navigate(Exam
 
 /**
  * [onOpenTheory] opens the Rules from the mistakes review: a point ("9.4") in the reader, or the
- * whole section when [point] is null.
+ * whole section when its point is null.
  * [onNoExam] returns to the course when it has no questions for an exam.
  */
 fun NavGraphBuilder.examScreens(
@@ -42,7 +43,7 @@ fun NavGraphBuilder.examScreens(
     onStart: () -> Unit,
     onExit: () -> Unit,
     onRetry: () -> Unit,
-    onOpenTheory: (section: Int, point: String?) -> Unit,
+    onOpenTheory: (RuleTarget) -> Unit,
     onNoExam: () -> Unit,
     /** Opens «Будова» of a car («ice») or a motorcycle («moto»). */
     onOpenVehicle: (kind: String) -> Unit,
@@ -74,7 +75,7 @@ fun NavGraphBuilder.examScreens(
                     if (before.none { it.startsWith("${route.questionId}=") }) state[SIMILAR_ANSWERS] = ArrayList(before + "${route.questionId}=$correct")
                 }
             },
-            onOpenTheory = { onOpenTheory(it.section, it.point) },
+            onOpenTheory = onOpenTheory,
             onOpenVehicle = onOpenVehicle,
         )
     }

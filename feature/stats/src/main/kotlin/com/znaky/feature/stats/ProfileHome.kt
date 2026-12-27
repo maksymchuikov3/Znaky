@@ -263,7 +263,7 @@ private fun ReadinessPart(title: String, value: String, note: String) {
     }
 }
 
-/** The boat course is measured in lessons: it has no questions, no exam and no exam plan. */
+/** The boat course is measured in lessons: it has no whole exam and no exam plan. */
 @Composable
 internal fun BoatProgress(lessons: LessonProgress?, onOpenCourse: () -> Unit) {
     val l = lessons ?: return LoadingBox()

@@ -43,12 +43,16 @@ import com.znaky.core.designsystem.component.LinkRow
 import com.znaky.core.designsystem.component.LoadingBox
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
+import com.znaky.core.domain.exam.ExamRules
 import com.znaky.core.model.pluralForm
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** «Іспит»: everything about the exam in one tab (Maks, 2026-12-27). A course without an exam has no such tab. */
+/**
+ * «Іспит»: everything about the exam in one tab (Maks, 2026-12-27). For the boat course the tab is «Тест»: only the
+ * official questions whose answer is proven by the rules (Maks, 2026-12-27).
+ */
 @Composable
 internal fun ExamHomeScreen(
     onStart: () -> Unit,
@@ -61,7 +65,7 @@ internal fun ExamHomeScreen(
     val interrupted by viewModel.interrupted.collectAsStateWithLifecycle()
     val s = state ?: return LoadingBox()
     if (!s.available) {
-        // The boat course was chosen in the settings opened from here.
+        // The course has too few questions for a ticket.
         LaunchedEffect(Unit) { onNoExam() }
         return LoadingBox()
     }
@@ -71,6 +75,7 @@ internal fun ExamHomeScreen(
 @Composable
 internal fun ExamHome(s: ExamHomeState, interrupted: Boolean, onStart: () -> Unit, onOpenPlan: () -> Unit, onOpenSettings: () -> Unit) {
     val c = ZnakyTheme.colors
+    val test = s.rules.partial
     Box(Modifier.fillMaxSize()) {
         HomeBackdrop.Draw(Modifier.matchParentSize())
         LazyColumn(
@@ -81,7 +86,7 @@ internal fun ExamHome(s: ExamHomeState, interrupted: Boolean, onStart: () -> Uni
             item(key = "title") {
                 Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Іспит", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.semantics { heading() })
+                        Text(if (test) "Тест" else "Іспит", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.semantics { heading() })
                         Text("${s.vehicle.label} · ${s.vehicle.categories}", style = ZnakyType.footnote, color = c.textSecondary)
                     }
                     Icon(
@@ -91,9 +96,14 @@ internal fun ExamHome(s: ExamHomeState, interrupted: Boolean, onStart: () -> Uni
                     )
                 }
             }
-            if (interrupted) item(key = "interrupted") { InterruptedNote() }
-            item(key = "start") { StartCard(onStart) }
-            item(key = "plan") {
+            if (interrupted) item(key = "interrupted") { InterruptedNote(test) }
+            item(key = "start") { StartCard(s.rules, onStart) }
+            if (test) item(key = "partial") {
+                SandNote(
+                    "Це не повний іспит",
+                    "У тесті лише офіційні питання, відповідь на які підтверджує пункт правил. Лоції, погоди й першої допомоги тут немає",
+                )
+            } else item(key = "plan") {
                 Group {
                     LinkRow(
                         R.drawable.ph_calendar_blank, c.link, c.primaryTint, "План підготовки",
@@ -108,19 +118,19 @@ internal fun ExamHome(s: ExamHomeState, interrupted: Boolean, onStart: () -> Uni
             }
             item(key = "pastTitle") {
                 Text(
-                    "ПОПЕРЕДНІ ІСПИТИ", style = ZnakyType.footnote, color = c.textTertiary,
+                    if (test) "ПОПЕРЕДНІ ТЕСТИ" else "ПОПЕРЕДНІ ІСПИТИ", style = ZnakyType.footnote, color = c.textTertiary,
                     modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 4.dp).semantics { heading() },
                 )
             }
             item(key = "past") {
                 Group {
                     if (s.past.isEmpty()) Text(
-                        "Результати з’являться після першого іспиту", style = ZnakyType.subhead, color = c.textSecondary,
+                        "Результати з’являться після першого ${if (test) "тесту" else "іспиту"}", style = ZnakyType.subhead, color = c.textSecondary,
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
                     )
                     s.past.forEachIndexed { i, exam ->
                         if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = 1.dp, color = c.separator)
-                        PastExamRow(exam)
+                        PastExamRow(exam, test)
                     }
                 }
             }
@@ -133,7 +143,7 @@ private val StartGreen = Color(0xFF4DB384)
 private val StartGreenDark = Color(0xFF3F8F6B)
 
 @Composable
-private fun StartCard(onStart: () -> Unit) {
+private fun StartCard(rules: ExamRules, onStart: () -> Unit) {
     val c = ZnakyTheme.colors
     val large = LocalDensity.current.fontScale >= 1.3f
     Column(
@@ -148,9 +158,12 @@ private fun StartCard(onStart: () -> Unit) {
             if (!large) art()
             Column(Modifier.weight(1f)) {
                 if (large) art()
-                Text("Пробний іспит", style = ZnakyType.title2, color = c.textPrimary, modifier = Modifier.semantics { heading() })
-                Text("20 питань, 20 хвилин", style = ZnakyType.footnote, color = c.textSecondary)
-                Text("Допускаються 2 помилки", style = ZnakyType.footnote, color = c.textSecondary)
+                Text(if (rules.partial) "Тест за правилами" else "Пробний іспит", style = ZnakyType.title2, color = c.textPrimary, modifier = Modifier.semantics { heading() })
+                Text("${rules.questionCount} питань, ${rules.durationSeconds / 60} хвилин", style = ZnakyType.footnote, color = c.textSecondary)
+                Text(
+                    if (rules.partial) "Потрібно ${rules.minCorrectToPass} правильних" else "Допускаються ${rules.maxMistakes} помилки",
+                    style = ZnakyType.footnote, color = c.textSecondary,
+                )
             }
         }
         Row(
@@ -160,18 +173,20 @@ private fun StartCard(onStart: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(painterResource(R.drawable.ph_play), contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-            Text("Почати іспит", style = ZnakyType.headline, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(start = 6.dp).weight(1f, fill = false))
+            Text(if (rules.partial) "Почати тест" else "Почати іспит", style = ZnakyType.headline, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(start = 6.dp).weight(1f, fill = false))
         }
     }
 }
 
 /** «26 грудня, 14:05» and the result; with a large phone font the result goes under the date. */
 @Composable
-private fun PastExamRow(exam: PastExam) {
+private fun PastExamRow(exam: PastExam, test: Boolean) {
     val c = ZnakyTheme.colors
     val large = LocalDensity.current.fontScale >= 1.3f
     val result = when {
         exam.interrupted -> "Перервано, не враховано"
+        // A test is no exam, so nothing is «passed».
+        test -> "${exam.correct} із ${exam.total}"
         exam.passed -> "Складено · ${exam.correct} із ${exam.total}"
         else -> "Не складено · ${exam.correct} із ${exam.total}"
     }
@@ -191,13 +206,19 @@ private fun PastExamRow(exam: PastExam) {
 
 /** The time of an exam cannot be followed through a restart of the phone, so that attempt is over. */
 @Composable
-internal fun InterruptedNote() {
+internal fun InterruptedNote(test: Boolean = false) = SandNote(
+    if (test) "Попередній тест перервано" else "Попередній іспит перервано",
+    "Телефон було перезавантажено. Спробу не враховано" + if (test) "" else " в готовності",
+)
+
+@Composable
+private fun SandNote(title: String, text: String) {
     val c = ZnakyTheme.colors
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(c.sandTint)
             .padding(horizontal = 16.dp, vertical = 14.dp).semantics(mergeDescendants = true) {},
     ) {
-        Text("Попередній іспит перервано", style = ZnakyType.bodyStrong, color = c.sand)
-        Text("Телефон було перезавантажено. Спробу не враховано в готовності", style = ZnakyType.subhead, color = c.sand)
+        Text(title, style = ZnakyType.bodyStrong, color = c.sand)
+        Text(text, style = ZnakyType.subhead, color = c.sand)
     }
 }
