@@ -132,6 +132,13 @@ private class CockpitShapes {
     val buoyBand = svg("M-15 -30L-12 -44H12L15 -30Z")
     val wave = svg("M-1 0Q-0.5 -0.13 0 0T1 0")
 
+    /** One outline: the cloud is translucent, separate circles would show through each other. */
+    val cloud = Path().apply {
+        addRoundRect(RoundRect(-46f, -9f, 46f, 11f, CornerRadius(10f)))
+        addOval(Rect(Offset(-14f, -10f), 17f))
+        addOval(Rect(Offset(12f, -14f), 22f))
+    }
+
     // Car
     val roof = svg("M0 0H390V26Q195 40 0 26Z")
     val dashboard = svg("M0 384Q60 366 130 366Q195 344 262 366Q330 366 390 384V600H0Z")
@@ -270,8 +277,8 @@ private fun DrawScope.landscape(ink: CockpitInk, shapes: CockpitShapes, water: B
     drawCircle(ink.glow, 150f, CockpitInk.SunAt)
     drawCircle(ink.sun, 30f, CockpitInk.SunAt)
     val drift = sin(t * TAU / LOOP_S)
-    cloud(ink.cloud.copy(alpha = if (ink.dark) 0.3f else 0.85f), 62f + 26f * drift, 143f, 0.75f)
-    cloud(ink.cloud.copy(alpha = if (ink.dark) 0.22f else 0.7f), 312f + 18f * drift, 105f, 0.55f)
+    cloud(shapes.cloud, ink.cloud.copy(alpha = if (ink.dark) 0.3f else 0.85f), 62f + 26f * drift, 143f, 0.75f)
+    cloud(shapes.cloud, ink.cloud.copy(alpha = if (ink.dark) 0.22f else 0.7f), 312f + 18f * drift, 105f, 0.55f)
     drawPath(shapes.hillFar, ink.hillFar)
     drawPath(shapes.hill, ink.hill)
     drawRect(if (water) ink.water else ink.ground, Offset(-40f, HORIZON_Y), Size(470f, 380f))
@@ -279,11 +286,9 @@ private fun DrawScope.landscape(ink: CockpitInk, shapes: CockpitShapes, water: B
     roadside(ink, shapes, water, t, bend)
 }
 
-private fun DrawScope.cloud(color: Color, x: Float, y: Float, k: Float) {
+private fun DrawScope.cloud(shape: Path, color: Color, x: Float, y: Float, k: Float) {
     withTransform({ translate(x, y); scale(k, k, Offset.Zero) }) {
-        drawRoundRect(color, Offset(-46f, -9f), Size(92f, 20f), CornerRadius(10f))
-        drawCircle(color, 17f, Offset(-14f, -10f))
-        drawCircle(color, 22f, Offset(12f, -14f))
+        drawPath(shape, color)
     }
 }
 
