@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -34,8 +32,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
@@ -46,9 +42,9 @@ import com.znaky.core.designsystem.theme.ZnakyType
 private val DaysShort = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд")
 private val DaysFull = listOf("Понеділок", "Вівторок", "Середа", "Четвер", "П’ятниця", "Субота", "Неділя")
 
-/** «у будні о 19:00»: when the reminder with these [days] (bit 0 = Monday) and [hour] comes. */
-fun reminderTime(days: Int, hour: Int): String {
-    val at = "о ${"%02d".format(hour)}:00"
+/** «у будні о 19:35»: when the reminder with these [days] (bit 0 = Monday) at [minuteOfDay] comes. */
+fun reminderTime(days: Int, minuteOfDay: Int): String {
+    val at = atTime(minuteOfDay)
     return when (days and 0b1111111) {
         0b1111111 -> "щодня $at"
         0b0011111 -> "у будні $at"
@@ -123,30 +119,6 @@ fun NotificationsBlocked(onOpen: () -> Unit, modifier: Modifier = Modifier) {
         ) {
             Text("Відкрити", style = ZnakyType.bodyStrong, color = c.link)
         }
-    }
-}
-
-@Composable
-fun HourStepper(hour: Int, onChange: (Int) -> Unit) {
-    val c = ZnakyTheme.colors
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Час", style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f))
-        Row(Modifier.clip(RoundedCornerShape(12.dp)).background(c.surfaceMuted), verticalAlignment = Alignment.CenterVertically) {
-            StepButton("−", "Раніше", enabled = hour > 6) { onChange(hour - 1) }
-            Text("${"%02d".format(hour)}:00", style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.widthIn(min = 64.dp), textAlign = TextAlign.Center)
-            StepButton("+", "Пізніше", enabled = hour < 22) { onChange(hour + 1) }
-        }
-    }
-}
-
-@Composable
-private fun StepButton(text: String, label: String, enabled: Boolean, onClick: () -> Unit) {
-    val c = ZnakyTheme.colors
-    Box(
-        Modifier.size(48.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, fontSize = 20.sp, fontWeight = FontWeight.Medium, color = if (enabled) c.link else c.textTertiary)
     }
 }
 
