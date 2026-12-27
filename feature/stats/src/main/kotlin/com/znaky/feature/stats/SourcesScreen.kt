@@ -146,7 +146,7 @@ internal fun SourceDocuments(documents: List<OfficialSource>, onBack: () -> Unit
                     ) {
                         IconBadge(DsR.drawable.ph_file_text, c.link, c.primaryTint)
                         Column(Modifier.weight(1f)) {
-                            Text(d.title, style = ZnakyType.bodyStrong, color = c.textPrimary)
+                            Text(d.title.replace("№ ", "№\u00A0"), style = ZnakyType.bodyStrong, color = c.textPrimary)
                             Text("Редакція від ${d.date.dotted()}", style = ZnakyType.callout, color = c.textSecondary)
                         }
                         Icon(painterResource(DsR.drawable.ph_arrow_square_out), contentDescription = null, tint = c.textTertiary, modifier = Modifier.size(18.dp))
