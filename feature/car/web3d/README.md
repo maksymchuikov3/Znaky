@@ -1,8 +1,9 @@
 # «Огляд ТЗ» 3D scene
 
-Source of `../src/main/assets/overview3d/` (the WebView page on top of «Огляд ТЗ» for the car and the EV).
+Source of `../src/main/assets/overview3d/` (the WebView page on top of «Огляд ТЗ» for the car, EV, motorcycle and boat).
 
-- `src/10–35` — the detailed car model (own work, same as the «Будова авто 3D» prototype), three.js 0.160 (MIT, © three.js authors).
+- `src/10–35` — the detailed models (own work), three.js 0.160 (MIT, © three.js authors): `20-car` car and EV body, `25-moto`, `26-boat`, `30`/`35` parts inside the car.
+- `skin()` in `20-car` is the x-ray material of a body: see-through where it faces the eye, denser at the outline; `addSkin()` draws only its nearest layer.
 - `src/90-rz.js` — x-ray with group colours, exploded view, group focus, numbered labels; the app drives it with `rz.set({...})` and gets taps through `Android.onPick(hue)`.
 
-Rebuild after any change: `./build.sh` (needs node), then commit the updated assets.
+Rebuild after any change: `./build.sh` (needs node), then `node posters.js` for the still previews, and commit the updated assets.

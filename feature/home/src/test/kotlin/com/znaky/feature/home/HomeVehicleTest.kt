@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -76,6 +77,7 @@ class HomeVehicleTest {
     private var examDate by mutableStateOf<Long?>(20_000)
     private var practised by mutableStateOf(true)
     private var tipClosed by mutableStateOf(true)
+    private var due by mutableIntStateOf(23)
     private var datesAsked = 0
     private var vehicleAsked = 0
     private var order by mutableStateOf(emptyList<String>())
@@ -91,7 +93,7 @@ class HomeVehicleTest {
                             state = HomeUiState.Ready(
                                 saved = 3, streak = 2, category = category,
                                 plan = HomePlan(examDate = examDate, daysLeft = examDate?.let { 24 }, readiness = readiness, answeredToday = 12, todayTarget = 40),
-                                counts = HomeCounts(questions = if (category.isWater) 92 else 1762, due = if (practised) 23 else 0, saved = if (practised) 3 else 0, mistakes = mistakes, practised = practised),
+                                counts = HomeCounts(questions = if (category.isWater) 92 else 1762, due = if (practised) due else 0, saved = if (practised) 3 else 0, mistakes = mistakes, practised = practised),
                                 resume = resume, lessons = LessonProgress(2, 8), bannerClosed = planClosed,
                             ),
                             tileOrder = order,
@@ -243,6 +245,20 @@ class HomeVehicleTest {
         assertEquals(listOf(HomeSection.PROGRESS), opened)
         rule.onNodeWithContentDescription("Додати дату іспиту").assertHeightIsAtLeast(48.dp).performClick()
         assertEquals(1, datesAsked)
+    }
+
+    /** «Усе повторено» needs answers: before the first one there was nothing to repeat. */
+    @Test
+    @Config(qualifiers = "w360dp-h1200dp-xhdpi")
+    fun nothingIsRepeatedBeforeTheFirstAnswer() {
+        newcomer()
+        rule.onAllNodesWithText("Усе повторено", substring = true).assertCountEquals(0)
+        // «Повторення» and «Збережене».
+        rule.onAllNodesWithText("Поки порожньо", substring = true).assertCountEquals(2)
+        practised = true
+        rule.onNodeWithText("23 на повтор", substring = true).assertExists()
+        due = 0
+        rule.onNodeWithText("Усе повторено", substring = true).assertExists()
     }
 
     @Test

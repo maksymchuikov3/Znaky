@@ -63,7 +63,8 @@ import com.znaky.core.designsystem.component.CloseButton
 import com.znaky.core.designsystem.component.Divider
 import com.znaky.core.designsystem.component.DayChips
 import com.znaky.core.designsystem.component.Group
-import com.znaky.core.designsystem.component.HourStepper
+import com.znaky.core.designsystem.component.TimeRow
+import com.znaky.core.designsystem.component.atTime
 import com.znaky.core.designsystem.component.NotificationsBlocked
 import com.znaky.core.designsystem.component.rememberNotificationAccess
 import com.znaky.core.designsystem.component.reminderTime
@@ -427,20 +428,20 @@ private fun SettingsTab(p: ProfileState, theme: ThemeMode, s: ProfileSettings, v
             }
         }
         Label("Сповіщення")
-        if (blocked && (refused || s.reminderHour != null || s.eveningReview)) {
+        if (blocked && (refused || s.reminderAt != null || s.eveningReview)) {
             NotificationsBlocked(access::openSettings, Modifier.padding(horizontal = 16.dp))
         }
         Group {
-            val hour = s.reminderHour?.takeIf { !blocked }
+            val at = s.reminderAt?.takeIf { !blocked }
             SwitchRow(
                 DsR.drawable.ph_bell, c.link, c.primaryTint, "Нагадування",
-                if (hour == null) "Вимкнено" else reminderTime(s.reminderDays, hour).replaceFirstChar { it.uppercase() },
-                checked = hour != null,
-            ) { on -> switch(on) { vm.setReminderHour(if (on) s.reminderHour ?: 19 else null) } }
-            AnimatedVisibility(hour != null) {
+                if (at == null) "Вимкнено" else reminderTime(s.reminderDays, at).replaceFirstChar { it.uppercase() },
+                checked = at != null,
+            ) { on -> switch(on) { vm.setReminderAt(if (on) s.lastReminderAt else null) } }
+            AnimatedVisibility(at != null) {
                 Column {
                     Divider()
-                    HourStepper(hour ?: 19) { vm.setReminderHour(it) }
+                    TimeRow(at ?: s.lastReminderAt, "Час нагадування", vm::setReminderAt)
                     DayChips(s.reminderDays, vm::toggleReminderDay)
                 }
             }
@@ -448,7 +449,14 @@ private fun SettingsTab(p: ProfileState, theme: ThemeMode, s: ProfileSettings, v
                 Divider()
                 SwitchRow(DsR.drawable.ph_calendar_check, c.purple, c.purpleTint, "За 3 дні до іспиту", "Нагадаємо пройти пробний іспит", s.examAlert, vm::setExamAlert)
                 Divider()
-                SwitchRow(DsR.drawable.ph_arrows_clockwise, c.sand, c.sandTint, "Вечірнє повторення", "О 20:00, якщо є помилки", s.eveningReview && !blocked) { on -> switch(on) { vm.setEveningReview(on) } }
+                val evening = s.eveningReview && !blocked
+                SwitchRow(DsR.drawable.ph_arrows_clockwise, c.sand, c.sandTint, "Вечірнє повторення", "${atTime(s.eveningAt).replaceFirstChar { it.uppercase() }}, якщо є помилки", evening) { on -> switch(on) { vm.setEveningReview(on) } }
+                AnimatedVisibility(evening) {
+                    Column {
+                        Divider()
+                        TimeRow(s.eveningAt, "Час повторення", vm::setEveningAt)
+                    }
+                }
             }
         }
         DataSettings(onOpenBackup)
