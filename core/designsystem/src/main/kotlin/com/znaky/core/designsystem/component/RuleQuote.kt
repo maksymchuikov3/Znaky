@@ -19,6 +19,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -128,7 +132,7 @@ internal fun clauseParts(text: String): List<String> = text.split(" … ")
  * the link that opens this very point in the theory (another document: its page on the official site).
  */
 @Composable
-fun RuleQuoteBlock(quote: RuleQuote, modifier: Modifier = Modifier, onOpen: ((RuleTarget) -> Unit)? = null) {
+fun RuleQuoteBlock(quote: RuleQuote, modifier: Modifier = Modifier, named: Boolean = true, onOpen: ((RuleTarget) -> Unit)? = null) {
     val c = ZnakyTheme.colors
     val target = quote.target
     val uriHandler = LocalUriHandler.current
@@ -142,7 +146,7 @@ fun RuleQuoteBlock(quote: RuleQuote, modifier: Modifier = Modifier, onOpen: ((Ru
         Box(Modifier.width(3.dp).fillMaxHeight().background(c.primary))
         Column(Modifier.weight(1f)) {
             Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(quote.label, style = ZnakyType.subhead.copy(fontWeight = FontWeight.Bold), color = c.link)
+                if (named) Text(quote.label, style = ZnakyType.subhead.copy(fontWeight = FontWeight.Bold), color = c.link)
                 val parts = clauseParts(quote.text)
                 val long = quote.text.length > LONG_CLAUSE
                 var whole by rememberSaveable(quote.label) { mutableStateOf(!long) }
@@ -260,6 +264,8 @@ fun NoRuleBlock(question: Question, modifier: Modifier = Modifier, onOpenVehicle
 
 /**
  * «Чому так?»: every cited clause word for word, or the source of the answer when there is none to quote.
+ * With a checked explanation of our own the reasons stand in the cards of the answers ([AnswerReason]), and this
+ * card keeps the rule to remember with the source folded under it.
  * The same after an answer in practice, in the review of the exam and after a similar question.
  */
 @Composable
@@ -277,10 +283,61 @@ fun ExplanationContent(
         modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (quotes.isEmpty()) NoRuleBlock(question, onOpenVehicle = onOpenVehicle)
+        val own = question.explanation
+        if (own != null) CheckedRule(own.rule, quotes, question, onOpenVehicle, onOpenTheory)
+        else if (quotes.isEmpty()) NoRuleBlock(question, onOpenVehicle = onOpenVehicle)
         else {
             Text("Чому так?", style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.semantics { heading() })
             quotes.forEach { RuleQuoteBlock(it, onOpen = onOpenTheory) }
         }
+    }
+}
+
+/** Why this very answer is right or wrong, under its text and a thin line. */
+@Composable
+fun AnswerReason(text: String, modifier: Modifier = Modifier) {
+    val c = ZnakyTheme.colors
+    Column(modifier.fillMaxWidth().padding(top = 7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.textPrimary.copy(alpha = 0.14f)))
+        Text(text, style = ZnakyType.subhead, color = c.textPrimary)
+    }
+}
+
+/** The rule to remember, who stands behind the text, and the source: clauses fold out word for word. */
+@Composable
+private fun CheckedRule(
+    text: String,
+    quotes: List<RuleQuote>,
+    question: Question,
+    onOpenVehicle: ((kind: String) -> Unit)?,
+    onOpenTheory: (RuleTarget) -> Unit,
+) {
+    val c = ZnakyTheme.colors
+    Text("Правило", style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.semantics { heading() })
+    Text(text, style = ZnakyType.callout, color = c.textPrimary)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Icon(Icons.Rounded.Check, contentDescription = null, tint = c.success, modifier = Modifier.size(16.dp))
+        Text("Перевірено експертом", style = ZnakyType.footnote.copy(fontWeight = FontWeight.Normal), color = c.textSecondary)
+    }
+    if (quotes.isEmpty()) NoRuleBlock(question, onOpenVehicle = onOpenVehicle)
+    quotes.forEach { quote ->
+        var open by rememberSaveable(quote.label) { mutableStateOf(false) }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(role = Role.Button, onClickLabel = if (open) "Згорнути" else "Показати цитату") { open = !open }
+                .semantics { stateDescription = if (open) "Розгорнуто" else "Згорнуто" }
+                .heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(quote.label, style = ZnakyType.subhead.copy(fontWeight = FontWeight.Bold), color = c.link, modifier = Modifier.weight(1f))
+            Icon(
+                if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null, tint = c.link, modifier = Modifier.size(22.dp),
+            )
+        }
+        if (open) RuleQuoteBlock(quote, named = false, onOpen = onOpenTheory)
     }
 }

@@ -11,8 +11,8 @@ data class Question(
     val imageAsset: String? = null,
     /** Road rules points this question is based on, e.g. "12.4". */
     val ruleRefs: List<String> = emptyList(),
-    /** Official explanation only (verbatim Rules). Shown through [meaningfulExplanation]. */
-    val explanation: String? = null,
+    /** Our own short explanation, only once an expert has checked it. */
+    val explanation: Explanation? = null,
     val categories: Set<LicenseCategory> = emptySet(),
 ) {
     init {
@@ -30,29 +30,26 @@ data class Question(
      */
     val official: Boolean get() = id.startsWith(OFFICIAL_QUESTION_PREFIX)
 
-    /**
-     * The explanation text worth showing, or null. Text that only repeats the correct answer,
-     * the question or another option, «Так»/«Ні», or anything shorter than
-     * [MIN_EXPLANATION_WORDS] words is never shown: only official clauses add something.
-     */
-    val meaningfulExplanation: String?
-        get() {
-            val e = explanation?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-            val n = normalize(e)
-            if (n.split(' ').size < MIN_EXPLANATION_WORDS) return null
-            if (n == normalize(text) || answers.any { normalize(it.text) == n }) return null
-            return e
-        }
+    /** Why [answerId] is right or wrong, for the card of that answer; null while no checked text exists. */
+    fun reasonFor(answerId: String): String? =
+        explanation?.let { if (isCorrect(answerId)) it.why else it.wrong[answerId] }?.takeIf { it.isNotBlank() }
 
-    /** The explanation card is shown only with a verbatim clause of the Rules to quote; never the answer alone. */
-    val hasExplanation: Boolean get() = ruleRefs.isNotEmpty()
+    /** There is something to say about the answer: a clause to quote or a checked text of our own; never the answer alone. */
+    val hasExplanation: Boolean get() = ruleRefs.isNotEmpty() || explanation != null
 }
 
-/** Shorter explanations («Так», «Ні», «Відповідь 2») say nothing the marked answer does not. */
-const val MIN_EXPLANATION_WORDS = 6
-
-private fun normalize(s: String): String =
-    s.lowercase().replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+/**
+ * A short explanation of our own, checked by an expert (tools/content/explanations.txt; drafts never get here).
+ * It stands apart from the clauses, which are always quoted word for word.
+ */
+data class Explanation(
+    /** Why the right answer is right. */
+    val why: String,
+    /** Why each other answer is wrong, by answer id. */
+    val wrong: Map<String, String>,
+    /** The rule to remember. */
+    val rule: String,
+)
 
 /** Ids of questions from the official ГСЦ МВС bank: «o-<section>-<number>». */
 const val OFFICIAL_QUESTION_PREFIX = "o-"
