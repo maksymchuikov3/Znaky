@@ -45,14 +45,10 @@ import com.znaky.core.designsystem.component.TimeChoice
 import com.znaky.core.designsystem.component.reminderTime
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
-import com.znaky.core.domain.repository.BoatCourse
-import com.znaky.core.domain.repository.BoatLesson
-import com.znaky.core.domain.repository.CourseRepository
 import com.znaky.core.domain.repository.SettingsRepository
 import com.znaky.core.domain.resume.ResumeTarget
 import com.znaky.core.model.LicenseCategory
 import com.znaky.core.model.Vehicle
-import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertFalse
@@ -112,17 +108,13 @@ class OnboardingTest {
         Unit
     } as SettingsRepository
 
-    private val courses = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(CourseRepository::class.java)) { _, _, _ ->
-        flowOf(BoatCourse(listOf(BoatLesson("rules", "Правила", 4), BoatLesson("signs", "Знаки", 3))))
-    } as CourseRepository
-
     @Test
     fun theVehicleAndTheConfirmedDateAreSaved() {
         val handle = SavedStateHandle()
-        val vm = OnboardingViewModel(handle, settings, courses)
+        val vm = OnboardingViewModel(handle, settings)
         vm.select(Vehicle.MOTO)
         // Closed by the system before the choice was confirmed: the choice is back, nothing is written.
-        assertEquals(Vehicle.MOTO, OnboardingViewModel(handle, settings, courses).vehicle.value)
+        assertEquals(Vehicle.MOTO, OnboardingViewModel(handle, settings).vehicle.value)
         assertTrue(writes.isEmpty())
         vm.start()
         shadowOf(Looper.getMainLooper()).idle()
@@ -137,27 +129,27 @@ class OnboardingTest {
             listOf("setLicenseCategory" to LicenseCategory.A, "setExamDate" to date.toEpochDay(), "setReminderOffer" to true, "setOnboardingDone" to true),
             writes,
         )
-        assertEquals(FirstLesson.Questions, vm.finished.value)
+        assertTrue(vm.finished.value)
     }
 
     @Test
     fun noDateIsMadeUp() {
-        val vm = OnboardingViewModel(SavedStateHandle(), settings, courses)
+        val vm = OnboardingViewModel(SavedStateHandle(), settings)
         vm.start()
         vm.finish(null)
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(writes.none { it.first == "setExamDate" })
-        assertEquals(FirstLesson.Questions, vm.finished.value)
+        assertTrue(vm.finished.value)
     }
 
     @Test
-    fun theBoatStartsWithItsFirstLesson() {
-        val vm = OnboardingViewModel(SavedStateHandle(), settings, courses)
+    fun theBoatHasNoDateStep() {
+        val vm = OnboardingViewModel(SavedStateHandle(), settings)
         vm.select(Vehicle.BOAT)
         vm.start()
         shadowOf(Looper.getMainLooper()).idle()
         assertFalse(vm.askDate.value)
-        assertEquals(FirstLesson.Boat("rules"), vm.finished.value)
+        assertTrue(vm.finished.value)
     }
 
     @Test

@@ -69,8 +69,6 @@ import com.znaky.feature.exam.navigateToSimilar
 import com.znaky.feature.home.HomeRoute
 import com.znaky.feature.home.HomeSection
 import com.znaky.feature.home.LearnHubRoute
-import com.znaky.feature.home.FIRST_QUESTIONS
-import com.znaky.feature.home.FirstLesson
 import com.znaky.feature.home.OnboardingRoute
 import com.znaky.feature.home.TrainingRoute
 import com.znaky.feature.home.homeScreen
@@ -239,17 +237,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 }
             }
             onboardingScreen(
-                // Straight to the first lesson; «Назад» and the cross lead home.
-                onDone = { first ->
-                    navController.navigate(HomeRoute) { popUpTo(OnboardingRoute) { inclusive = true } }
-                    when (first) {
-                        FirstLesson.Questions -> navController.navigate(PracticeRoute(mode = PracticeMode.RANDOM, count = FIRST_QUESTIONS, title = "Перше заняття"))
-                        is FirstLesson.Boat -> {
-                            openSection(HomeSection.BOAT_COURSE)
-                            first.lesson?.let { navController.navigate(CourseLessonRoute("boat", it)) }
-                        }
-                    }
-                },
+                onDone = { navController.navigate(HomeRoute) { popUpTo(OnboardingRoute) { inclusive = true } } },
                 onRestore = { navController.navigate(BackupRoute(firstLaunch = true)) { launchSingleTop = true } },
             )
             homeScreen(onOpenSection = openSection, onOpenTopic = openTopic, onResume = openResume, onOpenReview = openReview)
