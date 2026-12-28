@@ -76,13 +76,13 @@ import java.time.LocalDate
 @Serializable
 data object OnboardingRoute
 
-fun NavGraphBuilder.onboardingScreen(onDone: (FirstLesson) -> Unit, onRestore: () -> Unit = {}) {
+fun NavGraphBuilder.onboardingScreen(onDone: () -> Unit, onRestore: () -> Unit = {}) {
     composable<OnboardingRoute> {
         val viewModel: OnboardingViewModel = hiltViewModel()
         val vehicle by viewModel.vehicle.collectAsStateWithLifecycle()
         val askDate by viewModel.askDate.collectAsStateWithLifecycle()
         val finished by viewModel.finished.collectAsStateWithLifecycle()
-        LaunchedEffect(finished) { finished?.let(onDone) }
+        LaunchedEffect(finished) { if (finished) onDone() }
         BackHandler(enabled = askDate, onBack = viewModel::back)
         OnboardingScreen(vehicle, viewModel::select, viewModel::start, onRestore, askDate, viewModel::back, viewModel::finish)
     }
