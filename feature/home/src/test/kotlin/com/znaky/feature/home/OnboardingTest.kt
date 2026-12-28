@@ -29,6 +29,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -198,6 +199,22 @@ class OnboardingTest {
         rule.onNodeWithText("Обрати 21 січня").performClick()
         rule.onNodeWithText("Без дати").performClick()
         assertEquals(listOf(LocalDate.of(2027, 1, 21) to 45, null to 45), plans)
+    }
+
+    /** Maks, 2026-12-28: the sheet does not jump between the steps. */
+    @Test
+    fun theSheetHasOneHeightOnEveryStep() {
+        var step by mutableStateOf(OnboardingStep.VEHICLE)
+        show { OnboardingScreen(vehicle, {}, {}, step = step, today = today) }
+        for (scale in listOf(1f, 2f)) {
+            fontScale = scale
+            val heights = OnboardingStep.entries.map {
+                step = it
+                rule.waitForIdle()
+                rule.onNodeWithTag("onboarding-sheet").fetchSemanticsNode().size.height
+            }
+            assertEquals(1, heights.toSet().size)
+        }
     }
 
     @Test

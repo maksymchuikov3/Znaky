@@ -13,10 +13,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -44,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -60,6 +64,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -107,6 +112,10 @@ fun NavGraphBuilder.onboardingScreen(onDone: () -> Unit, onRestore: () -> Unit =
 /** The scene runs this far under the sheet, so it shows behind the sheet's round corners. */
 private val SheetOverlap = 30.dp
 
+/** The sheet without the navigation bar, and how much of it is text that grows with the phone's font. */
+private val SheetHeight = 468.dp
+private val SheetTextHeight = 250.dp
+
 /** Minutes a day; any other number is in the settings of the plan. */
 private val MinuteChoices = listOf(15, 25, 30, 45)
 
@@ -149,7 +158,10 @@ internal fun OnboardingScreen(
     var days by rememberSaveable { mutableIntStateOf(WEEKDAYS_MASK) }
     var showPolicy by rememberSaveable { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize().background(c.surface)) {
-        val sheetMax = maxHeight * 0.78f
+        // One height on every step (Maks, 2026-12-28): room for the tallest one, and the fields scroll when it is not enough.
+        val navigation = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val letters = (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)
+        val sheetHeight = min(maxHeight * 0.78f, SheetHeight + SheetTextHeight * letters + navigation)
         // Negative spacing: the sheet covers the bottom of the scene.
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(-SheetOverlap)) {
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
@@ -185,7 +197,8 @@ internal fun OnboardingScreen(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(max = sheetMax)
+                    .height(sheetHeight)
+                    .testTag("onboarding-sheet")
                     .clip(RoundedCornerShape(topStart = SheetOverlap, topEnd = SheetOverlap))
                     .background(c.surface)
                     .navigationBarsPadding()
@@ -199,10 +212,7 @@ internal fun OnboardingScreen(
                 } else if (step == OnboardingStep.REMINDER) {
                     ReminderStep(at, days, { at = it }, { days = it }, onFinish)
                 } else {
-                    Column(
-                        Modifier.widthIn(max = 480.dp).weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) { Choice(vehicle, onSelect) }
+                    StepFields("Тип транспорту") { Choice(vehicle, onSelect) }
                     ZButton(vehicle.start, onStart, Modifier.widthIn(max = 480.dp).fillMaxWidth())
                     RestoreLink(onRestore)
                     PolicyLine { showPolicy = true }
@@ -249,7 +259,7 @@ private fun ColumnScope.ReminderStep(at: Int, days: Int, onTime: (Int) -> Unit, 
 @Composable
 private fun ColumnScope.StepFields(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.widthIn(max = 480.dp).weight(1f, fill = false).verticalScroll(rememberScrollState()),
+        Modifier.widthIn(max = 480.dp).weight(1f).verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -263,7 +273,7 @@ private fun ColumnScope.StepFields(title: String, content: @Composable ColumnSco
 }
 
 @Composable
-private fun FieldLabel(text: String, modifier: Modifier = Modifier) {
+internal fun FieldLabel(text: String, modifier: Modifier = Modifier) {
     Text(text, style = ZnakyType.subhead, color = ZnakyTheme.colors.textSecondary, modifier = modifier.fillMaxWidth())
 }
 
@@ -349,41 +359,26 @@ private fun BackCircle(onClick: () -> Unit) {
 @Composable
 private fun Choice(vehicle: Vehicle, onSelect: (Vehicle) -> Unit) {
     val c = ZnakyTheme.colors
-    // Three names do not fit one line with a large phone font: they go one under another.
-    if (LocalDensity.current.fontScale >= 1.2f) {
-        Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Vehicle.entries.forEach { v ->
-                Option(v, v == vehicle, { onSelect(v) }) { tint ->
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Icon(painterResource(v.icon), contentDescription = null, tint = tint, modifier = Modifier.size(28.dp))
-                        Text(v.title, style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f))
-                        if (v == vehicle) Box(Modifier.size(24.dp).clip(CircleShape).background(tint), contentAlignment = Alignment.Center) {
-                            Icon(painterResource(DsR.drawable.ph_check), contentDescription = null, tint = if (c.isDark) c.background else c.onPrimary, modifier = Modifier.size(14.dp))
-                        }
+    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Vehicle.entries.forEach { v ->
+            Option(v, v == vehicle, { onSelect(v) }) { tint ->
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(painterResource(v.icon), contentDescription = null, tint = tint, modifier = Modifier.size(28.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(v.title, style = ZnakyType.bodyStrong, color = c.textPrimary)
+                        Text(v.meta, style = ZnakyType.footnote, color = c.textSecondary)
+                    }
+                    // Its place is kept, so the text does not move with the choice.
+                    Box(Modifier.size(24.dp).clip(CircleShape).background(if (v == vehicle) tint else Color.Transparent), contentAlignment = Alignment.Center) {
+                        if (v == vehicle) Icon(painterResource(DsR.drawable.ph_check), contentDescription = null, tint = if (c.isDark) c.background else c.onPrimary, modifier = Modifier.size(14.dp))
                     }
                 }
             }
         }
-    } else {
-        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            Vehicle.entries.forEach { v ->
-                Option(v, v == vehicle, { onSelect(v) }, Modifier.weight(1f)) { tint ->
-                    Column(
-                        Modifier.fillMaxWidth().heightIn(min = 78.dp).padding(horizontal = 2.dp, vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
-                    ) {
-                        Icon(painterResource(v.icon), contentDescription = null, tint = tint, modifier = Modifier.size(30.dp))
-                        Text(if (v == Vehicle.CAR) v.label else v.title, style = ZnakyType.footnote, color = c.textPrimary, maxLines = 1)
-                    }
-                }
-            }
-        }
-        Text(vehicle.meta, style = ZnakyType.subhead, color = c.textSecondary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp))
     }
 }
 

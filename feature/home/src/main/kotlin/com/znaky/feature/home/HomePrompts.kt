@@ -225,8 +225,10 @@ internal fun reminderAction(days: Int, at: Int): String = "Нагадувати 
 /** The time, then the days: the same in the first launch and in the sheet on home. */
 @Composable
 internal fun ReminderFields(at: Int, days: Int, onTime: (Int) -> Unit, onDays: (Int) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FieldLabel("Час")
         TimeWheels(at, onTime)
+        FieldLabel("Дні", Modifier.padding(top = 4.dp))
         // At least one day stays on, otherwise the reminder never comes.
         DayChips(days, { d -> (days xor (1 shl d)).let { if (it != 0) onDays(it) } }, Modifier)
     }
