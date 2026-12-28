@@ -47,6 +47,7 @@ import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.domain.repository.BoatCourse
 import com.znaky.core.domain.repository.BoatLesson
+import com.znaky.core.domain.repository.Lesson
 import com.znaky.core.domain.repository.CourseRepository
 import com.znaky.core.domain.repository.SettingsRepository
 import com.znaky.core.domain.resume.ResumeTarget
@@ -275,7 +276,7 @@ class OnboardingTest {
 
     @Test
     fun homeAsksOneThingAtATime() {
-        val done = ResumeTarget.TodayLesson(5)
+        val done = ResumeTarget.NextLesson(Lesson("pdr", 1, "Загальні положення"))
         assertNull(homePrompt(Vehicle.CAR, checkDate = false, offerReminder = true, resume = ResumeTarget.Start(null)))
         assertEquals(HomePrompt.REMINDER, homePrompt(Vehicle.CAR, checkDate = false, offerReminder = true, resume = done))
         assertEquals(HomePrompt.CHECK_DATE, homePrompt(Vehicle.CAR, checkDate = true, offerReminder = true, resume = done))

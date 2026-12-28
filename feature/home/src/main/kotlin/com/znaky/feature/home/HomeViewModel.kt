@@ -127,15 +127,10 @@ sealed interface HomeUiState {
         val prompt: HomePrompt? = null,
     ) : HomeUiState {
         /**
-         * The number in «Опрацювати 8 помилок»; 0 hides the row: no mistakes, a course without questions,
-         * or the main button already continues the same mistakes.
+         * The number in «Опрацювати 8 помилок»; 0 hides the row: no mistakes or a course without questions.
          */
         val mistakesToFix: Int
-            get() = when {
-                !category.vehicle.roadRules -> 0
-                (resume as? ResumeTarget.Practice)?.practice?.isMistakes == true -> 0
-                else -> counts.mistakes
-            }
+            get() = if (category.vehicle.roadRules) counts.mistakes else 0
     }
 }
 
@@ -271,7 +266,7 @@ class HomeViewModel @Inject constructor(
         HomeCounts(questions = r.sumOf { it.questions }, due = due.size, saved = s, mistakes = m.size, practised = p.any { it.answeredQuestions > 0 })
     }
 
-    private val course = combine(resumeTarget(today), bannerClosed, courses.observeBoatCourse()) { r, b, l -> Triple(r, b, l.progress) }
+    private val course = combine(resumeTarget(), bannerClosed, courses.observeBoatCourse()) { r, b, l -> Triple(r, b, l.progress) }
 
     private val asks = combine(settings.examDateUnchecked, settings.examDate, settings.reminderOffer, settings.reminderAt) { unchecked, date, offer, reminderAt ->
         (unchecked && date != null && date >= today) to (offer && reminderAt == null)
@@ -306,7 +301,7 @@ internal fun homePrompt(vehicle: Vehicle, checkDate: Boolean, offerReminder: Boo
 
 /** Something was finished in the course and nothing is left halfway. */
 private val ResumeTarget.afterLesson: Boolean
-    get() = this is ResumeTarget.TodayLesson || this is ResumeTarget.NextLesson || this is ResumeTarget.Extra ||
+    get() = this is ResumeTarget.SectionTest && practice == null || this is ResumeTarget.NextLesson || this is ResumeTarget.Extra ||
         this is ResumeTarget.BoatLesson && started && card == 0
 
 private const val KEY_BANNER_CLOSED = "plan_banner_closed"

@@ -10,6 +10,7 @@ import com.znaky.core.domain.repository.QuestionRepository
 import com.znaky.core.domain.repository.SettingsRepository
 import com.znaky.core.domain.resume.ResumeStore
 import com.znaky.core.domain.resume.StoredPractice
+import com.znaky.core.domain.resume.sectionOf
 import com.znaky.core.domain.review.SimilarQuestion
 import com.znaky.core.domain.review.SimilarQuestionsUseCase
 import com.znaky.core.model.AnswerRecord
@@ -121,18 +122,27 @@ class PracticeViewModel @Inject constructor(
     private var writing: Job? = null
 
     init {
-        // Also after the system closed the app in the middle of a session.
-        if (route.resume || savedStateHandle.get<Boolean>(KEY_ANSWERED) == true) restore() else load(route.count, route.topicId)
+        // The same test or «20 випадкових» goes on where it was left; other sessions are made anew from what is left
+        // of them. Any session goes on after the system closed the app in the middle of it.
+        if (route.mode == PracticeMode.TOPIC || route.mode == PracticeMode.RANDOM || savedStateHandle.get<Boolean>(KEY_ANSWERED) == true) restore() else load(route.count, route.topicId)
     }
 
     private suspend fun vehicle() = settings.licenseCategory.first().vehicle
+
+    /** The ПДР section this session is the whole test of, if it is one. */
+    private suspend fun section(): Int? =
+        if (route.mode == PracticeMode.TOPIC && route.filter == null) questions.observeTopics().first().sectionOf(route.topicId) else null
+
+    private fun StoredPractice.isThisSession() =
+        mode == route.mode && topicId == route.topicId && filter == route.filter && count == route.count && isCurrent(LocalDate.now().toEpochDay())
 
     /** The same questions in the same order with the answers given; a new session when nothing is saved. */
     private fun restore() {
         viewModelScope.launch {
             questions.ensureContentLoaded()
             val vehicle = vehicle()
-            val saved = resume.observePractice(vehicle).first()?.takeIf { it.mode == route.mode && it.isCurrent(LocalDate.now().toEpochDay()) }
+            val sectionTest = section() != null
+            val saved = resume.observePractice(vehicle, sectionTest).first()?.takeIf { it.isThisSession() }
             if (saved == null) {
                 load(route.count, route.topicId)
                 return@launch
@@ -143,7 +153,7 @@ class PracticeViewModel @Inject constructor(
             }
             val current = list.getOrNull(saved.index)
             if (current == null || list.size != saved.questionIds.size || saved.results.size != list.size) {
-                resume.clearPractice(vehicle)
+                resume.clearPractice(vehicle, sectionTest)
                 _state.value = PracticeUiState(mode = route.mode, title = saved.name, isLoading = false, isOutdated = true)
                 return@launch
             }
@@ -172,11 +182,13 @@ class PracticeViewModel @Inject constructor(
         }
     }
 
-    /** Keeps the session for «Продовжити навчання»; called after every answer and step. */
+    /** Keeps the unfinished session and marks a finished section test; called after every answer and step. */
     private suspend fun keep(s: PracticeUiState) {
+        val section = section()
         if (s.isFinished) {
             savedStateHandle[KEY_ANSWERED] = false
-            resume.clearPractice(vehicle())
+            resume.clearPractice(vehicle(), section != null)
+            if (section != null) resume.markTested(vehicle(), section)
             return
         }
         savedStateHandle[KEY_ANSWERED] = true
@@ -190,6 +202,7 @@ class PracticeViewModel @Inject constructor(
                 cardBefore = s.cardBefore, doubtful = s.doubtful,
                 daily = route.mode == PracticeMode.PLAN || route.mode == PracticeMode.REVIEW,
                 epochDay = LocalDate.now().toEpochDay(), savedAtMillis = System.currentTimeMillis(),
+                section = section,
             ),
         )
     }

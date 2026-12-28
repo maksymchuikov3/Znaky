@@ -8,55 +8,73 @@ import com.znaky.core.domain.resume.ReadingPlace
 import com.znaky.core.domain.resume.ResumeTarget
 import com.znaky.core.domain.resume.StoredPractice
 import com.znaky.core.domain.resume.boatTarget
+import com.znaky.core.domain.resume.byRoadSection
 import com.znaky.core.domain.resume.placeOnOpening
 import com.znaky.core.domain.resume.resumeTarget
+import com.znaky.core.domain.resume.sectionOf
+import com.znaky.core.model.ExamBlock
+import com.znaky.core.model.Topic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** What «Продовжити навчання» opens. */
+/** What the main button of home opens. */
 class ResumeTest {
-    private val today = 20_000L
     private fun lessons(vararg read: Int) = (1..34).map { Lesson("pdr", it, "Розділ $it", read = it in read) }
     private val reading = ReadingPlace("pdr", 16, "16.5", "16.5", 4, savedAtMillis = 100)
-    private fun practice(at: Long, daily: Boolean = false, day: Long = today) = StoredPractice(
-        mode = "topic", name = "Проїзд перехресть", questionIds = List(20) { "q$it" }, answerOrder = emptyMap(), goal = 20, index = 7,
-        results = List(20) { if (it < 7) true else null }, daily = daily, epochDay = day, savedAtMillis = at,
+    private val done = reading.copy(finished = true)
+    private val topics = (1..32).map { Topic("tr-$it", "$it", "Розділ $it", ExamBlock.TRAFFIC_RULES, if (it == 29) 1 else 40) } +
+        (1..7).map { Topic("tr-33-$it", "33.$it", "Знаки", ExamBlock.TRAFFIC_RULES, 20) } +
+        Topic("fa-37", "37", "Домедична допомога", ExamBlock.FIRST_AID, 60)
+    private val tests = topics.byRoadSection()
+    private fun left(section: Int) = StoredPractice(
+        mode = "topic", topicId = "tr-$section", count = 10, name = "Тест · розділ $section", questionIds = List(10) { "q$it" }, answerOrder = emptyMap(),
+        goal = 10, index = 3, results = List(10) { if (it < 3) true else null }, epochDay = 20_000, section = section,
     )
 
     private fun target(
-        place: ReadingPlace? = null, session: StoredPractice? = null, read: IntArray = intArrayOf(), answered: Boolean = false, left: Int = 0,
-        lessons: List<Lesson> = lessons(*read),
-    ) = resumeTarget(place, session, lessons, answered, left, today)
+        place: ReadingPlace? = null, test: StoredPractice? = null, read: IntArray = intArrayOf(), tested: Set<Int> = emptySet(), answered: Boolean = false,
+    ) = resumeTarget(place, test, lessons(*read), tests, tested, answered)
 
     @Test
     fun `a course without history starts from the first section`() =
-        assertEquals(ResumeTarget.Start(lessons()[0]), target(left = 25))
+        assertEquals(ResumeTarget.Start(lessons()[0]), target())
 
     @Test
-    fun `an unread first section does not replace the place`() =
-        assertEquals(ResumeTarget.Reading(reading, "Розділ 16"), target(place = reading, left = 12))
-
-    @Test
-    fun `the latest unfinished activity wins`() {
-        assertEquals(ResumeTarget.Practice(practice(200)), target(place = reading, session = practice(200)))
-        assertEquals(ResumeTarget.Reading(reading, "Розділ 16"), target(place = reading, session = practice(50)))
-        assertEquals(ResumeTarget.Practice(practice(50)), target(place = reading.copy(finished = true), session = practice(50)))
+    fun `an unfinished section is read first, whatever test was left`() {
+        assertEquals(ResumeTarget.Reading(reading, "Розділ 16"), target(place = reading, answered = true))
+        assertEquals(ResumeTarget.Reading(reading, "Розділ 16"), target(place = reading, test = left(16), answered = true))
     }
 
     @Test
-    fun `the lesson of another day is out of date`() {
-        assertEquals(ResumeTarget.TodayLesson(12), target(session = practice(200, daily = true, day = today - 1), answered = true, left = 12))
-        assertEquals(ResumeTarget.Practice(practice(200, daily = true)), target(session = practice(200, daily = true), answered = true, left = 12))
+    fun `the theory is followed by the test of the same section, then by the next section`() {
+        val section = lessons(16)[15]
+        assertEquals(ResumeTarget.SectionTest(section, tests.getValue(16)), target(place = done, read = intArrayOf(16)))
+        assertEquals(ResumeTarget.SectionTest(section, tests.getValue(16), left(16)), target(place = done, test = left(16), read = intArrayOf(16)))
+        assertEquals("the test of another section", ResumeTarget.SectionTest(section, tests.getValue(16)), target(place = done, test = left(3), read = intArrayOf(16)))
+        assertEquals(ResumeTarget.NextLesson(lessons()[16]), target(place = done, read = intArrayOf(16), tested = setOf(16)))
+        assertEquals("read before", ResumeTarget.NextLesson(lessons()[17]), target(place = done, read = intArrayOf(16, 17), tested = setOf(16)))
     }
 
     @Test
-    fun `after everything started is finished comes the next step`() {
-        val done = reading.copy(finished = true)
-        assertEquals(ResumeTarget.TodayLesson(12), target(place = done, read = intArrayOf(16), left = 12))
-        assertEquals(ResumeTarget.NextLesson(lessons()[16]), target(place = done, read = intArrayOf(16)))
+    fun `a section without questions has no test`() =
+        assertEquals(ResumeTarget.NextLesson(lessons()[0]), target(place = done.copy(section = 34), read = intArrayOf(34)))
+
+    @Test
+    fun `questions answered before the theory lead to the first section, and the end to extra practice`() {
         assertEquals(ResumeTarget.NextLesson(lessons()[0]), target(answered = true))
-        assertEquals(ResumeTarget.Extra, target(place = done, read = (1..34).toList().toIntArray()))
+        assertEquals(ResumeTarget.Extra, target(place = done, read = (1..34).toList().toIntArray(), tested = setOf(16)))
+    }
+
+    @Test
+    fun `the topics of a section make its test`() {
+        assertEquals(10, tests.getValue(16).count)
+        assertNull("too few to pick from", tests.getValue(29).count)
+        assertEquals(16, topics.sectionOf("tr-16"))
+        assertEquals(33, topics.sectionOf(tests.getValue(33).topicIds))
+        assertNull("one sign group is a part of the section", topics.sectionOf("tr-33-1"))
+        assertNull(topics.sectionOf("fa-37"))
+        assertNull(topics.sectionOf(null))
     }
 
     @Test
@@ -77,13 +95,12 @@ class ResumeTest {
         assertEquals(ResumeTarget.NextLesson(lessons()[0]), target(place = reading.copy(section = 99), answered = true))
 
     @Test
-    fun `opening a section keeps the place inside it and an unfinished session`() {
+    fun `opening a section keeps the place inside it`() {
         val opened = ReadingPlace("pdr", 16, "16.1", "16.1", 0, savedAtMillis = 300)
-        assertEquals(opened, placeOnOpening(null, null, opened, today))
-        assertEquals(reading.copy(savedAtMillis = 300), placeOnOpening(reading, null, opened, today))
-        assertEquals(opened, placeOnOpening(ReadingPlace("pdr", 16), null, opened, today))
-        assertNull(placeOnOpening(reading.copy(finished = true), null, opened, today))
-        assertNull(placeOnOpening(reading, practice(200), opened.copy(section = 2), today))
-        assertEquals(opened.copy(section = 2), placeOnOpening(reading, practice(50), opened.copy(section = 2), today))
+        assertEquals(opened, placeOnOpening(null, opened))
+        assertEquals(reading.copy(savedAtMillis = 300), placeOnOpening(reading, opened))
+        assertEquals(opened, placeOnOpening(ReadingPlace("pdr", 16), opened))
+        assertNull(placeOnOpening(done, opened))
+        assertEquals(opened.copy(section = 2), placeOnOpening(reading, opened.copy(section = 2)))
     }
 }

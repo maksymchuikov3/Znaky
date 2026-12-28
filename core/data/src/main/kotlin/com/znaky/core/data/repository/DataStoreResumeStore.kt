@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.znaky.core.domain.resume.ReadingPlace
 import com.znaky.core.domain.resume.ResumeStore
 import com.znaky.core.domain.resume.StoredPractice
@@ -31,7 +32,8 @@ class DataStoreResumeStore @Inject constructor(
     private val json = Json { ignoreUnknownKeys = true }
 
     private fun readingKey(v: Vehicle) = stringPreferencesKey("resume_reading_${v.key}")
-    private fun practiceKey(v: Vehicle) = stringPreferencesKey("resume_practice_${v.key}")
+    private fun practiceKey(v: Vehicle, sectionTest: Boolean) = stringPreferencesKey((if (sectionTest) "resume_test_" else "resume_practice_") + v.key)
+    private fun testedKey(v: Vehicle) = stringSetPreferencesKey("resume_tested_${v.key}")
 
     @Serializable
     private data class SavedPlace(
@@ -44,6 +46,7 @@ class DataStoreResumeStore @Inject constructor(
         val mode: String, val topicId: String?, val filter: String?, val count: Int?, val title: String?, val name: String,
         val questions: List<String>, val answers: Map<String, List<String>>, val goal: Int, val index: Int, val selected: String?,
         val results: List<Boolean?>, val boxBefore: Int?, val dueBefore: Long?, val doubtful: Boolean, val daily: Boolean, val day: Long, val at: Long,
+        val section: Int? = null,
     )
 
     override fun observeReading(vehicle: Vehicle): Flow<ReadingPlace?> = dataStore.data
@@ -66,17 +69,25 @@ class DataStoreResumeStore @Inject constructor(
         }
     }
 
-    override fun observePractice(vehicle: Vehicle): Flow<StoredPractice?> = dataStore.data
-        .map { it[practiceKey(vehicle)] }
+    override fun observePractice(vehicle: Vehicle, sectionTest: Boolean): Flow<StoredPractice?> = dataStore.data
+        .map { it[practiceKey(vehicle, sectionTest)] }
         .distinctUntilChanged()
         .map { text ->
             text?.let { runCatching { json.decodeFromString<SavedPractice>(it) }.getOrNull() }?.run {
                 val current = questions.getOrNull(index)
                 val before = if (current != null && boxBefore != null && dueBefore != null) ReviewCard(current, boxBefore, dueBefore) else null
-                StoredPractice(mode, topicId, filter, count, title, name, questions, answers, goal, index, selected, results, before, doubtful, daily, day, at)
+                StoredPractice(mode, topicId, filter, count, title, name, questions, answers, goal, index, selected, results, before, doubtful, daily, day, at, section)
             }
         }
         .flowOn(Dispatchers.IO)
+
+    override fun observeTested(vehicle: Vehicle): Flow<Set<Int>> = dataStore.data
+        .map { it[testedKey(vehicle)].orEmpty().mapNotNullTo(HashSet()) { n -> n.toIntOrNull() } }
+        .distinctUntilChanged()
+
+    override suspend fun markTested(vehicle: Vehicle, section: Int) {
+        dataStore.edit { it[testedKey(vehicle)] = it[testedKey(vehicle)].orEmpty() + section.toString() }
+    }
 
     override suspend fun saveReading(vehicle: Vehicle, place: ReadingPlace) {
         val saved = with(place) { SavedPlace(book, section, point, label, index, asBook, finished, savedAtMillis) }
@@ -87,13 +98,13 @@ class DataStoreResumeStore @Inject constructor(
         val saved = with(practice) {
             SavedPractice(
                 mode, topicId, filter, count, title, name, questionIds, answerOrder, goal, index, selectedAnswerId, results,
-                cardBefore?.box, cardBefore?.dueEpochDay, doubtful, daily, epochDay, savedAtMillis,
+                cardBefore?.box, cardBefore?.dueEpochDay, doubtful, daily, epochDay, savedAtMillis, section,
             )
         }
-        dataStore.edit { it[practiceKey(vehicle)] = json.encodeToString(saved) }
+        dataStore.edit { it[practiceKey(vehicle, practice.section != null)] = json.encodeToString(saved) }
     }
 
-    override suspend fun clearPractice(vehicle: Vehicle) {
-        dataStore.edit { it.remove(practiceKey(vehicle)) }
+    override suspend fun clearPractice(vehicle: Vehicle, sectionTest: Boolean) {
+        dataStore.edit { it.remove(practiceKey(vehicle, sectionTest)) }
     }
 }

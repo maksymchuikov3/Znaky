@@ -117,6 +117,6 @@ internal object DomainModule {
     fun provideSimilarQuestions(questions: QuestionRepository, settings: SettingsRepository) = SimilarQuestionsUseCase(questions, settings)
 
     @Provides
-    fun provideResume(settings: SettingsRepository, store: ResumeStore, courses: CourseRepository, progress: ProgressRepository, day: ObserveStudyDayUseCase) =
-        ObserveResumeUseCase(settings, store, courses, progress, day)
+    fun provideResume(settings: SettingsRepository, store: ResumeStore, courses: CourseRepository, progress: ProgressRepository, questions: QuestionRepository) =
+        ObserveResumeUseCase(settings, store, courses, progress, questions)
 }
