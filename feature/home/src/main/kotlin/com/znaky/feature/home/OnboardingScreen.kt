@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -167,7 +169,8 @@ internal fun OnboardingScreen(
                             SceneCard(DsR.drawable.ph_calendar_check, daysLeft((picked - today.toEpochDay()).toInt()), "Заняття по $minutes хв на день", place)
                         } else {
                             val words = studyReminder(water = !vehicle.roadRules)
-                            SceneCard(DsR.drawable.ph_bell, words.title, words.text, place, note = clockTime(at))
+                            // Without the closing emoji: next to the time it would wrap to a line of its own.
+                            SceneCard(DsR.drawable.ph_bell, words.title.removeSuffix(" 🚦"), words.text, place, note = clockTime(at))
                         }
                     }
                 } else {
@@ -255,6 +258,7 @@ private fun ColumnScope.StepFields(title: String, content: @Composable ColumnSco
             modifier = Modifier.padding(bottom = 4.dp).semantics { heading() },
         )
         content()
+        Spacer(Modifier.height(4.dp))
     }
 }
 
@@ -290,7 +294,7 @@ private fun StepMarks(step: Int, count: Int) {
     ) {
         repeat(count) { i ->
             val on = i == step
-            Box(Modifier.size(if (on) 24.dp else 6.dp, 6.dp).clip(CircleShape).background(if (!on) c.separator else if (c.isDark) c.link else c.primary))
+            Box(Modifier.size(if (on) 24.dp else 6.dp, 6.dp).clip(CircleShape).background(if (!on) c.textTertiary.copy(alpha = 0.45f) else if (c.isDark) c.link else c.primary))
         }
     }
 }
