@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,15 +76,42 @@ internal fun DateWheels(date: LocalDate, today: LocalDate, onDate: (LocalDate) -
     }
 }
 
-/**
- * One wheel of three visible rows. [onPick] returns the row that was really accepted, and the wheel rolls back to it.
- * For TalkBack it is a slider that reads the chosen value.
- */
+private val Hours = List(24) { "%02d".format(it) }
+private val Minutes = List(60) { "%02d".format(it) }
+
+/** Any minute of the day on two endless wheels, in the same band as the date. */
 @Composable
-private fun Wheel(label: String, items: List<String>, index: Int, modifier: Modifier, onPick: (Int) -> Int) {
+internal fun TimeWheels(minuteOfDay: Int, onTime: (Int) -> Unit, modifier: Modifier = Modifier) {
     val c = ZnakyTheme.colors
     val row = with(LocalDensity.current) { (cellText(23).toDp() * 1.7f).coerceAtLeast(46.dp) }
-    val list = rememberLazyListState(initialFirstVisibleItemIndex = index)
+    val hour = minuteOfDay / 60
+    val minute = minuteOfDay % 60
+    Box(modifier.fillMaxWidth().height(row * 3), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(row).clip(RoundedCornerShape(15.dp)).background(c.primaryTint))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            Wheel("Години", Hours, hour, Modifier.width(96.dp), endless = true) { h -> onTime(h * 60 + minute); h }
+            Wheel("Хвилини", Minutes, minute, Modifier.width(96.dp), endless = true) { m -> onTime(hour * 60 + m); m }
+        }
+        Text(":", fontSize = cellText(22), fontWeight = FontWeight.ExtraBold, color = c.textPrimary, modifier = Modifier.clearAndSetSemantics { })
+    }
+}
+
+/** How many times an endless wheel repeats its values; it starts in the middle. */
+private const val TURNS = 200
+
+/**
+ * One wheel of three visible rows. [onPick] returns the row that was really accepted, and the wheel rolls back to it.
+ * An [endless] one goes on from the last value to the first. For TalkBack it is a slider that reads the chosen value.
+ */
+@Composable
+private fun Wheel(label: String, items: List<String>, index: Int, modifier: Modifier, endless: Boolean = false, onPick: (Int) -> Int) {
+    val c = ZnakyTheme.colors
+    val row = with(LocalDensity.current) { (cellText(23).toDp() * 1.7f).coerceAtLeast(46.dp) }
+    val turns = if (endless) TURNS else 1
+    fun valueAt(position: Int) = if (endless) position % items.size else position
+    // The same value may be on many rows of an endless wheel: the one in the turn of [position].
+    fun rowOf(value: Int, position: Int) = if (endless) position - position % items.size + value else value
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = (if (endless) items.size * (turns / 2) else 0) + index)
     val scope = rememberCoroutineScope()
     val pick by rememberUpdatedState(onPick)
     val chosen by rememberUpdatedState(index)
@@ -92,13 +120,13 @@ private fun Wheel(label: String, items: List<String>, index: Int, modifier: Modi
         derivedStateOf { list.firstVisibleItemIndex + if (list.firstVisibleItemScrollOffset > rowPx / 2f) 1 else 0 }
     }
     // Another wheel or a shorter month moved the date.
-    LaunchedEffect(index) { if (!list.isScrollInProgress && centre != index) list.animateScrollToItem(index) }
+    LaunchedEffect(index) { if (!list.isScrollInProgress && valueAt(centre) != index) list.animateScrollToItem(rowOf(index, centre)) }
     LaunchedEffect(list) {
         snapshotFlow { list.isScrollInProgress }.distinctUntilChanged().filter { !it }.collect {
-            val at = centre
+            val at = valueAt(centre)
             if (at != chosen) {
                 val accepted = pick(at)
-                if (accepted != at) list.animateScrollToItem(accepted)
+                if (accepted != at) list.animateScrollToItem(rowOf(accepted, centre))
             }
         }
     }
@@ -117,14 +145,14 @@ private fun Wheel(label: String, items: List<String>, index: Int, modifier: Modi
         flingBehavior = rememberSnapFlingBehavior(list),
         contentPadding = PaddingValues(vertical = row),
     ) {
-        items(items.size) { i ->
+        items(items.size * turns) { i ->
             val on = i == centre
             Box(
                 Modifier.fillMaxWidth().height(row).clickable(interactionSource = null, indication = null) { scope.launch { list.animateScrollToItem(i) } },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    items[i],
+                    items[valueAt(i)],
                     fontSize = cellText(if (on) 22 else 18),
                     fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold,
                     color = if (on) c.textPrimary else c.textTertiary,

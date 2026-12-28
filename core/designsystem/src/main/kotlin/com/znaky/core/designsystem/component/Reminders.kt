@@ -124,9 +124,9 @@ fun NotificationsBlocked(onOpen: () -> Unit, modifier: Modifier = Modifier) {
 
 /** The days of the week as switches; bit 0 of [mask] = Monday. */
 @Composable
-fun DayChips(mask: Int, onToggle: (Int) -> Unit) {
+fun DayChips(mask: Int, onToggle: (Int) -> Unit, modifier: Modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
     val c = ZnakyTheme.colors
-    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         DaysShort.forEachIndexed { i, d ->
             val on = (mask and (1 shl i)) != 0
             Box(
