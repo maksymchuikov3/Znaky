@@ -41,7 +41,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -232,11 +231,16 @@ internal fun plural(n: Int, one: String, few: String, many: String): String {
 /** Under the vehicle's name: what the course prepares for and what it is made of. */
 internal val Vehicle.meta: String get() = "$categories · " + if (roadRules) "34 розділи ПДР" else "Правила плавання"
 
-/** Soft green of «Почати вчитись»: the colour of a start. */
+/** Soft green of the lesson progress; the dark theme has it softer. */
 private val StartGreen = Color(0xFF4DB384)
-
-/** «Почати вчитись» in the dark theme: the same green, softer at night. */
 private val StartGreenDark = Color(0xFF3F8F6B)
+
+/** Fill, text and the quiet line of a main button. */
+private class ButtonColors(val fill: Color, val ink: Color, val quiet: Color)
+
+/** «Продовжити навчання» and «Теорія ПДР»: exact fills and white names from Maks (2026-12-28), the same in both themes. */
+private val ResumeColors = ButtonColors(Color(0xFF2F7359), Color.White, Color(0xFFF4F6F5))
+private val TheoryColors = ButtonColors(Color(0xFF39494F), Color.White, Color(0xFFF4F6F5))
 
 /** Text on the pastel tiles and chips: they stay light in the dark theme, so the text stays dark. */
 private val TileInk = Color(0xFF2B2622)
@@ -291,7 +295,7 @@ internal fun HomeScreen(
                     if (restored != null) item(key = "restored") { RestoredCard(restored, surface, onCloseRestored) }
                     item(key = "hero") {
                         Hero(
-                            vehicle, state.resume, surface,
+                            vehicle, state.resume, if (vehicle.roadRules) state.theory else state.lessons, surface,
                             onVehicle = onVehicle,
                             onResume = { onResume(state.resume) },
                             onContents = { onOpenSection(if (vehicle.roadRules) HomeSection.RULES else HomeSection.BOAT_COURSE) },
@@ -444,7 +448,7 @@ private val TileArt = mapOf(
 
 /**
  * Every home tile in the default order (Maks, 2026-12-26: repetition first, situations higher): all of one size, two to a row. The theory has no tile here:
- * «Почати вчитись» on the card above opens it. The mock exam is the «Іспит» tab.
+ * «Продовжити навчання» on the card above opens it. The mock exam is the «Іспит» tab.
  */
 private fun homeTiles(state: HomeUiState.Ready): List<HomeTile> {
     val n = state.counts
@@ -694,11 +698,9 @@ private fun Header(surface: Color, onSettings: () -> Unit) {
 }
 
 @Composable
-private fun Hero(vehicle: Vehicle, resume: ResumeTarget, surface: Color, onVehicle: () -> Unit, onResume: () -> Unit, onContents: () -> Unit) {
+private fun Hero(vehicle: Vehicle, resume: ResumeTarget, progress: LessonProgress, surface: Color, onVehicle: () -> Unit, onResume: () -> Unit, onContents: () -> Unit) {
     val c = ZnakyTheme.colors
-    val step = resume.nextStep(vehicle)
     val course = "${vehicle.title} · ${vehicle.categories.replaceFirstChar(Char::lowercase)}"
-    val largeFont = LocalDensity.current.fontScale > 1.3f
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(surface).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -708,7 +710,7 @@ private fun Hero(vehicle: Vehicle, resume: ResumeTarget, surface: Color, onVehic
                 category = vehicle.category,
                 dark = c.isDark,
                 description = "",
-                // The lines below name the course and the step; the picture adds nothing for TalkBack. Its answers to touch are only for fun.
+                // The lines below name the course and the place in it; the picture adds nothing for TalkBack. Its answers to touch are only for fun.
                 modifier = Modifier.fillMaxWidth().height(heroBannerHeight(maxWidth)).clip(RoundedCornerShape(18.dp)).clearAndSetSemantics { },
                 playful = true,
             )
@@ -726,142 +728,77 @@ private fun Hero(vehicle: Vehicle, resume: ResumeTarget, surface: Color, onVehic
                 Text(course, style = ZnakyType.footnote, color = c.link, modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics { })
                 Icon(painterResource(R.drawable.ph_caret_down), contentDescription = null, tint = c.link, modifier = Modifier.size(14.dp))
             }
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 6.dp)
-                    .clearAndSetSemantics { contentDescription = listOf("Активний курс: $course", step.title, step.detail).filter { it.isNotEmpty() }.joinToString(". ") },
-                verticalArrangement = Arrangement.spacedBy(1.dp),
-            ) {
-                Text(step.title, style = ZnakyType.title2, color = c.textPrimary, maxLines = if (largeFont) 6 else 3, overflow = TextOverflow.Ellipsis)
-                if (step.detail.isNotEmpty()) Text(step.detail, style = ZnakyType.footnote, color = c.textSecondary)
-            }
+            CardButton(R.drawable.ph_play, resume.action, resume.whatOpens(vehicle), ResumeColors, onClickLabel = null, onResume, isTest = resume is ResumeTarget.SectionTest)
         }
-        val label = when {
-            resume is ResumeTarget.BoatLesson -> when {
-                resume.courseDone -> "Повторити"
-                // A lesson is «continued» only when it was left halfway or others are behind.
-                resume.started -> "Продовжити урок ${resume.number}"
-                else -> "Почати урок ${resume.number}"
-            }
-            resume is ResumeTarget.Start -> "Почати вчитись"
-            resume is ResumeTarget.Reading -> "Читати далі"
-            resume is ResumeTarget.SectionTest -> if (resume.practice == null) "Пройти тест" else "Продовжити тест"
-            resume is ResumeTarget.NextLesson -> if (resume.lesson.book == PDR_BOOK) "Читати розділ ${resume.lesson.section}" else "Читати далі"
-            else -> "Почати практику"
-        }
-        if (vehicle.roadRules && resume !is ResumeTarget.Extra) RouteSteps(onTest = resume is ResumeTarget.SectionTest)
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            if (largeFont || maxWidth < 300.dp) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ResumeButton(label, Modifier.fillMaxWidth(), onResume)
-                ContentsButton(vehicle, Modifier.fillMaxWidth(), onContents)
-            } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ResumeButton(label, Modifier.weight(1f), onResume)
-                ContentsButton(vehicle, Modifier.width(72.dp), onContents)
-            }
-        }
-    }
-}
-
-/** The two steps of every section: its theory, then its test. */
-@Composable
-private fun RouteSteps(onTest: Boolean) {
-    val c = ZnakyTheme.colors
-    val green = if (c.isDark) StartGreenDark else StartGreen
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 6.dp)
-            .clearAndSetSemantics { contentDescription = if (onTest) "Крок 2 з 2: тест розділу. Теорію прочитано" else "Крок 1 з 2: теорія. Далі тест розділу" },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        for (step in 1..2) {
-            val done = step == 1 && onTest
-            val current = (step == 2) == onTest
-            if (step == 2) Box(Modifier.weight(1f).height(2.dp).background(c.separator))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Box(
-                    Modifier.size(24.dp).clip(CircleShape)
-                        .then(if (done) Modifier.background(green) else Modifier.border(2.dp, if (current) green else c.separator, CircleShape)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    val ink = if (current) c.textPrimary else c.textSecondary
-                    if (done) Icon(painterResource(R.drawable.ph_check), contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                    // The circle does not grow with the font, so neither does its number.
-                    else Text("$step", style = ZnakyType.caption.copy(fontSize = with(LocalDensity.current) { 12.dp.toSp() }), color = ink)
-                }
-                Text(
-                    if (step == 1) "Теорія" else "Тест",
-                    style = ZnakyType.footnote.copy(fontWeight = FontWeight.SemiBold),
-                    color = if (current) c.textPrimary else c.textSecondary,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ResumeButton(label: String, modifier: Modifier, onClick: () -> Unit) {
-    Row(
-        modifier
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (ZnakyTheme.colors.isDark) StartGreenDark else StartGreen)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(painterResource(R.drawable.ph_play), contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-        Text(
-            label,
-            style = ZnakyType.headline,
-            color = Color.White,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(start = 6.dp).weight(1f, fill = false),
+        CardButton(
+            R.drawable.ph_book_open_text,
+            if (vehicle.roadRules) "Теорія ПДР" else "Уроки",
+            when {
+                progress.total == 0 -> ""
+                // «Курс · Пройдено 2 із 8 уроків» stands right below for the boat.
+                !vehicle.roadRules -> "${progress.total} ${plural(progress.total, "урок", "уроки", "уроків")}"
+                progress.done == 0 -> "${progress.total} ${plural(progress.total, "розділ", "розділи", "розділів")}"
+                // The line never wraps: with a large font the numbers alone still fit 320 dp.
+                LocalDensity.current.fontScale > 1.3f -> "${progress.done} із ${progress.total}"
+                else -> "Прочитано ${progress.done} із ${progress.total}"
+            },
+            TheoryColors,
+            onClickLabel = if (vehicle.roadRules) "Усі розділи ПДР" else "Усі уроки курсу",
+            onContents,
         )
     }
 }
 
-/** Every section of the course: the button beside opens only the place to continue from. */
+/** One of the two main actions of the card: a bold [title] and a quiet [detail] under it. */
 @Composable
-private fun ContentsButton(vehicle: Vehicle, modifier: Modifier, onClick: () -> Unit) {
-    val c = ZnakyTheme.colors
-    Box(
-        modifier
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(c.primaryTint)
-            .clickable(role = Role.Button, onClickLabel = if (vehicle.roadRules) "Усі розділи ПДР" else "Усі уроки курсу", onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center,
+private fun CardButton(@DrawableRes icon: Int, title: String, detail: String, colors: ButtonColors, onClickLabel: String?, onClick: () -> Unit, isTest: Boolean = false) {
+    // «Продовжити навчання» stays on one line at 320 dp.
+    val narrow = LocalConfiguration.current.screenWidthDp < 360
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(colors.fill)
+            .clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
+            .heightIn(min = 72.dp)
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(if (vehicle.roadRules) "Зміст" else "Уроки", style = ZnakyType.subhead.copy(fontWeight = FontWeight.Bold), color = c.link, textAlign = TextAlign.Center)
+        Icon(painterResource(icon), contentDescription = null, tint = colors.ink, modifier = Modifier.size(26.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, style = if (narrow) ZnakyType.title2.copy(fontSize = 18.sp) else ZnakyType.title2, color = colors.ink)
+            if (detail.isNotEmpty()) {
+                // Always one line: a long name ends with «…», «Тест» after it stays.
+                Row {
+                    val quiet = ZnakyType.footnote.copy(fontWeight = FontWeight.Normal)
+                    Text(detail, style = quiet, color = colors.quiet, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (isTest) Text(" · Тест", style = quiet, color = colors.quiet, maxLines = 1)
+                }
+            }
+        }
     }
 }
 
-/** The headline of the vehicle card: what the button opens; [detail] is the exact place in it. */
-internal data class NextStep(val title: String, val detail: String = "")
-
-internal fun ResumeTarget.nextStep(vehicle: Vehicle): NextStep = when (this) {
-    is ResumeTarget.Start -> lesson?.let {
-        val points = if (it.points > 0) " · ${it.points} ${pointsWord(it.points)}" else ""
-        NextStep(if (it.book == PDR_BOOK) "Розділ ${it.section}. ${it.title}" else it.title, "Перший крок курсу$points")
-    } ?: NextStep(if (vehicle.roadRules) "Правила дорожнього руху" else "Правила плавання", "Перший крок курсу")
-    is ResumeTarget.Reading -> NextStep(
-        title,
-        listOfNotNull(
-            "Розділ ${place.section}".takeIf { place.book == PDR_BOOK },
-            "п. ${place.label}".takeIf { place.label.isNotEmpty() },
-        ).joinToString(" · "),
-    )
-    is ResumeTarget.SectionTest -> {
-        val place = practice?.let { if (it.isRetry) "повтор помилок" else "питання ${it.index + 1} із ${it.goal}" }
-        NextStep(lesson.title, "Розділ ${lesson.section} · ${place ?: questionsCount(questions.count ?: questions.total)}")
+/** The same words on every step; the line under them, [whatOpens], says what opens. */
+private val ResumeTarget.action: String
+    get() = when (this) {
+        is ResumeTarget.Start -> "Почати навчання"
+        is ResumeTarget.BoatLesson -> if (courseDone) "Повторити курс" else if (started) "Продовжити навчання" else "Почати навчання"
+        else -> "Продовжити навчання"
     }
-    is ResumeTarget.NextLesson -> NextStep(lesson.title, if (lesson.book == PDR_BOOK) "Розділ ${lesson.section}" else "Наступний розділ")
-    is ResumeTarget.BoatLesson ->
-        if (courseDone) NextStep("Курс завершено", "$total з $total уроків")
-        else NextStep(title, "Урок $number з $total" + if (card > 0) " · картка ${card + 1}" else "")
-    ResumeTarget.Extra -> NextStep("Додаткова практика", "20 випадкових питань")
+
+/** «Розділ 16. Проїзд перехресть»: the section or lesson that opens. */
+internal fun ResumeTarget.whatOpens(vehicle: Vehicle): String = when (this) {
+    is ResumeTarget.Start -> lesson?.let { sectionTitle(it.book, it.section, it.title) } ?: if (vehicle.roadRules) "Правила дорожнього руху" else "Правила плавання"
+    is ResumeTarget.Reading -> sectionTitle(place.book, place.section, title)
+    is ResumeTarget.SectionTest -> sectionTitle(lesson.book, lesson.section, lesson.title)
+    is ResumeTarget.NextLesson -> sectionTitle(lesson.book, lesson.section, lesson.title)
+    is ResumeTarget.BoatLesson -> if (courseDone) "Пройдено $total з $total уроків" else "Урок $number. $title"
+    ResumeTarget.Extra -> "20 випадкових питань"
 }
+
+private fun sectionTitle(book: String, section: Int, title: String) = if (book == PDR_BOOK) "Розділ $section. $title" else title
 
 /** The dark-theme base the tiles are dimmed toward («Сутінки»). */
 private val DuskBase = Color(0xFF2A2D33)

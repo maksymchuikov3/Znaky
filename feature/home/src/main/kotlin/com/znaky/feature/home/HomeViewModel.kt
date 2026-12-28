@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -117,12 +118,14 @@ sealed interface HomeUiState {
         val category: LicenseCategory = LicenseCategory.B,
         val plan: HomePlan = HomePlan(),
         val counts: HomeCounts = HomeCounts(),
-        /** What the button on the vehicle card opens; without history the button says «Почати вчитись». */
+        /** What the button on the vehicle card opens; without history the button says «Почати навчання». */
         val resume: ResumeTarget = ResumeTarget.Start(null),
         /** The plan banner was closed with ×; the full plan stays in the profile. */
         val bannerClosed: Boolean = false,
         /** Lessons of the boat course, shown in place of the exam plan. */
         val lessons: LessonProgress = LessonProgress(0, 0),
+        /** Sections of the ПДР read to the end. */
+        val theory: LessonProgress = LessonProgress(0, 0),
         /** The question to ask over home, if there is one. */
         val prompt: HomePrompt? = null,
     ) : HomeUiState {
@@ -268,11 +271,16 @@ class HomeViewModel @Inject constructor(
 
     private val course = combine(resumeTarget(), bannerClosed, courses.observeBoatCourse()) { r, b, l -> Triple(r, b, l.progress) }
 
+    private val theory = settings.licenseCategory.flatMapLatest { courses.observeLessons(it.vehicle) }.map { all ->
+        val sections = all.filterNot { it.appendix }
+        LessonProgress(sections.count { it.read }, sections.size)
+    }
+
     private val asks = combine(settings.examDateUnchecked, settings.examDate, settings.reminderOffer, settings.reminderAt) { unchecked, date, offer, reminderAt ->
         (unchecked && date != null && date >= today) to (offer && reminderAt == null)
     }
 
-    private val extras = combine(plan, counts, combine(course, asks) { k, a -> k to a }) { p, c, k -> Triple(p, c, k) }
+    private val extras = combine(plan, counts, combine(course, asks, theory) { k, a, t -> Triple(k, a, t) }) { p, c, k -> Triple(p, c, k) }
 
     val uiState: StateFlow<HomeUiState> = combine(contentState, settings.licenseCategory, combine(streak, extras) { a, b -> a to b }) { loaded, category, rest ->
         when (loaded) {
@@ -284,7 +292,7 @@ class HomeViewModel @Inject constructor(
                 val (resume, closed, lessons) = k.first
                 val (checkDate, remind) = k.second
                 HomeUiState.Ready(
-                    st.second, st.first, category, p, c, resume, closed, lessons,
+                    st.second, st.first, category, p, c, resume, closed, lessons, theory = k.third,
                     prompt = homePrompt(category.vehicle, checkDate, remind, resume),
                 )
             }
