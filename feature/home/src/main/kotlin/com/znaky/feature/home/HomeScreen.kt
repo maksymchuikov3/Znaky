@@ -59,6 +59,7 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -249,7 +250,7 @@ private val TileInk = Color(0xFF2B2622)
 /**
  * Home: the next step of the chosen course with its button, a small exam-plan banner that can be closed
  * (today's questions while the exam date is not chosen, lesson progress for the boat), and every section
- * as a pastel tile: the first four are large, the others small. A long press on a tile or a tap on the tip above them starts
+ * as a pastel tile: the first four are large, the others are rows of one card «Додатково». A long press on a tile or a tap on the tip above them starts
  * rearranging: tiles jiggle and can be dragged to a new place; the order is kept.
  */
 @Composable
@@ -360,7 +361,7 @@ internal fun HomeScreen(
     }
 }
 
-/** How many tiles are large; the rest of a longer list is small. */
+/** How many tiles are large; the rest of a longer list are rows of the card «Додатково». */
 private val Vehicle.largeTiles: Int get() = if (roadRules) 4 else 2
 
 @Composable
@@ -425,7 +426,7 @@ private class HomeTile(
     val ink: Color,
     val section: HomeSection? = null,
     val topic: String? = null,
-    /** The subtitle is a number of the learner's own, so a small tile keeps it. */
+    /** The subtitle is a number of the learner's own, so a row keeps it. */
     val counts: Boolean = false,
     /** Nothing to open yet. */
     val empty: Boolean = false,
@@ -522,7 +523,8 @@ private class TileMotion {
 }
 
 /**
- * All tiles in one layout, the first [largeTiles] large and the others small under «ЩЕ», so a tile keeps its gesture while it moves between rows.
+ * All tiles in one layout, the first [largeTiles] large and the others rows of one card under «ДОДАТКОВО» (Maks, 2026-12-28), so a tile keeps
+ * its gesture while it moves between the two.
  * Long press lifts a tile; dragging it over another one swaps the two. While rearranging, a tap on a tile
  * shows two arrows on it that move it without dragging.
  */
@@ -536,13 +538,12 @@ private fun TileGrid(
     onDrop: () -> Unit,
     onOpen: (HomeTile) -> Unit,
 ) {
-    // Two tiles to a row; an odd last small tile takes the whole row.
+    // Two large tiles to a row; every other tile is a row of the card.
     // With a very large phone font every tile takes a whole row: «Повторення» does not fit half of a narrow screen.
     val fontScale = LocalDensity.current.fontScale
     val perRow = if (fontScale >= 1.5f || (halfRow() - 30) / fontScale < 96f) 1 else 2
     val large = tiles.size.coerceAtMost(largeTiles)
-    val smallPerRow = if (smallTilesPair()) perRow else 1
-    val rows = (0 until large).chunked(perRow) + (large until tiles.size).chunked(smallPerRow)
+    val rows = (0 until large).chunked(perRow) + (large until tiles.size).map { listOf(it) }
     val motions = remember { mutableMapOf<String, TileMotion>() }
     val scope = rememberCoroutineScope()
     var dragId by remember { mutableStateOf<String?>(null) }
@@ -567,10 +568,10 @@ private fun TileGrid(
                 key(tile.id) {
                     val m = motions.getOrPut(tile.id) { TileMotion() }
                     val dragged = dragId == tile.id
-                    val lift by animateFloatAsState(if (dragged) 1.06f else 1f, label = "lift")
+                    val lift by animateFloatAsState(if (!dragged) 1f else if (index >= large) 1.02f else 1.06f, label = "lift")
                     Tile(
                         tile = tile,
-                        small = index >= large,
+                        row = if (index < large) null else CardRow(first = index == large, last = index == tiles.lastIndex, lifted = dragged),
                         editing = editing,
                         picked = editing && pickedId == tile.id && dragId == null,
                         isFirst = index == 0,
@@ -602,9 +603,9 @@ private fun TileGrid(
                             .graphicsLayer {
                                 scaleX = lift
                                 scaleY = lift
-                                rotationZ = if (dragged) 0f else jiggle?.let { sin(it.value + index * 1.7f) * 1.1f } ?: 0f
+                                rotationZ = if (dragged) 0f else jiggle?.let { sin(it.value + index * 1.7f) * if (index >= large) 0.35f else 1.1f } ?: 0f
                                 shadowElevation = if (dragged) 14.dp.toPx() else 0f
-                                shape = RoundedCornerShape(32.dp)
+                                shape = RoundedCornerShape(if (index >= large) CardRadius else 32.dp)
                             }
                             .pointerInput(tile.id) {
                                 detectDragGesturesAfterLongPress(
@@ -645,7 +646,10 @@ private fun TileGrid(
                     )
                 }
             }
-            if (large < tiles.size) TilesTitle("ЩЕ")
+            if (large < tiles.size) {
+                TilesTitle("ДОДАТКОВО")
+                CardBackground()
+            }
         },
     ) { measurables, constraints ->
         val width = constraints.maxWidth
@@ -654,6 +658,7 @@ private fun TileGrid(
         val placeables = arrayOfNulls<Placeable>(measurables.size)
         val positions = arrayOfNulls<IntOffset>(measurables.size)
         var y = 0
+        var cardTop = 0
         rows.forEach { row ->
             if (row.first() == large) {
                 val title = measurables[tiles.size].measure(Constraints(maxWidth = width))
@@ -661,17 +666,26 @@ private fun TileGrid(
                 positions[tiles.size] = IntOffset(0, y + 4.dp.roundToPx())
                 y += 4.dp.roundToPx() + title.height + rowGap
             }
-            val small = row.first() >= large
-            val half = if ((if (small) smallPerRow else perRow) == 1 || small && row.size == 1) width else (width - gap) / 2
+            val inCard = row.first() >= large
+            if (row.first() == large) cardTop = y
+            val half = if (inCard || perRow == 1) width else (width - gap) / 2
             val height = row.maxOf { measurables[it].maxIntrinsicHeight(half) }
             row.forEachIndexed { k, i ->
                 placeables[i] = measurables[i].measure(Constraints.fixed(half, height))
                 positions[i] = IntOffset(k * (half + gap), y)
             }
-            y += height + rowGap
+            y += if (inCard) height else height + rowGap
         }
-        layout(width, (y - rowGap).coerceAtLeast(0)) {
-            placeables.forEachIndexed { i, p -> p?.place(positions[i] ?: IntOffset.Zero) }
+        if (large == tiles.size) y -= rowGap
+        else {
+            val card = tiles.size + 1
+            placeables[card] = measurables[card].measure(Constraints.fixed(width, y - cardTop))
+            positions[card] = IntOffset(0, cardTop)
+        }
+        layout(width, y.coerceAtLeast(0)) {
+            // The card lies under its rows.
+            if (large < tiles.size) placeables[tiles.size + 1]?.place(positions[tiles.size + 1] ?: IntOffset.Zero, zIndex = -1f)
+            placeables.forEachIndexed { i, p -> if (i <= tiles.size) p?.place(positions[i] ?: IntOffset.Zero) }
         }
     }
 }
@@ -1053,13 +1067,13 @@ private fun Speedometer(readiness: ReadinessCalculator.Readiness?) {
 
 
 /**
- * A tonal section tile: illustration (or icon circle) on top, title and subtitle at the bottom. A [small] one is a low row with
- * the picture on the left; while it shows the arrows it is as tall as the large ones.
+ * A tonal section tile: illustration (or icon circle) on top, title and subtitle at the bottom. With [row] it is a row of the card
+ * «Додатково» instead: the picture on a square plate, the name and an arrow.
  */
 @Composable
 private fun Tile(
     tile: HomeTile,
-    small: Boolean,
+    row: CardRow?,
     editing: Boolean,
     picked: Boolean,
     isFirst: Boolean,
@@ -1071,14 +1085,18 @@ private fun Tile(
     val dark = ZnakyTheme.colors.isDark
     val (fill, ink) = tileColors(tile, dark)
     val iconBg = Color.White.copy(alpha = if (dark) 0.30f else 0.55f)
-    val low = small && !picked
-    val shape = RoundedCornerShape(if (low) 22.dp else 32.dp)
+    val shape = row?.shape(picked) ?: RoundedCornerShape(32.dp)
+    val line = ZnakyTheme.colors.textPrimary.copy(alpha = 0.12f)
     Box(
         modifier
-            .heightIn(min = if (low) 64.dp else 128.dp)
-            .then(if (dark) Modifier else Modifier.shadow(3.dp, shape, ambientColor = Color(0x1F28405A), spotColor = Color(0x1F28405A)))
+            .heightIn(min = if (row != null) 60.dp else 128.dp)
+            .then(if (dark || row != null) Modifier else Modifier.shadow(3.dp, shape, ambientColor = Color(0x1F28405A), spotColor = Color(0x1F28405A)))
             .clip(shape)
-            .background(fill)
+            .background(if (row == null) fill else if (row.lifted) CardRow.liftedFill(dark) else Color.Transparent)
+            .then(
+                if (row == null || row.first || row.lifted) Modifier
+                else Modifier.drawBehind { drawLine(line, Offset(14.dp.toPx(), 0f), Offset(size.width - 14.dp.toPx(), 0f), 1.dp.toPx()) },
+            )
             .then(if (picked) Modifier.border(2.dp, ZnakyTheme.colors.link, shape) else Modifier)
             .clickable(role = Role.Button, onClickLabel = if (editing) "Вибрати для переміщення" else null, onClick = onClick)
             .semantics {
@@ -1090,22 +1108,8 @@ private fun Tile(
             },
         contentAlignment = Alignment.CenterStart,
     ) {
-        // On a narrow screen the picture gives its place to the name.
-        val tight = halfRow() < 155 && smallTilesPair()
-        val picture = if (tight) 28.dp else 38.dp
-        if (low) Row(
-            Modifier.fillMaxWidth().padding(horizontal = if (tight) 8.dp else 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (tight) 6.dp else 8.dp),
-        ) {
-            val art = tile.art
-            if (art != null) Image(painterResource(if (dark) art.second else art.first), contentDescription = null, modifier = Modifier.size(picture))
-            else IconCircle(tile.icon, ink, iconBg, picture)
-            Column(Modifier.weight(1f)) {
-                Text(tile.title, style = ZnakyType.subhead.copy(fontWeight = FontWeight.Bold, lineHeight = 18.sp), color = ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                if (tile.counts) Text(tile.subtitle, style = ZnakyType.caption, color = ink.copy(alpha = 0.78f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-        } else Column(Modifier.fillMaxWidth().heightIn(min = 128.dp).padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        if (row != null) CardRowContent(tile, dark, picked, isFirst, isLast, onMove)
+        else Column(Modifier.fillMaxWidth().heightIn(min = 128.dp).padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.SpaceBetween) {
             // Long names wrap instead of being cut on a narrow screen or with a large font; the tiles of a row grow together.
             val lines = if (LocalDensity.current.fontScale > 1.15f) 3 else 2
             val art = tile.art
@@ -1136,11 +1140,67 @@ private fun Tile(
 @Composable
 private fun halfRow(): Int = (LocalConfiguration.current.screenWidthDp - 42) / 2
 
-/** The longest word on a small tile («випадкових») must fit beside the picture, or every small tile takes a whole row. */
-@Composable
-private fun smallTilesPair(): Boolean = (halfRow() - 50) / LocalDensity.current.fontScale >= 84f
+private val CardRadius = 20.dp
 
-/** An arrow on the picked tile, in place of its picture; pale at the end of the list. */
+/** The place of a tile in the card «Додатково»; [lifted] while it is dragged out of it. */
+private class CardRow(val first: Boolean, val last: Boolean, val lifted: Boolean) {
+    /** Only the corners of the card are round, unless the row stands on its own. */
+    fun shape(picked: Boolean): RoundedCornerShape {
+        val top = if (first || lifted || picked) CardRadius else 0.dp
+        val bottom = if (last || lifted || picked) CardRadius else 0.dp
+        return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
+    }
+
+    companion object {
+        fun liftedFill(dark: Boolean): Color = if (dark) Color(0xFF3B3F47) else Color.White
+    }
+}
+
+/** The one card behind the rows. */
+@Composable
+private fun CardBackground() {
+    val c = ZnakyTheme.colors
+    val shape = RoundedCornerShape(CardRadius)
+    Box(
+        Modifier
+            .then(if (c.isDark) Modifier else Modifier.shadow(3.dp, shape, ambientColor = Color(0x1F28405A), spotColor = Color(0x1F28405A)))
+            .clip(shape)
+            .background(HomeBackdrop.surface(c.isDark)),
+    )
+}
+
+@Composable
+private fun CardRowContent(tile: HomeTile, dark: Boolean, picked: Boolean, isFirst: Boolean, isLast: Boolean, onMove: (Int) -> Unit) {
+    val c = ZnakyTheme.colors
+    // Beside the arrows a large font leaves no place for the name, so they go under it.
+    val arrowsBelow = LocalDensity.current.fontScale > 1.3f
+    @Composable
+    fun Arrows() = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        MoveButton(R.drawable.ph_caret_left, "${tile.title}: перемістити раніше", enabled = !isFirst) { onMove(-1) }
+        MoveButton(R.drawable.ph_caret_right, "${tile.title}: перемістити далі", enabled = !isLast) { onMove(1) }
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        // The same pictures as on the large tiles (Maks, 2026-12-28), on a square plate.
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (dark) Color(0xFF474C57) else Color(0xFFF1F3F7)), contentAlignment = Alignment.Center) {
+            val art = tile.art
+            if (art != null) Image(painterResource(if (dark) art.second else art.first), contentDescription = null, modifier = Modifier.size(36.dp))
+            else Icon(painterResource(tile.icon), contentDescription = null, tint = c.textPrimary, modifier = Modifier.size(22.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(tile.title, style = ZnakyType.bodyStrong, color = c.textPrimary, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (tile.counts) Text(tile.subtitle, style = ZnakyType.subhead.copy(lineHeight = 18.sp), color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (picked && arrowsBelow) Arrows()
+        }
+        if (!picked) Icon(painterResource(R.drawable.ph_caret_right_line), contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(18.dp))
+        else if (!arrowsBelow) Arrows()
+    }
+}
+
+/** An arrow on the picked tile; pale at the end of the list. */
 @Composable
 private fun MoveButton(@DrawableRes icon: Int, label: String, enabled: Boolean, onClick: () -> Unit) {
     val c = ZnakyTheme.colors

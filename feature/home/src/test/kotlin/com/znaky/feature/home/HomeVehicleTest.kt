@@ -377,6 +377,32 @@ class HomeVehicleTest {
         save("narrow-130")
     }
 
+    /** «Додатково»: one card with three rows, each a full-width button. */
+    @Test
+    @Config(qualifiers = "w390dp-h1200dp-xhdpi")
+    fun theOtherSectionsAreRowsOfOneCard() {
+        rule.onNodeWithText("ДОДАТКОВО").assertIsDisplayed()
+        fun bounds(title: String) = rule.onNodeWithText(title).fetchSemanticsNode().boundsInRoot
+        val rows = listOf("Словник водія", "Збережене", "Огляд ТЗ").map(::bounds)
+        rows.zipWithNext { a, b ->
+            assertEquals(a.left, b.left, 1f)
+            assertEquals(a.width, b.width, 1f)
+            assertEquals(a.bottom, b.top, 1f)
+        }
+        save("more-light")
+        dark = true
+        save("more-dark")
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h2400dp-xhdpi")
+    fun saveTheCardWithTheLargestFont() {
+        fontScale = 2f
+        save("more-200")
+        rule.onNodeWithText("Збережене").performTouchInput { longClick() }
+        save("more-200-edit")
+    }
+
     @Test
     @Config(qualifiers = "w390dp-h1130dp-xhdpi")
     fun saveMistakesShots() {
