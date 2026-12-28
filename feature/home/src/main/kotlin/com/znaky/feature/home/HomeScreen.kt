@@ -241,9 +241,9 @@ private class ButtonColors(val fill: Color, val ink: Color, val quiet: Color)
 /** «Продовжити навчання»: the same green in both themes (Maks, 2026-12-28). The line is lighter than on a darker fill, or it would not be readable. */
 private val ResumeColors = ButtonColors(StartGreenDark, Color.White, Color(0xFFF4F6F5))
 
-/** «Теорія ПДР»: the warm dark brown chosen by Maks (2026-12-28); a tone lighter in the dark theme, or it would merge with the card. */
-private val BrownLight = ButtonColors(Color(0xFF382D2B), Color.White, Color(0xFFCFC8C6))
-private val BrownDark = ButtonColors(Color(0xFF5C4A46), Color.White, Color(0xFFCFC8C6))
+/** «Теорія ПДР»: a mint of the same green, so the resume button stays the main one (Maks, 2026-12-28). */
+private val MintLight = ButtonColors(Color(0xFFDCEDE4), Color(0xFF1F5A42), Color(0xFF3F6B59))
+private val MintDark = ButtonColors(Color(0xFF2F4A40), Color(0xFFE3F2EA), Color(0xFFB9D1C5))
 
 /** Text on the pastel tiles and chips: they stay light in the dark theme, so the text stays dark. */
 private val TileInk = Color(0xFF2B2622)
@@ -730,7 +730,7 @@ private fun Hero(vehicle: Vehicle, resume: ResumeTarget, progress: LessonProgres
                 Text(course, style = ZnakyType.footnote, color = c.link, modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics { })
                 Icon(painterResource(R.drawable.ph_caret_down), contentDescription = null, tint = c.link, modifier = Modifier.size(14.dp))
             }
-            CardButton(R.drawable.ph_play, resume.action, resume.whatOpens(vehicle), ResumeColors, onClickLabel = null, onResume)
+            CardButton(R.drawable.ph_play, resume.action, resume.whatOpens(vehicle), ResumeColors, onClickLabel = null, onResume, isTest = resume is ResumeTarget.SectionTest)
         }
         CardButton(
             R.drawable.ph_book_open_text,
@@ -742,7 +742,7 @@ private fun Hero(vehicle: Vehicle, resume: ResumeTarget, progress: LessonProgres
                 progress.done == 0 -> "${progress.total} ${plural(progress.total, "розділ", "розділи", "розділів")}"
                 else -> "Прочитано ${progress.done} із ${progress.total}"
             },
-            if (c.isDark) BrownDark else BrownLight,
+            if (c.isDark) MintDark else MintLight,
             onClickLabel = if (vehicle.roadRules) "Усі розділи ПДР" else "Усі уроки курсу",
             onContents,
         )
@@ -751,7 +751,7 @@ private fun Hero(vehicle: Vehicle, resume: ResumeTarget, progress: LessonProgres
 
 /** One of the two main actions of the card: a bold [title] and a quiet [detail] under it. */
 @Composable
-private fun CardButton(@DrawableRes icon: Int, title: String, detail: String, colors: ButtonColors, onClickLabel: String?, onClick: () -> Unit) {
+private fun CardButton(@DrawableRes icon: Int, title: String, detail: String, colors: ButtonColors, onClickLabel: String?, onClick: () -> Unit, isTest: Boolean = false) {
     // «Продовжити навчання» stays on one line at 320 dp.
     val narrow = LocalConfiguration.current.screenWidthDp < 360
     Row(
@@ -769,7 +769,12 @@ private fun CardButton(@DrawableRes icon: Int, title: String, detail: String, co
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = if (narrow) ZnakyType.title2.copy(fontSize = 18.sp) else ZnakyType.title2, color = colors.ink)
             if (detail.isNotEmpty()) {
-                Text(detail, style = ZnakyType.footnote.copy(fontWeight = FontWeight.Normal), color = colors.quiet)
+                // Always one line: a long name ends with «…», «Тест» after it stays.
+                Row {
+                    val quiet = ZnakyType.footnote.copy(fontWeight = FontWeight.Normal)
+                    Text(detail, style = quiet, color = colors.quiet, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (isTest) Text(" · Тест", style = quiet, color = colors.quiet, maxLines = 1)
+                }
             }
         }
     }
@@ -783,18 +788,13 @@ private val ResumeTarget.action: String
         else -> "Продовжити навчання"
     }
 
-/** «Розділ 16. Проїзд перехресть · п. 16.5»: the section or lesson that opens and the place in it. */
+/** «Розділ 16. Проїзд перехресть»: the section or lesson that opens. */
 internal fun ResumeTarget.whatOpens(vehicle: Vehicle): String = when (this) {
     is ResumeTarget.Start -> lesson?.let { sectionTitle(it.book, it.section, it.title) } ?: if (vehicle.roadRules) "Правила дорожнього руху" else "Правила плавання"
-    is ResumeTarget.Reading -> sectionTitle(place.book, place.section, title) + if (place.label.isEmpty()) "" else " · п. ${place.label}"
-    is ResumeTarget.SectionTest -> {
-        val step = practice?.let { if (it.isRetry) "Повтор помилок" else "Питання ${it.index + 1} із ${it.goal}" } ?: "Тест"
-        "${sectionTitle(lesson.book, lesson.section, lesson.title)} · $step"
-    }
-    is ResumeTarget.NextLesson -> "${sectionTitle(lesson.book, lesson.section, lesson.title)} · З початку"
-    is ResumeTarget.BoatLesson ->
-        if (courseDone) "Пройдено $total з $total уроків"
-        else "Урок $number. $title" + if (card > 0) " · Картка ${card + 1}" else ""
+    is ResumeTarget.Reading -> sectionTitle(place.book, place.section, title)
+    is ResumeTarget.SectionTest -> sectionTitle(lesson.book, lesson.section, lesson.title)
+    is ResumeTarget.NextLesson -> sectionTitle(lesson.book, lesson.section, lesson.title)
+    is ResumeTarget.BoatLesson -> if (courseDone) "Пройдено $total з $total уроків" else "Урок $number. $title"
     ResumeTarget.Extra -> "20 випадкових питань"
 }
 

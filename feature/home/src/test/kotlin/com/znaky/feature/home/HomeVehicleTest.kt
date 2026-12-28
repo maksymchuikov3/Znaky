@@ -165,7 +165,7 @@ class HomeVehicleTest {
         category = LicenseCategory.BOAT
         resume = lesson
         listOf("Пробний іспит", "74%", "Дата іспиту", "Повторення", "Усі питання").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
-        rule.onNodeWithText("Урок 3. Розходження та обгін · Картка 2").assertIsDisplayed()
+        rule.onNodeWithText("Урок 3. Розходження та обгін").assertIsDisplayed()
         rule.onNodeWithText("Продовжити навчання").performClick()
         assertEquals(listOf<ResumeTarget>(lesson), resumed)
         for (text in listOf("Уроки", "Курс · Пройдено 2 із 8 уроків", "Знаки", "Довідник", "Збережене", "Будова судна")) rule.onNodeWithText(text).performClick()
@@ -191,25 +191,28 @@ class HomeVehicleTest {
             rule.onNodeWithText("Продовжити навчання").assertIsDisplayed()
             rule.onNodeWithText(place).assertIsDisplayed()
         }
-        shows("Розділ 16. Проїзд перехресть · п. 16.5")
+        shows("Розділ 16. Проїзд перехресть")
+        rule.onAllNodesWithText(" · Тест").assertCountEquals(0)
         rule.onNodeWithText("Продовжити навчання").assertHeightIsAtLeast(72.dp).performClick()
         assertEquals(listOf<ResumeTarget>(reading), resumed)
         resume = test
-        shows("Розділ 16. Проїзд перехресть · Тест")
+        shows("Розділ 16. Проїзд перехресть")
+        rule.onNodeWithText(" · Тест").assertIsDisplayed()
         resume = testLeft
-        shows("Розділ 16. Проїзд перехресть · Питання 4 із 10")
+        shows("Розділ 16. Проїзд перехресть")
+        rule.onNodeWithText(" · Тест").assertIsDisplayed()
         resume = next
-        shows("Розділ 17. Переваги маршрутних транспортних засобів · З початку")
+        shows("Розділ 17. Переваги маршрутних транспортних засобів")
     }
 
-    /** «Теорія ПДР» stands right under the main button and is as wide. */
+    /** «Теорія ПДР» stands right under the main button and is as wide and as tall. */
     @Test
     fun theTheoryIsUnderTheMainButton() {
         val main = rule.onNodeWithText("Продовжити навчання").fetchSemanticsNode().boundsInRoot
         val theory = rule.onNodeWithText("Теорія ПДР").fetchSemanticsNode().boundsInRoot
         assertTrue(theory.top > main.bottom)
         assertEquals(main.width, theory.width)
-        assertTrue(main.height >= theory.height)
+        assertEquals(main.height, theory.height)
         rule.onNodeWithText("Прочитано 15 із 34").assertIsDisplayed()
         read = 0
         rule.onNodeWithText("34 розділи").assertIsDisplayed()
