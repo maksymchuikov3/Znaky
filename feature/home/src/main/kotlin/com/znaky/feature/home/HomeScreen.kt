@@ -236,12 +236,11 @@ internal val Vehicle.meta: String get() = "$categories · " + if (roadRules) "34
 private val StartGreen = Color(0xFF4DB384)
 private val StartGreenDark = Color(0xFF3F8F6B)
 
-/** Fill, text and the quiet grey line of a main button; the grey is at least 4.5:1 on its fill. */
+/** Fill, text and the quiet line of a main button. */
 private class ButtonColors(val fill: Color, val ink: Color, val quiet: Color)
 
-/** «Продовжити навчання». */
-private val GreenLight = ButtonColors(Color(0xFF2A7553), Color.White, Color(0xFFECEEF0))
-private val GreenDark = ButtonColors(Color(0xFF2C6C50), Color.White, Color(0xFFDFE2E5))
+/** «Продовжити навчання»: the same green in both themes (Maks, 2026-12-28). The line is lighter than on the blue, or it would not be readable. */
+private val ResumeColors = ButtonColors(StartGreenDark, Color.White, Color(0xFFF4F6F5))
 
 /** «Правила ПДР»: smoky blue, soft but dark enough for white text. */
 private val BlueLight = ButtonColors(Color(0xFF526C98), Color.White, Color(0xFFECEEF0))
@@ -744,7 +743,7 @@ private fun Hero(vehicle: Vehicle, resume: ResumeTarget, progress: LessonProgres
                     .clearAndSetSemantics { contentDescription = "Активний курс: $course. ${step.title}" },
             )
         }
-        CardButton(R.drawable.ph_play, resume.action, step.detail, if (c.isDark) GreenDark else GreenLight, onClickLabel = null, onResume)
+        CardButton(R.drawable.ph_play, resume.action, step.detail, ResumeColors, onClickLabel = null, onResume)
         CardButton(
             R.drawable.ph_book_open_text,
             if (vehicle.roadRules) "Правила ПДР" else "Уроки",
