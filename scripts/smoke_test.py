@@ -247,9 +247,9 @@ DEFAULT_STEPS = [
     "TAB:Головна",
     # Every gear opens the same settings screen.
     "Налаштування", "Дата іспиту і план", "BACK", "SHOT:home-settings", "BACK",
-    # Home: «Теорія ПДР» opens the contents and does not start the course; «Почати навчання» opens the first section.
-    "Теорія ПДР", "BACK", "Почати навчання", "SHOT:resume-section", "BACK", "BACK", "SEE:Активний курс: Автомобіль · категорія B. Розділ 1. Загальні положення", "SEE:Теорія · п. 1.1", "SHOT:home-resume",
-    "Теорія ПДР", "Дорожні знаки",
+    # Home: «Правила ПДР» opens the contents and does not start the course; «Почати навчання» opens the first section.
+    "Правила ПДР", "BACK", "Почати навчання", "SHOT:resume-section", "BACK", "BACK", "SEE:Активний курс: Автомобіль · категорія B. Розділ 1. Загальні положення", "SEE:Теорія · п. 1.1", "SHOT:home-resume",
+    "Правила ПДР", "Дорожні знаки",
     # The game is dark in the light theme too: the status bar icons must be light there.
     "Гра", "SHOT:game-status-bar", "BACK", "BACK",
     # The reference cards of the theory: markings, the traffic officer and first aid.

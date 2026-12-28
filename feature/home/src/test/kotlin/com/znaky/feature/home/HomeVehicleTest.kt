@@ -205,18 +205,18 @@ class HomeVehicleTest {
         shows("Розділ 17. Переваги маршрутних транспортних засобів", "Теорія")
     }
 
-    /** «Теорія ПДР» stands right under the main button and is as wide and as tall. */
+    /** «Правила ПДР» stands right under the main button and is as wide and as tall. */
     @Test
-    fun theTheoryIsUnderTheMainButton() {
+    fun theRulesAreUnderTheMainButton() {
         val main = rule.onNodeWithText("Продовжити навчання").fetchSemanticsNode().boundsInRoot
-        val theory = rule.onNodeWithText("Теорія ПДР").fetchSemanticsNode().boundsInRoot
+        val theory = rule.onNodeWithText("Правила ПДР").fetchSemanticsNode().boundsInRoot
         assertTrue(theory.top > main.bottom)
         assertEquals(main.width, theory.width)
         assertEquals(main.height, theory.height)
         rule.onNodeWithText("Прочитано 15 із 34").assertIsDisplayed()
         read = 0
         rule.onNodeWithText("34 розділи").assertIsDisplayed()
-        rule.onNodeWithText("Теорія ПДР").performClick()
+        rule.onNodeWithText("Правила ПДР").performClick()
         assertEquals(listOf(HomeSection.RULES), opened)
     }
 

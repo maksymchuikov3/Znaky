@@ -240,12 +240,12 @@ private val StartGreenDark = Color(0xFF3F8F6B)
 private class ButtonColors(val fill: Color, val ink: Color, val quiet: Color)
 
 /** «Продовжити навчання». */
-private val GreenLight = ButtonColors(Color(0xFF2A7553), Color.White, Color(0xFFE3E7E5))
-private val GreenDark = ButtonColors(Color(0xFF2C6C50), Color.White, Color(0xFFDDE1DF))
+private val GreenLight = ButtonColors(Color(0xFF2A7553), Color.White, Color(0xFFECEEF0))
+private val GreenDark = ButtonColors(Color(0xFF2C6C50), Color.White, Color(0xFFDFE2E5))
 
-/** «Теорія ПДР»: crème brûlée, muted in the dark theme. White text would not be readable on it. */
-private val CreamLight = ButtonColors(Color(0xFFF5E3B8), Color(0xFF54401A), Color(0xFF66635E))
-private val CreamDark = ButtonColors(Color(0xFFCDB988), Color(0xFF33270F), Color(0xFF474542))
+/** «Правила ПДР»: smoky blue, soft but dark enough for white text. */
+private val BlueLight = ButtonColors(Color(0xFF526C98), Color.White, Color(0xFFECEEF0))
+private val BlueDark = ButtonColors(Color(0xFF506487), Color.White, Color(0xFFDFE2E5))
 
 /** Text on the pastel tiles and chips: they stay light in the dark theme, so the text stays dark. */
 private val TileInk = Color(0xFF2B2622)
@@ -747,7 +747,7 @@ private fun Hero(vehicle: Vehicle, resume: ResumeTarget, progress: LessonProgres
         CardButton(R.drawable.ph_play, resume.action, step.detail, if (c.isDark) GreenDark else GreenLight, onClickLabel = null, onResume)
         CardButton(
             R.drawable.ph_book_open_text,
-            if (vehicle.roadRules) "Теорія ПДР" else "Уроки",
+            if (vehicle.roadRules) "Правила ПДР" else "Уроки",
             when {
                 progress.total == 0 -> ""
                 // «Курс · Пройдено 2 із 8 уроків» stands right below for the boat.
@@ -755,7 +755,7 @@ private fun Hero(vehicle: Vehicle, resume: ResumeTarget, progress: LessonProgres
                 progress.done == 0 -> "${progress.total} ${plural(progress.total, "розділ", "розділи", "розділів")}"
                 else -> "Прочитано ${progress.done} із ${progress.total}"
             },
-            if (c.isDark) CreamDark else CreamLight,
+            if (c.isDark) BlueDark else BlueLight,
             onClickLabel = if (vehicle.roadRules) "Усі розділи ПДР" else "Усі уроки курсу",
             onContents,
         )

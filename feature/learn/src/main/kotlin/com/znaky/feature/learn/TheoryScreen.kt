@@ -69,7 +69,7 @@ import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 
 /**
- * «Теорія ПДР»: the reference books (signs, markings, traffic controller, first aid) on top, then all 34
+ * «Правила ПДР»: the reference books (signs, markings, traffic controller, first aid) on top, then all 34
  * sections of the Rules in order, each marked as read, «ви тут» or not started, with the size of its
  * test. A button brings the long list back to the top.
  */
@@ -103,7 +103,7 @@ internal fun TheoryScreen(
             item(key = "top") { TopBar(onBack = onBack) }
             item(key = "title") {
                 Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Теорія ПДР", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.semantics { heading() })
+                    Text("Правила ПДР", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.semantics { heading() })
                     Text("Правила дорожнього руху від першого пункту до останнього. Після кожного розділу — перевірка тестом і впевнений крок до іспиту", style = ZnakyType.callout, color = c.textSecondary)
                 }
             }
