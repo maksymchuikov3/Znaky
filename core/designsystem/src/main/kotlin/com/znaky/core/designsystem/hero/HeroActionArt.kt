@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -35,15 +36,20 @@ private val CoralDark = Color(0xFFC2423A)
 
 private fun art(data: String): Lazy<Path> = lazy(LazyThreadSafetyMode.NONE) { PathParser().parsePathString(data).toPath() }
 
-private fun line(vararg p: Offset) = Path().apply { p.forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } }
-
 private fun shape(p: List<Offset>) = Path().apply {
     p.forEachIndexed { i, o -> if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) }
     close()
 }
 
-private fun DrawScope.limb(color: Color, width: Float, vararg p: Offset) =
-    drawPath(line(*p), color, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+/** A round-ended line from [a] to [b], and on to [c]. */
+private fun DrawScope.limb(color: Color, width: Float, a: Offset, b: Offset, c: Offset? = null) {
+    val path = Path().apply {
+        moveTo(a.x, a.y)
+        lineTo(b.x, b.y)
+        if (c != null) lineTo(c.x, c.y)
+    }
+    drawPath(path, color, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+}
 
 /** Evening falls over the landscape for a moment, so that the light is seen in the day too. */
 internal fun DrawScope.dusk(light: Float, dark: Boolean) {
@@ -207,7 +213,7 @@ internal fun DrawScope.wavingArm(up: Float, seconds: Float) {
     val hand = Offset(656f + up * (8f + q), 267f - up * 92f)
     limb(Color(0xFFA93A33), 22f, Offset(590f, 244f), Offset(620f + up * 24f, 275f - up * 40f), hand)
     limb(Ink, 17f, hand, hand + Offset(q * 0.3f, -9f))
-    for (d in listOf(-9f, -3f, 3f, 9f)) limb(Ink, 6f, hand + Offset(d * 0.6f, -10f), hand + Offset(d + q * 0.4f, -25f + kotlin.math.abs(d) * 0.4f))
+    for (d in listOf(-9f, -3f, 3f, 9f)) limb(Ink, 6f, hand + Offset(d * 0.6f, -10f), hand + Offset(d + q * 0.4f, -25f + abs(d) * 0.4f))
 }
 
 // ---- Boat. ----
@@ -343,7 +349,7 @@ internal fun DrawScope.gull(a: Float) {
     val sits = a in 1.1f..2.7f
     val at = when {
         a < 1.1f -> ease(a / 1.1f).let { Offset(1180f - it * 615f, 200f + it * 74f - sin(it * PI.toFloat()) * 24f) }
-        sits -> Offset(565f, 274f - kotlin.math.abs(wave(((a - 1.6f) / 0.6f).coerceIn(0f, 1f))) * 9f)
+        sits -> Offset(565f, 274f - abs(wave(((a - 1.6f) / 0.6f).coerceIn(0f, 1f))) * 9f)
         else -> ease((a - 2.7f) / 1.2f).let { Offset(565f + it * 640f, 274f - it * 92f) }
     }
     val facing = if (a < 1.1f || sits && a <= 2.2f) -1f else 1f
