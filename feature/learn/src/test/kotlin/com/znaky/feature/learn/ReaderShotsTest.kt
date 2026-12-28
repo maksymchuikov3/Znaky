@@ -60,7 +60,11 @@ class ReaderShotsTest {
 
     private fun points(s: PdrSection) = s.points.filter { !it.excluded && it.blocks.isNotEmpty() }
 
-    private fun setReader() = rule.setContent {
+    /**
+     * [draw] false: the pages are only split and measured. A drawn picture comes from an IO thread, which under the test
+     * dispatcher recomposes the screen itself, in the middle of the main thread's layout of the next section.
+     */
+    private fun setReader(draw: Boolean = true) = rule.setContent {
         val s = book.sections.first { it.n == section }
         BoxWithConstraints(Modifier.fillMaxSize().background(colors.bg).testTag("shot")) {
             val density = LocalDensity.current
@@ -73,7 +77,7 @@ class ReaderShotsTest {
             metrics = m
             pages = remember(s, m) { buildReaderPages(context, PdrText.PDR, s, points(s), m) }
             Column(Modifier.fillMaxSize().padding(horizontal = 28.dp).padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(PageMetrics.GAP)) {
-                pages.getOrNull(pageNo)?.pieces?.forEach { ReaderPiece(it, m, colors) }
+                if (draw) pages.getOrNull(pageNo)?.pieces?.forEach { ReaderPiece(it, m, colors) }
             }
             Row(Modifier.fillMaxWidth().height(44.dp).background(colors.panel).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("‹   Розділ ${book.sectionNumber(s.n)} · ${s.title}", style = TextStyle(fontSize = 13.sp), color = colors.muted, maxLines = 1)
@@ -87,13 +91,14 @@ class ReaderShotsTest {
 
     @Test
     fun everyPageFitsTheScreen() {
-        setReader()
+        setReader(draw = false)
         for (s in book.sections) {
             section = s.n
             rule.waitForIdle()
             // The text measurer keeps a cache and belongs to the main thread, which may still be drawing the page.
             rule.runOnIdle {
                 val m = metrics!!
+                assertTrue("Розділ ${s.n}: немає сторінок", pages.isNotEmpty())
                 pages.forEachIndexed { i, p ->
                     val used = p.pieces.sumOf { m.height(it) } + (p.pieces.size - 1).coerceAtLeast(0) * m.gap
                     assertTrue("Розділ ${s.n}, стор. ${i + 1}: $used > ${m.pageHeight}", used <= m.pageHeight)
