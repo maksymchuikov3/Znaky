@@ -35,6 +35,8 @@ import androidx.compose.ui.semantics.semantics
 import com.znaky.core.designsystem.R
 import com.znaky.core.model.LicenseCategory
 import com.znaky.core.model.Vehicle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -100,10 +102,26 @@ private const val LOOP_MS = 16_000
 /** The middle of the vehicle in an aside scene, as a share of the visible width right of the centre. */
 private const val ASIDE_AT = 0.315f
 
-/** [ground]: where the vehicle touches the road or the water; [aside]: its size in an aside scene. */
-private enum class HeroKind(val ground: Offset, val aside: Float) {
-    CAR(Offset(596f, 424f), 0.65f), MOTO(Offset(600f, 424f), 0.95f), BOAT(Offset(570f, 440f), 0.54f),
+/**
+ * [ground]: where the vehicle touches the road or the water; [aside]: its size in an aside scene.
+ * [top] and [bottom]: the rows the drawn vehicle takes, with its shadow, the rider and the rocking of the boat.
+ */
+internal enum class HeroKind(val ground: Offset, val aside: Float, val top: Float, val bottom: Float) {
+    CAR(Offset(596f, 424f), 0.65f, 245f, 432f), MOTO(Offset(600f, 424f), 0.95f, 208f, 432f), BOAT(Offset(570f, 440f), 0.54f, 182f, 463f),
 }
+
+/** Rows kept under the vehicle in a low frame: the frame ends on the road, before the grass that starts at row 434. */
+private const val UNDER = 2f
+
+/** A low picture shows at least this many rows of the scene, so that the tallest vehicle, the boat, fits. */
+private const val BANNER_ROWS = 300f
+
+/** Height of a [width] wide low picture with the whole vehicle in it; a wider screen gets a higher one. */
+fun heroBannerHeight(width: Dp): Dp = max(88f, width.value * BANNER_ROWS / SCENE_W).dp
+
+/** First visible row when only [rows] of the scene fit: the middle of the scene, moved down until the vehicle is whole. */
+internal fun heroTopRow(kind: HeroKind, rows: Float): Float =
+    max((SCENE_H - rows) / 2f, min(kind.bottom + UNDER, SCENE_H) - rows)
 
 /** Moves the vehicle to [x] and makes it smaller; null leaves it where it is. */
 private inline fun DrawScope.placed(kind: HeroKind, x: Float?, crossinline draw: DrawScope.() -> Unit) {
@@ -161,7 +179,8 @@ private val Waves = listOf(
 )
 
 /**
- * The animated vehicle scene of the home hero. Fills [modifier] like ContentScale.Crop would; a [tall] one
+ * The animated vehicle scene of the home hero. Fills [modifier] like ContentScale.Crop would, but a low
+ * frame moves down to keep the wheels in it; a [tall] one
  * (the first launch) keeps the vehicle near the bottom and continues the sky upwards.
  * [aside] draws a smaller vehicle on the right, so that figures fit on the left.
  * With animations turned off in the phone's settings, or when [frozen] (small previews), it stays still.
@@ -208,7 +227,7 @@ fun HeroScene(category: LicenseCategory, dark: Boolean, description: String, mod
         }
         val s = max(size.width / SCENE_W, size.height / SCENE_H)
         withTransform({
-            translate((size.width - SCENE_W * s) / 2f, (size.height - SCENE_H * s) / 2f)
+            translate((size.width - SCENE_W * s) / 2f, -heroTopRow(spec.kind, size.height / s) * s)
             scale(s, s, pivot = Offset.Zero)
         }) {
             drawScene(spec, background, vehicle, ink, dark, t, if (aside) SCENE_W / 2f + size.width / s * ASIDE_AT else null)

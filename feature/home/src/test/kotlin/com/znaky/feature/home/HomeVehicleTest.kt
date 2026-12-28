@@ -76,6 +76,7 @@ class HomeVehicleTest {
     private var planClosed by mutableStateOf(false)
     private var examDate by mutableStateOf<Long?>(20_000)
     private var practised by mutableStateOf(true)
+    private var tipClosed by mutableStateOf(true)
     private var due by mutableIntStateOf(23)
     private var datesAsked = 0
     private var vehicleAsked = 0
@@ -100,6 +101,7 @@ class HomeVehicleTest {
                             onOpenTopic = {},
                             onResume = { resumed += it },
                             onCloseBanner = { planClosed = true }, onTileOrder = { order = it }, onResetTileOrder = { order = emptyList() },
+                            reorderTipClosed = tipClosed, onCloseReorderTip = { tipClosed = true },
                             onAddDate = { datesAsked++ },
                             onVehicle = { vehicleAsked++ },
                         )
@@ -277,11 +279,43 @@ class HomeVehicleTest {
 
     @Test
     @Config(qualifiers = "w360dp-h1200dp-xhdpi")
-    fun theOrderChangesOnRequest() {
-        rule.onNodeWithText("Змінити порядок").assertHeightIsAtLeast(48.dp).performClick()
+    fun theTipStartsRearrangingOnce() {
+        rule.onAllNodesWithText("Головна на свій смак").assertCountEquals(0)
+        tipClosed = false
+        rule.onNodeWithText("Головна на свій смак").assertIsDisplayed().performClick()
         rule.onNodeWithText("Готово").performClick()
-        rule.onNodeWithText("Змінити порядок").assertIsDisplayed()
+        rule.onAllNodesWithText("Головна на свій смак").assertCountEquals(0)
+        assertEquals(emptyList<HomeSection>(), opened)
     }
+
+    @Test
+    @Config(qualifiers = "w360dp-h1200dp-xhdpi")
+    fun theTipCloses() {
+        tipClosed = false
+        rule.onNodeWithContentDescription("Закрити підказку").performClick()
+        rule.onAllNodesWithText("Головна на свій смак").assertCountEquals(0)
+        rule.onAllNodesWithText("Готово").assertCountEquals(0)
+    }
+
+    /** The whole vehicle is in the picture. */
+    private fun saveHeroes(size: String) {
+        newcomer()
+        tipClosed = false
+        for (night in listOf(false, true)) for (c in listOf(LicenseCategory.B, LicenseCategory.A, LicenseCategory.BOAT)) {
+            dark = night
+            category = c
+            resume = if (c.isWater) lesson else start
+            save("hero-$size-${c.vehicle.key}-${if (night) "dark" else "light"}")
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w412dp-h915dp-xhdpi")
+    fun saveHeroesOnAPhone() = saveHeroes("phone")
+
+    @Test
+    @Config(qualifiers = "w800dp-h1000dp-mdpi")
+    fun saveHeroesOnATablet() = saveHeroes("tablet")
 
     @Test
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
