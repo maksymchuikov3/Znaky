@@ -708,8 +708,9 @@ private fun Hero(vehicle: Vehicle, resume: ResumeTarget, surface: Color, onVehic
                 category = vehicle.category,
                 dark = c.isDark,
                 description = "",
-                // The lines below name the course and the step; the picture adds nothing for TalkBack and does not react to taps.
+                // The lines below name the course and the step; the picture adds nothing for TalkBack. Its answers to touch are only for fun.
                 modifier = Modifier.fillMaxWidth().height(heroBannerHeight(maxWidth)).clip(RoundedCornerShape(18.dp)).clearAndSetSemantics { },
+                playful = true,
             )
         }
         Column {

@@ -20,7 +20,7 @@ private val CoralBody = listOf(Color(0xFFFF8F7E), Color(0xFFEE5E4E), Color(0xFFC
  * A friendly side view of a sedan, [width] wide and about 0.4 × [width] tall, nose to the right:
  * boot and red tail light on the left, raked windscreen, mirror, long bonnet and headlight on the right.
  * [wheelAngle] turns the wheels clockwise (forward when driving right); [groundOffset] keeps the
- * shadow on the road while the body bounces; [beam] lights the road ahead at night.
+ * shadow on the road while the body bounces, without [shadow] the caller draws it; [beam] lights the road ahead at night.
  * Drawn in a 240 × 100 box, the same car as in the design mockup.
  */
 fun DrawScope.sideCar(
@@ -29,6 +29,7 @@ fun DrawScope.sideCar(
     groundOffset: Float = 0f,
     beam: Boolean = false,
     body: List<Color> = CoralBody,
+    shadow: Boolean = true,
 ) {
     val v = width / 240f
     fun o(x: Float, y: Float) = Offset(x * v, y * v)
@@ -38,7 +39,7 @@ fun DrawScope.sideCar(
             Brush.horizontalGradient(listOf(Color(0xFFFFE7A0).copy(alpha = 0.6f), Color.Transparent), startX = 224 * v, endX = 340 * v),
         )
     }
-    drawOval(Color.Black.copy(alpha = 0.2f), o(14f, 88f + groundOffset / v), Size(216 * v, 12 * v))
+    if (shadow) drawOval(Color.Black.copy(alpha = 0.2f), o(14f, 88f + groundOffset / v), Size(216 * v, 12 * v))
     val shell = Path().apply {
         moveTo(16 * v, 72 * v)
         lineTo(14 * v, 58 * v)
