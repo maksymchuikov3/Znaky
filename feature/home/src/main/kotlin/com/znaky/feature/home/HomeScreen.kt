@@ -241,9 +241,9 @@ private class ButtonColors(val fill: Color, val ink: Color, val quiet: Color)
 /** «Продовжити навчання»: the same green in both themes (Maks, 2026-12-28). The line is lighter than on a darker fill, or it would not be readable. */
 private val ResumeColors = ButtonColors(StartGreenDark, Color.White, Color(0xFFF4F6F5))
 
-/** «Теорія ПДР»: the lavender #C4BAFF chosen by Maks (2026-12-28), deepened until white text is readable on it. */
-private val LavenderLight = ButtonColors(Color(0xFF8072D0), Color.White, Color(0xFFF5F4FA))
-private val LavenderDark = ButtonColors(Color(0xFF796DBE), Color.White, Color(0xFFEEEDF5))
+/** «Теорія ПДР»: the warm dark brown chosen by Maks (2026-12-28); a tone lighter in the dark theme, or it would merge with the card. */
+private val BrownLight = ButtonColors(Color(0xFF382D2B), Color.White, Color(0xFFCFC8C6))
+private val BrownDark = ButtonColors(Color(0xFF5C4A46), Color.White, Color(0xFFCFC8C6))
 
 /** Text on the pastel tiles and chips: they stay light in the dark theme, so the text stays dark. */
 private val TileInk = Color(0xFF2B2622)
@@ -742,7 +742,7 @@ private fun Hero(vehicle: Vehicle, resume: ResumeTarget, progress: LessonProgres
                 progress.done == 0 -> "${progress.total} ${plural(progress.total, "розділ", "розділи", "розділів")}"
                 else -> "Прочитано ${progress.done} із ${progress.total}"
             },
-            if (c.isDark) LavenderDark else LavenderLight,
+            if (c.isDark) BrownDark else BrownLight,
             onClickLabel = if (vehicle.roadRules) "Усі розділи ПДР" else "Усі уроки курсу",
             onContents,
         )
