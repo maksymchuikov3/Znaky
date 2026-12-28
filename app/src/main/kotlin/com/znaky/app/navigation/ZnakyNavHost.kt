@@ -225,10 +225,14 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                         openLesson(RuleSectionRoute(section, book, point = point, at = index))
                         if (asBook) navController.navigate(ReaderRoute(section, book, point = point, at = index))
                     }
-                    is ResumeTarget.Practice -> with(target.practice) {
-                        navController.navigate(PracticeRoute(mode = mode, topicId = topicId, filter = filter, count = count, title = title, resume = true))
-                    }
-                    is ResumeTarget.TodayLesson -> navController.navigateToPractice(PracticeMode.PLAN)
+                    // The test left halfway goes on, be it the short one or all questions of the section.
+                    is ResumeTarget.SectionTest -> navController.navigate(
+                        PracticeRoute(
+                            topicId = target.practice?.topicId ?: target.questions.topicIds,
+                            count = if (target.practice != null) target.practice?.count else target.questions.count,
+                            title = "Тест · розділ ${target.lesson.section}",
+                        ),
+                    ) { launchSingleTop = true }
                     is ResumeTarget.BoatLesson -> {
                         openSection(HomeSection.BOAT_COURSE)
                         navController.navigate(CourseLessonRoute("boat", target.id, target.card))

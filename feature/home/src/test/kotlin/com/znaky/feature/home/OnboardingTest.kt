@@ -46,6 +46,7 @@ import com.znaky.core.designsystem.component.TimeChoice
 import com.znaky.core.designsystem.component.reminderTime
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
+import com.znaky.core.domain.repository.Lesson
 import com.znaky.core.domain.reminder.ReminderScheduler
 import com.znaky.core.domain.repository.ALL_DAYS_MASK
 import com.znaky.core.domain.repository.SettingsRepository
@@ -328,7 +329,7 @@ class OnboardingTest {
 
     @Test
     fun homeAsksOneThingAtATime() {
-        val done = ResumeTarget.TodayLesson(5)
+        val done = ResumeTarget.NextLesson(Lesson("pdr", 1, "Загальні положення"))
         assertNull(homePrompt(Vehicle.CAR, checkDate = false, offerReminder = true, resume = ResumeTarget.Start(null)))
         assertEquals(HomePrompt.REMINDER, homePrompt(Vehicle.CAR, checkDate = false, offerReminder = true, resume = done))
         assertEquals(HomePrompt.CHECK_DATE, homePrompt(Vehicle.CAR, checkDate = true, offerReminder = true, resume = done))

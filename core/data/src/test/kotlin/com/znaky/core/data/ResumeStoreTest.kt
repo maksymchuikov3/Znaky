@@ -44,10 +44,21 @@ class ResumeStoreTest {
             answerOrder = mapOf("a" to listOf("2", "1"), "b" to listOf("1"), "c" to listOf("1")), goal = 3, index = 1, selectedAnswerId = "1",
             results = listOf(false, true, null, null), cardBefore = ReviewCard("b", 2, 20_000), epochDay = 20_000, savedAtMillis = 5,
         )
-        store.savePractice(Vehicle.CAR, session)
-        assertEquals(session, store.observePractice(Vehicle.CAR).first())
-        store.clearPractice(Vehicle.CAR)
-        assertNull(store.observePractice(Vehicle.CAR).first())
+        val test = session.copy(section = 16)
+        store.savePractice(Vehicle.CAR, test)
+        store.savePractice(Vehicle.CAR, session.copy(mode = "random"))
+        assertEquals("another practice leaves the section test alone", test, store.observePractice(Vehicle.CAR, sectionTest = true).first())
+        store.clearPractice(Vehicle.CAR, sectionTest = true)
+        assertNull(store.observePractice(Vehicle.CAR, sectionTest = true).first())
+        assertEquals("random", store.observePractice(Vehicle.CAR, sectionTest = false).first()?.mode)
+    }
+
+    @Test
+    fun theFinishedTestsAreKeptByCourse() = runTest {
+        store.markTested(Vehicle.CAR, 16)
+        store.markTested(Vehicle.CAR, 17)
+        assertEquals(setOf(16, 17), store.observeTested(Vehicle.CAR).first())
+        assertEquals(emptySet<Int>(), store.observeTested(Vehicle.MOTO).first())
     }
 
     @Test

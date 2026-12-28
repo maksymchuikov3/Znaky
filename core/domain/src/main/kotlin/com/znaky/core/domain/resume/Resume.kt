@@ -3,7 +3,10 @@ package com.znaky.core.domain.resume
 import com.znaky.core.domain.repository.BoatCourse
 import com.znaky.core.domain.repository.Lesson
 import com.znaky.core.domain.repository.nextLesson
+import com.znaky.core.model.ExamBlock
+import com.znaky.core.model.PDR_BOOK
 import com.znaky.core.model.ReviewCard
+import com.znaky.core.model.Topic
 import com.znaky.core.model.Vehicle
 import kotlinx.coroutines.flow.Flow
 
@@ -52,11 +55,10 @@ data class StoredPractice(
     val daily: Boolean = false,
     val epochDay: Long,
     val savedAtMillis: Long = 0,
+    /** The ПДР section whose test this is; null for every other practice. */
+    val section: Int? = null,
 ) {
     val isRetry: Boolean get() = index >= goal
-
-    /** A session over the questions whose latest answer was wrong. */
-    val isMistakes: Boolean get() = mode == MISTAKES
 
     fun isCurrent(today: Long): Boolean = !daily || epochDay == today
 
@@ -66,17 +68,50 @@ data class StoredPractice(
     }
 }
 
-/** Keeps one reading place and one unfinished practice session for every course. */
+/** How many questions the short test of a section has. */
+const val SHORT_TEST = 10
+
+/** The test of a ПДР section: the official questions of its [topics]. */
+data class SectionQuestions(val topics: List<Topic>) {
+    /** As a practice session lists them. */
+    val topicIds: String get() = topics.joinToString(",") { it.id }
+    val total: Int get() = topics.sumOf { it.questionCount }
+
+    /** The number of questions to pick; null when the section has too few to pick from. */
+    val count: Int? get() = SHORT_TEST.takeIf { total > it }
+}
+
+/** Official questions by ПДР section: «33» spans the seven sign groups (33.1 … 33.7), the others have one topic each. */
+fun List<Topic>.byRoadSection(): Map<Int, SectionQuestions> =
+    filter { it.block == ExamBlock.TRAFFIC_RULES && it.id.startsWith("tr-") }
+        .groupBy { it.number.substringBefore('.').toIntOrNull() ?: 0 }
+        .filterKeys { it in 1..34 }
+        .mapValues { SectionQuestions(it.value) }
+
+/** The section whose whole test the comma-separated [topicIds] are; null for a part of a section or anything else. */
+fun List<Topic>.sectionOf(topicIds: String?): Int? {
+    val ids = topicIds.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    return byRoadSection().entries.firstOrNull { (_, test) -> test.topics.map { it.id }.toSet() == ids }?.key
+}
+
+/** Keeps the reading place, the finished section tests and the unfinished practice of every course. */
 interface ResumeStore {
     fun observeReading(vehicle: Vehicle): Flow<ReadingPlace?>
 
-    fun observePractice(vehicle: Vehicle): Flow<StoredPractice?>
+    /** The unfinished test of a section, or with [sectionTest] = false the unfinished practice of any other kind. */
+    fun observePractice(vehicle: Vehicle, sectionTest: Boolean): Flow<StoredPractice?>
+
+    /** Sections whose test was finished at least once. */
+    fun observeTested(vehicle: Vehicle): Flow<Set<Int>>
 
     suspend fun saveReading(vehicle: Vehicle, place: ReadingPlace)
 
+    /** A section test and another practice do not replace each other. */
     suspend fun savePractice(vehicle: Vehicle, practice: StoredPractice)
 
-    suspend fun clearPractice(vehicle: Vehicle)
+    suspend fun clearPractice(vehicle: Vehicle, sectionTest: Boolean)
+
+    suspend fun markTested(vehicle: Vehicle, section: Int)
 }
 
 /** What the main button of home opens. */
@@ -86,10 +121,8 @@ sealed interface ResumeTarget {
 
     data class Reading(val place: ReadingPlace, val title: String) : ResumeTarget
 
-    data class Practice(val practice: StoredPractice) : ResumeTarget
-
-    /** Everything started is finished; today's lesson of the plan is not. */
-    data class TodayLesson(val questions: Int) : ResumeTarget
+    /** The section is read, its test is not finished; [practice] is the test left halfway. */
+    data class SectionTest(val lesson: Lesson, val questions: SectionQuestions, val practice: StoredPractice? = null) : ResumeTarget
 
     data class NextLesson(val lesson: Lesson) : ResumeTarget
 
@@ -106,33 +139,37 @@ sealed interface ResumeTarget {
         val courseDone: Boolean = false,
     ) : ResumeTarget
 
-    /** Everything is read and done for today. */
+    /** Every section is read and the test of the last one is finished. */
     data object Extra : ResumeTarget
 }
 
 /**
- * The latest unfinished activity; when there is none, the next step: today's lesson, then the next unread section.
- * [lessons] are the sections of the course in order, [questionsLeft] is what is left of today's lesson.
+ * One route through the course: read a section, take its test, go on to the next unread section.
+ * Practice of any other kind never changes it. [lessons] are the sections in order, [tests] and [tested] go by
+ * section number, [test] is the section test left halfway.
  */
 fun resumeTarget(
     reading: ReadingPlace?,
-    practice: StoredPractice?,
+    test: StoredPractice?,
     lessons: List<Lesson>,
+    tests: Map<Int, SectionQuestions>,
+    tested: Set<Int>,
     answeredBefore: Boolean,
-    questionsLeft: Int,
-    today: Long,
 ): ResumeTarget {
     val here = reading?.let { r -> lessons.indexOfFirst { it.book == r.book && it.section == r.section } } ?: -1
-    val unread = reading?.takeIf { here >= 0 && !it.finished }
-    val session = practice?.takeIf { it.isCurrent(today) }
-    if (session != null && (unread == null || session.savedAtMillis >= unread.savedAtMillis)) return ResumeTarget.Practice(session)
-    if (unread != null) return ResumeTarget.Reading(unread, lessons[here].title)
+    if (reading != null && here >= 0) {
+        val lesson = lessons[here]
+        if (!reading.finished) return ResumeTarget.Reading(reading, lesson.title)
+        val questions = tests[lesson.section]?.takeIf { lesson.book == PDR_BOOK && it.total > 0 }
+        if (questions != null && lesson.section !in tested) {
+            return ResumeTarget.SectionTest(lesson, questions, test?.takeIf { it.section == lesson.section })
+        }
+    }
 
     // Appendices are reference material, not lessons.
     val route = lessons.withIndex().filter { !it.value.appendix }
     val read = route.indices.filter { route[it].value.read }.mapTo(HashSet()) { it + 1 }
     if (here < 0 && !answeredBefore && read.isEmpty()) return ResumeTarget.Start(route.firstOrNull()?.value)
-    if (questionsLeft > 0) return ResumeTarget.TodayLesson(questionsLeft)
     val last = route.indexOfLast { it.index <= here } + 1
     val next = nextLesson(last.coerceAtLeast(1), read, route.size)
     if (next != null) return ResumeTarget.NextLesson(route[next - 1].value)
@@ -157,12 +194,8 @@ fun boatTarget(course: BoatCourse): ResumeTarget {
     )
 }
 
-/**
- * What to keep when a section is only opened, before anything is read in it; null = keep what is saved.
- * The place inside the same section stays, and an unfinished practice session stays the latest activity.
- */
-fun placeOnOpening(current: ReadingPlace?, practice: StoredPractice?, opened: ReadingPlace, today: Long): ReadingPlace? {
-    if (practice != null && practice.isCurrent(today) && practice.savedAtMillis > (current?.savedAtMillis ?: 0)) return null
+/** What to keep when a section is only opened, before anything is read in it; null = keep what is saved. */
+fun placeOnOpening(current: ReadingPlace?, opened: ReadingPlace): ReadingPlace? {
     val same = current?.book == opened.book && current.section == opened.section
     return when {
         !same || current == null -> opened

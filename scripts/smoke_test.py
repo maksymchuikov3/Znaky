@@ -217,7 +217,8 @@ UPDATES = {
     "0.1.55": (
         ["Почати з категорії\u00a0B", "Додати дату іспиту", "Наступний місяць", EXAM_DAY, f"Зберегти {EXAM_DAY.split(',')[0]}", "Почати вчитись", "RESTART",
          "20 випадкових", "ANSWER", "RESTART"],
-        ["SEE:Активний курс: Автомобіль", "SEE:Питання 1 із 20", "SEE:До іспиту"],
+        # The home button follows the theory; the unfinished practice goes on from its own tile, with the answer given.
+        ["SEE:Активний курс: Автомобіль", "SEE:Читати далі", "SEE:До іспиту", "20 випадкових", "SEE:Далі", "BACK"],
     ),
 }
 
@@ -226,12 +227,12 @@ BACKUP_STEPS = [
     # The progress file: saved through the system window, then a changed course is put back from it.
     "Налаштування", "Резервна копія", "SHOT:backup", "Зберегти у файл", "WAIT:3", "SHOT:backup-system-save", "SYSTEM_SAVE", "WAIT:3", "SEE:Файл збережено", "SHOT:backup-saved", "BACK",
     "Тип транспорту", "Мотоцикл", "Зберегти", "Резервна копія", "Відновити з файлу", "WAIT:3", "SHOT:backup-system-open", "FILE:.backup", "WAIT:3", "SEE:Відновити з файлу?", "SHOT:backup-compare",
-    "Відновити", "WAIT:8", "SEE:Прогрес відновлено", "SEE:Активний курс: Автомобіль", "SEE:Питання 1 із 20", "SHOT:backup-restored", "Закрити повідомлення про відновлення",
+    "Відновити", "WAIT:8", "SEE:Прогрес відновлено", "SEE:Активний курс: Автомобіль", "SEE:Читати далі", "SHOT:backup-restored", "Закрити повідомлення про відновлення", "20 випадкових", "SEE:Далі", "BACK",
     # Back to what the phone had before the restore, then the same through Android: a new installation gets the course,
     # the unfinished practice, the answer and the exam date.
     "Налаштування", "Резервна копія", "Скасувати відновлення", "Повернути попередні дані", "WAIT:8", "SEE:Активний курс: Мотоцикл",
     "ANDROID_COPY", "SEE:Прогрес відновлено", "SEE:Активний курс: Мотоцикл", "SHOT:android-copy-restored",
-    "Налаштування", "Тип транспорту", "Автомобіль", "Зберегти", "BACK", "SEE:До іспиту", "SEE:Питання 1 із 20", "SHOT:android-copy-car", "TAB:Профіль", "SEE:1 із 1762",
+    "Налаштування", "Тип транспорту", "Автомобіль", "Зберегти", "BACK", "SEE:До іспиту", "20 випадкових", "SEE:Далі", "BACK", "SHOT:android-copy-car", "TAB:Профіль", "SEE:1 із 1762",
 ]
 DEFAULT_STEPS = [
     # First launch: the vehicle, the exam date and the reminder, then home, not a test. «Без дати» saves no date: home offers it.
@@ -256,9 +257,9 @@ DEFAULT_STEPS = [
     "Регулювальник", "Руки в сторони: усі боки", "BACK", "BACK",
     "Медицина", "Серцево-легенева реанімація", "BACK", "BACK",
     "BACK",
-    "Продовжити навчання", "BACK", "BACK",
+    "Читати далі", "BACK", "BACK",
     # The vehicle changes from the card or in the settings, only after «Зберегти»; closing the sheet keeps the old one.
-    "Змінити курс: Автомобіль · категорія B", "SHOT:vehicle-choice", "Мотоцикл", "Закрити без збереження", "Продовжити навчання", "BACK", "BACK",
+    "Змінити курс: Автомобіль · категорія B", "SHOT:vehicle-choice", "Мотоцикл", "Закрити без збереження", "Читати далі", "BACK", "BACK",
     "Налаштування", "Тип транспорту", "Мотоцикл", "SHOT:vehicle-choice-moto", "Зберегти", "SHOT:settings-moto", "BACK", "SHOT:home-moto", "Почати вчитись", "BACK", "BACK",
     # The skipper course: lessons, signs, the two books and the test by the rules, on home and in the profile.
     "Налаштування", "Тип транспорту", "Човен", "Зберегти", "BACK", "SHOT:home-boat",

@@ -163,7 +163,7 @@ enum class HomeSection {
 fun NavGraphBuilder.homeScreen(
     onOpenSection: (HomeSection) -> Unit,
     onOpenTopic: (String) -> Unit,
-    /** «Продовжити навчання»: the place, the unfinished session or the next step. */
+    /** The main button: the place in the theory, the test of the section or the next section. */
     onResume: (ResumeTarget) -> Unit,
     @Suppress("UNUSED_PARAMETER") onOpenReview: () -> Unit,
 ) {
@@ -742,8 +742,12 @@ private fun Hero(vehicle: Vehicle, resume: ResumeTarget, surface: Color, onVehic
                 else -> "Почати урок ${resume.number}"
             }
             resume is ResumeTarget.Start -> "Почати вчитись"
-            else -> "Продовжити навчання"
+            resume is ResumeTarget.Reading -> "Читати далі"
+            resume is ResumeTarget.SectionTest -> if (resume.practice == null) "Пройти тест" else "Продовжити тест"
+            resume is ResumeTarget.NextLesson -> if (resume.lesson.book == PDR_BOOK) "Читати розділ ${resume.lesson.section}" else "Читати далі"
+            else -> "Почати практику"
         }
+        if (vehicle.roadRules && resume !is ResumeTarget.Extra) RouteSteps(onTest = resume is ResumeTarget.SectionTest)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (largeFont || maxWidth < 300.dp) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ResumeButton(label, Modifier.fillMaxWidth(), onResume)
@@ -751,6 +755,42 @@ private fun Hero(vehicle: Vehicle, resume: ResumeTarget, surface: Color, onVehic
             } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ResumeButton(label, Modifier.weight(1f), onResume)
                 ContentsButton(vehicle, Modifier.width(72.dp), onContents)
+            }
+        }
+    }
+}
+
+/** The two steps of every section: its theory, then its test. */
+@Composable
+private fun RouteSteps(onTest: Boolean) {
+    val c = ZnakyTheme.colors
+    val green = if (c.isDark) StartGreenDark else StartGreen
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 6.dp)
+            .clearAndSetSemantics { contentDescription = if (onTest) "Крок 2 з 2: тест розділу. Теорію прочитано" else "Крок 1 з 2: теорія. Далі тест розділу" },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        for (step in 1..2) {
+            val done = step == 1 && onTest
+            val current = (step == 2) == onTest
+            if (step == 2) Box(Modifier.weight(1f).height(2.dp).background(c.separator))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Box(
+                    Modifier.size(24.dp).clip(CircleShape)
+                        .then(if (done) Modifier.background(green) else Modifier.border(2.dp, if (current) green else c.separator, CircleShape)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val ink = if (current) c.textPrimary else c.textSecondary
+                    if (done) Icon(painterResource(R.drawable.ph_check), contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                    // The circle does not grow with the font, so neither does its number.
+                    else Text("$step", style = ZnakyType.caption.copy(fontSize = with(LocalDensity.current) { 12.dp.toSp() }), color = ink)
+                }
+                Text(
+                    if (step == 1) "Теорія" else "Тест",
+                    style = ZnakyType.footnote.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (current) c.textPrimary else c.textSecondary,
+                )
             }
         }
     }
@@ -811,9 +851,11 @@ internal fun ResumeTarget.nextStep(vehicle: Vehicle): NextStep = when (this) {
             "п. ${place.label}".takeIf { place.label.isNotEmpty() },
         ).joinToString(" · "),
     )
-    is ResumeTarget.Practice -> NextStep(practice.name, if (practice.isRetry) "Повтор помилок" else "Питання ${practice.index + 1} із ${practice.goal}")
-    is ResumeTarget.TodayLesson -> NextStep("Заняття на сьогодні", questionsCount(questions))
-    is ResumeTarget.NextLesson -> NextStep(lesson.title, if (lesson.book == PDR_BOOK) "Наступний розділ · ${lesson.section}" else "Наступний розділ")
+    is ResumeTarget.SectionTest -> {
+        val place = practice?.let { if (it.isRetry) "повтор помилок" else "питання ${it.index + 1} із ${it.goal}" }
+        NextStep(lesson.title, "Розділ ${lesson.section} · ${place ?: questionsCount(questions.count ?: questions.total)}")
+    }
+    is ResumeTarget.NextLesson -> NextStep(lesson.title, if (lesson.book == PDR_BOOK) "Розділ ${lesson.section}" else "Наступний розділ")
     is ResumeTarget.BoatLesson ->
         if (courseDone) NextStep("Курс завершено", "$total з $total уроків")
         else NextStep(title, "Урок $number з $total" + if (card > 0) " · картка ${card + 1}" else "")

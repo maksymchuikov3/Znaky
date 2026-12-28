@@ -34,7 +34,10 @@ import com.znaky.core.domain.readiness.ReadinessCalculator
 import com.znaky.core.domain.repository.LessonProgress
 import com.znaky.core.domain.resume.ReadingPlace
 import com.znaky.core.domain.resume.ResumeTarget
+import com.znaky.core.domain.resume.SectionQuestions
 import com.znaky.core.domain.resume.StoredPractice
+import com.znaky.core.model.ExamBlock
+import com.znaky.core.model.Topic
 import com.znaky.core.model.ExamResult
 import com.znaky.core.model.LicenseCategory
 import com.znaky.core.model.TopicProgress
@@ -51,12 +54,16 @@ import java.io.File
 private val reading = ResumeTarget.Reading(ReadingPlace("pdr", 16, "16.5", "16.5", 4), "Проїзд перехресть")
 private val start = ResumeTarget.Start(Lesson("pdr", 1, "Загальні положення", points = 10))
 private val lesson = ResumeTarget.BoatLesson("w3", 3, 8, "Розходження та обгін", card = 1, started = true)
-private val practice = ResumeTarget.Practice(
-    StoredPractice(
-        mode = "topic", name = "Проїзд перехресть", questionIds = List(20) { "q$it" }, answerOrder = emptyMap(), goal = 20, index = 7,
-        results = List(20) { if (it < 7) true else null }, epochDay = 20_000,
+private val test = ResumeTarget.SectionTest(
+    Lesson("pdr", 16, "Проїзд перехресть", read = true), SectionQuestions(listOf(Topic("tr-16", "16", "Проїзд перехресть", ExamBlock.TRAFFIC_RULES, 143))),
+)
+private val testLeft = test.copy(
+    practice = StoredPractice(
+        mode = "topic", name = "Тест · розділ 16", questionIds = List(10) { "q$it" }, answerOrder = emptyMap(), goal = 10, index = 3,
+        results = List(10) { if (it < 3) true else null }, epochDay = 20_000, section = 16,
     ),
 )
+private val next = ResumeTarget.NextLesson(Lesson("pdr", 17, "Переваги маршрутних транспортних засобів"))
 
 /** Home shows the chosen vehicle only and has nothing to switch it with. Pictures go to build/vehicle-shots. */
 @RunWith(AndroidJUnit4::class)
@@ -181,13 +188,18 @@ class HomeVehicleTest {
     @Test
     fun theButtonNamesThePlaceAndOpensIt() {
         rule.onNodeWithContentDescription("Активний курс: Автомобіль · категорія B. Проїзд перехресть. Розділ 16 · п. 16.5").assertIsDisplayed()
-        rule.onNodeWithText("Продовжити навчання").performClick()
+        rule.onNodeWithContentDescription("Крок 1 з 2: теорія. Далі тест розділу").assertIsDisplayed()
+        rule.onNodeWithText("Читати далі").performClick()
         assertEquals(listOf<ResumeTarget>(reading), resumed)
-        resume = practice
-        rule.onNodeWithContentDescription("Активний курс: Автомобіль · категорія B. Проїзд перехресть. Питання 8 із 20").assertIsDisplayed()
-        resume = ResumeTarget.TodayLesson(12)
-        rule.onNodeWithContentDescription("Активний курс: Автомобіль · категорія B. Заняття на сьогодні. 12 питань").assertIsDisplayed()
-        rule.onNodeWithText("Продовжити навчання").assertIsDisplayed()
+        resume = test
+        rule.onNodeWithContentDescription("Активний курс: Автомобіль · категорія B. Проїзд перехресть. Розділ 16 · 10 питань").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Крок 2 з 2: тест розділу. Теорію прочитано").assertIsDisplayed()
+        rule.onNodeWithText("Пройти тест").assertIsDisplayed()
+        resume = testLeft
+        rule.onNodeWithContentDescription("Активний курс: Автомобіль · категорія B. Проїзд перехресть. Розділ 16 · питання 4 із 10").assertIsDisplayed()
+        rule.onNodeWithText("Продовжити тест").assertIsDisplayed()
+        resume = next
+        rule.onNodeWithText("Читати розділ 17").assertIsDisplayed()
     }
 
     @Test
@@ -219,9 +231,6 @@ class HomeVehicleTest {
     @Test
     fun theRowHidesWhenThereIsNothingToAdd() {
         fun hidden() = rule.onAllNodesWithText("Опрацювати", substring = true).assertCountEquals(0)
-        resume = ResumeTarget.Practice(practice.practice.copy(mode = StoredPractice.MISTAKES, name = "Мої помилки"))
-        hidden()
-        resume = practice
         rule.onNodeWithText("Опрацювати 8 помилок").assertIsDisplayed()
         mistakes = 0
         hidden()
@@ -320,7 +329,7 @@ class HomeVehicleTest {
     @Test
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
     fun theStepAndItsButtonFitASmallScreen() {
-        rule.onNodeWithText("Продовжити навчання").assertIsDisplayed()
+        rule.onNodeWithText("Читати далі").assertIsDisplayed()
         save("small-active")
         newcomer()
         rule.onNodeWithText("Почати вчитись").assertIsDisplayed()
@@ -365,9 +374,9 @@ class HomeVehicleTest {
     @Test
     @Config(qualifiers = "w390dp-h800dp-xhdpi")
     fun saveResumeShots() {
-        for ((name, target) in listOf("reading" to reading, "practice" to practice, "today" to ResumeTarget.TodayLesson(12), "start" to start)) {
+        for ((name, target) in listOf("reading" to reading, "test" to test, "test-left" to testLeft, "next" to next, "start" to start)) {
             resume = target
-            dark = name == "practice"
+            dark = name == "test"
             save("resume-$name")
         }
     }

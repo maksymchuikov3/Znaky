@@ -87,7 +87,6 @@ import com.znaky.core.designsystem.theme.SignColors
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.domain.repository.QuestionRepository
-import com.znaky.core.model.ExamBlock
 import com.znaky.core.model.Topic
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -105,15 +104,15 @@ import com.znaky.core.model.PDR_BOOK
 import com.znaky.core.domain.repository.SettingsRepository
 import com.znaky.core.domain.resume.ReadingPlace
 import com.znaky.core.domain.resume.ResumeStore
+import com.znaky.core.domain.resume.SHORT_TEST
+import com.znaky.core.domain.resume.byRoadSection
 import com.znaky.core.domain.resume.placeOnOpening
 import android.content.SharedPreferences
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 
 /** Ids of the official topics of ПДР sections 1–34: «tr-12», «tr-33-4». */
-private const val ROAD_TOPIC_PREFIX = "tr-"
 
 /** A section test: the section's topics (comma-separated), a title, and how many questions (null = all). */
 internal data class SectionTest(val topics: String, val title: String, val count: Int?, val filter: String? = null)
@@ -186,12 +185,12 @@ internal class RulesViewModel @Inject constructor(
 
     /** A section was opened, nothing is read in it yet. */
     fun openPlace(place: ReadingPlace) = writePlace { v ->
-        placeOnOpening(resume.observeReading(v).first(), resume.observePractice(v).first(), place, LocalDate.now().toEpochDay())
+        placeOnOpening(resume.observeReading(v).first(), place)
     }
 
-    /** The reader opens on a page of its own, so the place moves there unless a practice session is the latest activity. */
+    /** The reader opens on a page of its own, so the place moves there unless the section is finished. */
     fun openInReader(place: ReadingPlace) = writePlace { v ->
-        placeOnOpening(resume.observeReading(v).first(), resume.observePractice(v).first(), place, LocalDate.now().toEpochDay())?.let { place }
+        placeOnOpening(resume.observeReading(v).first(), place)?.let { place }
     }
 
     /** Reading moved on to this point: home continues from here. */
@@ -230,11 +229,7 @@ internal class RulesViewModel @Inject constructor(
      * sign groups (33.1 … 33.7), the others have one topic each.
      */
     val topics: StateFlow<Map<Int, List<Topic>>> = questions.observeTopics()
-        .map { list ->
-            list.filter { it.block == ExamBlock.TRAFFIC_RULES && it.id.startsWith(ROAD_TOPIC_PREFIX) }
-                .groupBy { it.number.substringBefore('.').toIntOrNull() ?: 0 }
-                .filterKeys { it in 1..34 }
-        }
+        .map { list -> list.byRoadSection().mapValues { it.value.topics } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 }
 
@@ -536,7 +531,6 @@ private fun SectionContents(points: List<PdrPoint>, onJump: (Int) -> Unit) {
 }
 
 /** Questions in a short section test. */
-private const val SHORT_TEST = 10
 
 /**
  * End of a section (variant A «Картка завершення»): a ring with the section number, «Розділ прочитано»,
