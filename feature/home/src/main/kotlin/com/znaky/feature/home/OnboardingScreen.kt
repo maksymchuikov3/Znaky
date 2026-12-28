@@ -12,9 +12,13 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,6 +35,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -39,8 +45,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -53,6 +61,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -60,19 +69,23 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.znaky.core.designsystem.R as DsR
 import com.znaky.core.designsystem.component.AppName
+import com.znaky.core.designsystem.component.NotificationsBlocked
 import com.znaky.core.designsystem.component.PolicySheet
 import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.component.appNameAccent
+import com.znaky.core.designsystem.component.atTime
+import com.znaky.core.designsystem.component.rememberNotificationAccess
 import com.znaky.core.designsystem.hero.COCKPIT_MIRROR_H
 import com.znaky.core.designsystem.hero.COCKPIT_W
 import com.znaky.core.designsystem.hero.CockpitScene
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
+import com.znaky.core.domain.repository.DEFAULT_REMINDER_AT
 import com.znaky.core.model.Vehicle
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 
-/** First launch: the vehicle, then the exam date for the road. */
+/** First launch: the vehicle, the exam date for the road, the reminder. */
 @Serializable
 data object OnboardingRoute
 
@@ -80,24 +93,26 @@ fun NavGraphBuilder.onboardingScreen(onDone: () -> Unit, onRestore: () -> Unit =
     composable<OnboardingRoute> {
         val viewModel: OnboardingViewModel = hiltViewModel()
         val vehicle by viewModel.vehicle.collectAsStateWithLifecycle()
-        val askDate by viewModel.askDate.collectAsStateWithLifecycle()
+        val step by viewModel.step.collectAsStateWithLifecycle()
         val finished by viewModel.finished.collectAsStateWithLifecycle()
         LaunchedEffect(finished) { if (finished) onDone() }
-        BackHandler(enabled = askDate, onBack = viewModel::back)
-        OnboardingScreen(vehicle, viewModel::select, viewModel::start, onRestore, askDate, viewModel::back, viewModel::finish)
+        BackHandler(enabled = step != OnboardingStep.VEHICLE, onBack = viewModel::back)
+        OnboardingScreen(vehicle, viewModel::select, viewModel::start, onRestore, step, viewModel::back, viewModel::date, viewModel::finish)
     }
 }
 
 /** The scene runs this far under the sheet, so it shows behind the sheet's round corners. */
 private val SheetOverlap = 30.dp
 
-/** The button names what it confirms. */
-private val Vehicle.start: String
-    get() = when (this) {
-        Vehicle.CAR -> "Почати з категорії\u00A0B"
-        Vehicle.MOTO -> "Почати з категорії\u00A0A"
-        Vehicle.BOAT -> "Почати курс для човна"
-    }
+/** The sheet without the navigation bar, and how much of it is text that grows with the phone's font. */
+private val SheetHeight = 404.dp
+private val SheetTextHeight = 250.dp
+
+/** The three rows of the wheels: the vehicles take the same place. */
+private val FieldsHeight = 138.dp
+
+/** Everything under the main button, so the button is in one place on every step. */
+private val FooterHeight = 96.dp
 
 private val Vehicle.icon: Int
     get() = when (this) {
@@ -116,15 +131,22 @@ internal fun OnboardingScreen(
     onSelect: (Vehicle) -> Unit,
     onStart: () -> Unit,
     onRestore: () -> Unit = {},
-    askDate: Boolean = false,
+    step: OnboardingStep = OnboardingStep.VEHICLE,
     onBack: () -> Unit = {},
-    onFinish: (LocalDate?) -> Unit = {},
+    onDate: (LocalDate?) -> Unit = {},
+    onFinish: (reminderAt: Int?) -> Unit = {},
     today: LocalDate = LocalDate.now(),
 ) {
     val c = ZnakyTheme.colors
+    // Here and not in the steps: going back keeps them.
+    var picked by rememberSaveable { mutableLongStateOf(today.plusMonths(1).toEpochDay()) }
+    var at by rememberSaveable { mutableIntStateOf(DEFAULT_REMINDER_AT) }
     var showPolicy by rememberSaveable { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize().background(c.surface)) {
-        val sheetMax = maxHeight * 0.78f
+        // One height on every step (Maks, 2026-12-28): room for the tallest one, and the fields scroll when it is not enough.
+        val navigation = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val letters = (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)
+        val sheetHeight = min(maxHeight * 0.78f, SheetHeight + SheetTextHeight * letters + navigation)
         // Negative spacing: the sheet covers the bottom of the scene.
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(-SheetOverlap)) {
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
@@ -134,7 +156,7 @@ internal fun OnboardingScreen(
                 Crossfade(vehicle, animationSpec = tween(350), label = "scene") { v ->
                     CockpitScene(v, c.isDark, Modifier.fillMaxSize())
                 }
-                if (askDate) {
+                if (step != OnboardingStep.VEHICLE) {
                     BackCircle(onBack)
                 } else {
                     AppName(
@@ -148,7 +170,8 @@ internal fun OnboardingScreen(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(max = sheetMax)
+                    .height(sheetHeight)
+                    .testTag("onboarding-sheet")
                     .clip(RoundedCornerShape(topStart = SheetOverlap, topEnd = SheetOverlap))
                     .background(c.surface)
                     .navigationBarsPadding()
@@ -156,16 +179,24 @@ internal fun OnboardingScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (askDate) {
-                    DateStep(today, onFinish)
-                } else {
-                    Column(
-                        Modifier.widthIn(max = 480.dp).weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) { Choice(vehicle, onSelect) }
-                    ZButton(vehicle.start, onStart, Modifier.widthIn(max = 480.dp).fillMaxWidth())
-                    RestoreLink(onRestore)
-                    PolicyLine { showPolicy = true }
+                StepMarks(vehicle.steps.indexOf(step), vehicle.steps.size)
+                when (step) {
+                    OnboardingStep.VEHICLE -> {
+                        StepFields("Тип транспорту") { Choice(vehicle, onSelect) }
+                        MainButton("Далі", onStart)
+                        Footer {
+                            RestoreLink(onRestore)
+                            PolicyLine { showPolicy = true }
+                        }
+                    }
+                    OnboardingStep.DATE -> {
+                        val date = LocalDate.ofEpochDay(picked)
+                        // The button names the date, «Без дати» saves none: home offers it later.
+                        StepFields("Дата іспиту") { DateWheels(date, today, { picked = it.toEpochDay() }) }
+                        MainButton("Обрати ${date.dayMonth()}") { onDate(date) }
+                        Footer { TextAction("Без дати") { onDate(null) } }
+                    }
+                    OnboardingStep.REMINDER -> ReminderStep(at, { at = it }, onFinish)
                 }
             }
         }
@@ -173,22 +204,56 @@ internal fun OnboardingScreen(
     if (showPolicy) PolicySheet(onDismiss = { showPolicy = false })
 }
 
-/** «Дата іспиту»: the button names the date, «Без дати» saves none. Home offers the date later. */
+/** «Нагадування»: the system is asked for its permission only by the button that turns the reminder on. */
 @Composable
-private fun ColumnScope.DateStep(today: LocalDate, onFinish: (LocalDate?) -> Unit) {
-    val c = ZnakyTheme.colors
-    var picked by rememberSaveable { mutableStateOf(today.plusMonths(1).toEpochDay()) }
-    val date = LocalDate.ofEpochDay(picked)
-    Column(
-        Modifier.widthIn(max = 480.dp).weight(1f, fill = false).verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text("Дата іспиту", style = ZnakyType.title, color = c.textPrimary, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
-        DateWheels(date, today, { picked = it.toEpochDay() })
+private fun ColumnScope.ReminderStep(at: Int, onTime: (Int) -> Unit, onFinish: (Int?) -> Unit) {
+    val access = rememberNotificationAccess()
+    var refused by rememberSaveable { mutableStateOf(false) }
+    StepFields("Нагадування") {
+        // In place of the wheels: the sheet keeps its height, and the chosen time stays in the button.
+        if (refused && !access.allowed) NotificationsBlocked(access::openSettings) else TimeWheels(at, onTime)
     }
-    ZButton("Іспит ${date.dayMonth()}", { onFinish(date) }, Modifier.widthIn(max = 480.dp).fillMaxWidth())
-    TextAction("Без дати") { onFinish(null) }
+    MainButton("Нагадувати ${atTime(at)}") { access.request { ok -> if (ok) onFinish(at) else refused = true } }
+    Footer { TextAction("Не зараз") { onFinish(null) } }
+}
+
+/** The title and the one choice of a step; they scroll when the sheet is too low for them. */
+@Composable
+private fun ColumnScope.StepFields(title: String, content: @Composable () -> Unit) {
+    Column(
+        Modifier.widthIn(max = 480.dp).weight(1f).verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(title, style = ZnakyType.title, color = ZnakyTheme.colors.textPrimary, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+        Column(Modifier.fillMaxWidth().heightIn(min = FieldsHeight), Arrangement.Center, Alignment.CenterHorizontally) { content() }
+    }
+}
+
+@Composable
+private fun MainButton(text: String, onClick: () -> Unit) = ZButton(text, onClick, Modifier.widthIn(max = 480.dp).fillMaxWidth())
+
+@Composable
+private fun Footer(content: @Composable () -> Unit) {
+    Column(
+        Modifier.widthIn(max = 480.dp).fillMaxWidth().heightIn(min = FooterHeight),
+        Arrangement.spacedBy(8.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
+    ) { content() }
+}
+
+/** Where the first launch is: the current step is the long mark. */
+@Composable
+private fun StepMarks(step: Int, count: Int) {
+    val c = ZnakyTheme.colors
+    Row(
+        Modifier.padding(bottom = 4.dp).clearAndSetSemantics { contentDescription = "Крок ${step + 1} з $count" },
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        repeat(count) { i ->
+            val on = i == step
+            Box(Modifier.size(if (on) 24.dp else 6.dp, 6.dp).clip(CircleShape).background(if (!on) c.textTertiary.copy(alpha = 0.45f) else if (c.isDark) c.link else c.primary))
+        }
+    }
 }
 
 @Composable

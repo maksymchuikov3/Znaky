@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import com.znaky.core.designsystem.R
 import com.znaky.core.designsystem.component.CloseButton
 import com.znaky.core.designsystem.component.DayChips
-import com.znaky.core.designsystem.component.TimeRow
 import com.znaky.core.designsystem.component.NotificationsBlocked
 import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.component.ZSheet
@@ -67,7 +66,7 @@ internal const val MONTHS_AHEAD = 24L
 enum class HomePrompt {
     /** The date from the first launch of an earlier version: the learner may never have chosen it. */
     CHECK_DATE,
-    /** After the first finished lesson, once. */
+    /** Installed before the first launch asked about reminders: after the first finished lesson, once. */
     REMINDER,
 }
 
@@ -214,11 +213,9 @@ internal fun ReminderChoice(blocked: Boolean, onOpenSettings: () -> Unit, onAcce
     var days by rememberSaveable { mutableIntStateOf(WEEKDAYS_MASK) }
     SheetBody("Нагадування", onDismiss) {
         if (blocked) NotificationsBlocked(onOpenSettings)
-        Column {
-            // At least one day stays on, otherwise the reminder never comes.
-            DayChips(days) { d -> (days xor (1 shl d)).let { if (it != 0) days = it } }
-            TimeRow(at, "Час нагадування") { at = it }
-        }
+        TimeWheels(at, { at = it })
+        // At least one day stays on, otherwise the reminder never comes.
+        DayChips(days, { d -> (days xor (1 shl d)).let { if (it != 0) days = it } }, Modifier)
         // «в» after a vowel: «Нагадувати в будні».
         ZButton("Нагадувати ${reminderTime(days, at).replace(Regex("^у "), "в ")}", { onAccept(at, days) }, Modifier.fillMaxWidth())
         TextAction("Не зараз", onDismiss)
