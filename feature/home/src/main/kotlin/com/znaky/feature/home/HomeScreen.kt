@@ -740,6 +740,8 @@ private fun Hero(vehicle: Vehicle, resume: ResumeTarget, progress: LessonProgres
                 // «Курс · Пройдено 2 із 8 уроків» stands right below for the boat.
                 !vehicle.roadRules -> "${progress.total} ${plural(progress.total, "урок", "уроки", "уроків")}"
                 progress.done == 0 -> "${progress.total} ${plural(progress.total, "розділ", "розділи", "розділів")}"
+                // The line never wraps: with a large font the numbers alone still fit 320 dp.
+                LocalDensity.current.fontScale > 1.3f -> "${progress.done} із ${progress.total}"
                 else -> "Прочитано ${progress.done} із ${progress.total}"
             },
             if (c.isDark) MintDark else MintLight,
