@@ -15,3 +15,8 @@ dependencies {
     testImplementation(libs.androidx.compose.ui.test.manifest)
     implementation(libs.androidx.core.ktx)
 }
+
+// The whole stack trace of a failed test in the CI log: its report is not always at hand.
+tasks.withType<Test>().configureEach {
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+}

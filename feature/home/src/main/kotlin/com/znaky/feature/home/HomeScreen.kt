@@ -238,12 +238,9 @@ private val StartGreenDark = Color(0xFF3F8F6B)
 /** Fill, text and the quiet line of a main button. */
 private class ButtonColors(val fill: Color, val ink: Color, val quiet: Color)
 
-/** «Продовжити навчання»: the same green in both themes (Maks, 2026-12-28). The line is lighter than on a darker fill, or it would not be readable. */
-private val ResumeColors = ButtonColors(StartGreenDark, Color.White, Color(0xFFF4F6F5))
-
-/** «Теорія ПДР»: a mint of the same green, so the resume button stays the main one (Maks, 2026-12-28). */
-private val MintLight = ButtonColors(Color(0xFFDCEDE4), Color(0xFF1F5A42), Color(0xFF3F6B59))
-private val MintDark = ButtonColors(Color(0xFF2F4A40), Color(0xFFE3F2EA), Color(0xFFB9D1C5))
+/** «Продовжити навчання» and «Теорія ПДР»: exact fills and white names from Maks (2026-12-28), the same in both themes. */
+private val ResumeColors = ButtonColors(Color(0xFF2F7359), Color.White, Color(0xFFF4F6F5))
+private val TheoryColors = ButtonColors(Color(0xFF39494F), Color.White, Color(0xFFF4F6F5))
 
 /** Text on the pastel tiles and chips: they stay light in the dark theme, so the text stays dark. */
 private val TileInk = Color(0xFF2B2622)
@@ -713,8 +710,9 @@ private fun Hero(vehicle: Vehicle, resume: ResumeTarget, progress: LessonProgres
                 category = vehicle.category,
                 dark = c.isDark,
                 description = "",
-                // The lines below name the course and the place in it; the picture adds nothing for TalkBack and does not react to taps.
+                // The lines below name the course and the place in it; the picture adds nothing for TalkBack. Its answers to touch are only for fun.
                 modifier = Modifier.fillMaxWidth().height(heroBannerHeight(maxWidth)).clip(RoundedCornerShape(18.dp)).clearAndSetSemantics { },
+                playful = true,
             )
         }
         Column {
@@ -744,7 +742,7 @@ private fun Hero(vehicle: Vehicle, resume: ResumeTarget, progress: LessonProgres
                 LocalDensity.current.fontScale > 1.3f -> "${progress.done} із ${progress.total}"
                 else -> "Прочитано ${progress.done} із ${progress.total}"
             },
-            if (c.isDark) MintDark else MintLight,
+            TheoryColors,
             onClickLabel = if (vehicle.roadRules) "Усі розділи ПДР" else "Усі уроки курсу",
             onContents,
         )

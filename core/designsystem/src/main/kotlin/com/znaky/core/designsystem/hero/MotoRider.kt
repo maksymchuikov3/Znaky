@@ -1,5 +1,6 @@
 package com.znaky.core.designsystem.hero
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -7,6 +8,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 
 /** One flat shape of the rider: filled, or a round-ended line when [line] is its width. */
@@ -43,9 +45,41 @@ private val Rider by lazy(LazyThreadSafetyMode.NONE) {
     )
 }
 
-internal fun DrawScope.motoRider() {
-    for (part in Rider) {
+/** How the rider sits: [lean] forward in degrees, [stand] on the footpegs from 0 to 1, [nod] of the head in degrees. */
+internal fun DrawScope.motoRider(lean: Float = 0f, stand: Float = 0f, nod: Float = 0f) {
+    Rider.forEachIndexed { i, part ->
         val style = if (part.line > 0f) Stroke(part.line, cap = StrokeCap.Round, join = StrokeJoin.Round) else Fill
-        drawPath(part.path, part.color, style = style)
+        // Boot and glove stay on the footpeg and the handlebar; the limbs between them stretch when the rider stands up.
+        val path = if (stand > 0f) stretched(i, stand) ?: part.path else part.path
+        val shift = when {
+            stand == 0f || i in FIXED || path !== part.path -> Offset.Zero
+            i == KNEE_GUARD -> Offset(-8f, -3f) * stand
+            else -> Offset(12f, -40f) * stand
+        }
+        withTransform({
+            if (i >= UPPER) rotate(lean, Hip)
+            translate(shift.x, shift.y)
+            if (i >= HELMET) rotate(nod, Neck)
+        }) { drawPath(path, part.color, style = style) }
     }
+}
+
+// Places in [Rider].
+private const val KNEE_GUARD = 2
+private const val UPPER = 4
+private const val HELMET = 11
+private val FIXED = setOf(3, 10)
+private val Hip = Offset(546f, 305f)
+private val Neck = Offset(600f, 212f)
+
+/** The thigh, the shin and the arm of a rider who stands up; null for the other parts. */
+private fun stretched(i: Int, stand: Float): Path? {
+    val knee = Offset(608f - stand * 8f, 318f - stand * 3f)
+    val p = when (i) {
+        0 -> listOf(Offset(546f + stand * 12f, 301f - stand * 38f), knee)
+        1 -> listOf(knee, Offset(584f, 364f))
+        8, 9 -> listOf(Offset(580f + stand * 12f, 241f - stand * 40f), Offset(612f + stand * 14f, 275f - stand * 32f), Offset(650f, 268f))
+        else -> return null
+    }
+    return Path().apply { p.forEachIndexed { k, o -> if (k == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } }
 }
