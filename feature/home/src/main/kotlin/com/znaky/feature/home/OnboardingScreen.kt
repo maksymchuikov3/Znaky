@@ -1,5 +1,6 @@
 package com.znaky.feature.home
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,6 +53,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
@@ -60,23 +63,28 @@ import com.znaky.core.designsystem.component.AppName
 import com.znaky.core.designsystem.component.PolicySheet
 import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.component.appNameAccent
-import com.znaky.core.designsystem.hero.HeroScene
+import com.znaky.core.designsystem.hero.COCKPIT_MIRROR_H
+import com.znaky.core.designsystem.hero.COCKPIT_W
+import com.znaky.core.designsystem.hero.CockpitScene
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.model.Vehicle
 import kotlinx.serialization.Serializable
+import java.time.LocalDate
 
-/** First launch: one screen with the choice of the vehicle. */
+/** First launch: the vehicle, then the exam date for the road. */
 @Serializable
 data object OnboardingRoute
 
-fun NavGraphBuilder.onboardingScreen(onDone: () -> Unit, onRestore: () -> Unit = {}) {
+fun NavGraphBuilder.onboardingScreen(onDone: (FirstLesson) -> Unit, onRestore: () -> Unit = {}) {
     composable<OnboardingRoute> {
         val viewModel: OnboardingViewModel = hiltViewModel()
         val vehicle by viewModel.vehicle.collectAsStateWithLifecycle()
+        val askDate by viewModel.askDate.collectAsStateWithLifecycle()
         val finished by viewModel.finished.collectAsStateWithLifecycle()
-        LaunchedEffect(finished) { if (finished) onDone() }
-        OnboardingScreen(vehicle, viewModel::select, viewModel::start, onRestore)
+        LaunchedEffect(finished) { finished?.let(onDone) }
+        BackHandler(enabled = askDate, onBack = viewModel::back)
+        OnboardingScreen(vehicle, viewModel::select, viewModel::start, onRestore, askDate, viewModel::back, viewModel::finish)
     }
 }
 
@@ -99,27 +107,43 @@ private val Vehicle.icon: Int
     }
 
 /**
- * «Жива сцена» (Maks, 2026-12-26): the moving home scene of the chosen vehicle on top, the three vehicles and
- * the button in a sheet below. The button and the documents stay in place, the choice scrolls when it has to.
+ * «За кермом» (Maks, 2026-12-28): the road from the driver's seat of the chosen vehicle on top, a sheet with the
+ * step below. The buttons stay in place, the rest of the sheet scrolls when it has to.
  */
 @Composable
-internal fun OnboardingScreen(vehicle: Vehicle, onSelect: (Vehicle) -> Unit, onStart: () -> Unit, onRestore: () -> Unit = {}) {
+internal fun OnboardingScreen(
+    vehicle: Vehicle,
+    onSelect: (Vehicle) -> Unit,
+    onStart: () -> Unit,
+    onRestore: () -> Unit = {},
+    askDate: Boolean = false,
+    onBack: () -> Unit = {},
+    onFinish: (LocalDate?) -> Unit = {},
+    today: LocalDate = LocalDate.now(),
+) {
     val c = ZnakyTheme.colors
     var showPolicy by rememberSaveable { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize().background(c.surface)) {
         val sheetMax = maxHeight * 0.78f
         // Negative spacing: the sheet covers the bottom of the scene.
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(-SheetOverlap)) {
-            Box(Modifier.fillMaxWidth().weight(1f)) {
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                val unit = maxWidth / COCKPIT_W
+                // The name goes under the car's mirror when the picture is high enough for both.
+                val nameTop = if (maxHeight / unit >= COCKPIT_MIRROR_H) unit * 94f else 10.dp
                 Crossfade(vehicle, animationSpec = tween(350), label = "scene") { v ->
-                    HeroScene(v.category, c.isDark, description = "", modifier = Modifier.fillMaxSize(), tall = true)
+                    CockpitScene(v, c.isDark, Modifier.fillMaxSize())
                 }
-                AppName(
-                    style = ZnakyType.largeTitle,
-                    color = if (c.isDark) Color.White else Color(0xFF24344F),
-                    accent = appNameAccent(c.isDark),
-                    modifier = Modifier.statusBarsPadding().padding(horizontal = 22.dp, vertical = 12.dp).semantics { heading() },
-                )
+                if (askDate) {
+                    BackCircle(onBack)
+                } else {
+                    AppName(
+                        style = ZnakyType.largeTitle.copy(fontSize = 40.sp, lineHeight = 46.sp, textAlign = TextAlign.Center),
+                        color = if (c.isDark) Color.White else Color(0xFF24344F),
+                        accent = appNameAccent(c.isDark),
+                        modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = nameTop, start = 30.dp, end = 30.dp).semantics { heading() },
+                    )
+                }
             }
             Column(
                 Modifier
@@ -128,21 +152,58 @@ internal fun OnboardingScreen(vehicle: Vehicle, onSelect: (Vehicle) -> Unit, onS
                     .clip(RoundedCornerShape(topStart = SheetOverlap, topEnd = SheetOverlap))
                     .background(c.surface)
                     .navigationBarsPadding()
-                    .padding(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 16.dp),
+                    .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Column(
-                    Modifier.widthIn(max = 480.dp).weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) { Choice(vehicle, onSelect) }
-                ZButton(vehicle.start, onStart, Modifier.widthIn(max = 480.dp).fillMaxWidth())
-                RestoreLink(onRestore)
-                PolicyLine { showPolicy = true }
+                if (askDate) {
+                    DateStep(today, onFinish)
+                } else {
+                    Column(
+                        Modifier.widthIn(max = 480.dp).weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) { Choice(vehicle, onSelect) }
+                    ZButton(vehicle.start, onStart, Modifier.widthIn(max = 480.dp).fillMaxWidth())
+                    RestoreLink(onRestore)
+                    PolicyLine { showPolicy = true }
+                }
             }
         }
     }
     if (showPolicy) PolicySheet(onDismiss = { showPolicy = false })
+}
+
+/** «Дата іспиту»: the button names the date, «Без дати» saves none. Home offers the date later. */
+@Composable
+private fun ColumnScope.DateStep(today: LocalDate, onFinish: (LocalDate?) -> Unit) {
+    val c = ZnakyTheme.colors
+    var picked by rememberSaveable { mutableStateOf(today.plusMonths(1).toEpochDay()) }
+    val date = LocalDate.ofEpochDay(picked)
+    Column(
+        Modifier.widthIn(max = 480.dp).weight(1f, fill = false).verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Дата іспиту", style = ZnakyType.title, color = c.textPrimary, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+        DateWheels(date, today, { picked = it.toEpochDay() })
+    }
+    ZButton("Іспит ${date.dayMonth()}", { onFinish(date) }, Modifier.widthIn(max = 480.dp).fillMaxWidth())
+    TextAction("Без дати") { onFinish(null) }
+}
+
+@Composable
+private fun BackCircle(onClick: () -> Unit) {
+    val c = ZnakyTheme.colors
+    Box(
+        Modifier
+            .statusBarsPadding()
+            .padding(start = 14.dp, top = 12.dp)
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(c.surface)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(painterResource(DsR.drawable.ph_caret_left), contentDescription = "Назад", tint = c.textPrimary, modifier = Modifier.size(22.dp)) }
 }
 
 @Composable
@@ -168,13 +229,11 @@ private fun Choice(vehicle: Vehicle, onSelect: (Vehicle) -> Unit) {
             }
         }
     } else {
-        Text(vehicle.title, style = ZnakyType.title, color = c.textPrimary, textAlign = TextAlign.Center)
-        Text(vehicle.meta, style = ZnakyType.subhead, color = c.textSecondary, textAlign = TextAlign.Center)
-        Row(Modifier.fillMaxWidth().padding(top = 14.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             Vehicle.entries.forEach { v ->
                 Option(v, v == vehicle, { onSelect(v) }, Modifier.weight(1f)) { tint ->
                     Column(
-                        Modifier.fillMaxWidth().heightIn(min = 86.dp).padding(horizontal = 2.dp, vertical = 10.dp),
+                        Modifier.fillMaxWidth().heightIn(min = 78.dp).padding(horizontal = 2.dp, vertical = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                     ) {
@@ -184,6 +243,7 @@ private fun Choice(vehicle: Vehicle, onSelect: (Vehicle) -> Unit) {
                 }
             }
         }
+        Text(vehicle.meta, style = ZnakyType.subhead, color = c.textSecondary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp))
     }
 }
 
