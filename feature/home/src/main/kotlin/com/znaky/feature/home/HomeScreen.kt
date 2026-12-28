@@ -236,13 +236,16 @@ internal val Vehicle.meta: String get() = "$categories · " + if (roadRules) "34
 private val StartGreen = Color(0xFF4DB384)
 private val StartGreenDark = Color(0xFF3F8F6B)
 
-/** Crème brûlée of the two main buttons, their text and the quiet line under it (at least 4.5:1); muted in the dark theme. */
-private val Cream = Color(0xFFF5E3B8)
-private val CreamInk = Color(0xFF54401A)
-private val CreamQuiet = Color(0xFF7A6232)
-private val CreamDark = Color(0xFFCDB988)
-private val CreamInkDark = Color(0xFF33270F)
-private val CreamQuietDark = Color(0xFF54431F)
+/** Fill, text and the quiet grey line of a main button; the grey is at least 4.5:1 on its fill. */
+private class ButtonColors(val fill: Color, val ink: Color, val quiet: Color)
+
+/** «Продовжити навчання». */
+private val GreenLight = ButtonColors(Color(0xFF2A7553), Color.White, Color(0xFFE3E7E5))
+private val GreenDark = ButtonColors(Color(0xFF2C6C50), Color.White, Color(0xFFDDE1DF))
+
+/** «Теорія ПДР»: crème brûlée, muted in the dark theme. White text would not be readable on it. */
+private val CreamLight = ButtonColors(Color(0xFFF5E3B8), Color(0xFF54401A), Color(0xFF66635E))
+private val CreamDark = ButtonColors(Color(0xFFCDB988), Color(0xFF33270F), Color(0xFF474542))
 
 /** Text on the pastel tiles and chips: they stay light in the dark theme, so the text stays dark. */
 private val TileInk = Color(0xFF2B2622)
@@ -741,7 +744,7 @@ private fun Hero(vehicle: Vehicle, resume: ResumeTarget, progress: LessonProgres
                     .clearAndSetSemantics { contentDescription = "Активний курс: $course. ${step.title}" },
             )
         }
-        CardButton(R.drawable.ph_play, resume.action, step.detail, onClickLabel = null, onResume)
+        CardButton(R.drawable.ph_play, resume.action, step.detail, if (c.isDark) GreenDark else GreenLight, onClickLabel = null, onResume)
         CardButton(
             R.drawable.ph_book_open_text,
             if (vehicle.roadRules) "Теорія ПДР" else "Уроки",
@@ -752,35 +755,34 @@ private fun Hero(vehicle: Vehicle, resume: ResumeTarget, progress: LessonProgres
                 progress.done == 0 -> "${progress.total} ${plural(progress.total, "розділ", "розділи", "розділів")}"
                 else -> "Прочитано ${progress.done} із ${progress.total}"
             },
+            if (c.isDark) CreamDark else CreamLight,
             onClickLabel = if (vehicle.roadRules) "Усі розділи ПДР" else "Усі уроки курсу",
             onContents,
         )
     }
 }
 
-/** One of the two main actions of the card: a bold [title] and a quiet [detail] under it. Both share one colour (Maks, 2026-12-28). */
+/** One of the two main actions of the card: a bold [title] and a quiet [detail] under it. */
 @Composable
-private fun CardButton(@DrawableRes icon: Int, title: String, detail: String, onClickLabel: String?, onClick: () -> Unit) {
-    val dark = ZnakyTheme.colors.isDark
-    val ink = if (dark) CreamInkDark else CreamInk
+private fun CardButton(@DrawableRes icon: Int, title: String, detail: String, colors: ButtonColors, onClickLabel: String?, onClick: () -> Unit) {
     // «Продовжити навчання» stays on one line at 320 dp.
     val narrow = LocalConfiguration.current.screenWidthDp < 360
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(if (dark) CreamDark else Cream)
+            .background(colors.fill)
             .clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
             .heightIn(min = 72.dp)
             .padding(horizontal = 18.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = ink, modifier = Modifier.size(26.dp))
+        Icon(painterResource(icon), contentDescription = null, tint = colors.ink, modifier = Modifier.size(26.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(title, style = if (narrow) ZnakyType.title2.copy(fontSize = 18.sp) else ZnakyType.title2, color = ink)
+            Text(title, style = if (narrow) ZnakyType.title2.copy(fontSize = 18.sp) else ZnakyType.title2, color = colors.ink)
             if (detail.isNotEmpty()) {
-                Text(detail, style = ZnakyType.footnote.copy(fontWeight = FontWeight.Normal), color = if (dark) CreamQuietDark else CreamQuiet)
+                Text(detail, style = ZnakyType.footnote.copy(fontWeight = FontWeight.Normal), color = colors.quiet)
             }
         }
     }
