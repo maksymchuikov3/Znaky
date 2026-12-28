@@ -71,4 +71,48 @@ class HeroMotionTest {
         assertEquals(0f, rampFront(HeroAction.RAMP.seconds), 0f)
         assertEquals(0f, rampRear(HeroAction.RAMP.seconds), 0f)
     }
+
+    @Test
+    fun holdingForFiveSecondsLetsTheVehicleOutAndBack() {
+        val motion = HeroMotion(HeroKind.MOTO).apply { travels = true }
+        motion.press()
+        motion.run(0.4f)
+        motion.hold()
+        motion.run(4.4f)
+        assertFalse(motion.away)
+        motion.run(0.4f)
+        assertTrue(motion.away)
+        motion.play()
+        assertNull("no action on the way", motion.current)
+        motion.run(TRIP_SECONDS + 0.2f)
+        assertFalse(motion.away)
+        // The finger is still down: one hold is one trip.
+        motion.run(TRIP_AFTER + 1f)
+        assertFalse(motion.away)
+        motion.release()
+        motion.play()
+        assertTrue(motion.current != null)
+    }
+
+    @Test
+    fun aShorterHoldOrNoScreenToDriveOverKeepsTheVehicleInThePicture() {
+        for ((travels, seconds) in listOf(true to 4.8f, false to 9f)) {
+            val motion = HeroMotion(HeroKind.CAR).apply { this.travels = travels }
+            motion.press()
+            motion.hold()
+            motion.run(seconds)
+            motion.release()
+            motion.run(3f)
+            assertFalse(motion.away)
+        }
+    }
+
+    @Test
+    fun theVehicleComesBackFromTheLeftToItsPlace() {
+        assertEquals(1f, tripWidth(0f)!!, 1e-4f)
+        assertNull(tripWidth(3f))
+        assertTrue("behind the left edge", tripShift(4.76f) < -1000f)
+        assertEquals(0f, tripShift(TRIP_SECONDS), 1e-3f)
+        assertEquals(1f, tripSpeed(TRIP_SECONDS), 0f)
+    }
 }
