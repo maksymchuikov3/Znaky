@@ -7,8 +7,11 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -28,7 +31,10 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -37,7 +43,10 @@ import com.znaky.core.model.LicenseCategory
 import com.znaky.core.model.Vehicle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -48,6 +57,7 @@ import kotlin.math.sin
  * (parallax), clouds drift, and trees, guard-rail posts and road dashes run past. The vehicle always
  * stays in the middle of the picture with its wheels rolling; on water the waves run and the boat bobs
  * (Maks, 2026-12-24: vehicles must not leave the picture, the background moves).
+ * On the home screen the vehicle also answers to touch, see HeroActions.kt.
  *
  * All coordinates are in the 1200×520 pixel space of the original scene (the SVG at 2×). The
  * background images are the original scenes with the vehicle, clouds, trees and moving road marks
@@ -184,9 +194,11 @@ private val Waves = listOf(
  * (the first launch) keeps the vehicle near the bottom and continues the sky upwards.
  * [aside] draws a smaller vehicle on the right, so that figures fit on the left.
  * With animations turned off in the phone's settings, or when [frozen] (small previews), it stays still.
+ * A [playful] vehicle answers to touch: a tap plays a random action, holding speeds it up. This is only
+ * for fun, so TalkBack does not need to know about it.
  */
 @Composable
-fun HeroScene(category: LicenseCategory, dark: Boolean, description: String, modifier: Modifier = Modifier, aside: Boolean = false, frozen: Boolean = false, tall: Boolean = false) {
+fun HeroScene(category: LicenseCategory, dark: Boolean, description: String, modifier: Modifier = Modifier, aside: Boolean = false, frozen: Boolean = false, tall: Boolean = false, playful: Boolean = false) {
     val spec = heroSpec(category)
     val background = ImageBitmap.imageResource(if (dark) spec.night else spec.day)
     val vehicle = (if (dark) spec.vehicleNight else spec.vehicle)?.let { ImageBitmap.imageResource(it) }
@@ -206,9 +218,11 @@ fun HeroScene(category: LicenseCategory, dark: Boolean, description: String, mod
             label = "heroClock",
         )
     }
-    Canvas(modifier.semantics { contentDescription = description }) {
+    val motion = if (playful && !still) motions.getValue(spec.kind) else null
+    Canvas(modifier.semantics { contentDescription = description }.then(if (motion != null) Modifier.touchable(motion) else Modifier)) {
         // Read in the draw phase only: the scene moves without recomposing the home screen.
         val t = clock.value
+        val pose = motion?.pose() ?: HeroPose(t)
         if (tall) {
             val k = max(min(size.width / TALL_W, size.height / TALL_H), size.width / SCENE_W)
             val top = size.height - SCENE_H * k
@@ -217,7 +231,7 @@ fun HeroScene(category: LicenseCategory, dark: Boolean, description: String, mod
                     translate((size.width - SCENE_W * k) / 2f, top)
                     scale(k, k, pivot = Offset.Zero)
                 }) {
-                    drawScene(spec, background, vehicle, ink, dark, t, null)
+                    drawScene(spec, background, vehicle, ink, dark, t, pose, null)
                 }
                 if (top > 0f) {
                     drawRect(Brush.verticalGradient(0f to sky, top / (top + SKY_FADE * k) to sky, 1f to sky.copy(alpha = 0f), endY = top + SKY_FADE * k), size = Size(size.width, top + SKY_FADE * k))
@@ -230,12 +244,55 @@ fun HeroScene(category: LicenseCategory, dark: Boolean, description: String, mod
             translate((size.width - SCENE_W * s) / 2f, -heroTopRow(spec.kind, size.height / s) * s)
             scale(s, s, pivot = Offset.Zero)
         }) {
-            drawScene(spec, background, vehicle, ink, dark, t, if (aside) SCENE_W / 2f + size.width / s * ASIDE_AT else null)
+            drawScene(spec, background, vehicle, ink, dark, t, pose, if (aside) SCENE_W / 2f + size.width / s * ASIDE_AT else null)
         }
     }
 }
 
-private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle: ImageBitmap?, ink: HeroInk, dark: Boolean, t: Float, asideX: Float?) {
+/** One for the whole run of the app, so that the actions do not start over when the home screen opens again. */
+private val motions = HeroKind.entries.associateWith { HeroMotion(it) }
+
+/** The vehicle plays an action by itself only once after the app starts, to show that the picture is alive. */
+private var greeted = false
+
+private const val GREETING_AFTER_MS = 1_200L
+
+/** A gap between frames longer than this (the app was in the background) does not count. */
+private const val MAX_STEP_NS = 50_000_000L
+
+/** Runs [motion] and passes touches to it. A vertical drag still scrolls the screen. */
+@Composable
+private fun Modifier.touchable(motion: HeroMotion): Modifier {
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(motion) {
+        var last = 0L
+        while (true) withInfiniteAnimationFrameNanos { now ->
+            if (last != 0L) motion.step(min(now - last, MAX_STEP_NS) / 1e9f, LOOP_MS / 1000f)
+            last = now
+        }
+    }
+    LaunchedEffect(motion) {
+        if (greeted) return@LaunchedEffect
+        delay(GREETING_AFTER_MS)
+        greeted = true
+        if (motion.current == null) motion.play()
+    }
+    return pointerInput(motion) {
+        detectTapGestures(
+            onPress = {
+                try {
+                    tryAwaitRelease()
+                } finally {
+                    motion.release()
+                }
+            },
+            onLongPress = { if (motion.hold()) haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+            onTap = { motion.play() },
+        )
+    }
+}
+
+private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle: ImageBitmap?, ink: HeroInk, dark: Boolean, t: Float, pose: HeroPose, asideX: Float?) {
     val wave = 2f * PI.toFloat() * t
     // Far landscape: a touch larger than the frame, swaying once per loop. Scaling around the
     // horizon keeps its bottom row where the near layer starts, so the seam never shows.
@@ -250,51 +307,143 @@ private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle
     }
     clipRect(0f, spec.horizon, SCENE_W, SCENE_H) { drawImage(background) }
 
-    when (spec.kind) {
-        HeroKind.CAR, HeroKind.MOTO -> {
-            drawTrees(ink, t, spec.horizon)
-            val run = t * ROAD_RUN
-            for (k in 0..24) drawRect(ink.post, Offset(k * 52f - run % 52f, 354f), Size(6f, 18f))
-            for (k in 0..14) drawRoundRect(ink.dash, Offset(k * 88f + 20f - run % 88f, 404f), Size(44f, 6f), CornerRadius(3f))
-            val bump = sin(wave * 56f) * 1.2f
-            placed(spec.kind, asideX) { if (spec.kind == HeroKind.CAR) {
-                // The onboarding sedan (Maks, 2026-12-06).
-                translate(spec.vehicleAt.x, spec.vehicleAt.y - bump) {
-                    sideCar(width = CAR_W, wheelAngle = t * CAR_SPIN, groundOffset = bump, beam = dark)
-                }
-            } else {
-                scale(MOTO_SCALE, MOTO_SCALE, pivot = MotoGround) {
-                    // Shadow on the road under both wheels.
-                    drawOval(Color.Black.copy(alpha = 0.2f), Offset(440f, 416f), Size(320f, 16f))
-                    translate(0f, -bump) {
-                        drawMotoWheel(Offset(496.2f, 383.9f), t * MOTO_SPIN)
-                        drawMotoWheel(Offset(708.6f, 383.9f), t * MOTO_SPIN)
-                        drawImage(vehicle!!, spec.vehicleAt)
-                        motoRider()
-                    }
-                }
-            } }
-        }
-        HeroKind.BOAT -> {
-            // The sunny shore the trees stand on; at sunset it is already in the background.
-            if (!dark) drawRect(Shore, Offset(0f, 324f), Size(SCENE_W, spec.horizon - 324f))
-            drawTrees(ink, t, spec.horizon)
-            // Crests run to the left; one loop moves them two whole pattern widths.
-            val run = t * WAVES_SPAN * 2f
-            Waves.forEachIndexed { i, (x0, y0) ->
-                val x = wrap(x0 * 2f - run, WAVES_SPAN) - 40f
-                val lift = sin(wave * 4f + i) * 1.2f
-                drawWave(ink.wave, Offset(x, y0 * 2f + lift))
-            }
-            val bob = sin(wave * 8f) * 3f
-            val tilt = sin(wave * 8f + 0.9f) * 1.3f
-            placed(spec.kind, asideX) { scale(BOAT_SCALE, BOAT_SCALE, pivot = BoatWater) {
-                rotate(tilt, pivot = Offset(580f, 400f)) {
-                    translate(0f, bob) { drawImage(vehicle!!, spec.vehicleAt) } }
-                }
-            }
+    // The shore of the sunny boat scene the trees stand on; at sunset it is already in the background.
+    if (spec.kind == HeroKind.BOAT && !dark) drawRect(Shore, Offset(0f, 324f), Size(SCENE_W, spec.horizon - 324f))
+    drawTrees(ink, pose.phase, spec.horizon)
+    if (spec.kind == HeroKind.BOAT) {
+        drawBoat(spec, vehicle!!, ink, dark, t, pose, asideX)
+        return
+    }
+    val run = pose.phase * ROAD_RUN
+    for (k in 0..24) drawRect(ink.post, Offset(k * 52f - run % 52f, 354f), Size(6f, 18f))
+    for (k in 0..14) drawRoundRect(ink.dash, Offset(k * 88f + 20f - run % 88f, 404f), Size(44f, 6f), CornerRadius(3f))
+    val light = if (pose.on(HeroAction.CAR_BEAM) || pose.on(HeroAction.MOTO_BEAM)) beamLight(pose.at) else 0f
+    dusk(light, dark)
+    speedLines(pose.phase, pose.boost)
+    val bump = wave(pose.phase * 56f) * 1.2f * pose.speed.coerceIn(0f, 1f)
+    placed(spec.kind, asideX) {
+        translate(pose.boost * BOOST_AHEAD, 0f) {
+            if (spec.kind == HeroKind.CAR) drawCar(spec, dark, pose, light, bump) else drawMoto(spec, vehicle!!, dark, pose, light, bump)
         }
     }
+}
+
+/** How far ahead in the picture a vehicle gets at full speed. */
+private const val BOOST_AHEAD = 34f
+
+/** The onboarding sedan (Maks, 2026-12-06). */
+private fun DrawScope.drawCar(spec: HeroSpec, dark: Boolean, pose: HeroPose, light: Float, bump: Float) {
+    val v = CAR_W / 240f
+    val a = pose.at
+    val hop = if (pose.on(HeroAction.HOP)) pulse(a, 0.2f, 0.35f, 2.2f, 2.6f) else 0f
+    val beat = wave((a - 0.2f) / 0.8f)
+    val tilt = when {
+        hop > 0f -> -beat * 4.2f * hop
+        // The nose dips when the car brakes to a stop.
+        pose.on(HeroAction.DOORS) -> pulse(a, 0.35f, 0.75f, 0.9f, 1.15f) * 1.1f
+        else -> -pose.boost * 1.3f
+    }
+    translate(spec.vehicleAt.x, spec.vehicleAt.y) {
+        drawOval(Color.Black.copy(alpha = 0.2f), Offset(14f * v, 88f * v), Size(216f * v, 12f * v))
+        puffs(Offset(22f, 150f), pose.seconds, pose.boost)
+        withTransform({
+            translate(0f, -bump - abs(beat) * 15f * hop)
+            rotate(tilt, Offset(249f, 150f))
+        }) {
+            sideCar(width = CAR_W, wheelAngle = pose.phase * CAR_SPIN, beam = dark && light == 0f, shadow = false)
+            when (pose.action) {
+                HeroAction.DOORS -> pulse(a, 1f, 1.55f, 3.05f, 3.55f).let { if (it > 0.004f) carDoors(v, it, pose.seconds) }
+                HeroAction.BOOT -> {
+                    pulse(a, 0.75f, 1.1f, 3.1f, 3.45f).let { if (it > 0.004f) carBoot(v, it) }
+                    balloons(a)
+                }
+                HeroAction.REVERSE -> if (pose.speed < 0.35f) reverseLamp(v)
+                HeroAction.HAZARD -> if (a < 2.7f && a % 0.68f < 0.38f) hazardLamps(v)
+                else -> Unit
+            }
+            highBeam(Offset(219f * v, 56f * v), 470f, light)
+        }
+    }
+}
+
+private val RearWheel = Offset(496.2f, 383.9f)
+private val FrontWheel = Offset(708.6f, 383.9f)
+
+private fun DrawScope.drawMoto(spec: HeroSpec, vehicle: ImageBitmap, dark: Boolean, pose: HeroPose, light: Float, bump: Float) {
+    val a = pose.at
+    fun during(action: HeroAction, in0: Float, in1: Float, out0: Float, out1: Float) = if (pose.on(action)) pulse(a, in0, in1, out0, out1) else 0f
+    val wheelie = during(HeroAction.WHEELIE, 0.15f, 0.75f, 1.75f, 2.4f)
+    val stoppie = during(HeroAction.STOPPIE, 0.35f, 0.8f, 1.6f, 2.1f)
+    val stand = during(HeroAction.STAND, 0.2f, 0.7f, 2f, 2.5f)
+    val wave = during(HeroAction.WAVE, 0.1f, 0.5f, 2.1f, 2.6f)
+    val jumps = pose.on(HeroAction.RAMP)
+    val rear = if (jumps) rampRear(a) else 0f
+    val base = (FrontWheel.x - RearWheel.x) * MOTO_SCALE
+    val pitch = if (jumps) atan((rampFront(a) - rear) / base) * 180f / PI.toFloat() else 0f
+    val angle = stoppie * 17f - wheelie * (29f + sin(pose.seconds * 7f) * 1.5f) - pose.boost * 2f - pitch
+    if (jumps) ramp(a, dark)
+    scale(MOTO_SCALE, MOTO_SCALE, pivot = MotoGround) {
+        // Shadow on the road under the wheels that touch it.
+        val shadow = 160f - wheelie * 72f - stoppie * 60f
+        drawOval(Color.Black.copy(alpha = 0.2f), Offset(600f - wheelie * 62f + stoppie * 62f - shadow, 416f), Size(shadow * 2f, 16f))
+        puffs(Offset(446f, 372f), pose.seconds, pose.boost)
+        withTransform({
+            translate(0f, -bump - rear / MOTO_SCALE)
+            rotate(angle, Offset(if (stoppie > 0f) FrontWheel.x else RearWheel.x, MotoGround.y))
+        }) {
+            drawMotoWheel(RearWheel, pose.phase * MOTO_SPIN)
+            drawMotoWheel(FrontWheel, pose.phase * MOTO_SPIN)
+            wavingArm(wave, pose.seconds)
+            drawImage(vehicle, spec.vehicleAt)
+            motoRider(lean = pose.boost * 5f - wheelie * 3f, stand = stand, nod = -wave * 5f)
+            highBeam(Offset(691f, 292f), 640f, light)
+        }
+    }
+}
+
+private fun DrawScope.drawBoat(spec: HeroSpec, vehicle: ImageBitmap, ink: HeroInk, dark: Boolean, t: Float, pose: HeroPose, asideX: Float?) {
+    val a = pose.at
+    val foam = if (dark) Color(0xFFFFF0E4) else Color.White
+    // Crests run to the left; one loop moves them two whole pattern widths.
+    val run = pose.phase * WAVES_SPAN * 2f
+    Waves.forEachIndexed { i, (x0, y0) ->
+        val x = wrap(x0 * 2f - run, WAVES_SPAN) - 40f
+        val lift = sin(2f * PI.toFloat() * t * 4f + i) * 1.2f
+        drawWave(ink.wave, Offset(x, y0 * 2f + lift))
+    }
+    if (pose.on(HeroAction.SEARCHLIGHT)) dusk(searchLight(a), dark)
+    speedLines(pose.phase, pose.boost)
+    val jumps = pose.on(HeroAction.JUMP)
+    if (jumps) bigWave(a, dark, foam)
+    val lift = if (jumps) sin(PI.toFloat() * ((a - 0.55f) / 0.85f).coerceIn(0f, 1f)) * 13f else 0f
+    val bow = if (jumps) pulse(a, 0.1f, 0.6f, 0.75f, 1.15f) * 9f - pulse(a, 0.95f, 1.25f, 1.4f, 1.9f) * 5f else 0f
+    val bob = wave(t * 8f) * 3f
+    val tilt = sin(2f * PI.toFloat() * t * 8f + 0.9f) * 1.3f * (1f - pose.boost)
+    placed(spec.kind, asideX) {
+        withTransform({
+            translate(pose.boost * BOOST_AHEAD, 0f)
+            scale(BOAT_SCALE, BOAT_SCALE, pivot = BoatWater)
+            rotate(tilt, pivot = Offset(580f, 400f))
+            // The bow rises on a wave and at speed.
+            rotate(-bow - pose.boost * 5f, pivot = Offset(480f, 390f))
+            translate(0f, bob - lift)
+        }) {
+            if (pose.on(HeroAction.ANCHOR)) boatAnchor(a, pose.seconds, foam)
+            drawImage(vehicle, spec.vehicleAt)
+            when (pose.action) {
+                HeroAction.HORN -> boatHorn(a)
+                HeroAction.SEARCHLIGHT -> boatSearchlight(a)
+                HeroAction.GULL -> gull(a)
+                else -> Unit
+            }
+            motorFoam(pose.seconds, pose.boost, foam)
+        }
+    }
+    if (jumps) {
+        splash(Offset(800f, 430f), (a - 1.25f) / 1.1f, 11, 95f, foam)
+        splash(Offset(420f, 436f), (a - 1.3f) / 1.1f, 8, 60f, foam)
+    }
+    if (pose.on(HeroAction.DOLPHINS)) dolphins(a, foam)
 }
 
 /** [x] brought into 0 until [span]. */
