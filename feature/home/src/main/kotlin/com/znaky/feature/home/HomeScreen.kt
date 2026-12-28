@@ -113,7 +113,6 @@ import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.domain.backup.RestoreNotice
 import com.znaky.core.domain.readiness.ReadinessCalculator
-import com.znaky.core.domain.repository.Lesson
 import com.znaky.core.domain.repository.LessonProgress
 import com.znaky.core.domain.resume.ResumeTarget
 import com.znaky.core.model.ExamBlock
@@ -704,9 +703,7 @@ private fun Header(surface: Color, onSettings: () -> Unit) {
 @Composable
 private fun Hero(vehicle: Vehicle, resume: ResumeTarget, progress: LessonProgress, surface: Color, onVehicle: () -> Unit, onResume: () -> Unit, onContents: () -> Unit) {
     val c = ZnakyTheme.colors
-    val step = resume.nextStep(vehicle)
     val course = "${vehicle.title} · ${vehicle.categories.replaceFirstChar(Char::lowercase)}"
-    val largeFont = LocalDensity.current.fontScale > 1.3f
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(surface).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -716,7 +713,7 @@ private fun Hero(vehicle: Vehicle, resume: ResumeTarget, progress: LessonProgres
                 category = vehicle.category,
                 dark = c.isDark,
                 description = "",
-                // The lines below name the course and the step; the picture adds nothing for TalkBack and does not react to taps.
+                // The lines below name the course and the place in it; the picture adds nothing for TalkBack and does not react to taps.
                 modifier = Modifier.fillMaxWidth().height(heroBannerHeight(maxWidth)).clip(RoundedCornerShape(18.dp)).clearAndSetSemantics { },
             )
         }
@@ -733,17 +730,8 @@ private fun Hero(vehicle: Vehicle, resume: ResumeTarget, progress: LessonProgres
                 Text(course, style = ZnakyType.footnote, color = c.link, modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics { })
                 Icon(painterResource(R.drawable.ph_caret_down), contentDescription = null, tint = c.link, modifier = Modifier.size(14.dp))
             }
-            Text(
-                step.title,
-                style = ZnakyType.title2,
-                color = c.textPrimary,
-                maxLines = if (largeFont) 6 else 3,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)
-                    .clearAndSetSemantics { contentDescription = "Активний курс: $course. ${step.title}" },
-            )
+            CardButton(R.drawable.ph_play, resume.action, resume.whatOpens(vehicle), ResumeColors, onClickLabel = null, onResume)
         }
-        CardButton(R.drawable.ph_play, resume.action, step.detail, ResumeColors, onClickLabel = null, onResume)
         CardButton(
             R.drawable.ph_book_open_text,
             if (vehicle.roadRules) "Теорія ПДР" else "Уроки",
@@ -778,7 +766,7 @@ private fun CardButton(@DrawableRes icon: Int, title: String, detail: String, co
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = colors.ink, modifier = Modifier.size(26.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, style = if (narrow) ZnakyType.title2.copy(fontSize = 18.sp) else ZnakyType.title2, color = colors.ink)
             if (detail.isNotEmpty()) {
                 Text(detail, style = ZnakyType.footnote.copy(fontWeight = FontWeight.Normal), color = colors.quiet)
@@ -787,7 +775,7 @@ private fun CardButton(@DrawableRes icon: Int, title: String, detail: String, co
     }
 }
 
-/** The same words on every step; the line under them says what opens. */
+/** The same words on every step; the line under them, [whatOpens], says what opens. */
 private val ResumeTarget.action: String
     get() = when (this) {
         is ResumeTarget.Start -> "Почати навчання"
@@ -795,28 +783,20 @@ private val ResumeTarget.action: String
         else -> "Продовжити навчання"
     }
 
-/** The headline of the vehicle card names the section or lesson; [detail], on the button, is what opens in it. */
-internal data class NextStep(val title: String, val detail: String = "")
-
-internal fun ResumeTarget.nextStep(vehicle: Vehicle): NextStep = when (this) {
-    is ResumeTarget.Start -> lesson?.firstStep() ?: NextStep(if (vehicle.roadRules) "Правила дорожнього руху" else "Правила плавання")
-    is ResumeTarget.Reading -> NextStep(
-        sectionTitle(place.book, place.section, title),
-        if (place.label.isEmpty()) "Теорія" else "Теорія · п. ${place.label}",
-    )
+/** «Розділ 16. Проїзд перехресть · п. 16.5»: the section or lesson that opens and the place in it. */
+internal fun ResumeTarget.whatOpens(vehicle: Vehicle): String = when (this) {
+    is ResumeTarget.Start -> lesson?.let { sectionTitle(it.book, it.section, it.title) } ?: if (vehicle.roadRules) "Правила дорожнього руху" else "Правила плавання"
+    is ResumeTarget.Reading -> sectionTitle(place.book, place.section, title) + if (place.label.isEmpty()) "" else " · п. ${place.label}"
     is ResumeTarget.SectionTest -> {
-        val place = practice?.let { if (it.isRetry) "повтор помилок" else "питання ${it.index + 1} із ${it.goal}" }
-        NextStep(sectionTitle(lesson.book, lesson.section, lesson.title), "Тест · ${place ?: questionsCount(questions.count ?: questions.total)}")
+        val step = practice?.let { if (it.isRetry) "Повтор помилок" else "Питання ${it.index + 1} із ${it.goal}" } ?: "Тест"
+        "${sectionTitle(lesson.book, lesson.section, lesson.title)} · $step"
     }
-    is ResumeTarget.NextLesson -> lesson.firstStep()
+    is ResumeTarget.NextLesson -> "${sectionTitle(lesson.book, lesson.section, lesson.title)} · З початку"
     is ResumeTarget.BoatLesson ->
-        if (courseDone) NextStep("Курс завершено", "$total з $total уроків")
-        else NextStep(title, "Урок $number з $total" + if (card > 0) " · картка ${card + 1}" else "")
-    ResumeTarget.Extra -> NextStep("Додаткова практика", "20 випадкових питань")
+        if (courseDone) "Пройдено $total з $total уроків"
+        else "Урок $number. $title" + if (card > 0) " · Картка ${card + 1}" else ""
+    ResumeTarget.Extra -> "20 випадкових питань"
 }
-
-private fun Lesson.firstStep() =
-    NextStep(sectionTitle(book, section, title), if (points > 0) "Теорія · $points ${pointsWord(points)}" else "Теорія")
 
 private fun sectionTitle(book: String, section: Int, title: String) = if (book == PDR_BOOK) "Розділ $section. $title" else title
 

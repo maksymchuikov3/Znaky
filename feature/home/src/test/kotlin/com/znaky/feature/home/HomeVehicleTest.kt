@@ -15,7 +15,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -146,10 +145,10 @@ class HomeVehicleTest {
     @Test
     fun onlyTheActiveCourseIsShown() {
         resume = start
-        rule.onNodeWithContentDescription("Активний курс: Автомобіль · категорія B. Розділ 1. Загальні положення").assertIsDisplayed().assertHasNoClickAction()
+        rule.onNodeWithContentDescription("Змінити курс: Автомобіль · категорія B").assertIsDisplayed()
         listOf("Авто", "Мото", "Човен").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
         category = LicenseCategory.A
-        rule.onNodeWithContentDescription("Активний курс: Мотоцикл · категорії A і A1. Розділ 1. Загальні положення").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Змінити курс: Мотоцикл · категорії A і A1").assertIsDisplayed()
     }
 
     /** The course changes from the card; the exam has a tab of its own. */
@@ -165,9 +164,8 @@ class HomeVehicleTest {
     fun theBoatHasLessonsAndNoExam() {
         category = LicenseCategory.BOAT
         resume = lesson
-        rule.onNodeWithContentDescription("Активний курс: Човен · маломірні судна. Розходження та обгін").assertIsDisplayed()
         listOf("Пробний іспит", "74%", "Дата іспиту", "Повторення", "Усі питання").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
-        rule.onNodeWithText("Урок 3 з 8 · картка 2").assertIsDisplayed()
+        rule.onNodeWithText("Урок 3. Розходження та обгін · Картка 2").assertIsDisplayed()
         rule.onNodeWithText("Продовжити навчання").performClick()
         assertEquals(listOf<ResumeTarget>(lesson), resumed)
         for (text in listOf("Уроки", "Курс · Пройдено 2 із 8 уроків", "Знаки", "Довідник", "Збережене", "Будова судна")) rule.onNodeWithText(text).performClick()
@@ -183,36 +181,35 @@ class HomeVehicleTest {
         resume = ResumeTarget.BoatLesson("w1", 1, 8, "Судно, документи і посвідчення")
         rule.onNodeWithText("Почати навчання").assertIsDisplayed()
         resume = ResumeTarget.BoatLesson("w1", 1, 8, "Судно, документи і посвідчення", started = true, courseDone = true)
-        rule.onNodeWithContentDescription("Активний курс: Човен · маломірні судна. Курс завершено").assertIsDisplayed()
+        rule.onNodeWithText("Пройдено 8 з 8 уроків").assertIsDisplayed()
         rule.onNodeWithText("Повторити курс").assertIsDisplayed()
     }
 
     @Test
     fun theButtonNamesThePlaceAndOpensIt() {
-        fun shows(section: String, detail: String) {
-            rule.onNodeWithContentDescription("Активний курс: Автомобіль · категорія B. $section").assertIsDisplayed()
+        fun shows(place: String) {
             rule.onNodeWithText("Продовжити навчання").assertIsDisplayed()
-            rule.onNodeWithText(detail).assertIsDisplayed()
+            rule.onNodeWithText(place).assertIsDisplayed()
         }
-        shows("Розділ 16. Проїзд перехресть", "Теорія · п. 16.5")
+        shows("Розділ 16. Проїзд перехресть · п. 16.5")
         rule.onNodeWithText("Продовжити навчання").assertHeightIsAtLeast(72.dp).performClick()
         assertEquals(listOf<ResumeTarget>(reading), resumed)
         resume = test
-        shows("Розділ 16. Проїзд перехресть", "Тест · 10 питань")
+        shows("Розділ 16. Проїзд перехресть · Тест")
         resume = testLeft
-        shows("Розділ 16. Проїзд перехресть", "Тест · питання 4 із 10")
+        shows("Розділ 16. Проїзд перехресть · Питання 4 із 10")
         resume = next
-        shows("Розділ 17. Переваги маршрутних транспортних засобів", "Теорія")
+        shows("Розділ 17. Переваги маршрутних транспортних засобів · З початку")
     }
 
-    /** «Теорія ПДР» stands right under the main button and is as wide and as tall. */
+    /** «Теорія ПДР» stands right under the main button and is as wide. */
     @Test
     fun theTheoryIsUnderTheMainButton() {
         val main = rule.onNodeWithText("Продовжити навчання").fetchSemanticsNode().boundsInRoot
         val theory = rule.onNodeWithText("Теорія ПДР").fetchSemanticsNode().boundsInRoot
         assertTrue(theory.top > main.bottom)
         assertEquals(main.width, theory.width)
-        assertEquals(main.height, theory.height)
+        assertTrue(main.height >= theory.height)
         rule.onNodeWithText("Прочитано 15 із 34").assertIsDisplayed()
         read = 0
         rule.onNodeWithText("34 розділи").assertIsDisplayed()
@@ -223,8 +220,7 @@ class HomeVehicleTest {
     @Test
     fun aNewCourseStarts() {
         resume = start
-        rule.onNodeWithContentDescription("Активний курс: Автомобіль · категорія B. Розділ 1. Загальні положення").assertIsDisplayed()
-        rule.onNodeWithText("Теорія · 10 пунктів").assertIsDisplayed()
+        rule.onNodeWithText("Розділ 1. Загальні положення").assertIsDisplayed()
         rule.onNodeWithText("Почати навчання").performClick()
         assertEquals(listOf<ResumeTarget>(start), resumed)
     }
