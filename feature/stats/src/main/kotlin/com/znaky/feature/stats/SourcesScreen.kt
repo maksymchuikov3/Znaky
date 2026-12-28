@@ -163,7 +163,7 @@ internal fun SourceDocuments(documents: List<OfficialSource>, onBack: () -> Unit
 }
 
 private val BOAT_TITLES = listOf("Правила судноплавства", "Малі судна")
-private const val INDEPENDENT = "Rushai — незалежний застосунок. Офіційним є текст на сайтах ГСЦ МВС і Верховної Ради."
+private const val INDEPENDENT = "«Старт ПДР» — незалежний застосунок. Офіційним є текст на сайтах ГСЦ МВС і Верховної Ради."
 
 /** 1762 → «1 762»; the space does not break. */
 private fun thousands(n: Int) = if (n < 1000) "$n" else "${n / 1000}\u00A0${(n % 1000).toString().padStart(3, '0')}"

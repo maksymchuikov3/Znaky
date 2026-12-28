@@ -101,6 +101,7 @@ internal data class BackupDocument(
     )
 
     companion object {
+        // The app was called Rushai when the format appeared. Files saved then must still open, so the mark stays.
         const val FORMAT = "rushai-progress"
         const val VERSION = 1
 

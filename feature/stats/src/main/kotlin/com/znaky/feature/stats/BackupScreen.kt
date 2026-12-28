@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.znaky.core.designsystem.R as DsR
+import com.znaky.core.designsystem.component.APP_NAME
 import com.znaky.core.designsystem.component.CloseButton
 import com.znaky.core.designsystem.component.Divider
 import com.znaky.core.designsystem.component.Group
@@ -98,7 +99,7 @@ internal fun BackupScreen(firstLaunch: Boolean, onBack: () -> Unit, viewModel: B
     val opener = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(viewModel::open) }
     // A phone without the system file window is rare, but a tap must not close the app there.
     val pick = { runCatching { opener.launch(arrayOf("*/*")) }; Unit }
-    val save = { runCatching { saver.launch("rushai-${LocalDate.now()}.rushai") }; Unit }
+    val save = { runCatching { saver.launch("$APP_NAME ${LocalDate.now()}.backup") }; Unit }
     var asked by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         if (firstLaunch && !asked) {
@@ -172,7 +173,7 @@ internal fun BackupContent(
                 }
             }
             Note(
-                if (firstLaunch) "Файл створюється на попередньому телефоні: Налаштування, розділ «Резервна копія». Назва починається з «rushai»"
+                if (firstLaunch) "Файл створюється на попередньому телефоні: Налаштування, розділ «Резервна копія». У назві файлу є дата збереження"
                 else "Прогрес усіх курсів, збережене, план і дата іспиту, ситуації в 3D, місце навчання, налаштування. Імені, телефону й пошти у файлі немає. Незавершений іспит не копіюється",
             )
         }
@@ -246,8 +247,8 @@ internal fun BackupSheetContent(
         BackupSheet.Undo -> Frame("Скасувати відновлення?", busy, "Повернути попередні дані", onUndo, "Не змінювати", onDismiss) {
             Body("На телефон повернуться дані, які були до відновлення. Прогрес, набраний після нього, буде втрачено")
         }
-        BackupSheet.Damaged -> Problem("Файл не вдалося прочитати", "Файл пошкоджено, недоступний або його створено не в Rushai. Дані на телефоні не змінено", "Обрати інший файл", busy, onOther, onDismiss)
-        BackupSheet.Newer -> Problem("Потрібна новіша версія Rushai", "Файл створено в новішій версії. Після оновлення застосунку його можна відкрити. Дані на телефоні не змінено", "Обрати інший файл", busy, onOther, onDismiss)
+        BackupSheet.Damaged -> Problem("Файл не вдалося прочитати", "Файл пошкоджено, недоступний або його створено не в «Старт ПДР». Дані на телефоні не змінено", "Обрати інший файл", busy, onOther, onDismiss)
+        BackupSheet.Newer -> Problem("Потрібна новіша версія застосунку", "Файл створено в новішій версії. Після оновлення застосунку його можна відкрити. Дані на телефоні не змінено", "Обрати інший файл", busy, onOther, onDismiss)
         BackupSheet.SaveFailed -> Problem("Файл не вдалося зберегти", "Можливо, на телефоні мало місця або папка недоступна. Прогрес на телефоні не змінено", "Обрати інше місце", busy, onOther, onDismiss)
         BackupSheet.RestoreFailed -> Problem("Відновлення не вдалося", "Повернуто дані, які були на телефоні", "Обрати інший файл", busy, onOther, onDismiss)
     }

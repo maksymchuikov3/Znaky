@@ -15,7 +15,7 @@ internal data class GlossaryTerm(
 ) {
     /**
      * Chapters 1–2 quote the ПДР word for word, and so do the water terms taken from the ПСВВШУ or the model form
-     * of boat rules; everything else is Rushai's own reference text.
+     * of boat rules; everything else is the app's own reference text.
      */
     val official: Boolean get() = category == TermCategory.PDR || category == TermCategory.RULES || source.startsWith("ПСВВШУ") || source.startsWith("Типова форма")
 

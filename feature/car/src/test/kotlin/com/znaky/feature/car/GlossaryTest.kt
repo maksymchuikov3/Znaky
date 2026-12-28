@@ -19,7 +19,7 @@ class GlossaryTest {
         assertEquals(92, GlossaryTerms.count { it.category == TermCategory.PDR })
         assertTrue(GlossaryTerms.first { it.term == "Узбіччя" }.text.startsWith("виділений конструктивно або суцільною лінією"))
         assertTrue(GlossaryTerms.filter { it.official }.all { it.source.startsWith("ПДР") || it.source.startsWith("ПСВВШУ") || it.source.startsWith("Типова форма") })
-        assertTrue(GlossaryTerms.filterNot { it.official }.all { it.source.startsWith("Довідка Rushai") })
+        assertTrue(GlossaryTerms.filterNot { it.official }.all { it.source.startsWith("Довідка застосунку") })
     }
 
     @Test

@@ -74,7 +74,7 @@ internal fun groupPastel(hue: String, dark: Boolean): Color = when (hue) {
     else -> if (dark) Color(0xFF78C196) else Color(0xFF84CDA2)
 }
 
-private const val TAG = "Rushai3D"
+private const val TAG = "StartPdr3D"
 
 /** Calls from the page; they arrive on a background thread and are passed to the main one. */
 internal class Bridge(

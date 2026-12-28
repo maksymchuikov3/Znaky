@@ -59,6 +59,7 @@ class FileProgressBackup @Inject constructor(
     private val state: SharedPreferences = context.getSharedPreferences("backup_state", Context.MODE_PRIVATE)
 
     /** The data from before the last restore. */
+    // Kept from the earlier name of the app: an undo made before the update has to be found after it.
     private val undoFile = File(context.noBackupFilesDir, "before-restore.rushai")
 
     private fun prefs(name: String): SharedPreferences = context.getSharedPreferences(name, Context.MODE_PRIVATE)
