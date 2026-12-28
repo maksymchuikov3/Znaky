@@ -223,7 +223,7 @@ UPDATES = {
 }
 
 BACKUP_STEPS = [
-    "Почати з категорії\u00a0B", "Без дати", "BACK", "Додати дату іспиту", "Наступний місяць", EXAM_DAY, f"Зберегти {EXAM_DAY.split(',')[0]}", "Почати вчитись", "RESTART", "20 випадкових", "ANSWER", "RESTART",
+    "Почати з категорії\u00a0B", "Без дати", "Додати дату іспиту", "Наступний місяць", EXAM_DAY, f"Зберегти {EXAM_DAY.split(',')[0]}", "Почати вчитись", "RESTART", "20 випадкових", "ANSWER", "RESTART",
     # The progress file: saved through the system window, then a changed course is put back from it.
     "Налаштування", "Резервна копія", "SHOT:backup", "Зберегти у файл", "WAIT:3", "SHOT:backup-system-save", "SYSTEM_SAVE", "WAIT:3", "SEE:Файл збережено", "SHOT:backup-saved", "BACK",
     "Тип транспорту", "Мотоцикл", "Зберегти", "Резервна копія", "Відновити з файлу", "WAIT:3", "SHOT:backup-system-open", "FILE:.backup", "WAIT:3", "SEE:Відновити з файлу?", "SHOT:backup-compare",
@@ -235,9 +235,9 @@ BACKUP_STEPS = [
     "Налаштування", "Тип транспорту", "Автомобіль", "Зберегти", "BACK", "SEE:До іспиту", "20 випадкових", "SEE:Далі", "BACK", "SHOT:android-copy-car", "TAB:Профіль", "SEE:1 із 1762",
 ]
 DEFAULT_STEPS = [
-    # First launch: the vehicle, the exam date and the first five questions. «Без дати» saves none: home offers it.
+    # First launch: the vehicle and the exam date, then home, not a test. «Без дати» saves no date: home offers it.
     "SHOT:first-launch", "Мотоцикл. Категорії A і A1", "SHOT:first-launch-moto", "Човен. Маломірні судна", "SHOT:first-launch-boat", "Автомобіль. Категорія B",
-    "Почати з категорії\u00a0B", "SHOT:first-date", "Без дати", "SEE:Перше заняття", "SHOT:first-question", "BACK", "SHOT:first-home",
+    "Почати з категорії\u00a0B", "SHOT:first-date", "Без дати", "SEE:Активний курс: Автомобіль", "SHOT:first-home",
     "Додати дату іспиту", "Наступний місяць", EXAM_DAY, "SHOT:exam-date", f"Зберегти {EXAM_DAY.split(',')[0]}", "SHOT:home-with-date",
     # Exercise both paths to plan settings before any WebView or theme switches.
     "TAB:Профіль", "SHOT:progress-home", "TAB:Іспит", "SHOT:exam-tab", "План підготовки", "SHOT:plan-today",
