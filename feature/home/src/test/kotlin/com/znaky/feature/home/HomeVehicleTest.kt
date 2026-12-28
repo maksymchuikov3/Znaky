@@ -15,7 +15,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -85,6 +84,7 @@ class HomeVehicleTest {
     private var practised by mutableStateOf(true)
     private var tipClosed by mutableStateOf(true)
     private var due by mutableIntStateOf(23)
+    private var read by mutableIntStateOf(15)
     private var datesAsked = 0
     private var vehicleAsked = 0
     private var order by mutableStateOf(emptyList<String>())
@@ -101,7 +101,7 @@ class HomeVehicleTest {
                                 saved = 3, streak = 2, category = category,
                                 plan = HomePlan(examDate = examDate, daysLeft = examDate?.let { 24 }, readiness = readiness, answeredToday = 12, todayTarget = 40),
                                 counts = HomeCounts(questions = if (category.isWater) 92 else 1762, due = if (practised) due else 0, saved = if (practised) 3 else 0, mistakes = mistakes, practised = practised),
-                                resume = resume, lessons = LessonProgress(2, 8), bannerClosed = planClosed,
+                                resume = resume, lessons = LessonProgress(2, 8), bannerClosed = planClosed, theory = LessonProgress(read, 34),
                             ),
                             tileOrder = order,
                             onOpenSection = { opened += it },
@@ -145,10 +145,10 @@ class HomeVehicleTest {
     @Test
     fun onlyTheActiveCourseIsShown() {
         resume = start
-        rule.onNodeWithContentDescription("Активний курс: Автомобіль · категорія B. Розділ 1. Загальні положення. Перший крок курсу · 10 пунктів").assertIsDisplayed().assertHasNoClickAction()
+        rule.onNodeWithContentDescription("Змінити курс: Автомобіль · категорія B").assertIsDisplayed()
         listOf("Авто", "Мото", "Човен").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
         category = LicenseCategory.A
-        rule.onNodeWithContentDescription("Активний курс: Мотоцикл · категорії A і A1. Розділ 1. Загальні положення. Перший крок курсу · 10 пунктів").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Змінити курс: Мотоцикл · категорії A і A1").assertIsDisplayed()
     }
 
     /** The course changes from the card; the exam has a tab of its own. */
@@ -164,9 +164,9 @@ class HomeVehicleTest {
     fun theBoatHasLessonsAndNoExam() {
         category = LicenseCategory.BOAT
         resume = lesson
-        rule.onNodeWithContentDescription("Активний курс: Човен · маломірні судна. Розходження та обгін. Урок 3 з 8 · картка 2").assertIsDisplayed()
         listOf("Пробний іспит", "74%", "Дата іспиту", "Повторення", "Усі питання").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
-        rule.onNodeWithText("Продовжити урок 3").performClick()
+        rule.onNodeWithText("Урок 3. Розходження та обгін").assertIsDisplayed()
+        rule.onNodeWithText("Продовжити навчання").performClick()
         assertEquals(listOf<ResumeTarget>(lesson), resumed)
         for (text in listOf("Уроки", "Курс · Пройдено 2 із 8 уроків", "Знаки", "Довідник", "Збережене", "Будова судна")) rule.onNodeWithText(text).performClick()
         assertEquals(
@@ -179,36 +179,53 @@ class HomeVehicleTest {
     fun theBoatCourseStartsAndEnds() {
         category = LicenseCategory.BOAT
         resume = ResumeTarget.BoatLesson("w1", 1, 8, "Судно, документи і посвідчення")
-        rule.onNodeWithText("Почати урок 1").assertIsDisplayed()
+        rule.onNodeWithText("Почати навчання").assertIsDisplayed()
         resume = ResumeTarget.BoatLesson("w1", 1, 8, "Судно, документи і посвідчення", started = true, courseDone = true)
-        rule.onNodeWithContentDescription("Активний курс: Човен · маломірні судна. Курс завершено. 8 з 8 уроків").assertIsDisplayed()
-        rule.onNodeWithText("Повторити").assertIsDisplayed()
+        rule.onNodeWithText("Пройдено 8 з 8 уроків").assertIsDisplayed()
+        rule.onNodeWithText("Повторити курс").assertIsDisplayed()
     }
 
     @Test
     fun theButtonNamesThePlaceAndOpensIt() {
-        rule.onNodeWithContentDescription("Активний курс: Автомобіль · категорія B. Проїзд перехресть. Розділ 16 · п. 16.5").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Крок 1 з 2: теорія. Далі тест розділу").assertIsDisplayed()
-        rule.onNodeWithText("Читати далі").performClick()
+        fun shows(place: String) {
+            rule.onNodeWithText("Продовжити навчання").assertIsDisplayed()
+            rule.onNodeWithText(place).assertIsDisplayed()
+        }
+        shows("Розділ 16. Проїзд перехресть")
+        rule.onAllNodesWithText(" · Тест").assertCountEquals(0)
+        rule.onNodeWithText("Продовжити навчання").assertHeightIsAtLeast(72.dp).performClick()
         assertEquals(listOf<ResumeTarget>(reading), resumed)
         resume = test
-        rule.onNodeWithContentDescription("Активний курс: Автомобіль · категорія B. Проїзд перехресть. Розділ 16 · 10 питань").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Крок 2 з 2: тест розділу. Теорію прочитано").assertIsDisplayed()
-        rule.onNodeWithText("Пройти тест").assertIsDisplayed()
+        shows("Розділ 16. Проїзд перехресть")
+        rule.onNodeWithText(" · Тест").assertIsDisplayed()
         resume = testLeft
-        rule.onNodeWithContentDescription("Активний курс: Автомобіль · категорія B. Проїзд перехресть. Розділ 16 · питання 4 із 10").assertIsDisplayed()
-        rule.onNodeWithText("Продовжити тест").assertIsDisplayed()
+        shows("Розділ 16. Проїзд перехресть")
+        rule.onNodeWithText(" · Тест").assertIsDisplayed()
         resume = next
-        rule.onNodeWithText("Читати розділ 17").assertIsDisplayed()
+        shows("Розділ 17. Переваги маршрутних транспортних засобів")
+    }
+
+    /** «Теорія ПДР» stands right under the main button and is as wide and as tall. */
+    @Test
+    fun theTheoryIsUnderTheMainButton() {
+        val main = rule.onNodeWithText("Продовжити навчання").fetchSemanticsNode().boundsInRoot
+        val theory = rule.onNodeWithText("Теорія ПДР").fetchSemanticsNode().boundsInRoot
+        assertTrue(theory.top > main.bottom)
+        assertEquals(main.width, theory.width)
+        assertEquals(main.height, theory.height)
+        rule.onNodeWithText("Прочитано 15 із 34").assertIsDisplayed()
+        read = 0
+        rule.onNodeWithText("34 розділи").assertIsDisplayed()
+        rule.onNodeWithText("Теорія ПДР").performClick()
+        assertEquals(listOf(HomeSection.RULES), opened)
     }
 
     @Test
     fun aNewCourseStarts() {
         resume = start
-        rule.onNodeWithContentDescription("Активний курс: Автомобіль · категорія B. Розділ 1. Загальні положення. Перший крок курсу · 10 пунктів").assertIsDisplayed()
-        rule.onNodeWithText("Почати вчитись").assertIsDisplayed()
-        rule.onNodeWithText("Зміст").performClick()
-        assertEquals(listOf(HomeSection.RULES), opened)
+        rule.onNodeWithText("Розділ 1. Загальні положення").assertIsDisplayed()
+        rule.onNodeWithText("Почати навчання").performClick()
+        assertEquals(listOf<ResumeTarget>(start), resumed)
     }
 
     @Test
@@ -329,10 +346,10 @@ class HomeVehicleTest {
     @Test
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
     fun theStepAndItsButtonFitASmallScreen() {
-        rule.onNodeWithText("Читати далі").assertIsDisplayed()
+        rule.onNodeWithText("Продовжити навчання").assertIsDisplayed()
         save("small-active")
         newcomer()
-        rule.onNodeWithText("Почати вчитись").assertIsDisplayed()
+        rule.onNodeWithText("Почати навчання").assertIsDisplayed()
         rule.onNodeWithText("Сьогодні").assertIsDisplayed()
         save("small-newcomer")
         dark = true
@@ -358,6 +375,32 @@ class HomeVehicleTest {
         save("narrow-100")
         fontScale = 1.3f
         save("narrow-130")
+    }
+
+    /** «Додатково»: one card with three rows, each a full-width button. */
+    @Test
+    @Config(qualifiers = "w390dp-h1200dp-xhdpi")
+    fun theOtherSectionsAreRowsOfOneCard() {
+        rule.onNodeWithText("ДОДАТКОВО").assertIsDisplayed()
+        fun bounds(title: String) = rule.onNodeWithText(title).fetchSemanticsNode().boundsInRoot
+        val rows = listOf("Словник водія", "Збережене", "Огляд ТЗ").map(::bounds)
+        rows.zipWithNext { a, b ->
+            assertEquals(a.left, b.left, 1f)
+            assertEquals(a.width, b.width, 1f)
+            assertEquals(a.bottom, b.top, 1f)
+        }
+        save("more-light")
+        dark = true
+        save("more-dark")
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h2400dp-xhdpi")
+    fun saveTheCardWithTheLargestFont() {
+        fontScale = 2f
+        save("more-200")
+        rule.onNodeWithText("Збережене").performTouchInput { longClick() }
+        save("more-200-edit")
     }
 
     @Test

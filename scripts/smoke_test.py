@@ -212,32 +212,32 @@ def android_copy():
 UPDATES = {
     "0.1.54": (
         ["Далі", "Далі", "Далі", "Не зараз", "Почати вчитись", "Загальні положення", "Як книга", "BACK", "BACK", "BACK", "20 випадкових", "ANSWER", "RESTART"],
-        ["SEE:Дата іспиту", "Підтвердити", "SEE:До іспиту", "SEE:Активний курс: Автомобіль", "SEE:Загальні положення"],
+        ["SEE:Дата іспиту", "Підтвердити", "SEE:До іспиту", "SEE:Змінити курс: Автомобіль", "SEE:Загальні положення"],
     ),
     "0.1.55": (
         ["Почати з категорії\u00a0B", "Додати дату іспиту", "Наступний місяць", EXAM_DAY, f"Зберегти {EXAM_DAY.split(',')[0]}", "Почати вчитись", "RESTART",
          "20 випадкових", "ANSWER", "RESTART"],
         # The home button follows the theory; the unfinished practice goes on from its own tile, with the answer given.
-        ["SEE:Активний курс: Автомобіль", "SEE:Читати далі", "SEE:До іспиту", "20 випадкових", "SEE:Далі", "BACK"],
+        ["SEE:Змінити курс: Автомобіль", "SEE:Продовжити навчання", "SEE:До іспиту", "20 випадкових", "SEE:Далі", "BACK"],
     ),
 }
 
 BACKUP_STEPS = [
-    "Далі", "Без дати", "Не зараз", "Додати дату іспиту", "Наступний місяць", EXAM_DAY, f"Зберегти {EXAM_DAY.split(',')[0]}", "Почати вчитись", "RESTART", "20 випадкових", "ANSWER", "RESTART",
+    "Далі", "Без дати", "Не зараз", "Додати дату іспиту", "Наступний місяць", EXAM_DAY, f"Зберегти {EXAM_DAY.split(',')[0]}", "Почати навчання", "RESTART", "20 випадкових", "ANSWER", "RESTART",
     # The progress file: saved through the system window, then a changed course is put back from it.
     "Налаштування", "Резервна копія", "SHOT:backup", "Зберегти у файл", "WAIT:3", "SHOT:backup-system-save", "SYSTEM_SAVE", "WAIT:3", "SEE:Файл збережено", "SHOT:backup-saved", "BACK",
     "Тип транспорту", "Мотоцикл", "Зберегти", "Резервна копія", "Відновити з файлу", "WAIT:3", "SHOT:backup-system-open", "FILE:.backup", "WAIT:3", "SEE:Відновити з файлу?", "SHOT:backup-compare",
-    "Відновити", "WAIT:8", "SEE:Прогрес відновлено", "SEE:Активний курс: Автомобіль", "SEE:Читати далі", "SHOT:backup-restored", "Закрити повідомлення про відновлення", "20 випадкових", "SEE:Далі", "BACK",
+    "Відновити", "WAIT:8", "SEE:Прогрес відновлено", "SEE:Змінити курс: Автомобіль", "SEE:Продовжити навчання", "SHOT:backup-restored", "Закрити повідомлення про відновлення", "20 випадкових", "SEE:Далі", "BACK",
     # Back to what the phone had before the restore, then the same through Android: a new installation gets the course,
     # the unfinished practice, the answer and the exam date.
-    "Налаштування", "Резервна копія", "Скасувати відновлення", "Повернути попередні дані", "WAIT:8", "SEE:Активний курс: Мотоцикл",
-    "ANDROID_COPY", "SEE:Прогрес відновлено", "SEE:Активний курс: Мотоцикл", "SHOT:android-copy-restored",
+    "Налаштування", "Резервна копія", "Скасувати відновлення", "Повернути попередні дані", "WAIT:8", "SEE:Змінити курс: Мотоцикл",
+    "ANDROID_COPY", "SEE:Прогрес відновлено", "SEE:Змінити курс: Мотоцикл", "SHOT:android-copy-restored",
     "Налаштування", "Тип транспорту", "Автомобіль", "Зберегти", "BACK", "SEE:До іспиту", "20 випадкових", "SEE:Далі", "BACK", "SHOT:android-copy-car", "TAB:Профіль", "SEE:1 із 1762",
 ]
 DEFAULT_STEPS = [
     # First launch: the vehicle, the exam date and the reminder, then home, not a test. «Без дати» saves no date: home offers it.
     "SHOT:first-launch", "Мотоцикл. Категорії A і A1", "SHOT:first-launch-moto", "Човен. Маломірні судна", "SHOT:first-launch-boat", "Автомобіль. Категорія B",
-    "Далі", "SHOT:first-date", "Без дати", "SHOT:first-reminder", "Не зараз", "SEE:Активний курс: Автомобіль", "SHOT:first-home",
+    "Далі", "SHOT:first-date", "Без дати", "SHOT:first-reminder", "Не зараз", "SEE:Змінити курс: Автомобіль", "SHOT:first-home",
     "Додати дату іспиту", "Наступний місяць", EXAM_DAY, "SHOT:exam-date", f"Зберегти {EXAM_DAY.split(',')[0]}", "SHOT:home-with-date",
     # Exercise both paths to plan settings before any WebView or theme switches.
     "TAB:Профіль", "SHOT:progress-home", "TAB:Іспит", "SHOT:exam-tab", "План підготовки", "SHOT:plan-today",
@@ -247,9 +247,9 @@ DEFAULT_STEPS = [
     "TAB:Головна",
     # Every gear opens the same settings screen.
     "Налаштування", "Дата іспиту і план", "BACK", "SHOT:home-settings", "BACK",
-    # Home: «Зміст» opens the contents and does not start the course; «Почати вчитись» opens the first section.
-    "Зміст", "BACK", "Почати вчитись", "SHOT:resume-section", "BACK", "BACK", "Активний курс: Автомобіль · категорія B. Загальні положення. Розділ 1 · п. 1.1", "SHOT:home-resume",
-    "Зміст", "Дорожні знаки",
+    # Home: «Теорія ПДР» opens the contents and does not start the course; «Почати навчання» opens the first section.
+    "Теорія ПДР", "BACK", "Почати навчання", "SHOT:resume-section", "BACK", "BACK", "SEE:Продовжити навчання", "SEE:Розділ 1. Загальні положення", "SHOT:home-resume",
+    "Теорія ПДР", "Дорожні знаки",
     # The game is dark in the light theme too: the status bar icons must be light there.
     "Гра", "SHOT:game-status-bar", "BACK", "BACK",
     # The reference cards of the theory: markings, the traffic officer and first aid.
@@ -257,13 +257,13 @@ DEFAULT_STEPS = [
     "Регулювальник", "Руки в сторони: усі боки", "BACK", "BACK",
     "Медицина", "Серцево-легенева реанімація", "BACK", "BACK",
     "BACK",
-    "Читати далі", "BACK", "BACK",
+    "Продовжити навчання", "BACK", "BACK",
     # The vehicle changes from the card or in the settings, only after «Зберегти»; closing the sheet keeps the old one.
-    "Змінити курс: Автомобіль · категорія B", "SHOT:vehicle-choice", "Мотоцикл", "Закрити без збереження", "Читати далі", "BACK", "BACK",
-    "Налаштування", "Тип транспорту", "Мотоцикл", "SHOT:vehicle-choice-moto", "Зберегти", "SHOT:settings-moto", "BACK", "SHOT:home-moto", "Почати вчитись", "BACK", "BACK",
+    "Змінити курс: Автомобіль · категорія B", "SHOT:vehicle-choice", "Мотоцикл", "Закрити без збереження", "Продовжити навчання", "BACK", "BACK",
+    "Налаштування", "Тип транспорту", "Мотоцикл", "SHOT:vehicle-choice-moto", "Зберегти", "SHOT:settings-moto", "BACK", "SHOT:home-moto", "Почати навчання", "BACK", "BACK",
     # The skipper course: lessons, signs, the two books and the test by the rules, on home and in the profile.
     "Налаштування", "Тип транспорту", "Човен", "Зберегти", "BACK", "SHOT:home-boat",
-    "Почати урок 1", "Далі", "SHOT:boat-lesson", "Відкрити пункт", "SHOT:boat-point", "BACK", "BACK", "BACK", "Продовжити урок 1", "BACK", "BACK",
+    "Почати навчання", "Далі", "SHOT:boat-lesson", "Відкрити пункт", "SHOT:boat-point", "BACK", "BACK", "BACK", "Продовжити навчання", "BACK", "BACK",
     "Довідник", "SHOT:boat-guide", "BACK",
     "Знаки", "SHOT:boat-signs", "А.1", "SHOT:boat-sign", "BACK", "Назвати знак", "BACK", "BACK",
     "TAB:Тест", "SHOT:boat-test", "Почати тест", "SHOT:boat-question", "Закрити", "Завершити", "SHOT:boat-result", "Розібрати 10 питань", "SHOT:boat-review", "BACK", "На головну",

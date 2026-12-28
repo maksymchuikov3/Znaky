@@ -2,6 +2,7 @@ package com.znaky.core.designsystem.hero
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlin.math.PI
 import kotlin.math.max
@@ -90,6 +91,10 @@ internal class HeroPose(
     val at: Float = 0f,
     val boost: Float = 0f,
     val seconds: Float = 0f,
+    /** Seconds since the vehicle started to leave the picture, see HeroTrip.kt; null when it is not on a trip. */
+    val trip: Float? = null,
+    /** The vehicle trembles from 0 to 1 before it leaves. */
+    val tremble: Float = 0f,
 ) {
     /** [HeroAction.speed] of the moment. */
     val speed: Float get() = action?.speed(at) ?: 1f
@@ -111,18 +116,30 @@ internal class HeroMotion(private val kind: HeroKind, private val random: Random
     private var seconds = 0f
     private var held = false
     private var queued = false
+
+    /** Seconds the finger has been on the picture; null when it is not. */
+    private var pressed: Float? = null
+    private var trip: Float? = null
+
+    /** Whether there is a screen to drive over. */
+    var travels = false
     private val bag = ArrayDeque<HeroAction>()
     private var last: HeroAction? = null
 
     val current: HeroAction? get() = action
 
+    /** On a trip. Changes only at its start and end, so the layer over the screen is not redrawn all the time. */
+    var away by mutableStateOf(false)
+        private set
+
     fun pose(): HeroPose {
         frame
-        return HeroPose(phase, action, at, if (boost < 0.01f) 0f else boost, seconds)
+        return HeroPose(phase, action, at, if (boost < 0.01f) 0f else boost, seconds, trip, if (travels && held) ((pressed ?: 0f) - 3f).coerceIn(0f, 2f) / 2f else 0f)
     }
 
     /** Starts a random action. A running one plays to its end first, then the next one comes. */
     fun play() {
+        if (away) return
         if (action == null) start(draw()) else queued = true
     }
 
@@ -143,17 +160,46 @@ internal class HeroMotion(private val kind: HeroKind, private val random: Random
 
     /** Speeds up until [release]; not during an action. Returns whether it did. */
     fun hold(): Boolean {
-        held = action == null
+        held = action == null && !away
         return held
+    }
+
+    /** The finger is on the picture; after [TRIP_AFTER] seconds the vehicle leaves it. */
+    fun press() {
+        pressed = 0f
     }
 
     fun release() {
         held = false
+        pressed = null
+    }
+
+    /** The vehicle is in its place at once, for a picture that is not on the screen any more. */
+    fun endTrip() {
+        trip = null
+        away = false
+        release()
+    }
+
+    private fun travel(dt: Float) {
+        pressed = pressed?.plus(dt)
+        val gone = trip
+        if (gone != null) {
+            trip = (gone + dt).takeIf { it < TRIP_SECONDS }
+            away = trip != null
+        } else if (travels && action == null && (pressed ?: 0f) >= TRIP_AFTER) {
+            trip = 0f
+            away = true
+            held = false
+            pressed = null
+            boost = 0f
+        }
     }
 
     /** [dt] seconds pass; [loop] is how many seconds one loop of the road takes at the usual speed. */
     fun step(dt: Float, loop: Float) {
         seconds = (seconds + dt) % 3600f
+        travel(dt)
         action?.let {
             at += dt
             if (at >= it.seconds) {
@@ -163,7 +209,7 @@ internal class HeroMotion(private val kind: HeroKind, private val random: Random
             }
         }
         boost += ((if (held) 1f else 0f) - boost) * min(1f, dt * if (held) 5f else 3f)
-        val run = dt / loop * (action?.speed(at) ?: 1f) * (1f + BOOST_SPEED * boost)
+        val run = dt / loop * (trip?.let(::tripSpeed) ?: action?.speed(at) ?: 1f) * (1f + BOOST_SPEED * boost)
         phase = ((phase + run) % 1f + 1f) % 1f
         frame++
     }

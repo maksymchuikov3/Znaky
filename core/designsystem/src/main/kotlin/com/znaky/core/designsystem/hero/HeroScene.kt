@@ -11,12 +11,14 @@ import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -33,6 +35,9 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.imageResource
@@ -43,6 +48,7 @@ import com.znaky.core.model.LicenseCategory
 import com.znaky.core.model.Vehicle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.abs
@@ -194,7 +200,8 @@ private val Waves = listOf(
  * (the first launch) keeps the vehicle near the bottom and continues the sky upwards.
  * [aside] draws a smaller vehicle on the right, so that figures fit on the left.
  * With animations turned off in the phone's settings, or when [frozen] (small previews), it stays still.
- * A [playful] vehicle answers to touch: a tap plays a random action, holding speeds it up. This is only
+ * A [playful] vehicle answers to touch: a tap plays a random action, holding speeds it up,
+ * holding for five seconds lets it out over the screen when there is a [HeroStage]. This is only
  * for fun, so TalkBack does not need to know about it.
  */
 @Composable
@@ -219,7 +226,7 @@ fun HeroScene(category: LicenseCategory, dark: Boolean, description: String, mod
         )
     }
     val motion = if (playful && !still) motions.getValue(spec.kind) else null
-    Canvas(modifier.semantics { contentDescription = description }.then(if (motion != null) Modifier.touchable(motion) else Modifier)) {
+    Canvas(modifier.semantics { contentDescription = description }.then(if (motion != null) Modifier.touchable(motion, spec.kind, dark) else Modifier)) {
         // Read in the draw phase only: the scene moves without recomposing the home screen.
         val t = clock.value
         val pose = motion?.pose() ?: HeroPose(t)
@@ -260,14 +267,29 @@ private const val GREETING_AFTER_MS = 1_200L
 /** A gap between frames longer than this (the app was in the background) does not count. */
 private const val MAX_STEP_NS = 50_000_000L
 
+/** Also the part that is scrolled out of the screen, unlike boundsInRoot. */
+private fun LayoutCoordinates.boundsInRootUnclipped() = Rect(positionInRoot(), size.toSize())
+
 /** Runs [motion] and passes touches to it. A vertical drag still scrolls the screen. */
 @Composable
-private fun Modifier.touchable(motion: HeroMotion): Modifier {
+private fun Modifier.touchable(motion: HeroMotion, kind: HeroKind, dark: Boolean): Modifier {
     val haptics = LocalHapticFeedback.current
+    val stage = LocalHeroStage.current
+    val trip = remember(motion, dark) { HeroTrip(motion, kind, dark) }
+    DisposableEffect(stage, trip) {
+        stage?.trip = trip
+        motion.travels = stage != null
+        onDispose {
+            if (stage?.trip === trip) stage.trip = null
+        }
+    }
+    DisposableEffect(motion) { onDispose { motion.endTrip() } }
     LaunchedEffect(motion) {
         var last = 0L
         while (true) withInfiniteAnimationFrameNanos { now ->
+            val wasHere = !motion.away
             if (last != 0L) motion.step(min(now - last, MAX_STEP_NS) / 1e9f, LOOP_MS / 1000f)
+            if (wasHere && motion.away) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             last = now
         }
     }
@@ -277,9 +299,10 @@ private fun Modifier.touchable(motion: HeroMotion): Modifier {
         greeted = true
         if (motion.current == null) motion.play()
     }
-    return pointerInput(motion) {
+    return onGloballyPositioned { trip.frame = it.boundsInRootUnclipped() }.pointerInput(motion) {
         detectTapGestures(
             onPress = {
+                motion.press()
                 try {
                     tryAwaitRelease()
                 } finally {
@@ -322,10 +345,20 @@ private fun DrawScope.drawScene(spec: HeroSpec, background: ImageBitmap, vehicle
     speedLines(pose.phase, pose.boost)
     val bump = wave(pose.phase * 56f) * 1.2f * pose.speed.coerceIn(0f, 1f)
     placed(spec.kind, asideX) {
-        translate(pose.boost * BOOST_AHEAD, 0f) {
+        travelling(spec.kind, pose) {
             if (spec.kind == HeroKind.CAR) drawCar(spec, dark, pose, light, bump) else drawMoto(spec, vehicle!!, dark, pose, light, bump)
         }
     }
+}
+
+/** The side view of a vehicle where it is now: ahead at speed, turning away or coming back on a trip. */
+private inline fun DrawScope.travelling(kind: HeroKind, pose: HeroPose, crossinline draw: DrawScope.() -> Unit) {
+    val width = pose.trip?.let { tripWidth(it) ?: return } ?: 1f
+    withTransform({
+        translate(pose.boost * BOOST_AHEAD + (pose.trip?.let(::tripShift) ?: 0f), 0f)
+        scale(width, 1f, pivot = kind.ground)
+        rotate(sin(pose.seconds * 38f) * 0.7f * pose.tremble, pivot = kind.ground)
+    }) { draw() }
 }
 
 /** How far ahead in the picture a vehicle gets at full speed. */
@@ -419,9 +452,8 @@ private fun DrawScope.drawBoat(spec: HeroSpec, vehicle: ImageBitmap, ink: HeroIn
     val bow = if (jumps) pulse(a, 0.1f, 0.6f, 0.75f, 1.15f) * 9f - pulse(a, 0.95f, 1.25f, 1.4f, 1.9f) * 5f else 0f
     val bob = wave(t * 8f) * 3f
     val tilt = sin(2f * PI.toFloat() * t * 8f + 0.9f) * 1.3f * (1f - pose.boost)
-    placed(spec.kind, asideX) {
+    placed(spec.kind, asideX) { travelling(spec.kind, pose) {
         withTransform({
-            translate(pose.boost * BOOST_AHEAD, 0f)
             scale(BOAT_SCALE, BOAT_SCALE, pivot = BoatWater)
             rotate(tilt, pivot = Offset(580f, 400f))
             // The bow rises on a wave and at speed.
@@ -438,7 +470,7 @@ private fun DrawScope.drawBoat(spec: HeroSpec, vehicle: ImageBitmap, ink: HeroIn
             }
             motorFoam(pose.seconds, pose.boost, foam)
         }
-    }
+    } }
     if (jumps) {
         splash(Offset(800f, 430f), (a - 1.25f) / 1.1f, 11, 95f, foam)
         splash(Offset(420f, 436f), (a - 1.3f) / 1.1f, 8, 60f, foam)

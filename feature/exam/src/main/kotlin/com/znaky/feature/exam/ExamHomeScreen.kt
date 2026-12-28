@@ -157,7 +157,7 @@ internal fun ExamHome(
     }
 }
 
-/** The green of «Почати вчитись» on home: the colour of a start. */
+/** The colour of a start. */
 private val StartGreen = Color(0xFF4DB384)
 private val StartGreenDark = Color(0xFF3F8F6B)
 

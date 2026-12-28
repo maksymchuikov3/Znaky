@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.znaky.app.navigation.ZnakyApp
+import com.znaky.core.designsystem.hero.HeroStage
 import com.znaky.core.designsystem.theme.DarkZnakyColors
 import com.znaky.core.designsystem.theme.LightZnakyColors
 import com.znaky.core.designsystem.theme.LocalSystemBars
@@ -59,7 +60,8 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalSystemBars provides screens) {
                 ZnakyTheme(darkTheme = dark) {
                     Box(Modifier.fillMaxSize()) {
-                        ZnakyApp()
+                        // The vehicle of the home picture can drive over the whole app, the tab bar too.
+                        HeroStage { ZnakyApp() }
                         if (splash) SplashOverlay(dark = dark, onFinished = { splash = false })
                     }
                 }
