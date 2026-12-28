@@ -12,14 +12,6 @@ interface ReminderScheduler {
     fun scheduleEvening(minuteOfDay: Int?)
 }
 
-/** What the usual daily reminder says; the first launch shows the same words. */
-data class ReminderText(val title: String, val text: String)
-
-fun studyReminder(water: Boolean) = ReminderText(
-    "Зелене світло для 10 хвилин 🚦",
-    if (water) "Час для наступного уроку курсу судноводія." else "Кілька питань чекають на повтор. Поїхали?",
-)
-
 /** Sets both reminders the way they are saved in [settings]. */
 suspend fun ReminderScheduler.scheduleSaved(settings: SettingsRepository) {
     scheduleSavedDaily(settings)

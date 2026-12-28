@@ -18,7 +18,6 @@ import com.znaky.core.domain.reminder.ReminderScheduler
 import com.znaky.core.domain.reminder.scheduleSaved
 import com.znaky.core.domain.reminder.scheduleSavedDaily
 import com.znaky.core.domain.reminder.scheduleSavedEvening
-import com.znaky.core.domain.reminder.studyReminder
 import com.znaky.core.domain.repository.ProgressRepository
 import com.znaky.core.domain.repository.SettingsRepository
 import dagger.Binds
@@ -110,8 +109,9 @@ class ReminderReceiver : BroadcastReceiver() {
                 val examSoon = !evening && settings.examAlert.first() && examDate != null && examDate - today.toEpochDay() == 3L
                 val (title, text) = when {
                     examSoon -> "Іспит у ТСЦ через 3 дні 🏁" to "Час для пробних іспитів. До іспиту залишилося небагато."
+                    water -> "Зелене світло для 10 хвилин 🚦" to "Час для наступного уроку курсу судноводія."
                     evening -> "Вечірній повтор помилок 🌙" to "П’ять хвилин на питання, де були помилки."
-                    else -> studyReminder(water).let { it.title to it.text }
+                    else -> "Зелене світло для 10 хвилин 🚦" to "Кілька питань чекають на повтор. Поїхали?"
                 }
                 notify(context, title, text, if (evening) NOTIFICATION_ID + 1 else NOTIFICATION_ID)
             } finally {

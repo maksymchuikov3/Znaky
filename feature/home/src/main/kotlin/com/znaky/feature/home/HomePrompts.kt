@@ -213,23 +213,11 @@ internal fun ReminderChoice(blocked: Boolean, onOpenSettings: () -> Unit, onAcce
     var days by rememberSaveable { mutableIntStateOf(WEEKDAYS_MASK) }
     SheetBody("Нагадування", onDismiss) {
         if (blocked) NotificationsBlocked(onOpenSettings)
-        ReminderFields(at, days, { at = it }, { days = it })
-        ZButton(reminderAction(days, at), { onAccept(at, days) }, Modifier.fillMaxWidth())
-        TextAction("Не зараз", onDismiss)
-    }
-}
-
-/** The button names when the reminder comes. «в» after a vowel: «Нагадувати в будні». */
-internal fun reminderAction(days: Int, at: Int): String = "Нагадувати ${reminderTime(days, at).replace(Regex("^у "), "в ")}"
-
-/** The time, then the days: the same in the first launch and in the sheet on home. */
-@Composable
-internal fun ReminderFields(at: Int, days: Int, onTime: (Int) -> Unit, onDays: (Int) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FieldLabel("Час")
-        TimeWheels(at, onTime)
-        FieldLabel("Дні", Modifier.padding(top = 4.dp))
+        TimeWheels(at, { at = it })
         // At least one day stays on, otherwise the reminder never comes.
-        DayChips(days, { d -> (days xor (1 shl d)).let { if (it != 0) onDays(it) } }, Modifier)
+        DayChips(days, { d -> (days xor (1 shl d)).let { if (it != 0) days = it } }, Modifier)
+        // «в» after a vowel: «Нагадувати в будні».
+        ZButton("Нагадувати ${reminderTime(days, at).replace(Regex("^у "), "в ")}", { onAccept(at, days) }, Modifier.fillMaxWidth())
+        TextAction("Не зараз", onDismiss)
     }
 }

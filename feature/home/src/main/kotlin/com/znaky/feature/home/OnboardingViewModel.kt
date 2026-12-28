@@ -4,8 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.znaky.core.domain.reminder.ReminderScheduler
+import com.znaky.core.domain.repository.ALL_DAYS_MASK
 import com.znaky.core.domain.repository.SettingsRepository
-import com.znaky.core.domain.repository.StudyPlan
 import com.znaky.core.model.Vehicle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,15 +16,15 @@ import java.time.LocalDate
 import javax.inject.Inject
 
 /** The steps of the first launch, in order. */
-enum class OnboardingStep { VEHICLE, PLAN, REMINDER }
+enum class OnboardingStep { VEHICLE, DATE, REMINDER }
 
-/** The skipper course has no exam, so it has no plan either. */
+/** The skipper course has no exam, so it has no date. */
 internal val Vehicle.steps: List<OnboardingStep>
     get() = if (roadRules) OnboardingStep.entries else listOf(OnboardingStep.VEHICLE, OnboardingStep.REMINDER)
 
 /**
- * The first launch asks for the vehicle, for the road also for the exam date and the minutes a day, and then for
- * the reminder. Each is saved only by the button that names it, all together at the end. Then home opens, never a test.
+ * The first launch asks for the vehicle, for the road also for the exam date, and then for the reminder.
+ * Each is saved only by the button that names it, all together at the end. Then home opens, never a test.
  */
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
@@ -51,9 +51,8 @@ class OnboardingViewModel @Inject constructor(
     fun start() = move(1)
 
     /** [examDate] is null for «Без дати». */
-    fun plan(examDate: LocalDate?, minutesPerDay: Int) {
+    fun date(examDate: LocalDate?) {
         saved[KEY_EXAM_DAY] = examDate?.toEpochDay()
-        saved[KEY_MINUTES] = minutesPerDay
         move(1)
     }
 
@@ -64,20 +63,17 @@ class OnboardingViewModel @Inject constructor(
         saved[KEY_STEP] = steps[(steps.indexOf(step.value) + by).coerceIn(steps.indices)]
     }
 
-    /** [reminderAt] is null for «Не зараз»; it comes only when the phone lets notifications through. */
-    fun finish(reminderAt: Int?, reminderDays: Int) {
+    /** [reminderAt] is null for «Не зараз». The reminder is daily, the days are chosen in the settings; it comes only when the phone lets notifications through. */
+    fun finish(reminderAt: Int?) {
         if (finishing) return
         finishing = true
         val chosen = vehicle.value
         viewModelScope.launch {
             settings.setLicenseCategory(chosen.category)
-            // After the category: the date and the plan belong to the chosen course.
-            if (chosen.roadRules) {
-                saved.get<Long>(KEY_EXAM_DAY)?.let { settings.setExamDate(it) }
-                saved.get<Int>(KEY_MINUTES)?.let { settings.setStudyPlan(StudyPlan(minutesPerDay = it)) }
-            }
+            // After the category: the date belongs to the chosen course.
+            if (chosen.roadRules) saved.get<Long>(KEY_EXAM_DAY)?.let { settings.setExamDate(it) }
             if (reminderAt != null) {
-                settings.setReminderDays(reminderDays)
+                settings.setReminderDays(ALL_DAYS_MASK)
                 settings.setReminderAt(reminderAt)
                 reminders.schedule(reminderAt)
             }
@@ -93,6 +89,5 @@ class OnboardingViewModel @Inject constructor(
         const val KEY_VEHICLE = "vehicle"
         const val KEY_STEP = "step"
         const val KEY_EXAM_DAY = "exam_day"
-        const val KEY_MINUTES = "minutes"
     }
 }

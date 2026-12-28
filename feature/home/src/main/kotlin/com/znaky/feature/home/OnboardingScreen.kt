@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -63,7 +61,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -76,24 +73,19 @@ import com.znaky.core.designsystem.component.NotificationsBlocked
 import com.znaky.core.designsystem.component.PolicySheet
 import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.component.appNameAccent
-import com.znaky.core.designsystem.component.cellText
-import com.znaky.core.designsystem.component.clockTime
+import com.znaky.core.designsystem.component.atTime
 import com.znaky.core.designsystem.component.rememberNotificationAccess
 import com.znaky.core.designsystem.hero.COCKPIT_MIRROR_H
 import com.znaky.core.designsystem.hero.COCKPIT_W
 import com.znaky.core.designsystem.hero.CockpitScene
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
-import com.znaky.core.domain.reminder.studyReminder
 import com.znaky.core.domain.repository.DEFAULT_REMINDER_AT
-import com.znaky.core.domain.repository.StudyPlan
-import com.znaky.core.domain.repository.WEEKDAYS_MASK
 import com.znaky.core.model.Vehicle
-import com.znaky.core.model.pluralForm
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 
-/** First launch: the vehicle, the plan for the road, the reminder. */
+/** First launch: the vehicle, the exam date for the road, the reminder. */
 @Serializable
 data object OnboardingRoute
 
@@ -105,7 +97,7 @@ fun NavGraphBuilder.onboardingScreen(onDone: () -> Unit, onRestore: () -> Unit =
         val finished by viewModel.finished.collectAsStateWithLifecycle()
         LaunchedEffect(finished) { if (finished) onDone() }
         BackHandler(enabled = step != OnboardingStep.VEHICLE, onBack = viewModel::back)
-        OnboardingScreen(vehicle, viewModel::select, viewModel::start, onRestore, step, viewModel::back, viewModel::plan, viewModel::finish)
+        OnboardingScreen(vehicle, viewModel::select, viewModel::start, onRestore, step, viewModel::back, viewModel::date, viewModel::finish)
     }
 }
 
@@ -113,19 +105,14 @@ fun NavGraphBuilder.onboardingScreen(onDone: () -> Unit, onRestore: () -> Unit =
 private val SheetOverlap = 30.dp
 
 /** The sheet without the navigation bar, and how much of it is text that grows with the phone's font. */
-private val SheetHeight = 468.dp
+private val SheetHeight = 404.dp
 private val SheetTextHeight = 250.dp
 
-/** Minutes a day; any other number is in the settings of the plan. */
-private val MinuteChoices = listOf(15, 25, 30, 45)
+/** The three rows of the wheels: the vehicles take the same place. */
+private val FieldsHeight = 138.dp
 
-/** The button names what it confirms. */
-private val Vehicle.start: String
-    get() = when (this) {
-        Vehicle.CAR -> "Почати з категорії\u00A0B"
-        Vehicle.MOTO -> "Почати з категорії\u00A0A"
-        Vehicle.BOAT -> "Почати курс для човна"
-    }
+/** Everything under the main button, so the button is in one place on every step. */
+private val FooterHeight = 96.dp
 
 private val Vehicle.icon: Int
     get() = when (this) {
@@ -146,16 +133,14 @@ internal fun OnboardingScreen(
     onRestore: () -> Unit = {},
     step: OnboardingStep = OnboardingStep.VEHICLE,
     onBack: () -> Unit = {},
-    onPlan: (LocalDate?, Int) -> Unit = { _, _ -> },
-    onFinish: (reminderAt: Int?, days: Int) -> Unit = { _, _ -> },
+    onDate: (LocalDate?) -> Unit = {},
+    onFinish: (reminderAt: Int?) -> Unit = {},
     today: LocalDate = LocalDate.now(),
 ) {
     val c = ZnakyTheme.colors
-    // Here and not in the steps: the card in the scene shows them too, and going back keeps them.
+    // Here and not in the steps: going back keeps them.
     var picked by rememberSaveable { mutableLongStateOf(today.plusMonths(1).toEpochDay()) }
-    var minutes by rememberSaveable { mutableIntStateOf(StudyPlan().minutesPerDay) }
     var at by rememberSaveable { mutableIntStateOf(DEFAULT_REMINDER_AT) }
-    var days by rememberSaveable { mutableIntStateOf(WEEKDAYS_MASK) }
     var showPolicy by rememberSaveable { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize().background(c.surface)) {
         // One height on every step (Maks, 2026-12-28): room for the tallest one, and the fields scroll when it is not enough.
@@ -173,18 +158,6 @@ internal fun OnboardingScreen(
                 }
                 if (step != OnboardingStep.VEHICLE) {
                     BackCircle(onBack)
-                    // Under the back button and the car's mirror; a low picture or large letters leave no room for it.
-                    val cardTop = if (maxHeight / unit >= COCKPIT_MIRROR_H) max(unit * 94f, 72.dp) else 72.dp
-                    if (maxHeight >= 200.dp && LocalDensity.current.fontScale < 1.3f) {
-                        val place = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = cardTop, start = 18.dp, end = 18.dp)
-                        if (step == OnboardingStep.PLAN) {
-                            SceneCard(DsR.drawable.ph_calendar_check, daysLeft((picked - today.toEpochDay()).toInt()), "Заняття по $minutes хв на день", place)
-                        } else {
-                            val words = studyReminder(water = !vehicle.roadRules)
-                            // Without the closing emoji: next to the time it would wrap to a line of its own.
-                            SceneCard(DsR.drawable.ph_bell, words.title.removeSuffix(" 🚦"), words.text, place, note = clockTime(at))
-                        }
-                    }
                 } else {
                     AppName(
                         style = ZnakyType.largeTitle.copy(fontSize = 40.sp, lineHeight = 46.sp, textAlign = TextAlign.Center),
@@ -207,15 +180,23 @@ internal fun OnboardingScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 StepMarks(vehicle.steps.indexOf(step), vehicle.steps.size)
-                if (step == OnboardingStep.PLAN) {
-                    PlanStep(today, LocalDate.ofEpochDay(picked), minutes, { picked = it.toEpochDay() }, { minutes = it }) { onPlan(it, minutes) }
-                } else if (step == OnboardingStep.REMINDER) {
-                    ReminderStep(at, days, { at = it }, { days = it }, onFinish)
-                } else {
-                    StepFields("Тип транспорту") { Choice(vehicle, onSelect) }
-                    ZButton(vehicle.start, onStart, Modifier.widthIn(max = 480.dp).fillMaxWidth())
-                    RestoreLink(onRestore)
-                    PolicyLine { showPolicy = true }
+                when (step) {
+                    OnboardingStep.VEHICLE -> {
+                        StepFields("Тип транспорту") { Choice(vehicle, onSelect) }
+                        MainButton("Далі", onStart)
+                        Footer {
+                            RestoreLink(onRestore)
+                            PolicyLine { showPolicy = true }
+                        }
+                    }
+                    OnboardingStep.DATE -> {
+                        val date = LocalDate.ofEpochDay(picked)
+                        // The button names the date, «Без дати» saves none: home offers it later.
+                        StepFields("Дата іспиту") { DateWheels(date, today, { picked = it.toEpochDay() }) }
+                        MainButton("Обрати ${date.dayMonth()}") { onDate(date) }
+                        Footer { TextAction("Без дати") { onDate(null) } }
+                    }
+                    OnboardingStep.REMINDER -> ReminderStep(at, { at = it }, onFinish)
                 }
             }
         }
@@ -223,75 +204,41 @@ internal fun OnboardingScreen(
     if (showPolicy) PolicySheet(onDismiss = { showPolicy = false })
 }
 
-/** «План підготовки»: the button names the date, «Без дати» saves none. Home offers the date later. */
-@Composable
-private fun ColumnScope.PlanStep(today: LocalDate, date: LocalDate, minutes: Int, onDate: (LocalDate) -> Unit, onMinutes: (Int) -> Unit, onPlan: (LocalDate?) -> Unit) {
-    StepFields("План підготовки") {
-        FieldLabel("Дата іспиту")
-        DateWheels(date, today, onDate)
-        FieldLabel("Час на день", Modifier.padding(top = 4.dp))
-        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            MinuteChoices.forEach { m -> MinutesChip(m, m == minutes, Modifier.weight(1f)) { onMinutes(m) } }
-        }
-    }
-    ZButton("Обрати ${date.dayMonth()}", { onPlan(date) }, Modifier.widthIn(max = 480.dp).fillMaxWidth())
-    TextAction("Без дати") { onPlan(null) }
-}
-
 /** «Нагадування»: the system is asked for its permission only by the button that turns the reminder on. */
 @Composable
-private fun ColumnScope.ReminderStep(at: Int, days: Int, onTime: (Int) -> Unit, onDays: (Int) -> Unit, onFinish: (Int?, Int) -> Unit) {
+private fun ColumnScope.ReminderStep(at: Int, onTime: (Int) -> Unit, onFinish: (Int?) -> Unit) {
     val access = rememberNotificationAccess()
     var refused by rememberSaveable { mutableStateOf(false) }
     StepFields("Нагадування") {
-        if (refused && !access.allowed) NotificationsBlocked(access::openSettings)
-        ReminderFields(at, days, onTime, onDays)
+        // In place of the wheels: the sheet keeps its height, and the chosen time stays in the button.
+        if (refused && !access.allowed) NotificationsBlocked(access::openSettings) else TimeWheels(at, onTime)
     }
-    ZButton(
-        reminderAction(days, at),
-        { access.request { ok -> if (ok) onFinish(at, days) else refused = true } },
-        Modifier.widthIn(max = 480.dp).fillMaxWidth(),
-    )
-    TextAction("Не зараз") { onFinish(null, days) }
+    MainButton("Нагадувати ${atTime(at)}") { access.request { ok -> if (ok) onFinish(at) else refused = true } }
+    Footer { TextAction("Не зараз") { onFinish(null) } }
 }
 
-/** The title and the fields of a step; they scroll when the sheet is too low for them. */
+/** The title and the one choice of a step; they scroll when the sheet is too low for them. */
 @Composable
-private fun ColumnScope.StepFields(title: String, content: @Composable ColumnScope.() -> Unit) {
+private fun ColumnScope.StepFields(title: String, content: @Composable () -> Unit) {
     Column(
         Modifier.widthIn(max = 480.dp).weight(1f).verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(
-            title, style = ZnakyType.title, color = ZnakyTheme.colors.textPrimary, textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = 4.dp).semantics { heading() },
-        )
-        content()
-        Spacer(Modifier.height(4.dp))
+        Text(title, style = ZnakyType.title, color = ZnakyTheme.colors.textPrimary, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+        Column(Modifier.fillMaxWidth().heightIn(min = FieldsHeight), Arrangement.Center, Alignment.CenterHorizontally) { content() }
     }
 }
 
 @Composable
-internal fun FieldLabel(text: String, modifier: Modifier = Modifier) {
-    Text(text, style = ZnakyType.subhead, color = ZnakyTheme.colors.textSecondary, modifier = modifier.fillMaxWidth())
-}
+private fun MainButton(text: String, onClick: () -> Unit) = ZButton(text, onClick, Modifier.widthIn(max = 480.dp).fillMaxWidth())
 
 @Composable
-private fun MinutesChip(minutes: Int, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val c = ZnakyTheme.colors
-    val mark = if (c.isDark) c.link else c.primary
-    val shape = RoundedCornerShape(15.dp)
-    Box(
-        modifier
-            .clip(shape)
-            .background(if (on) c.primaryTint else c.surfaceMuted)
-            .border(2.dp, if (on) mark else Color.Transparent, shape)
-            .selectable(on, role = Role.RadioButton, onClick = onClick)
-            .heightIn(min = 48.dp)
-            .semantics { contentDescription = "$minutes хвилин на день" },
-        contentAlignment = Alignment.Center,
-    ) { Text("$minutes хв", style = ZnakyType.bodyStrong, fontSize = cellText(15), color = if (on) mark else c.textSecondary, maxLines = 1) }
+private fun Footer(content: @Composable () -> Unit) {
+    Column(
+        Modifier.widthIn(max = 480.dp).fillMaxWidth().heightIn(min = FooterHeight),
+        Arrangement.spacedBy(8.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
+    ) { content() }
 }
 
 /** Where the first launch is: the current step is the long mark. */
@@ -308,38 +255,6 @@ private fun StepMarks(step: Int, count: Int) {
         }
     }
 }
-
-/** A card in the sky with what the step comes to: the days left, or the notification itself. */
-@Composable
-private fun SceneCard(icon: Int, title: String, text: String, modifier: Modifier = Modifier, note: String? = null) {
-    val c = ZnakyTheme.colors
-    Row(
-        modifier
-            .widthIn(max = 420.dp)
-            .fillMaxWidth()
-            .shadow(8.dp, RoundedCornerShape(20.dp), ambientColor = Color(0x33000000), spotColor = Color(0x33000000))
-            .clip(RoundedCornerShape(20.dp))
-            .background(c.surface)
-            .padding(12.dp)
-            .semantics(mergeDescendants = true) { },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(c.primaryTint), contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), contentDescription = null, tint = c.link, modifier = Modifier.size(22.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(title, style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f))
-                if (note != null) Text(note, style = ZnakyType.footnote, color = c.textSecondary)
-            }
-            Text(text, style = ZnakyType.footnote, color = c.textSecondary)
-        }
-    }
-}
-
-private fun daysLeft(days: Int): String =
-    if (days == 0) "Іспит сьогодні" else "$days ${pluralForm(days, "день", "дні", "днів")} до іспиту"
 
 @Composable
 private fun BackCircle(onClick: () -> Unit) {
@@ -359,26 +274,41 @@ private fun BackCircle(onClick: () -> Unit) {
 @Composable
 private fun Choice(vehicle: Vehicle, onSelect: (Vehicle) -> Unit) {
     val c = ZnakyTheme.colors
-    Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Vehicle.entries.forEach { v ->
-            Option(v, v == vehicle, { onSelect(v) }) { tint ->
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Icon(painterResource(v.icon), contentDescription = null, tint = tint, modifier = Modifier.size(28.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(v.title, style = ZnakyType.bodyStrong, color = c.textPrimary)
-                        Text(v.meta, style = ZnakyType.footnote, color = c.textSecondary)
-                    }
-                    // Its place is kept, so the text does not move with the choice.
-                    Box(Modifier.size(24.dp).clip(CircleShape).background(if (v == vehicle) tint else Color.Transparent), contentAlignment = Alignment.Center) {
-                        if (v == vehicle) Icon(painterResource(DsR.drawable.ph_check), contentDescription = null, tint = if (c.isDark) c.background else c.onPrimary, modifier = Modifier.size(14.dp))
+    // Three names do not fit one line with a large phone font: they go one under another.
+    if (LocalDensity.current.fontScale >= 1.2f) {
+        Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Vehicle.entries.forEach { v ->
+                Option(v, v == vehicle, { onSelect(v) }) { tint ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(painterResource(v.icon), contentDescription = null, tint = tint, modifier = Modifier.size(28.dp))
+                        Text(v.title, style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f))
+                        if (v == vehicle) Box(Modifier.size(24.dp).clip(CircleShape).background(tint), contentAlignment = Alignment.Center) {
+                            Icon(painterResource(DsR.drawable.ph_check), contentDescription = null, tint = if (c.isDark) c.background else c.onPrimary, modifier = Modifier.size(14.dp))
+                        }
                     }
                 }
             }
         }
+    } else {
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            Vehicle.entries.forEach { v ->
+                Option(v, v == vehicle, { onSelect(v) }, Modifier.weight(1f)) { tint ->
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(min = 78.dp).padding(horizontal = 2.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                    ) {
+                        Icon(painterResource(v.icon), contentDescription = null, tint = tint, modifier = Modifier.size(30.dp))
+                        Text(if (v == Vehicle.CAR) v.label else v.title, style = ZnakyType.footnote, color = c.textPrimary, maxLines = 1)
+                    }
+                }
+            }
+        }
+        Text(vehicle.meta, style = ZnakyType.subhead, color = c.textSecondary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp))
     }
 }
 
