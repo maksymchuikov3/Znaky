@@ -81,7 +81,6 @@ import com.znaky.feature.home.onboardingScreen
 import com.znaky.feature.home.tourScreen
 import com.znaky.feature.learn.MarkingsRoute
 import com.znaky.feature.learn.ReaderRoute
-import com.znaky.feature.learn.RuleSectionRoute
 import com.znaky.feature.learn.RulesRoute
 import com.znaky.feature.learn.WaterSignsRoute
 import com.znaky.feature.learn.SignSprintRoute
@@ -202,7 +201,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                     // «course:moto:gear» opens a chapter of the moto or boat course from the home book.
                     // «pdr:8:moto» is «Продовжити» on the theory tile: the first ПДР section not read yet.
                     id.startsWith("pdr:") -> id.split(':').let { parts ->
-                        navController.navigate(RuleSectionRoute(parts[1].toInt(), moto = parts.getOrNull(2) == "moto"))
+                        navController.navigate(ReaderRoute(parts[1].toInt()))
                     }
                     // The books of «Довідник правил»: «boat:all» and «psvv:all» are their contents.
                     id == "boat:all" -> navController.navigate(RulesRoute(book = "boat"))
@@ -213,23 +212,19 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
             }
             val openReview: () -> Unit = { navController.navigateToReview() }
             val openTheory: (RuleTarget) -> Unit = { t ->
-                val point = t.point
-                navController.navigate(
-                    if (point != null) ReaderRoute(t.section, t.book, point = point, at = t.index, peek = true) else RuleSectionRoute(t.section, t.book, peek = true),
-                )
+                navController.navigate(ReaderRoute(t.section, t.book, point = t.point.orEmpty(), at = t.index, peek = true))
             }
             // The contents stay under the section: «Назад» leads there, with signs, markings and the rest.
-            fun openLesson(section: RuleSectionRoute) {
+            fun openLesson(section: ReaderRoute) {
                 openSection(if (section.book == PDR_BOOK) HomeSection.RULES else HomeSection.LEARN)
                 navController.navigate(section)
             }
             val openResume: (ResumeTarget) -> Unit = { target ->
                 when (target) {
-                    is ResumeTarget.Start -> target.lesson?.let { openLesson(RuleSectionRoute(it.section, it.book)) } ?: openSection(HomeSection.RULES)
-                    is ResumeTarget.NextLesson -> openLesson(RuleSectionRoute(target.lesson.section, target.lesson.book))
+                    is ResumeTarget.Start -> target.lesson?.let { openLesson(ReaderRoute(it.section, it.book)) } ?: openSection(HomeSection.RULES)
+                    is ResumeTarget.NextLesson -> openLesson(ReaderRoute(target.lesson.section, target.lesson.book))
                     is ResumeTarget.Reading -> with(target.place) {
-                        openLesson(RuleSectionRoute(section, book, point = point, at = index))
-                        if (asBook) navController.navigate(ReaderRoute(section, book, point = point, at = index))
+                        openLesson(ReaderRoute(section, book, point = point, at = index))
                     }
                     // The test left halfway goes on, be it the short one or all questions of the section.
                     is ResumeTarget.SectionTest -> navController.navigate(
@@ -316,7 +311,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
             }, onTopic = { navController.navigateToTopic(it) })
             visualScreens(
                 navController,
-                onOpenRule = { section, point -> navController.navigate(if (point.isNotEmpty()) ReaderRoute(section, point = point, peek = true) else RuleSectionRoute(section, peek = true)) },
+                onOpenRule = { section, point -> navController.navigate(ReaderRoute(section, point = point, peek = true)) },
                 onOpenOfficer = { navController.navigate(OfficerGuideRoute) },
             )
             carScreens(

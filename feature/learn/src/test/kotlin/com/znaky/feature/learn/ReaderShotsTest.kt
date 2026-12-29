@@ -22,6 +22,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.activity.ComponentActivity
 import android.graphics.Canvas
 import androidx.compose.ui.text.TextStyle
@@ -58,7 +60,7 @@ class ReaderShotsTest {
     private var pageNo by mutableStateOf(0)
     private var colors by mutableStateOf(Paper)
 
-    private fun points(s: PdrSection) = s.points.filter { !it.excluded && it.blocks.isNotEmpty() }
+    private fun points(s: PdrSection) = s.readerPoints()
 
     /**
      * [draw] false: the pages are only split and measured. A drawn picture comes from an IO thread, which under the test
@@ -105,6 +107,39 @@ class ReaderShotsTest {
                 }
             }
         }
+    }
+
+    /** The reader is the only place with the text: nothing of a section may be missing from its pages. */
+    @Test
+    fun theWholeTextIsOnThePages() {
+        fun String.bare() = filterNot { it.isWhitespace() }
+        setReader(draw = false)
+        rule.waitForIdle()
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        for (key in listOf(PdrText.PDR, PdrText.BOAT, PdrText.PSVV)) {
+            val rules = runBlocking { PdrText.load(context, key) }
+            for (s in rules.sections) rule.runOnIdle {
+                val shown = buildReaderPages(context, key, s, s.readerPoints(), metrics!!)
+                    .flatMap { it.pieces }.filterIsInstance<Piece.Txt>().joinToString("") { it.text }.bare()
+                val inForce = s.points.filter { !it.excluded }
+                val texts = listOf(s.title) + inForce.mapNotNull { it.heading } +
+                    (s.intro + s.footnote + inForce.flatMap { it.headingIntro + it.blocks }).filter { it.t != "img" && it.t != "table" }.map { it.text }
+                texts.forEach { assertTrue("$key, розділ ${s.n}: немає «${it.take(60)}»", it.bare() in shown) }
+            }
+        }
+    }
+
+    @Test
+    fun theLastPageHasTheTestAndTheNextSection() {
+        var opened = false
+        rule.setContent {
+            com.znaky.core.designsystem.theme.ZnakyTheme {
+                SectionEnd("2", 60, onTest = {}, next = "3" to "Рух транспортних засобів", onNext = { opened = true })
+            }
+        }
+        rule.onNodeWithText("Закріпити тему", substring = true).assertExists()
+        rule.onNodeWithText("Рух транспортних засобів").performClick()
+        assertTrue(opened)
     }
 
     @Test

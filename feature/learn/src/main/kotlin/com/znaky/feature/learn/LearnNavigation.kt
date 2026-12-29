@@ -12,13 +12,10 @@ import kotlinx.serialization.Serializable
 /** [book]: «pdr» or «boat» (see [PdrText]); [moto] marks the points about motorcycles. */
 @Serializable data class RulesRoute(val book: String = "pdr", val moto: Boolean = false)
 /**
- * [point] and [at] (its position in the section) open the section on that point, where reading stopped.
+ * A section of a book, opened as a book: the whole text page by page. [point] («9.4») and [at] (its position in the
+ * section) open it on that point, where reading stopped or e.g. from the exam mistakes review.
  * [peek]: a rule opened for a look, e.g. from an explanation; the place where reading stopped stays as it was.
  */
-@Serializable data class RuleSectionRoute(
-    val section: Int, val book: String = "pdr", val moto: Boolean = false, val point: String = "", val at: Int = -1, val peek: Boolean = false,
-)
-/** [point] («9.4») opens the reader on that point of the Rules, e.g. from the exam mistakes review; [at] and [peek] as in [RuleSectionRoute]. */
 @Serializable data class ReaderRoute(
     val section: Int, val book: String = "pdr", val page: Int = -1, val point: String = "", val at: Int = -1, val peek: Boolean = false,
 )
@@ -70,7 +67,8 @@ fun NavGraphBuilder.learnScreens(
             r.book,
             r.moto,
             onBack = back,
-            onOpen = { navController.navigate(RuleSectionRoute(it, r.book, r.moto)) },
+            onOpen = { navController.navigate(ReaderRoute(it, r.book)) },
+            onOpenPoint = { section, point, at -> navController.navigate(ReaderRoute(section, r.book, point = point, at = at)) },
             onOpenSigns = { navController.navigate(SignsRoute) },
             onOpenMarkings = { navController.navigate(MarkingsRoute) },
             onOpenOfficer = { navController.navigate(OfficerGuideRoute) },
@@ -78,26 +76,14 @@ fun NavGraphBuilder.learnScreens(
             onOpenTopic = onTopic,
         )
     }
-    composable<RuleSectionRoute> { entry ->
-        val r = entry.toRoute<RuleSectionRoute>()
-        RuleSectionScreen(
-            r.section,
-            r.book,
-            r.moto,
-            onBack = back,
-            onTest = { onPractice(it.topics, it.title, it.count, it.filter) },
-            onOpenSign = { group, code -> navController.navigate(SignCardsRoute(group, code)) },
-            onOpenMarkings = { navController.navigate(MarkingsRoute) },
-            onOpenSection = { navController.navigate(RuleSectionRoute(it, r.book, r.moto, peek = r.peek)) },
-            onRead = { navController.navigate(ReaderRoute(r.section, r.book, peek = r.peek)) },
-            startPoint = r.point,
-            startAt = r.at,
-            peek = r.peek,
-        )
-    }
     composable<ReaderRoute> { entry ->
         val r = entry.toRoute<ReaderRoute>()
-        ReaderScreen(r.section, r.book, onBack = back, startPage = r.page, startPoint = r.point, startIndex = r.at, peek = r.peek)
+        ReaderScreen(
+            r.section, r.book, onBack = back, startPage = r.page, startPoint = r.point, startIndex = r.at, peek = r.peek,
+            onTest = { onPractice(it.topics, it.title, it.count, it.filter) },
+            // The next section takes the place of this one: «Назад» leads to the contents.
+            onOpenSection = { navController.navigate(ReaderRoute(it, r.book)) { popUpTo<ReaderRoute> { inclusive = true } } },
+        )
     }
     composable<MarkingsRoute> {
         MarkingsScreen(onBack = back, onTest = { onPractice("tr-34", "Тест · розмітка", null, null) })

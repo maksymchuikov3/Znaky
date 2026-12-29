@@ -128,6 +128,8 @@ internal fun ReaderScreen(
     startIndex: Int = -1,
     /** Only a look: the place where reading stopped stays as it was. */
     peek: Boolean = false,
+    onTest: (SectionTest) -> Unit = {},
+    onOpenSection: (Int) -> Unit = {},
     viewModel: RulesViewModel = hiltViewModel(),
 ) {
     val book by viewModel.book(bookKey).collectAsStateWithLifecycle()
@@ -139,8 +141,8 @@ internal fun ReaderScreen(
     val context = LocalContext.current
     val prefs = remember { ReaderPrefs(context) }
     val narrator = rememberSectionNarrator()
-    val points = remember(s) { s.points.filter { !it.excluded && it.blocks.isNotEmpty() } }
-    if (points.isEmpty()) return LoadingBox()
+    val points = remember(s) { s.readerPoints() }
+    val topics by viewModel.topics.collectAsStateWithLifecycle()
     val vehicle by viewModel.vehicle.collectAsStateWithLifecycle()
     val course = vehicle ?: return LoadingBox()
     val key = "$bookKey-${s.n}"
@@ -185,7 +187,10 @@ internal fun ReaderScreen(
             startPoint.isEmpty() -> -1
             else -> points.indexOfFirst { it.n == startPoint }
         }
-        val startAt = (if (pointIndex >= 0) pointIndex else if (startPage >= 0) startPage else prefs.lastPage(pageKey)).coerceIn(0, points.lastIndex)
+        val startAt = (if (pointIndex >= 0) pointIndex else if (startPage >= 0) startPage else if (startPoint.isNotEmpty() || peek) 0 else prefs.lastPage(pageKey))
+            .coerceIn(0, points.lastIndex)
+            // A section read to the end opens from its beginning again.
+            .let { if (pointIndex < 0 && startPage < 0 && it == points.lastIndex) 0 else it }
         // Where the reader is: the point and the page within it (pages change with the text size, points do not).
         var anchor by remember { mutableIntStateOf(startAt) }
         var anchorStep by remember { mutableIntStateOf(0) }
@@ -198,9 +203,11 @@ internal fun ReaderScreen(
             val count = pages.count { it.point == anchor }.coerceAtLeast(1)
             return first + anchorStep.coerceAtMost(count - 1)
         }
+        // After the text comes one more page: the section test and the next section. Not when a rule is only looked up.
+        val pageCount = pages.size + if (peek) 0 else 1
         // A new pager for each reading direction, opened on the page being read (Maks: switching the
         // direction must not go back to the start of the section).
-        val pager = key(prefs.horizontal) { rememberPagerState(initialPage = seenPage.coerceIn(0, pages.lastIndex)) { pages.size } }
+        val pager = key(prefs.horizontal) { rememberPagerState(initialPage = seenPage.coerceIn(0, pageCount - 1)) { pageCount } }
         LaunchedEffect(pager.currentPage, pages) {
             if (laidOut !== pages) {
                 // New text size or typeface: stay on the same point and about the same place in it.
@@ -215,11 +222,11 @@ internal fun ReaderScreen(
                 prefs.rememberPage(pageKey, anchor)
                 // The boat «Вчити» screen resumes from the last section opened and marks a section read at its last point.
                 viewModel.rememberSection(bookKey, s.n)
-                val place = s.placeOf(bookKey, s.points.indexOfFirst { it === points[anchor] }, asBook = true, finished = pager.currentPage == pages.lastIndex)
+                val place = s.placeOf(bookKey, s.points.indexOfFirst { it === points[anchor] }, finished = pager.currentPage >= pages.lastIndex)
                 if (turned) viewModel.movePlace(place) else viewModel.openInReader(place)
                 turned = true
             }
-            if (pager.currentPage == pages.lastIndex) viewModel.markRead(bookKey, s.n)
+            if (pager.currentPage >= pages.lastIndex) viewModel.markRead(bookKey, s.n)
         }
         val page = pager.currentPage.coerceIn(0, pages.lastIndex)
         val point = pages[page].point
@@ -240,7 +247,21 @@ internal fun ReaderScreen(
                     .padding(horizontal = 28.dp).padding(top = 56.dp),
                 verticalArrangement = Arrangement.spacedBy(PageMetrics.GAP),
             ) {
-                pages.getOrNull(i)?.pieces?.forEach { piece -> ReaderPiece(piece, metrics, colors) }
+                val shown = pages.getOrNull(i)
+                if (shown != null) {
+                    shown.pieces.forEach { piece -> ReaderPiece(piece, metrics, colors) }
+                } else {
+                    val sectionTopics = if (bookKey == PdrText.PDR) topics[s.n].orEmpty() else emptyList()
+                    val next = book?.sections.orEmpty().let { all -> all.getOrNull(all.indexOfFirst { it.n == s.n } + 1) }
+                    SectionEnd(
+                        number = sectionNo ?: s.n.toString(),
+                        questions = sectionTopics.sumOf { it.questionCount },
+                        onTest = { count -> onTest(SectionTest(sectionTopics.joinToString(",") { it.id }, "Тест · розділ ${s.n}", count)) },
+                        next = next?.let { (book?.sectionNumber(it.n) ?: it.n.toString()) to it.title },
+                        onNext = { next?.let { onOpenSection(it.n) } },
+                        modifier = Modifier.padding(bottom = 96.dp),
+                    )
+                }
             }
         }
         if (panel) {
@@ -262,7 +283,7 @@ internal fun ReaderScreen(
         if (listenChoice) {
             ListenFromSheet(page + 1, colors, onDismiss = { listenChoice = false }) { fromStart ->
                 listenChoice = false
-                narrator.play(spokenPages(s, pages, if (fromStart) 0 else page), key)
+                narrator.play(spokenPages(pages, if (fromStart) 0 else page), key)
             }
         }
         // The top bar is always shown (Maks), the text starts right under it.

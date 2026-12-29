@@ -39,13 +39,8 @@ internal class ReaderStyles(private val size: Float, private val family: FontFam
     val caption = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
 }
 
-/** The pieces of one point, in reading order (the rules text word for word, then its pictures). */
-internal fun pointPieces(p: PdrPoint, first: Boolean, sectionTitle: String, pictures: List<PointIllustration>, signSection: Int?): List<Piece> = buildList {
-    if (first) add(Piece.Txt(sectionTitle, TextKind.Title))
-    p.heading?.let { add(Piece.Txt(it, TextKind.Heading)) }
-    // «§ 3.8.1»; figures and signs of the ПСВВШУ appendices keep their printed label («Рис. 5», «А.1»).
-    if (!p.note) add(Piece.Txt(if (p.label.firstOrNull()?.isDigit() == true) "§ ${p.label}" else p.label, TextKind.Rule))
-    p.blocks.forEach { b ->
+private fun blockPieces(blocks: List<PdrBlock>): List<Piece> = buildList {
+    blocks.forEach { b ->
         when (b.t) {
             "li" -> add(Piece.Txt("${b.mark.orEmpty()} ${b.text}", TextKind.Body))
             "table" -> b.rows.forEach { r -> add(Piece.Txt(r.joinToString("  ·  "), TextKind.Table)) }
@@ -54,6 +49,15 @@ internal fun pointPieces(p: PdrPoint, first: Boolean, sectionTitle: String, pict
             else -> add(Piece.Txt(b.text, TextKind.Body))
         }
     }
+}
+
+/** The pieces of one point, in reading order (the rules text word for word, then its pictures). */
+internal fun pointPieces(p: PdrPoint, pictures: List<PointIllustration>, signSection: Int?): List<Piece> = buildList {
+    p.heading?.let { add(Piece.Txt(it, TextKind.Heading)) }
+    addAll(blockPieces(p.headingIntro))
+    // «§ 3.8.1»; figures and signs of the ПСВВШУ appendices keep their printed label («Рис. 5», «А.1»).
+    if (!p.note) add(Piece.Txt(if (p.label.firstOrNull()?.isDigit() == true) "§ ${p.label}" else p.label, TextKind.Rule))
+    addAll(blockPieces(p.blocks))
     pictures.forEach { add(Piece.Pic(it)) }
     when (signSection) {
         33 -> if (!p.note && !p.excluded && p.linkedSigns().isNotEmpty()) add(Piece.Signs(p))
@@ -170,15 +174,38 @@ internal fun paginate(
     return pages
 }
 
-/** All pages of one section of a book: what the reader shows, page by page. */
+/**
+ * The points that make up the reader's pages; a saved page is a position in this list. A section
+ * with an introduction only (the last one of the boat rules) is one unnumbered point.
+ */
+internal fun PdrSection.readerPoints(): List<PdrPoint> =
+    points.filter { it.isRead() }.ifEmpty { listOf(PdrPoint(n = "", note = true, blocks = emptyList())) }
+
+private fun PdrPoint.isRead() = !excluded && blocks.isNotEmpty()
+
+/**
+ * All pages of one section of a book: what the reader shows, page by page. The whole text is here: the section's
+ * introduction and closing note, and the numbered headings that have no text of their own (ПСВВШУ, appendix 5).
+ */
 internal fun buildReaderPages(context: android.content.Context, bookKey: String, s: PdrSection, points: List<PdrPoint>, metrics: PageMetrics): List<ReaderPage> = paginate(
     points.mapIndexed { i, p ->
-        pointPieces(
-            p, first = i == 0, sectionTitle = s.title,
-            // Sections 33–34 reuse sign and marking numbers (4.1, 5.38.1…), so the point pictures of sections 1–32 must not show there.
-            pictures = if (bookKey == PdrText.PDR && s.n < 33) PointIllustrations.forPoint(context, p.n) else emptyList(),
-            signSection = if (bookKey == PdrText.PDR && s.n >= 33) s.n else null,
-        )
+        buildList {
+            if (i == 0) {
+                add(Piece.Txt(s.title, TextKind.Title))
+                addAll(blockPieces(s.intro))
+            }
+            s.points.take(s.points.indexOfFirst { it === p }.coerceAtLeast(0)).takeLastWhile { !it.isRead() }
+                .filter { !it.excluded && it.heading != null }.forEach { addAll(pointPieces(it, emptyList(), null)) }
+            addAll(
+                pointPieces(
+                    p,
+                    // Sections 33–34 reuse sign and marking numbers (4.1, 5.38.1…), so the point pictures of sections 1–32 must not show there.
+                    pictures = if (bookKey == PdrText.PDR && s.n < 33) PointIllustrations.forPoint(context, p.n) else emptyList(),
+                    signSection = if (bookKey == PdrText.PDR && s.n >= 33) s.n else null,
+                ),
+            )
+            if (i == points.lastIndex) addAll(blockPieces(s.footnote))
+        }
     },
     metrics.pageHeight, metrics.gap, metrics::height, metrics::split,
 )
