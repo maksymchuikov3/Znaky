@@ -16,7 +16,6 @@ body{background:radial-gradient(ellipse closest-side at 50% 48%,#fff,#e3e8f1)}bo
 #grid{display:none}.call{pointer-events:auto;cursor:pointer}.call.pin{background:transparent;padding:0}.pin .num{width:24px;height:24px;border:1px solid white;color:white;background:#151a28;font-size:12px}.pin .num.orange{background:#bd570c}
 body[data-theme=dark]{background:radial-gradient(ellipse at 50% 77%,#384156,transparent 36%),radial-gradient(ellipse at 50% 42%,#283143,#10141e 74%)}
 .tag{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;background:var(--sel);color:var(--onsel);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600}
-.hit{position:absolute;width:36px;height:36px;margin:-18px;border-radius:50%;pointer-events:auto;cursor:pointer}
-body{--sel:#5966BD;--onsel:#fff}body[data-theme=dark]{--sel:#B3BFF5;--onsel:#1E2440}#lines .sel{stroke:var(--sel);stroke-width:5}#lines .lead{stroke:var(--sel);stroke-width:2;opacity:1}
+body{--sel:#5966BD;--onsel:#fff}body[data-theme=dark]{--sel:#B3BFF5;--onsel:#1E2440}#lines .sel{stroke:var(--sel);stroke-width:5}#lines .lead{stroke:var(--sel);stroke-width:2;opacity:1}#lines .lead.back{stroke-dasharray:5 4;opacity:.8}#lines circle.back{stroke-width:3;stroke-dasharray:5 3}
 </style></head><body><script>document.body.dataset.theme=location.search==="?dark"?"dark":"light"</script><div id="grid"></div><canvas id="c"></canvas><svg id="lines"></svg><div id="ov"></div>
 <script src="rz.js"></script></body></html>

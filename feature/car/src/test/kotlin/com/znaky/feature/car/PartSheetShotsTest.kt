@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
@@ -120,5 +121,29 @@ class PartSheetShotsTest {
         rule.onNodeWithText(parts[1].kid).performTouchInput { swipeUp(startY = bottom, endY = bottom - 900f) }
         rule.waitForIdle()
         assertEquals(SheetStop.Full, stop)
+    }
+
+    @Test
+    fun turnHintGivesWayToReset() {
+        var turned by mutableStateOf(false)
+        var resets = 0
+        rule.setContent {
+            ZnakyTheme(darkTheme = dark) {
+                val look = if (dark) DarkLook else LightLook
+                Box(Modifier.fillMaxSize().background(look.stage)) { StageControls(hint = !turned, turned = turned, look = look) { resets++ } }
+            }
+        }
+        rule.onNodeWithText("Модель обертається пальцем").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Початковий вигляд").assertDoesNotExist()
+        for (night in listOf(false, true)) {
+            dark = night
+            turned = false
+            shot("turn-hint")
+            turned = true
+            shot("turn-reset")
+        }
+        rule.onNodeWithText("Модель обертається пальцем").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Початковий вигляд").performClick()
+        assertEquals(1, resets)
     }
 }
