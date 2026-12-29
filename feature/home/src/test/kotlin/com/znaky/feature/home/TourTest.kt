@@ -137,8 +137,9 @@ class TourTest {
     /** The clock of the pictures runs: frames of every scene differ from one second to the next. */
     @Test
     fun thePicturesMove() {
-        show(moving = true)
+        // Before the content: the clock of the pictures never stops, so waiting for it would not end.
         rule.mainClock.autoAdvance = false
+        show(moving = true)
         for (i in Vehicle.CAR.tour.indices) {
             page = i
             rule.mainClock.advanceTimeByFrame()
