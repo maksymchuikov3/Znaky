@@ -339,6 +339,19 @@ svg("lane_xv", 100, 50, rect(0, 0, 49.6, 50, "#1c1c1c", 3) + rect(50.400, 0, 49.
 svg("t31", 100, 52, text(50, 44, "3.1", 58, length=88))
 svg("t321", 100, 38, text(50, 33, "3.21", 43, length=90))
 
+# --- water signs (annex 4 of the ПСВВШУ, tools/content/water_vec.py) -----------------------------------------------------------------
+sys.path.insert(0, os.path.join(HERE, ".."))
+import water_vec  # noqa: E402
+
+for name, n in (("water_a2", 160), ("water_b2", 174), ("water_a5", 163)):
+    w, h, s = water_vec.PICS[n]
+    if n == 163:  # in the bank the bar lies over the anchor and the red is brighter
+        s = s.replace(water_vec.SIGN_RED, "#ff0012")
+        head, bar = s.split("<path", 1)
+        bar, rest = bar.split("/>", 1)
+        s = head + rest.replace("</svg>", f"<path{bar}/></svg>")
+    K[name] = (w, h, s.replace(f'width="{w}" height="{h}"', 'width="800"', 1).replace('<rect width="100%" height="100%" fill="#fff"/>', ""))
+
 
 def main(out, fonts):
     faces = "".join(
