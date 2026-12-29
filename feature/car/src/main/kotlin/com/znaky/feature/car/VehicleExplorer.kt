@@ -83,7 +83,7 @@ internal fun VehicleExplorer(
     // The model was turned or zoomed by finger: the way back is offered.
     var turned by remember(scene) { mutableStateOf(false) }
     val context = LocalContext.current
-    val hints = remember { context.getSharedPreferences("overview3d", Context.MODE_PRIVATE) }
+    val hints = remember(context) { context.getSharedPreferences("overview_done", Context.MODE_PRIVATE) }
     // Shown until the first turn ever.
     var hint by remember { mutableStateOf(!hints.getBoolean(TURN_KNOWN, false)) }
     val id = ids[index.coerceIn(0, ids.lastIndex)]
@@ -209,7 +209,7 @@ internal fun VehicleExplorer(
     }
 }
 
-private const val TURN_KNOWN = "turn_known"
+private const val TURN_KNOWN = "model_turned"
 
 /** Over the lower edge of the model: a hint until the first turn, then the way back to the opening view. */
 @Composable
