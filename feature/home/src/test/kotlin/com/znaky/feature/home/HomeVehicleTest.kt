@@ -376,13 +376,13 @@ class HomeVehicleTest {
         save("narrow-130")
     }
 
-    /** «Додатково»: one card with three rows, each a full-width button. */
+    /** «Додатково»: one card of rows, each a full-width button. */
     @Test
     @Config(qualifiers = "w390dp-h1200dp-xhdpi")
     fun theOtherSectionsAreRowsOfOneCard() {
         rule.onNodeWithText("ДОДАТКОВО").assertIsDisplayed()
         fun bounds(title: String) = rule.onNodeWithText(title).fetchSemanticsNode().boundsInRoot
-        val rows = listOf("Словник водія", "Збережене", "Будова авто").map(::bounds)
+        val rows = listOf("Збережене", "Будова авто").map(::bounds)
         rows.zipWithNext { a, b ->
             assertEquals(a.left, b.left, 1f)
             assertEquals(a.width, b.width, 1f)
