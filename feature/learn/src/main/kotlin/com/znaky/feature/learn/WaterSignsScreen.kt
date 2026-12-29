@@ -254,7 +254,7 @@ private fun SignCell(items: List<WaterItem>, color: Color, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         items.forEach { item ->
             item.image?.let {
-                AssetPicture(it, "", Modifier.widthIn(max = item.w.dp).fillMaxWidth().aspectRatio(item.w.toFloat() / item.h))
+                WaterPicture(it, "", Modifier.widthIn(max = item.w.dp).fillMaxWidth().aspectRatio(item.w.toFloat() / item.h))
             }
             if (item.text.isNotEmpty()) {
                 Text(item.text, style = ZnakyType.footnote, color = color, textAlign = TextAlign.Center)
@@ -270,13 +270,13 @@ private const val ANNEX_BASE = 8
 @Composable
 internal fun SignPicture(sign: WaterSign, description: String, modifier: Modifier = Modifier) {
     Box(modifier.clip(RoundedCornerShape(14.dp)).background(Color.White).padding(10.dp), contentAlignment = Alignment.Center) {
-        AssetPicture(sign.image, description, Modifier.aspectRatio(sign.w.toFloat() / sign.h, matchHeightConstraintsFirst = sign.w < sign.h * 1.4f))
+        WaterPicture(sign.image, description, Modifier.aspectRatio(sign.w.toFloat() / sign.h, matchHeightConstraintsFirst = sign.w < sign.h * 1.4f))
     }
 }
 
 /** Keeps its place while the picture is being read. */
 @Composable
-private fun AssetPicture(src: String, description: String, modifier: Modifier) {
+private fun WaterPicture(src: String, description: String, modifier: Modifier) {
     val context = LocalContext.current
     val bitmap by produceState<ImageBitmap?>(null, src) {
         value = withContext(Dispatchers.IO) { runCatching { context.assets.open(src).use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
