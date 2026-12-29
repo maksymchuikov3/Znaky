@@ -1,5 +1,6 @@
 package com.znaky.feature.stats
 
+import com.znaky.core.domain.resume.ResumeTarget
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -96,6 +97,8 @@ fun NavGraphBuilder.statsScreen(
     onTrainTopic: (String) -> Unit,
     onOpenPlan: () -> Unit = {},
     onBack: () -> Unit = {},
+    /** The same step as the main button of home. */
+    onResume: (ResumeTarget) -> Unit = {},
     onOpenRepetition: () -> Unit = {},
     onLesson: () -> Unit = {},
     onMistakes: () -> Unit = {},
@@ -109,7 +112,7 @@ fun NavGraphBuilder.statsScreen(
 ) {
     composable<StatsRoute> {
         ProfileScreen(
-            onTrainTopic = onTrainTopic,
+            onResume = onResume,
             onOpenSettings = onOpenSettings,
             onOpenRepetition = onOpenRepetition,
             onOpenTopics = onOpenTopics,

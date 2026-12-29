@@ -44,10 +44,11 @@ class ReadinessCalculator(
         /** Null until the first counted exam: there is nothing to rate yet. */
         val percent: Int? get() = score.takeIf { examsTaken > 0 }
         val isPreliminary: Boolean get() = examsTaken in 1 until examsNeeded
+        /** «Індекс підготовки»: a bare number out of 100, a per cent reads as the chance to pass. */
         val label: String get() = when {
             examsTaken == 0 -> "—"
-            isPreliminary -> "≈$score%"
-            else -> "$score%"
+            isPreliminary -> "≈$score"
+            else -> "$score"
         }
     }
 

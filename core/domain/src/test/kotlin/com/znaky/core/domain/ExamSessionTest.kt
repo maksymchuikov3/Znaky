@@ -4,6 +4,7 @@ import com.znaky.core.domain.exam.ExamRules
 import com.znaky.core.domain.exam.ExamSession
 import com.znaky.core.domain.exam.ExamSession.FinishReason
 import com.znaky.core.domain.exam.TicketGenerator
+import com.znaky.core.domain.exam.contentKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -94,6 +95,25 @@ class ExamSessionTest {
     fun `small pool is filled from other blocks`() {
         val pool = testPool(perBlock = 30).filter { it.block.name != "FIRST_AID" }
         assertEquals(20, TicketGenerator(rules, Random(2)).generate(pool).distinct().size)
+    }
+
+    @Test
+    fun `a ticket never has the same question twice and takes the other one from the same block`() {
+        // Every question is in the bank twice, under ids of its own.
+        val pool = testPool(perBlock = 12).flatMap { listOf(it, it.copy(id = "${it.id}-copy", text = " ${it.text}  ")) }
+        repeat(200) { seed ->
+            val ticket = TicketGenerator(rules, Random(seed)).generate(pool)
+            assertEquals(20, ticket.map(::contentKey).distinct().size)
+            assertEquals(rules.blockDistribution, ticket.groupingBy { it.block }.eachCount())
+        }
+    }
+
+    @Test
+    fun `the same text with another picture or other answers is another question`() {
+        val q = testQuestion("1").copy(imageAsset = "content/img/a.webp")
+        assertEquals(contentKey(q), contentKey(q.copy(id = "2")))
+        assertFalse(contentKey(q) == contentKey(q.copy(imageAsset = "content/img/b.webp")))
+        assertFalse(contentKey(q) == contentKey(q.copy(answers = q.answers.reversed())))
     }
 
     @Test

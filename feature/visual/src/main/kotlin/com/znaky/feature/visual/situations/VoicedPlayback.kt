@@ -44,6 +44,20 @@ internal class VoicedPlayback(private val cues: List<Situations3D.Cue>, val dura
         waited = 0f
     }
 
+    /**
+     * For the steps shown by tap, without the voice: the first one stands still, the second starts from the very
+     * beginning, so nothing of the movement is skipped.
+     */
+    fun show(step: Int) {
+        val first = if (step <= 1) 0 else step
+        clock.floatValue = if (first == 0) 0f else cues.getOrNull(first)?.t ?: 0f
+        next = first
+        waited = 0f
+    }
+
+    /** Where [step] ends. */
+    fun endOf(step: Int): Float = cues.getOrNull(step + 1)?.t ?: duration
+
     /** Stops in place; a line cut off in the middle ([reading]) is read again after the pause. */
     fun pause(reading: Boolean) {
         if (reading && next > 0) next--

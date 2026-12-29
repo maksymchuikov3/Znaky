@@ -3,8 +3,6 @@ package com.znaky.feature.home
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.znaky.core.domain.reminder.ReminderScheduler
-import com.znaky.core.domain.repository.ALL_DAYS_MASK
 import com.znaky.core.domain.repository.SettingsRepository
 import com.znaky.core.model.Vehicle
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -12,30 +10,19 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 import javax.inject.Inject
 
-/** The steps of the first launch, in order. */
-enum class OnboardingStep { VEHICLE, DATE, REMINDER }
-
-/** The skipper course has no exam, so it has no date. */
-internal val Vehicle.steps: List<OnboardingStep>
-    get() = if (roadRules) OnboardingStep.entries else listOf(OnboardingStep.VEHICLE, OnboardingStep.REMINDER)
-
 /**
- * The first launch asks for the vehicle, for the road also for the exam date, and then for the reminder.
- * Each is saved only by the button that names it, all together at the end. Then home opens, never a test.
+ * The first launch asks only for the vehicle. The exam date and the reminder are offered on home after the first
+ * lessons, so nothing stands before them.
  */
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
     private val saved: SavedStateHandle,
     private val settings: SettingsRepository,
-    private val reminders: ReminderScheduler,
 ) : ViewModel() {
-    /** Survives the app being closed by the system before the choice is confirmed, like the rest of the choices. */
+    /** Survives the app being closed by the system before the choice is confirmed. */
     val vehicle: StateFlow<Vehicle> = saved.getStateFlow(KEY_VEHICLE, Vehicle.CAR)
-
-    val step: StateFlow<OnboardingStep> = saved.getStateFlow(KEY_STEP, OnboardingStep.VEHICLE)
 
     /** The choice is saved: home opens. */
     private val _finished = MutableStateFlow(false)
@@ -48,37 +35,15 @@ class OnboardingViewModel @Inject constructor(
     }
 
     /** The button under the vehicles. */
-    fun start() = move(1)
-
-    /** [examDate] is null for «Без дати». */
-    fun date(examDate: LocalDate?) {
-        saved[KEY_EXAM_DAY] = examDate?.toEpochDay()
-        move(1)
-    }
-
-    fun back() = move(-1)
-
-    private fun move(by: Int) {
-        val steps = vehicle.value.steps
-        saved[KEY_STEP] = steps[(steps.indexOf(step.value) + by).coerceIn(steps.indices)]
-    }
-
-    /** [reminderAt] is null for «Не зараз». The reminder is daily, the days are chosen in the settings; it comes only when the phone lets notifications through. */
-    fun finish(reminderAt: Int?) {
+    fun start() {
         if (finishing) return
         finishing = true
         val chosen = vehicle.value
         viewModelScope.launch {
             settings.setLicenseCategory(chosen.category)
-            // After the category: the date belongs to the chosen course.
-            if (chosen.roadRules) saved.get<Long>(KEY_EXAM_DAY)?.let { settings.setExamDate(it) }
-            if (reminderAt != null) {
-                settings.setReminderDays(ALL_DAYS_MASK)
-                settings.setReminderAt(reminderAt)
-                reminders.schedule(reminderAt)
-            }
-            // Asked here, so home does not ask again.
-            settings.setReminderOffer(false)
+            // The skipper course has no exam, so it has no plan either.
+            settings.setPlanOffer(chosen.roadRules)
+            settings.setReminderOffer(true)
             // Last: until it is written, the next launch asks for the vehicle again.
             settings.setOnboardingDone(true)
             _finished.value = true
@@ -87,7 +52,5 @@ class OnboardingViewModel @Inject constructor(
 
     private companion object {
         const val KEY_VEHICLE = "vehicle"
-        const val KEY_STEP = "step"
-        const val KEY_EXAM_DAY = "exam_day"
     }
 }

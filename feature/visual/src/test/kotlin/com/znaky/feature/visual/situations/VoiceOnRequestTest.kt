@@ -1,5 +1,7 @@
 package com.znaky.feature.visual.situations
 
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertCountEquals
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -161,6 +163,27 @@ class VoiceOnRequestTest {
         answer()
         rule.onNode(hasContentDescription("Крок 2 із ${s.right.cues.size}", substring = true)).performScrollTo().performClick()
         wait(300)
+        assertEquals(emptyList<String>(), said)
+    }
+
+    /** Maks, 2026-12-29: without the voice each next step waits for a tap. */
+    @Test fun stepsWaitForATap() {
+        open()
+        answer()
+        val steps = s.right.cues.size
+        rule.onNodeWithText("Крок 1 із $steps · Важлива деталь").performScrollTo().assertIsDisplayed()
+        wait(6000)
+        rule.onNodeWithText("Крок 1 із $steps · Важлива деталь").assertIsDisplayed()
+        shot("krok-1")
+        tap("Далі")
+        wait(6000)
+        rule.onNodeWithText("Крок 2 із $steps · Траєкторія").performScrollTo().assertIsDisplayed()
+        shot("krok-2")
+        tap("Повторити")
+        tap("Далі")
+        wait(6000)
+        rule.onNodeWithText("Крок 3 із $steps").assertIsDisplayed()
+        rule.onAllNodesWithText("Далі").assertCountEquals(0)
         assertEquals(emptyList<String>(), said)
     }
 

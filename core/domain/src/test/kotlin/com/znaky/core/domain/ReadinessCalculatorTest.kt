@@ -60,15 +60,15 @@ class ReadinessCalculatorTest {
 
     @Test
     fun `the rating is preliminary until the third exam`() {
-        assertEquals(listOf("≈74%", "≈74%", "74%"), (1L..3L).map { n -> calc.calculate((1..n).map { exam(18, it) }, half).label })
+        assertEquals(listOf("≈74", "≈74", "74"), (1L..3L).map { n -> calc.calculate((1..n).map { exam(18, it) }, half).label })
         // An interrupted attempt does not bring the rating closer.
-        assertEquals("≈74%", calc.calculate(listOf(exam(18, 1), exam(18, 2), interrupted(3)), half).label)
+        assertEquals("≈74", calc.calculate(listOf(exam(18, 1), exam(18, 2), interrupted(3)), half).label)
     }
 
     @Test
     fun `an exam that ran out of time opens the rating`() {
         val timeOut = interrupted(0).copy(correctAnswers = 10, finishedAtMillis = 1_200_000)
-        assertEquals("≈50%", calc.calculate(listOf(timeOut), half).label)
+        assertEquals("≈50", calc.calculate(listOf(timeOut), half).label)
     }
 
     @Test

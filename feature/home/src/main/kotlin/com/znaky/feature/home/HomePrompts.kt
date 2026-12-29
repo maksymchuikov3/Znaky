@@ -42,6 +42,7 @@ import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.component.ZSheet
 import com.znaky.core.designsystem.component.ButtonKind
 import com.znaky.core.designsystem.component.cellText
+import com.znaky.core.designsystem.component.clockTime
 import com.znaky.core.designsystem.component.rememberNotificationAccess
 import com.znaky.core.designsystem.component.reminderTime
 import com.znaky.core.designsystem.theme.ZnakyTheme
@@ -66,7 +67,9 @@ internal const val MONTHS_AHEAD = 24L
 enum class HomePrompt {
     /** The date from the first launch of an earlier version: the learner may never have chosen it. */
     CHECK_DATE,
-    /** Installed before the first launch asked about reminders: after the first finished lesson, once. */
+    /** «Скласти план до іспиту?», after the first finished lesson, once. */
+    PLAN,
+    /** «Нагадувати про заняття?», after the next one, once. */
     REMINDER,
 }
 
@@ -192,32 +195,53 @@ internal fun CheckDate(date: LocalDate, onConfirm: () -> Unit, onChange: () -> U
     }
 }
 
-/** «Нагадування»: turned on only when the phone really lets them through. */
+/** After the first lesson: a date is chosen here or later, nothing is made up. */
 @Composable
-internal fun ReminderSheet(onAccept: (minuteOfDay: Int, days: Int) -> Unit, onDismiss: () -> Unit) {
+internal fun PlanSheet(onDate: () -> Unit, onDismiss: () -> Unit) {
+    ZSheet(onDismiss) { PlanOffer(onDate, onDismiss) }
+}
+
+@Composable
+internal fun PlanOffer(onDate: () -> Unit, onDismiss: () -> Unit) {
+    SheetBody("Скласти план до іспиту?", onDismiss) {
+        Text("Питання буде розподілено за днями. План доступний на вкладці «Іспит»", style = ZnakyType.callout, color = ZnakyTheme.colors.textSecondary)
+        ZButton("Обрати дату", onDate, Modifier.fillMaxWidth())
+        ZButton("Ще не знаю", onDismiss, Modifier.fillMaxWidth(), kind = ButtonKind.Tinted)
+    }
+}
+
+/** «Нагадувати про заняття?»: turned on only when the phone really lets them through. */
+@Composable
+internal fun ReminderSheet(onAccept: () -> Unit, onDismiss: () -> Unit) {
     val access = rememberNotificationAccess()
     var refused by rememberSaveable { mutableStateOf(false) }
     ZSheet(onDismiss) {
-        ReminderChoice(
+        ReminderOffer(
             blocked = refused && !access.allowed,
             onOpenSettings = access::openSettings,
-            onAccept = { at, days -> access.request { ok -> if (ok) onAccept(at, days) else refused = true } },
+            onAccept = { access.request { ok -> if (ok) onAccept() else refused = true } },
             onDismiss = onDismiss,
         )
     }
 }
 
 @Composable
-internal fun ReminderChoice(blocked: Boolean, onOpenSettings: () -> Unit, onAccept: (minuteOfDay: Int, days: Int) -> Unit, onDismiss: () -> Unit) {
-    var at by rememberSaveable { mutableIntStateOf(DEFAULT_REMINDER_AT) }
-    var days by rememberSaveable { mutableIntStateOf(WEEKDAYS_MASK) }
-    SheetBody("Нагадування", onDismiss) {
+internal fun ReminderOffer(blocked: Boolean, onOpenSettings: () -> Unit, onAccept: () -> Unit, onDismiss: () -> Unit) {
+    val c = ZnakyTheme.colors
+    SheetBody("Нагадувати про заняття?", onDismiss) {
+        Text("Одне сповіщення на день. Час змінюється в налаштуваннях", style = ZnakyType.callout, color = c.textSecondary)
         if (blocked) NotificationsBlocked(onOpenSettings)
-        TimeWheels(at, { at = it })
-        // At least one day stays on, otherwise the reminder never comes.
-        DayChips(days, { d -> (days xor (1 shl d)).let { if (it != 0) days = it } }, Modifier)
-        // «в» after a vowel: «Нагадувати в будні».
-        ZButton("Нагадувати ${reminderTime(days, at).replace(Regex("^у "), "в ")}", { onAccept(at, days) }, Modifier.fillMaxWidth())
-        TextAction("Не зараз", onDismiss)
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surfaceMuted).semantics(mergeDescendants = true) { }
+                .heightIn(min = 52.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(painterResource(R.drawable.ph_bell), contentDescription = null, tint = c.link, modifier = Modifier.size(22.dp))
+            Text("Щодня", style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.weight(1f))
+            Text(clockTime(DEFAULT_REMINDER_AT), style = ZnakyType.bodyStrong, color = c.textPrimary)
+        }
+        ZButton("Увімкнути", onAccept, Modifier.fillMaxWidth())
+        ZButton("Не зараз", onDismiss, Modifier.fillMaxWidth(), kind = ButtonKind.Tinted)
     }
 }

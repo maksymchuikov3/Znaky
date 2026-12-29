@@ -85,7 +85,7 @@ import com.znaky.core.model.Vehicle
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 
-/** First launch: the vehicle, the exam date for the road, the reminder. */
+/** First launch: the vehicle. */
 @Serializable
 data object OnboardingRoute
 
@@ -93,11 +93,9 @@ fun NavGraphBuilder.onboardingScreen(onDone: () -> Unit, onRestore: () -> Unit =
     composable<OnboardingRoute> {
         val viewModel: OnboardingViewModel = hiltViewModel()
         val vehicle by viewModel.vehicle.collectAsStateWithLifecycle()
-        val step by viewModel.step.collectAsStateWithLifecycle()
         val finished by viewModel.finished.collectAsStateWithLifecycle()
         LaunchedEffect(finished) { if (finished) onDone() }
-        BackHandler(enabled = step != OnboardingStep.VEHICLE, onBack = viewModel::back)
-        OnboardingScreen(vehicle, viewModel::select, viewModel::start, onRestore, step, viewModel::back, viewModel::date, viewModel::finish)
+        OnboardingScreen(vehicle, viewModel::select, viewModel::start, onRestore)
     }
 }
 
@@ -108,10 +106,10 @@ private val SheetOverlap = 30.dp
 private val SheetHeight = 404.dp
 private val SheetTextHeight = 250.dp
 
-/** The three rows of the wheels: the vehicles take the same place. */
+/** The vehicles keep this place, whatever the font. */
 private val FieldsHeight = 138.dp
 
-/** Everything under the main button, so the button is in one place on every step. */
+/** Everything under the main button. */
 private val FooterHeight = 96.dp
 
 private val Vehicle.icon: Int
@@ -123,7 +121,7 @@ private val Vehicle.icon: Int
 
 /**
  * «За кермом» (Maks, 2026-12-28): the road from the driver's seat of the chosen vehicle on top, a sheet with the
- * step below. The buttons stay in place, the rest of the sheet scrolls when it has to.
+ * choice below. The buttons stay in place, the rest of the sheet scrolls when it has to.
  */
 @Composable
 internal fun OnboardingScreen(
@@ -131,19 +129,11 @@ internal fun OnboardingScreen(
     onSelect: (Vehicle) -> Unit,
     onStart: () -> Unit,
     onRestore: () -> Unit = {},
-    step: OnboardingStep = OnboardingStep.VEHICLE,
-    onBack: () -> Unit = {},
-    onDate: (LocalDate?) -> Unit = {},
-    onFinish: (reminderAt: Int?) -> Unit = {},
-    today: LocalDate = LocalDate.now(),
 ) {
     val c = ZnakyTheme.colors
-    // Here and not in the steps: going back keeps them.
-    var picked by rememberSaveable { mutableLongStateOf(today.plusMonths(1).toEpochDay()) }
-    var at by rememberSaveable { mutableIntStateOf(DEFAULT_REMINDER_AT) }
     var showPolicy by rememberSaveable { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize().background(c.surface)) {
-        // One height on every step (Maks, 2026-12-28): room for the tallest one, and the fields scroll when it is not enough.
+        // The fields scroll when the height is not enough.
         val navigation = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val letters = (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)
         val sheetHeight = min(maxHeight * 0.78f, SheetHeight + SheetTextHeight * letters + navigation)
@@ -156,16 +146,12 @@ internal fun OnboardingScreen(
                 Crossfade(vehicle, animationSpec = tween(350), label = "scene") { v ->
                     CockpitScene(v, c.isDark, Modifier.fillMaxSize())
                 }
-                if (step != OnboardingStep.VEHICLE) {
-                    BackCircle(onBack)
-                } else {
-                    AppName(
-                        style = ZnakyType.largeTitle.copy(fontSize = 40.sp, lineHeight = 46.sp, textAlign = TextAlign.Center),
-                        color = if (c.isDark) Color.White else Color(0xFF24344F),
-                        accent = appNameAccent(c.isDark),
-                        modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = nameTop, start = 30.dp, end = 30.dp).semantics { heading() },
-                    )
-                }
+                AppName(
+                    style = ZnakyType.largeTitle.copy(fontSize = 40.sp, lineHeight = 46.sp, textAlign = TextAlign.Center),
+                    color = if (c.isDark) Color.White else Color(0xFF24344F),
+                    accent = appNameAccent(c.isDark),
+                    modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = nameTop, start = 30.dp, end = 30.dp).semantics { heading() },
+                )
             }
             Column(
                 Modifier
@@ -179,24 +165,11 @@ internal fun OnboardingScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                StepMarks(vehicle.steps.indexOf(step), vehicle.steps.size)
-                when (step) {
-                    OnboardingStep.VEHICLE -> {
-                        StepFields("Тип транспорту") { Choice(vehicle, onSelect) }
-                        MainButton("Далі", onStart)
-                        Footer {
-                            RestoreLink(onRestore)
-                            PolicyLine { showPolicy = true }
-                        }
-                    }
-                    OnboardingStep.DATE -> {
-                        val date = LocalDate.ofEpochDay(picked)
-                        // The button names the date, «Без дати» saves none: home offers it later.
-                        StepFields("Дата іспиту") { DateWheels(date, today, { picked = it.toEpochDay() }) }
-                        MainButton("Обрати ${date.dayMonth()}") { onDate(date) }
-                        Footer { TextAction("Без дати") { onDate(null) } }
-                    }
-                    OnboardingStep.REMINDER -> ReminderStep(at, { at = it }, onFinish)
+                StepFields("Тип транспорту") { Choice(vehicle, onSelect) }
+                MainButton("Далі", onStart)
+                Footer {
+                    RestoreLink(onRestore)
+                    PolicyLine { showPolicy = true }
                 }
             }
         }
@@ -204,20 +177,7 @@ internal fun OnboardingScreen(
     if (showPolicy) PolicySheet(onDismiss = { showPolicy = false })
 }
 
-/** «Нагадування»: the system is asked for its permission only by the button that turns the reminder on. */
-@Composable
-private fun ColumnScope.ReminderStep(at: Int, onTime: (Int) -> Unit, onFinish: (Int?) -> Unit) {
-    val access = rememberNotificationAccess()
-    var refused by rememberSaveable { mutableStateOf(false) }
-    StepFields("Нагадування") {
-        // In place of the wheels: the sheet keeps its height, and the chosen time stays in the button.
-        if (refused && !access.allowed) NotificationsBlocked(access::openSettings) else TimeWheels(at, onTime)
-    }
-    MainButton("Нагадувати ${atTime(at)}") { access.request { ok -> if (ok) onFinish(at) else refused = true } }
-    Footer { TextAction("Не зараз") { onFinish(null) } }
-}
-
-/** The title and the one choice of a step; they scroll when the sheet is too low for them. */
+/** The title and the choice; they scroll when the sheet is too low for them. */
 @Composable
 private fun ColumnScope.StepFields(title: String, content: @Composable () -> Unit) {
     Column(
@@ -239,36 +199,6 @@ private fun Footer(content: @Composable () -> Unit) {
         Modifier.widthIn(max = 480.dp).fillMaxWidth().heightIn(min = FooterHeight),
         Arrangement.spacedBy(8.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
     ) { content() }
-}
-
-/** Where the first launch is: the current step is the long mark. */
-@Composable
-private fun StepMarks(step: Int, count: Int) {
-    val c = ZnakyTheme.colors
-    Row(
-        Modifier.padding(bottom = 4.dp).clearAndSetSemantics { contentDescription = "Крок ${step + 1} з $count" },
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        repeat(count) { i ->
-            val on = i == step
-            Box(Modifier.size(if (on) 24.dp else 6.dp, 6.dp).clip(CircleShape).background(if (!on) c.textTertiary.copy(alpha = 0.45f) else if (c.isDark) c.link else c.primary))
-        }
-    }
-}
-
-@Composable
-private fun BackCircle(onClick: () -> Unit) {
-    val c = ZnakyTheme.colors
-    Box(
-        Modifier
-            .statusBarsPadding()
-            .padding(start = 14.dp, top = 12.dp)
-            .size(48.dp)
-            .clip(CircleShape)
-            .background(c.surface)
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Icon(painterResource(DsR.drawable.ph_caret_left), contentDescription = "Назад", tint = c.textPrimary, modifier = Modifier.size(22.dp)) }
 }
 
 @Composable

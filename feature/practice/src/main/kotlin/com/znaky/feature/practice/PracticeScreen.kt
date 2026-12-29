@@ -1,9 +1,13 @@
 package com.znaky.feature.practice
 
+import com.znaky.core.designsystem.component.KeyDetailBlock
+import com.znaky.core.model.KeyDetails
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +39,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -56,6 +62,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.znaky.core.designsystem.component.AnswerOption
 import com.znaky.core.designsystem.component.ButtonKind
+import com.znaky.core.designsystem.component.CourseButton
 import com.znaky.core.designsystem.component.ExplanationContent
 import com.znaky.core.designsystem.component.Group
 import com.znaky.core.designsystem.component.IosSwitch
@@ -70,12 +77,18 @@ import com.znaky.core.designsystem.component.SavedToastHost
 import com.znaky.core.designsystem.component.StudyAction
 import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.component.answerState
+import com.znaky.core.designsystem.component.quietCourseColors
 import com.znaky.core.designsystem.component.shownReason
 import com.znaky.core.designsystem.component.rememberSavedToastState
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
+import com.znaky.core.domain.resume.ResumeTarget
+import com.znaky.core.domain.resume.nextAction
+import com.znaky.core.domain.resume.whatOpens
 import com.znaky.core.domain.review.SimilarQuestion
 import com.znaky.core.model.Question
+import com.znaky.core.model.Vehicle
+import com.znaky.core.model.pluralForm
 import com.znaky.core.model.questionsCount
 import java.time.Instant
 import java.time.LocalDate
@@ -89,29 +102,37 @@ internal fun PracticeScreen(
     onOpenTheory: (RuleTarget) -> Unit = {},
     onOpenVehicle: (kind: String) -> Unit = {},
     onSimilar: (SimilarQuestion) -> Unit = {},
+    onNext: (ResumeTarget) -> Unit = {},
+    onHome: () -> Unit = {},
     viewModel: PracticeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val c = ZnakyTheme.colors
     val total = state.questions.size
-    val question = state.current
+    // The mistake that is gone over, by its place among them; null on the result itself.
+    var reviewed by rememberSaveable { mutableStateOf(false) }
+    var reviewing by rememberSaveable { mutableStateOf<Int?>(null) }
+    val review = reviewing?.takeIf { state.isFinished && it in state.mistakes.indices }
+    val question = if (review != null) state.mistakes[review] else state.current
     val toast = rememberSavedToastState()
+    BackHandler(enabled = review != null) { reviewing = null }
     Box(Modifier.fillMaxSize().background(c.background)) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Header(
-            title = state.title,
+            title = if (review != null) "Розбір помилок" else state.title,
             subtitle = when {
+                review != null -> "${review + 1} із ${state.mistakes.size}"
                 total == 0 || state.isFinished -> null
                 state.isRetry -> "повтор помилок"
                 else -> "питання ${state.index + 1} з ${state.goal} · без таймера"
             },
             bookmarked = question != null && question.id in bookmarks,
-            showBookmark = question != null && !state.isFinished,
-            onBack = onBack,
+            showBookmark = question != null && (!state.isFinished || review != null),
+            onBack = { if (review != null) reviewing = null else onBack() },
             onBookmark = {
                 toast.show(question != null && question.id !in bookmarks)
-                viewModel.toggleBookmark()
+                question?.let { viewModel.toggleBookmark(it.id) }
             },
         )
         if (total > 0 && !state.isFinished) SegmentedProgress(state.results, state.index, Modifier.padding(horizontal = 16.dp))
@@ -124,7 +145,12 @@ internal fun PracticeScreen(
             }
             total == 0 -> Message(emptyText(state.mode))
             state.isFinished && state.mode == PracticeMode.REVIEW -> ReviewFinished(state, LocalDate.now().toEpochDay(), viewModel::more, onBack)
-            state.isFinished -> Finished(state.correctCount, state.goal, onBack)
+            review != null && question != null -> QuestionPage(
+                state.reviewOf(review), question, question.id in bookmarks, {},
+                onNext = { if (review == state.mistakes.lastIndex) { reviewed = true; reviewing = null } else reviewing = review + 1 },
+                onOpenTheory, {}, modifier = Modifier.weight(1f), onOpenVehicle = onOpenVehicle, onSimilar = onSimilar, scrollToResult = false,
+            )
+            state.isFinished -> Finished(state, reviewed, onReview = { reviewing = 0 }, onNext, onHome, onBack)
             question != null -> QuestionPage(
                 state, question, question.id in bookmarks, viewModel::answer, viewModel::next, onOpenTheory, viewModel::setDoubtful,
                 modifier = Modifier.weight(1f), onOpenVehicle = onOpenVehicle, onSimilar = onSimilar,
@@ -207,14 +233,20 @@ internal fun QuestionPage(
     modifier: Modifier,
     onOpenVehicle: (kind: String) -> Unit = {},
     onSimilar: (SimilarQuestion) -> Unit = {},
+    /** Off when the question is only gone over: it opens from the top. */
+    scrollToResult: Boolean = true,
 ) {
     val c = ZnakyTheme.colors
     val scroll = rememberScrollState()
     LaunchedEffect(state.index) { scroll.scrollTo(0) }
+    val detail = remember(question.id) { KeyDetails.of(question.id) }
+    var marked by rememberSaveable(question.id) { mutableStateOf(false) }
+    // The mark is on the photo, at the top.
+    LaunchedEffect(marked) { if (marked) scroll.animateScrollTo(0) }
     var resultTop by remember { mutableIntStateOf(0) }
     val above = with(LocalDensity.current) { 140.dp.roundToPx() }
     LaunchedEffect(state.revealed) {
-        if (!state.revealed) return@LaunchedEffect
+        if (!state.revealed || !scrollToResult) return@LaunchedEffect
         // Placed only after the first frames; a long quote must not push the next date off the screen.
         repeat(2) { withFrameNanos { } }
         scroll.animateScrollTo(if (state.isTracked) minOf(scroll.maxValue, (resultTop - above).coerceAtLeast(0)) else scroll.maxValue)
@@ -235,7 +267,7 @@ internal fun QuestionPage(
                 }
                 if (bookmarked) Pill("Збережено", background = c.accentTint, contentColor = c.onAccentTint, icon = Icons.Rounded.Bookmark)
             }
-            question.imageAsset?.let { QuestionImage(it) }
+            question.imageAsset?.let { QuestionImage(it, detail = detail.takeIf { marked && state.revealed }) }
             Text(question.text, style = ZnakyType.headline.copy(lineHeight = ZnakyType.body.lineHeight), color = c.textPrimary)
             question.answers.forEachIndexed { i, answer ->
                 // After the answer the repetition keeps the right option and the chosen one, so the next date is in sight.
@@ -251,6 +283,7 @@ internal fun QuestionPage(
             }
             Reveal(state.revealed, Modifier.onPlaced { resultTop = it.positionInParent().y.roundToInt() }) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    detail?.let { KeyDetailBlock(it, marked, { marked = !marked }) }
                     if (state.isTracked) NextReview(state, LocalDate.now().toEpochDay(), onDoubtful)
                     // A clause word for word, or the source of the answer when there is none to quote.
                     // The mock exam shows nothing until the end.
@@ -380,20 +413,66 @@ internal fun ReviewFinished(state: PracticeUiState, today: Long, onMore: () -> U
     }
 }
 
+/** The mistake number [at] of the finished session with the answer that was given; nothing is recorded again. */
+internal fun PracticeUiState.reviewOf(at: Int): PracticeUiState = mistakes.let { list ->
+    PracticeUiState(
+        title = title, isLoading = false, questions = list, goal = list.size, index = at,
+        // A session kept by an earlier version has no answers: only the right one is marked.
+        selectedAnswerId = given[list[at].id].orEmpty(),
+        results = List(list.size) { false }, topicLabels = topicLabels, rules = rules, similar = similar,
+    )
+}
+
+/**
+ * The end of a session (Maks, 2026-12-29): the mistakes of this session first, then the next topic. After the test of
+ * a section or a topic the course goes on from here; other sessions close.
+ */
 @Composable
-private fun Finished(correct: Int, total: Int, onBack: () -> Unit) {
+internal fun Finished(
+    state: PracticeUiState,
+    /** The mistakes were gone over, so the next topic is the main step now. */
+    reviewed: Boolean,
+    onReview: () -> Unit,
+    onNext: (ResumeTarget) -> Unit,
+    onHome: () -> Unit,
+    onBack: () -> Unit,
+) {
     val c = ZnakyTheme.colors
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-    ) {
-        ProgressRing(correct.toFloat() / total, size = 160.dp, stroke = 14.dp, color = c.success) {
-            Text("$correct/$total", style = ZnakyType.largeTitle, color = c.textPrimary)
+    val mistakes = state.mistakes.size
+    Column(Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        ) {
+            ProgressRing(state.correctCount.toFloat() / state.goal.coerceAtLeast(1), size = 160.dp, stroke = 14.dp, color = c.success) {
+                Text("${state.correctCount}/${state.goal}", style = ZnakyType.largeTitle, color = c.textPrimary)
+            }
+            Text(state.after?.title ?: state.title, style = ZnakyType.headline, color = c.textPrimary, textAlign = TextAlign.Center)
+            if (mistakes > 0 && !state.inCourse) Text("Помилки додано до повторення", style = ZnakyType.callout, color = c.textSecondary, textAlign = TextAlign.Center)
         }
-        Text("Сесію завершено", style = ZnakyType.title, color = c.textPrimary)
-        if (correct < total) Text("Помилки додано до повторення", style = ZnakyType.callout, color = c.textSecondary, textAlign = TextAlign.Center)
-        ZButton("Готово", onClick = onBack, modifier = Modifier.fillMaxWidth(), kind = ButtonKind.Primary)
+        val reviewFirst = mistakes > 0 && !reviewed
+        val review = @Composable {
+            ZButton(
+                "Розібрати $mistakes ${pluralForm(mistakes, "помилку", "помилки", "помилок")}", onReview, Modifier.fillMaxWidth(),
+                kind = if (reviewFirst) ButtonKind.Primary else ButtonKind.Tinted,
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (reviewFirst) review()
+            if (state.inCourse) {
+                state.after?.next?.let { next ->
+                    val detail = next.whatOpens(Vehicle.CAR)
+                    if (reviewFirst) CourseButton(next.nextAction, detail, { onNext(next) }, colors = quietCourseColors())
+                    else CourseButton(next.nextAction, detail, { onNext(next) })
+                }
+            } else ZButton("Готово", onBack, Modifier.fillMaxWidth(), kind = if (reviewFirst) ButtonKind.Tinted else ButtonKind.Primary)
+            if (mistakes > 0 && reviewed) review()
+            if (state.inCourse) Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button, onClick = onHome).heightIn(min = 48.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text("На головну", style = ZnakyType.bodyStrong, color = c.link) }
+        }
     }
 }
 

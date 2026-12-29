@@ -58,6 +58,15 @@ class SituationShotsTest {
         assertTrue(SceneKey.of(Situations3D.byId("right-hand")!!) == SceneKey.Equal)
     }
 
+    /** Step 1 of the breakdown always has something to look at. */
+    @Test
+    fun everySituationHasItsDetail() {
+        for (s in Situations3D.all) for (v in listOf(s.right, s.crash)) for (view in listOf(Traffic3D.View.TICKET, Traffic3D.View.CITY)) {
+            val spot = keySpot(s, v, 0f, Traffic3D.camera(s.stage, view, v.play), 720f, 440f)
+            assertTrue("${s.id} $view", spot != null && spot[0] in 0f..720f && spot[1] in 0f..440f)
+        }
+    }
+
     @Test
     fun saveShots() {
         rule.setContent {

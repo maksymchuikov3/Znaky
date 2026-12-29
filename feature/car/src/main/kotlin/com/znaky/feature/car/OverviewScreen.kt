@@ -42,7 +42,16 @@ import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.model.pluralForm
 
-/** «Огляд ТЗ» catalogue: vehicle tabs, the exploded 3D model or the schematic, progress, «Продовжити», systems by group. */
+/** The two cars behind the switch of «Будова авто». */
+private val CarKinds = listOf("car", "ev")
+
+private fun overviewTitle(vehicle: String) = when (vehicle) {
+    "moto" -> "Будова мотоцикла"
+    "boat" -> "Будова судна"
+    else -> "Будова авто"
+}
+
+/** «Будова авто» (ex «Огляд ТЗ») of the chosen vehicle: the engine switch of a car, the exploded 3D model or the schematic, progress, «Продовжити», systems by group. */
 @Composable
 internal fun OverviewScreen(
     initialVehicle: String,
@@ -58,6 +67,7 @@ internal fun OverviewScreen(
     var vehicleId by rememberSaveable { mutableStateOf(initialVehicle) }
     var schema by rememberSaveable { mutableStateOf(false) }
     val vehicle = viewModel.book.vehicles.firstOrNull { it.id == vehicleId } ?: viewModel.book.vehicles.first()
+    val switch = vehicle.id in CarKinds
     val systems = vehicle.groups.flatMap { it.systems }
     val learned = systems.count { it.id in done }
     val animations = systems.count { it.lesson != null }
@@ -69,12 +79,12 @@ internal fun OverviewScreen(
     Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
         // Stays above the scrolling list, so «Назад» is always at hand.
         TopBar(onBack = onBack) {
-            Text("Огляд ТЗ", style = ZnakyType.title2, color = c.textPrimary,
+            Text(overviewTitle(vehicle.id), style = ZnakyType.title2, color = c.textPrimary,
                 modifier = Modifier.weight(1f).semantics { heading() })
             Text("До уроків", style = ZnakyType.callout, fontWeight = FontWeight.SemiBold, color = c.onPrimaryTint,
                 modifier = Modifier.clip(CircleShape).background(c.primaryTint).clickable(role = Role.Button) {
-                    // The progress card follows the vehicle tabs and the 3D stage.
-                    scope.launch { catalog.scrollToItem(2) }
+                    // The progress card follows the engine switch, if there is one, and the 3D stage.
+                    scope.launch { catalog.scrollToItem(if (switch) 2 else 1) }
                 }.padding(horizontal = 16.dp, vertical = 12.dp))
         }
         LazyColumn(
@@ -83,11 +93,11 @@ internal fun OverviewScreen(
             contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "tabs") {
-                SegmentedControl(
-                    viewModel.book.vehicles.map { it.name }, viewModel.book.vehicles.indexOf(vehicle),
-                    { vehicleId = viewModel.book.vehicles[it].id }, Modifier.padding(horizontal = 16.dp),
-                )
+            if (switch) item(key = "tabs") {
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SegmentedControl(listOf("ДВЗ", "Електромобіль"), CarKinds.indexOf(vehicle.id), { vehicleId = CarKinds[it] })
+                    Text("ДВЗ: двигун внутрішнього згоряння", style = ZnakyType.footnote, color = c.textSecondary, modifier = Modifier.padding(horizontal = 6.dp))
+                }
             }
             explodedStage(vehicle, schema, { schema = it }, onOpenSystem,
                 onFullscreen = { onFullscreen(anatomyKind(vehicle.id)) },

@@ -46,7 +46,7 @@ class DataStoreResumeStore @Inject constructor(
         val mode: String, val topicId: String?, val filter: String?, val count: Int?, val title: String?, val name: String,
         val questions: List<String>, val answers: Map<String, List<String>>, val goal: Int, val index: Int, val selected: String?,
         val results: List<Boolean?>, val boxBefore: Int?, val dueBefore: Long?, val doubtful: Boolean, val daily: Boolean, val day: Long, val at: Long,
-        val section: Int? = null,
+        val section: Int? = null, val given: Map<String, String> = emptyMap(),
     )
 
     override fun observeReading(vehicle: Vehicle): Flow<ReadingPlace?> = dataStore.data
@@ -76,7 +76,7 @@ class DataStoreResumeStore @Inject constructor(
             text?.let { runCatching { json.decodeFromString<SavedPractice>(it) }.getOrNull() }?.run {
                 val current = questions.getOrNull(index)
                 val before = if (current != null && boxBefore != null && dueBefore != null) ReviewCard(current, boxBefore, dueBefore) else null
-                StoredPractice(mode, topicId, filter, count, title, name, questions, answers, goal, index, selected, results, before, doubtful, daily, day, at, section)
+                StoredPractice(mode, topicId, filter, count, title, name, questions, answers, goal, index, selected, results, before, doubtful, daily, day, at, given, section)
             }
         }
         .flowOn(Dispatchers.IO)
@@ -98,7 +98,7 @@ class DataStoreResumeStore @Inject constructor(
         val saved = with(practice) {
             SavedPractice(
                 mode, topicId, filter, count, title, name, questionIds, answerOrder, goal, index, selectedAnswerId, results,
-                cardBefore?.box, cardBefore?.dueEpochDay, doubtful, daily, epochDay, savedAtMillis, section,
+                cardBefore?.box, cardBefore?.dueEpochDay, doubtful, daily, epochDay, savedAtMillis, section, given,
             )
         }
         dataStore.edit { it[practiceKey(vehicle, practice.section != null)] = json.encodeToString(saved) }

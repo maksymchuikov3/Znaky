@@ -1336,6 +1336,25 @@ object Traffic3D {
         return placed
     }
 
+    /** The circle on screen (x, y, radius) around actor number [actor]; null when it is out of the picture. */
+    fun actorSpot(play: Play, actor: Int, t: Float, cam: Camera, width: Float, height: Float): FloatArray? {
+        val pr = Proj().apply { set(cam, width, height) }
+        val b = screenBox(pr, vehicleStates(play, t)[actor], play.actors[actor], FloatArray(1), FloatArray(1), width, height) ?: return null
+        return floatArrayOf((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, max(hypot(b[2] - b[0], b[3] - b[1]) / 2, width * MIN_SPOT))
+    }
+
+    /** The same around the head of a sign or a traffic light standing at ([x], [z]). */
+    fun postSpot(x: Float, z: Float, cam: Camera, width: Float, height: Float): FloatArray? {
+        val pr = Proj().apply { set(cam, width, height) }
+        val xs = FloatArray(1); val ys = FloatArray(1)
+        if (!pr.project(x, POST_HEAD, z, xs, ys, 0)) return null
+        val r = max(pr.size(1.5f, pr.depth(x, POST_HEAD, z)), width * MIN_SPOT)
+        return floatArrayOf(xs[0], ys[0], r).takeIf { xs[0] in r / 2..width - r / 2 && ys[0] in r / 2..height - r / 2 }
+    }
+
+    private const val MIN_SPOT = 0.055f
+    private const val POST_HEAD = 3.1f
+
     /** Pins as [draw] places them (for tests and the screenshot checks). */
     internal fun pinLayout(play: Play, t: Float, cam: Camera, width: Float, height: Float): List<PlacedLabel> {
         val pr = Proj().apply { set(cam, width, height) }

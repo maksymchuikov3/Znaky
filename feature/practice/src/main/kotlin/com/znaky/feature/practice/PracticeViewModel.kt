@@ -8,9 +8,11 @@ import com.znaky.core.domain.plan.PlanSessionUseCase
 import com.znaky.core.domain.repository.ProgressRepository
 import com.znaky.core.domain.repository.QuestionRepository
 import com.znaky.core.domain.repository.SettingsRepository
+import com.znaky.core.domain.resume.AfterTest
+import com.znaky.core.domain.resume.ObserveResumeUseCase
 import com.znaky.core.domain.resume.ResumeStore
 import com.znaky.core.domain.resume.StoredPractice
-import com.znaky.core.domain.resume.sectionOf
+import com.znaky.core.domain.resume.testedNumber
 import com.znaky.core.domain.review.SimilarQuestion
 import com.znaky.core.domain.review.SimilarQuestionsUseCase
 import com.znaky.core.model.AnswerRecord
@@ -20,6 +22,7 @@ import com.znaky.core.model.ReviewCard
 import com.znaky.core.model.BOAT_TOPIC_PREFIX
 import com.znaky.core.model.MOTO_TOPIC_PREFIX
 import com.znaky.core.model.Topic
+import com.znaky.core.model.shortTitle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,12 +70,20 @@ data class PracticeUiState(
     /** Once finished: questions still to repeat today and the nearest later day with some. */
     val dueLeft: Int? = null,
     val nextDueDay: Long? = null,
+    /** The answers given, second tries left out. */
+    val given: Map<String, String> = emptyMap(),
+    /** The test of a section or of another topic is finished: what it was and what comes next. */
+    val after: AfterTest? = null,
+    /** Such a test: its result leads on through the course. */
+    val inCourse: Boolean = false,
     /** The unfinished session cannot go on: an update of the bank changed its questions. */
     val isOutdated: Boolean = false,
 ) {
     val current: Question? get() = questions.getOrNull(index)
     val revealed: Boolean get() = selectedAnswerId != null
     val isRetry: Boolean get() = index >= goal
+    /** What «Розібрати» goes through: the mistakes of this session only. */
+    val mistakes: List<Question> get() = questions.take(goal).filterIndexed { i, _ -> results.getOrNull(i) == false }
     val correctCount: Int get() = results.take(goal).count { it == true }
 
     /** Sessions of the repetition queue: they show the next date and ask a mistake once more at the end. */
@@ -109,6 +120,7 @@ class PracticeViewModel @Inject constructor(
     private val planSession: PlanSessionUseCase,
     private val similarQuestions: SimilarQuestionsUseCase,
     private val resume: ResumeStore,
+    private val course: ObserveResumeUseCase,
 ) : ViewModel() {
     private val route = savedStateHandle.toRoute<PracticeRoute>()
     private val _state = MutableStateFlow(PracticeUiState(mode = route.mode))
@@ -129,9 +141,11 @@ class PracticeViewModel @Inject constructor(
 
     private suspend fun vehicle() = settings.licenseCategory.first().vehicle
 
-    /** The ПДР section this session is the whole test of, if it is one. */
-    private suspend fun section(): Int? =
-        if (route.mode == PracticeMode.TOPIC && route.filter == null) questions.observeTopics().first().sectionOf(route.topicId) else null
+    /** The ПДР section or other topic this session is the test of, if it is one. */
+    private suspend fun section(): Int? {
+        if (route.mode != PracticeMode.TOPIC || route.filter != null && route.filter != TopicFilter.NEW) return null
+        return questions.observeTopics().first().testedNumber(route.topicId)
+    }
 
     private fun StoredPractice.isThisSession() =
         mode == route.mode && topicId == route.topicId && filter == route.filter && count == route.count && isCurrent(LocalDate.now().toEpochDay())
@@ -177,6 +191,8 @@ class PracticeViewModel @Inject constructor(
                 cardBefore = saved.cardBefore,
                 cardAfter = if (revealed) cards[current.id] else null,
                 doubtful = saved.doubtful,
+                given = saved.given,
+                inCourse = sectionTest,
             )
             findSimilar(list)
         }
@@ -188,7 +204,11 @@ class PracticeViewModel @Inject constructor(
         if (s.isFinished) {
             savedStateHandle[KEY_ANSWERED] = false
             resume.clearPractice(vehicle(), section != null)
-            if (section != null) resume.markTested(vehicle(), section)
+            if (section != null) {
+                resume.markTested(vehicle(), section)
+                val after = course.after(section)
+                _state.update { if (it.isFinished) it.copy(after = after) else it }
+            }
             return
         }
         savedStateHandle[KEY_ANSWERED] = true
@@ -202,7 +222,7 @@ class PracticeViewModel @Inject constructor(
                 cardBefore = s.cardBefore, doubtful = s.doubtful,
                 daily = route.mode == PracticeMode.PLAN || route.mode == PracticeMode.REVIEW,
                 epochDay = LocalDate.now().toEpochDay(), savedAtMillis = System.currentTimeMillis(),
-                section = section,
+                section = section, given = s.given,
             ),
         )
     }
@@ -234,7 +254,15 @@ class PracticeViewModel @Inject constructor(
                     }
                 else -> route.topicId.orEmpty().split(',').filter { it.isNotBlank() }
                     .flatMap { questions.getQuestionsForTopic(it.trim()) }
-                    .filter { q -> route.filter == null || matchesFilter(q, route.filter) }
+                    .let { all ->
+                        when (route.filter) {
+                            null -> all
+                            // Every question has a card since its first answer, so each comes once until all were shown.
+                            TopicFilter.NEW -> progress.observeReviewCards().first().map { it.questionId }.toSet().let { shown -> all.filterNot { it.id in shown } }
+                            TopicFilter.MISTAKES -> progress.observeMistakes().first().keys.let { wrong -> all.filter { it.id in wrong } }
+                            else -> all.filter { matchesFilter(it, route.filter) }
+                        }
+                    }
                     .shuffled()
                     .let { all -> route.count?.let { all.take(it) } ?: all }
             }
@@ -245,7 +273,7 @@ class PracticeViewModel @Inject constructor(
                 PracticeMode.RANDOM -> route.title ?: "$RANDOM_COUNT випадкових"
                 PracticeMode.MISTAKES -> "Мої помилки"
                 PracticeMode.BOOKMARKS -> "Збережене"
-                else -> route.title ?: topics.firstOrNull { it.id == route.topicId }?.title ?: "Тема"
+                else -> route.title ?: topics.firstOrNull { it.id == route.topicId }?.shortTitle ?: "Тема"
             }
             _state.value = PracticeUiState(
                 mode = route.mode,
@@ -256,6 +284,7 @@ class PracticeViewModel @Inject constructor(
                 results = List(list.size) { null },
                 topicLabels = topics.associate { it.id to it.label() },
                 rules = questions.getRuleClauses(),
+                inCourse = section() != null,
                 lastMistakes = progress.observeLastMistakes().first(),
                 cards = progress.observeReviewCards().first().associateBy { it.questionId },
             )
@@ -274,7 +303,11 @@ class PracticeViewModel @Inject constructor(
         if (s.revealed) return
         val correct = question.isCorrect(answerId)
         _state.update { st ->
-            val answered = st.copy(selectedAnswerId = answerId, results = st.results.toMutableList().also { it[st.index] = correct })
+            val answered = st.copy(
+                selectedAnswerId = answerId,
+                results = st.results.toMutableList().also { it[st.index] = correct },
+                given = if (st.isRetry) st.given else st.given + (question.id to answerId),
+            )
             if (answered.comesBack) answered.copy(questions = answered.questions + question, results = answered.results + null) else answered
         }
         write {
@@ -306,8 +339,7 @@ class PracticeViewModel @Inject constructor(
         }
     }
 
-    fun toggleBookmark() {
-        val id = _state.value.current?.id ?: return
+    fun toggleBookmark(id: String) {
         val saved = id in bookmarks.value
         viewModelScope.launch { progress.setBookmarked(id, !saved) }
     }
