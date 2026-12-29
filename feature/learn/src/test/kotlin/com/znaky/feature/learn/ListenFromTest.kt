@@ -61,7 +61,7 @@ class ListenFromTest {
             val w = (constraints.maxWidth - with(density) { 56.dp.roundToPx() }).coerceAtLeast(1)
             val h = (constraints.maxHeight - with(density) { (56 + 96 + 4).dp.roundToPx() }).coerceAtLeast(1)
             val m = remember(w, h) { PageMetrics(w, h, density, measurer, ReaderStyles(1f, FontFamily.Serif)) }
-            val list = remember(m) { buildReaderPages(context, PdrText.PDR, s, s.points.filter { !it.excluded && it.blocks.isNotEmpty() }, m) }
+            val list = remember(m) { buildReaderPages(context, PdrText.PDR, s, s.readerPoints(), m) }
             pages = list
             Column(Modifier.fillMaxSize().padding(horizontal = 28.dp).padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(PageMetrics.GAP)) {
                 list.getOrNull(pageNo)?.pieces?.forEach { ReaderPiece(it, m, colors) }
@@ -81,10 +81,10 @@ class ListenFromTest {
         rule.onNodeWithText("З початку розділу").performClick()
         assertEquals(true, picked)
         val s = book.sections.first { it.n == 1 }
-        val fromHere = spokenPages(s, pages, 12)
+        val fromHere = spokenPages(pages, 12)
         assertTrue(fromHere.isNotEmpty() && fromHere.all { it.first >= 12 } && fromHere.first().first == 12)
-        assertEquals(0, spokenPages(s, pages, 0).first().first)
-        assertTrue(spokenPages(s, pages, 0).any { it.second.startsWith("Пункт 1.1") })
+        assertEquals(0, spokenPages(pages, 0).first().first)
+        assertTrue(spokenPages(pages, 0).any { it.second.startsWith("Пункт 1.1") })
     }
 
     @Test
