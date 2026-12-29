@@ -49,6 +49,7 @@ def tap_text(text, last=False):
     up = last
     prev = None
     still = 0
+    settle = 0
     for attempt in range(24):
         adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False)
         xml = adb("shell", "cat", "/sdcard/ui.xml", check=False)
@@ -69,8 +70,18 @@ def tap_text(text, last=False):
                 adb("shell", "input", "swipe", str(w // 2), str(h * 3 // 4), str(w // 2), str(h // 2), "400", check=False)
                 time.sleep(1)
                 continue
+            # Found by scrolling: the list may still move, or show only the lower edge of the target under the status bar.
+            if attempt and not last and settle < 3 and (xml != prev or (y1 < h // 10 and y2 - y1 < 36)):
+                settle += 1
+                if xml == prev:
+                    adb("shell", "input", "swipe", "6", str(h * 2 // 5), "6", str(h * 3 // 5), "400", check=False)
+                    time.sleep(1)
+                prev = xml
+                continue
             adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
             time.sleep(2)
+            if attempt:
+                print(f"tapped {text} at {node.get('bounds')} after {attempt} tries", flush=True)
             return
         # Not visible yet: the target may be further down a scrolling screen.
         w, h = screen_size()
@@ -96,6 +107,7 @@ def tap_text(text, last=False):
             adb("shell", "input", "swipe", x, str(start), x, str(end), "400", check=False)
         time.sleep(1)
     seen = [n.get("text") or n.get("content-desc") for n in root.iter("node") if n.get("text") or n.get("content-desc")]
+    shot("not-found")
     raise SystemExit(f"'{text}' not found on screen. Visible: {seen}")
 
 
