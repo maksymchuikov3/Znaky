@@ -83,12 +83,16 @@ def tap_text(text, last=False):
         x = str(w // 2)
         if text == "Трансмісія":
             x = str(w // 6)
+        # A swipe that moved nothing may have started on a pinned part of the screen (the 3D scene on top,
+        # the main button at the bottom): the next one starts in the middle.
+        middle = still % 2 == 1
         if up:
-            adb("shell", "input", "swipe", x, str(h * 2 // 5), x, str(h * 3 // 4), "400", check=False)
+            start, end = (h * 3 // 5, h * 17 // 20) if middle else (h * 2 // 5, h * 3 // 4)
+            adb("shell", "input", "swipe", x, str(start), x, str(end), "400", check=False)
         else:
             # A swipe that starts on the middle tab of the floating bar does not scroll the screen under it.
             tabs = {"Головна", "Профіль"} <= {n.get("text") for n in root.iter("node")}
-            start, end = (h * 3 // 4, h * 2 // 5) if tabs else (h * 9 // 10, h * 11 // 20)
+            start, end = (h * 3 // 4, h * 2 // 5) if tabs or middle else (h * 9 // 10, h * 11 // 20)
             adb("shell", "input", "swipe", x, str(start), x, str(end), "400", check=False)
         time.sleep(1)
     seen = [n.get("text") or n.get("content-desc") for n in root.iter("node") if n.get("text") or n.get("content-desc")]
