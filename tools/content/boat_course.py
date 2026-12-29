@@ -10,6 +10,7 @@ import io, json, pathlib, shutil
 import cairosvg
 from PIL import Image
 
+import water_rows
 import water_vec
 
 from boat_questions import FORM, ROMAN, WATER, blocks
@@ -177,7 +178,7 @@ def unframed(part):
 
 
 def signs(section, first, boxes, prefix):
-    """Signs of annex 4 (section 12) or 5 (section 13) with their row of the official table."""
+    """Signs of annex 4 (section 12) or 5 (section 13) with the looks, lights and remarks of the official table (water_rows.py)."""
     out = []
     for k, crop in enumerate(boxes):
         point = WATER[section - 1]["points"][first + k]
@@ -206,9 +207,11 @@ def signs(section, first, boxes, prefix):
             w, h = sheet.size
         file = f"water/{prefix}{k + 1:02}.webp"
         sheet.save(PDR / file, lossless=True)
+        row = water_rows.ROWS[f"{prefix}{k + 1:02}"]
         out.append({
             "id": f"{prefix}{k + 1:02}", "index": point["n"], "name": name, "about": about, "image": file, "w": w, "h": h,
-            "tables": [{"src": t["src"], "w": t["w"], "h": t["h"]} for t in tables if t["src"] != "pdr/psvv/d5_t96_108_b.webp"],
+            "top": row.get("top", "looks" not in row), "looks": water_rows.as_json(row.get("looks"), water_vec.PICS),
+            "lights": water_rows.as_json(row.get("lights"), water_vec.PICS), "notes": row.get("notes", []),
             "section": section, "at": first + k,
         })
     return out
@@ -229,6 +232,8 @@ def main():
     }, ensure_ascii=False, indent=1) + "\n")
     shutil.rmtree(SIGNS, ignore_errors=True)
     SIGNS.mkdir()
+    for n in water_rows.pictures():
+        drawn([[n]]).save(SIGNS / f"v{n}.webp", lossless=True)
     groups = [
         {"id": "signals", "title": "Сигнальні знаки", "signs": signs(12, 0, SIGNALS, "s")},
         {"id": "shore", "title": "Берегові знаки", "signs": signs(13, 4, SHORE, "b")},

@@ -5,7 +5,10 @@ import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -52,8 +55,23 @@ class WaterSignsTest {
             assertEquals(sign.id, sign.index, point.n)
             val official = norm(point.blocks.joinToString(" ") { it.text })
             (sign.about.split("\n") + sign.name).forEach { assertTrue("${sign.id}: $it", norm(it) in official) }
-            assertTrue(sign.id, File(assets, sign.image).isFile && sign.tables.isNotEmpty() && sign.tables.all { File(assets, it.src).isFile })
+            assertTrue(sign.id, File(assets, sign.image).isFile)
+            val grids = listOfNotNull(sign.looks, sign.lights)
+            assertTrue(sign.id, grids.isNotEmpty())
+            // The headings of the columns are only in the pictures of the tables, all the other words are in the text of the point.
+            val rows = grids.flatMap { it.rows }
+            val items = rows.flatMap { it.cells }.flatten()
+            (sign.notes + rows.flatMap { it.head.split("\n") } + items.map { it.text })
+                .forEach { assertTrue("${sign.id}: $it", norm(it) in official) }
+            assertTrue(sign.id, items.all { it.image == null || File(assets, it.image).isFile })
         }
+    }
+
+    @Test
+    fun aCardDrawsTheSignOnce() = signs.forEach { sign ->
+        val pictures = sign.looks?.rows.orEmpty().flatMap { it.cells }.flatten().mapNotNull { it.image }
+        assertTrue(sign.id, sign.top != pictures.isNotEmpty() || (!sign.top && sign.lights != null))
+        if (sign.id != "s06" && sign.id != "s07") assertEquals(sign.id, pictures.distinct(), pictures)
     }
 
     @Test
@@ -76,7 +94,7 @@ class WaterSignsTest {
         }
     }
 
-    private enum class Case { LIST, SHORE, DETAILS, GAME }
+    private enum class Case { LIST, SHORE, DETAILS, LEADING, SEMAPHORE, BUOY, GAME }
 
     private var case by mutableStateOf(Case.LIST)
     private var dark by mutableStateOf(false)
@@ -89,6 +107,9 @@ class WaterSignsTest {
                     when (case) {
                         Case.LIST, Case.SHORE -> WaterSigns(groups, {}, { opened += "game" }, { opened += it.index }, startTab = if (case == Case.LIST) 0 else 1)
                         Case.DETAILS -> SignDetails(signs.first()) { opened += "point" }
+                        Case.LEADING, Case.SEMAPHORE, Case.BUOY -> Column(Modifier.verticalScroll(rememberScrollState())) {
+                            SignDetails(signs.first { it.id == mapOf(Case.LEADING to "b01", Case.SEMAPHORE to "s06", Case.BUOY to "p05")[case] }) {}
+                        }
                         Case.GAME -> WaterSignsGame(waterRounds(groups, Random(3)), {}, {})
                     }
                 }
