@@ -478,7 +478,7 @@ private fun EditBar(canCancel: Boolean, onCancel: () -> Unit, onDone: () -> Unit
                 )
             }
             EditButton(
-                "Готово", R.drawable.ph_check, ZnakyType.button,
+                "Готово", R.drawable.check_bold, ZnakyType.button,
                 ink = if (dark) Color(0xFF15203A) else Color.White, fill = c.link, onClick = onDone, modifier = Modifier.weight(1f),
             )
         }
