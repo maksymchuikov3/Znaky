@@ -1,7 +1,11 @@
 package com.znaky.feature.car
 
 import android.annotation.SuppressLint
+import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -16,6 +20,7 @@ import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -24,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -74,6 +80,12 @@ internal fun VehicleExplorer(
     var near by rememberSaveable(kind) { mutableStateOf(false) }
     var list by rememberSaveable(kind) { mutableStateOf(false) }
     var timeout by remember(scene) { mutableStateOf(false) }
+    // The model was turned or zoomed by finger: the way back is offered.
+    var turned by remember(scene) { mutableStateOf(false) }
+    val context = LocalContext.current
+    val hints = remember(context) { context.getSharedPreferences("overview_done", Context.MODE_PRIVATE) }
+    // Shown until the first turn ever.
+    var hint by remember { mutableStateOf(!hints.getBoolean(TURN_KNOWN, false)) }
     val id = ids[index.coerceIn(0, ids.lastIndex)]
     val part = data.parts.getValue(id)
     val dark = ZnakyTheme.colors.isDark
@@ -89,7 +101,7 @@ internal fun VehicleExplorer(
         } else {
             scene.set("{studio:true}")
             delay(600)
-            scene.set("{}")
+            scene.set(if (hint) "{sway:true}" else "{}")
         }
     }
     LaunchedEffect(scene, scene.ready, dark) {
@@ -131,7 +143,7 @@ internal fun VehicleExplorer(
         Box(Modifier.fillMaxSize().padding(bottom = (covered - 24.dp).coerceAtLeast(0.dp)), contentAlignment = Alignment.Center) {
             key(scene) {
             AndroidView(
-                modifier = Modifier.fillMaxSize().semantics { contentDescription = "3D-модель. Рух пальцем убік обертає її, двома пальцями змінюється масштаб." },
+                modifier = Modifier.fillMaxSize().semantics { contentDescription = "3D-модель. Рух пальцем обертає її в будь-який бік, двома пальцями змінюється масштаб." },
                 factory = { ctx ->
                     WebView(ctx).apply {
                         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -152,6 +164,12 @@ internal fun VehicleExplorer(
                             val i = ids.indexOf(tapped)
                             if (i >= 0) index = i
                             near = i >= 0
+                        }, turned = { away ->
+                            turned = away
+                            if (away && hint) {
+                                hint = false
+                                hints.edit().putBoolean(TURN_KNOWN, true).apply()
+                            }
                         }), "Android")
                         scene.view = this
                         loadUrl("file:///android_asset/overview3d/index.html${if (dark) "?dark" else ""}#$vehicle")
@@ -160,6 +178,7 @@ internal fun VehicleExplorer(
                 onRelease = { it.removeJavascriptInterface("Android"); it.destroy(); scene.view = null },
             )
             }
+            if (scene.ready) StageControls(hint, turned, look) { scene.set("{reset:true}") }
             if (!scene.ready) {
                 Box(Modifier.fillMaxSize().background(look.stage)) { VehiclePreview(vehicle) }
                 Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -187,5 +206,28 @@ internal fun VehicleExplorer(
         index = it
         list = false
     }
+    }
+}
+
+private const val TURN_KNOWN = "model_turned"
+
+/** Over the lower edge of the model: a hint until the first turn, then the way back to the opening view. */
+@Composable
+internal fun BoxScope.StageControls(hint: Boolean, turned: Boolean, look: ExplorerLook, onReset: () -> Unit) {
+    AnimatedVisibility(hint, Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp), enter = fadeIn(), exit = fadeOut()) {
+        Row(
+            Modifier.background(look.panel, CircleShape).padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(DsR.drawable.ph_arrows_clockwise), null, tint = look.onTint, modifier = Modifier.size(18.dp))
+            Text("Модель обертається пальцем", style = ZnakyType.footnote, color = look.ink)
+        }
+    }
+    AnimatedVisibility(turned, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 36.dp), enter = fadeIn(), exit = fadeOut()) {
+        Surface(onClick = onReset, shape = CircleShape, color = look.tint, contentColor = look.onTint, modifier = Modifier.size(48.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(painterResource(DsR.drawable.ph_arrow_counter_clockwise), "Початковий вигляд", Modifier.size(22.dp))
+            }
+        }
     }
 }

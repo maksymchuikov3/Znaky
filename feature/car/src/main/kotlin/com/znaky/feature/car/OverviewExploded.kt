@@ -82,6 +82,7 @@ internal class Bridge(
     private val pick: (String) -> Unit,
     private val firstFrame: (() -> Unit)? = null,
     private val part: (String) -> Unit = {},
+    private val turned: (Boolean) -> Unit = {},
 ) {
     private val main = Handler(Looper.getMainLooper())
 
@@ -106,6 +107,12 @@ internal class Bridge(
     @JavascriptInterface
     fun onPart(id: String) {
         main.post { part(id) }
+    }
+
+    /** The view differs from the opening one (turned or zoomed by finger), or is back to it. */
+    @JavascriptInterface
+    fun onTurned(away: Boolean) {
+        main.post { turned(away) }
     }
 }
 
