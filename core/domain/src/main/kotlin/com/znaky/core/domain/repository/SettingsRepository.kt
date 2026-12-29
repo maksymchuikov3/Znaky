@@ -51,7 +51,12 @@ interface SettingsRepository {
     /** Keeps the saved date and does not ask about it again. */
     suspend fun confirmExamDate()
 
-    /** Reminders are to be offered once, after the first finished lesson: set by 0.1.55–0.1.57, now the first launch asks. */
+    /** The study plan is to be offered once, after the first finished lesson. */
+    val planOffer: Flow<Boolean>
+
+    suspend fun setPlanOffer(pending: Boolean)
+
+    /** Reminders are to be offered once, after a finished lesson. */
     val reminderOffer: Flow<Boolean>
 
     suspend fun setReminderOffer(pending: Boolean)

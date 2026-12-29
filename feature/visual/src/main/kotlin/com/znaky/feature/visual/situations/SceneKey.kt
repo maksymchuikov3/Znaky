@@ -44,6 +44,32 @@ internal sealed class SceneKey {
     }
 }
 
+/**
+ * The circle on screen around the detail that decides who goes, for step 1 of the breakdown: the emergency vehicle,
+ * the officer, the light or the sign of the red car; without them the road user to give way to.
+ */
+internal fun keySpot(s: Situations3D.Situation, version: Situations3D.Version, t: Float, cam: Traffic3D.Camera, width: Float, height: Float): FloatArray? {
+    val actors = version.play.actors
+    fun actor(i: Int) = if (i < 0) null else Traffic3D.actorSpot(version.play, i, t, cam, width, height)
+    actor(actors.indexOfFirst { it.beacon })?.let { return it }
+    actor(actors.indexOfFirst { it.kind.officer })?.let { return it }
+    // The red car comes from the south, see [SceneKey.of].
+    val post = when (SceneKey.of(s)) {
+        is SceneKey.Light -> s.stage.lights.firstOrNull { abs(it.facing) < 1f && it.z > 0f }?.let { it.x to it.z }
+        is SceneKey.Sign -> s.stage.signs.filter { abs(it.facing) < 1f && it.z > 0f }.minByOrNull { it.z }?.let { it.x to it.z }
+        else -> null
+    }
+    post?.let { (x, z) -> Traffic3D.postSpot(x, z, cam, width, height) }?.let { return it }
+    actor(actors.indexOfFirst { it.kind == Traffic3D.Kind.PEDESTRIAN })?.let { return it }
+    // «Якщо не пропустити автобус»: the crash names whom the red car has to let go.
+    val named = s.crash.cues.first().text.lowercase()
+    val others = actors.indices.filter { actors[it].id != "me" }
+    return others.sortedBy { if (actors[it].label.lowercase().take(5) in named) 0 else 1 }.firstNotNullOfOrNull(::actor)
+}
+
+/** The name of a step after its number: the detail first, then who goes where. */
+internal fun stepName(step: Int): String? = when (step) { 0 -> "Важлива деталь"; 1 -> "Траєкторія"; else -> null }
+
 internal fun SceneKey.title(): String = when (this) {
     is SceneKey.Officer -> "Регулювальник"
     is SceneKey.Sign -> "Знак ${code} «${signName(code)}»"

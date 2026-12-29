@@ -125,10 +125,10 @@ class HomeVehicleTest {
     /** The same three states as in the profile. */
     @Test
     fun readinessNeedsAnExam() {
-        for ((exams, text) in listOf(0 to "—", 1 to "≈74%", 3 to "74%")) {
+        for ((exams, text) in listOf(0 to "—", 1 to "≈74", 3 to "74")) {
             readiness = rating(exams)
             rule.waitForIdle()
-            rule.onNodeWithText("Готовність $text · сьогодні 12 з 40").assertExists()
+            rule.onNodeWithText("Індекс підготовки $text · сьогодні 12 з 40").assertExists()
             save("home-readiness-$exams")
         }
     }
@@ -164,7 +164,7 @@ class HomeVehicleTest {
     fun theBoatHasLessonsAndNoExam() {
         category = LicenseCategory.BOAT
         resume = lesson
-        listOf("Пробний іспит", "74%", "Дата іспиту", "Повторення", "Усі питання").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
+        listOf("Пробний іспит", "74", "Дата іспиту", "Повторення", "Усі питання").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
         rule.onNodeWithText("Урок 3. Розходження та обгін").assertIsDisplayed()
         rule.onNodeWithText("Продовжити навчання").performClick()
         assertEquals(listOf<ResumeTarget>(lesson), resumed)
@@ -185,24 +185,23 @@ class HomeVehicleTest {
         rule.onNodeWithText("Повторити курс").assertIsDisplayed()
     }
 
+    /** The name says what opens, the line under it says where (Maks, 2026-12-29). */
     @Test
-    fun theButtonNamesThePlaceAndOpensIt() {
-        fun shows(place: String) {
-            rule.onNodeWithText("Продовжити навчання").assertIsDisplayed()
+    fun theButtonNamesTheActionAndThePlace() {
+        val other = ResumeTarget.OtherTopic(Topic("dt-35", "35", "Основи безпечного водіння", ExamBlock.TRAFFIC_RULES, 171))
+        for ((target, action, place) in listOf(
+            Triple(reading, "Продовжити навчання", "Розділ 16. Проїзд перехресть"),
+            Triple(test, "Закріпити тему", "Розділ 16. Проїзд перехресть"),
+            Triple(testLeft, "Продовжити вправу", "Розділ 16. Проїзд перехресть"),
+            Triple(next, "Наступна тема", "Розділ 17. Переваги маршрутних транспортних засобів"),
+            Triple(other, "Опрацювати інші теми", "35. Основи безпечного водіння"),
+            Triple(ResumeTarget.Extra, "Пройти пробний іспит", "20 питань, 20 хвилин"),
+        )) {
+            resume = target
             rule.onNodeWithText(place).assertIsDisplayed()
+            rule.onNodeWithText(action).assertHeightIsAtLeast(72.dp).performClick()
+            assertEquals(target, resumed.last())
         }
-        shows("Розділ 16. Проїзд перехресть")
-        rule.onAllNodesWithText(" · Тест").assertCountEquals(0)
-        rule.onNodeWithText("Продовжити навчання").assertHeightIsAtLeast(72.dp).performClick()
-        assertEquals(listOf<ResumeTarget>(reading), resumed)
-        resume = test
-        shows("Розділ 16. Проїзд перехресть")
-        rule.onNodeWithText(" · Тест").assertIsDisplayed()
-        resume = testLeft
-        shows("Розділ 16. Проїзд перехресть")
-        rule.onNodeWithText(" · Тест").assertIsDisplayed()
-        resume = next
-        shows("Розділ 17. Переваги маршрутних транспортних засобів")
     }
 
     /** «Теорія ПДР» stands right under the main button and is as wide and as tall. */
@@ -273,34 +272,34 @@ class HomeVehicleTest {
         assertEquals(1, datesAsked)
     }
 
-    /** «Усе повторено» needs answers: before the first one there was nothing to repeat. */
+    /** «На сьогодні все повторено» needs answers: before the first one there was nothing to repeat. */
     @Test
     @Config(qualifiers = "w360dp-h1200dp-xhdpi")
     fun nothingIsRepeatedBeforeTheFirstAnswer() {
         newcomer()
-        rule.onAllNodesWithText("Усе повторено", substring = true).assertCountEquals(0)
+        rule.onAllNodesWithText("все повторено", substring = true).assertCountEquals(0)
         // «Повторення» and «Збережене».
         rule.onAllNodesWithText("Поки порожньо", substring = true).assertCountEquals(2)
         practised = true
-        rule.onNodeWithText("23 на повтор", substring = true).assertExists()
+        rule.onNodeWithText("23 питання на сьогодні", substring = true).assertExists()
         due = 0
-        rule.onNodeWithText("Усе повторено", substring = true).assertExists()
+        rule.onNodeWithText("На сьогодні все повторено", substring = true).assertExists()
     }
 
     @Test
     @Config(qualifiers = "w360dp-h1200dp-xhdpi")
-    fun emptyTilesWaitAtTheEndUntilTheFirstAnswer() {
-        fun top(title: String) = rule.onNodeWithText(title).fetchSemanticsNode().positionInRoot.y
+    fun theFirstAnswerMovesNoTile() {
+        val titles = listOf("Усі питання", "Ситуації в 3D", "20 випадкових", "Словник водія", "Повторення", "Збережене", "Будова авто")
+        fun places() = titles.map { rule.onNodeWithText(it).fetchSemanticsNode().positionInRoot }
         newcomer()
-        assertTrue(top("Повторення") > top("Словник водія"))
-        // An order of the learner's own is never changed.
-        order = listOf("repeat", "exam", "all", "situations", "random", "glossary", "saved", "overview")
+        examDate = 20_000
         rule.waitForIdle()
-        assertTrue(top("Повторення") < top("Словник водія"))
-        order = emptyList()
+        val before = places()
         practised = true
         rule.waitForIdle()
-        assertTrue(top("Повторення") < top("Словник водія"))
+        assertEquals(before, places())
+        rule.onNodeWithText("Повторення").performClick()
+        assertEquals(listOf(HomeSection.REPETITION), opened)
     }
 
     @Test
@@ -359,10 +358,10 @@ class HomeVehicleTest {
     @Test
     @Config(qualifiers = "w320dp-h1200dp-xhdpi")
     fun tilesMoveWithoutDragging() {
-        rule.onNodeWithText("Повторення").performTouchInput { longClick() }
+        rule.onNodeWithText("Усі питання").performTouchInput { longClick() }
         rule.onNodeWithText("Словник водія").performClick()
         rule.onNodeWithContentDescription("Словник водія: перемістити раніше").assertHeightIsAtLeast(48.dp).performClick()
-        assertEquals(listOf("repeat", "all", "situations", "glossary", "random", "saved", "overview"), order)
+        assertEquals(listOf("all", "situations", "glossary", "random", "saved", "overview"), order)
         save("home-edit")
         rule.onNodeWithText("Готово").performClick()
         rule.onNodeWithText("Словник водія").performClick()
@@ -383,7 +382,7 @@ class HomeVehicleTest {
     fun theOtherSectionsAreRowsOfOneCard() {
         rule.onNodeWithText("ДОДАТКОВО").assertIsDisplayed()
         fun bounds(title: String) = rule.onNodeWithText(title).fetchSemanticsNode().boundsInRoot
-        val rows = listOf("Словник водія", "Збережене", "Огляд ТЗ").map(::bounds)
+        val rows = listOf("Словник водія", "Збережене", "Будова авто").map(::bounds)
         rows.zipWithNext { a, b ->
             assertEquals(a.left, b.left, 1f)
             assertEquals(a.width, b.width, 1f)

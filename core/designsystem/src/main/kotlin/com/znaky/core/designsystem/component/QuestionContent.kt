@@ -1,5 +1,19 @@
 package com.znaky.core.designsystem.component
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import com.znaky.core.designsystem.R
+import com.znaky.core.model.KeyDetail
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
@@ -118,6 +132,13 @@ fun AnswerOption(
             AnswerState.NEUTRAL -> NumberBadge("${index + 1}", c.surfaceMuted, c.textSecondary)
         }
         Column(Modifier.weight(1f)) {
+            // The state in words, not in colour alone; TalkBack has it from the state description.
+            val word = when (state) {
+                AnswerState.CORRECT -> "ПРАВИЛЬНО" to c.success
+                AnswerState.WRONG -> "ПОМИЛКА" to c.error
+                else -> null
+            }
+            word?.let { (label, color) -> Text(label, style = ZnakyType.caption, color = color, modifier = Modifier.clearAndSetSemantics { }) }
             Text(text, style = ZnakyType.callout.copy(fontWeight = ZnakyType.bodyStrong.fontWeight), color = c.textPrimary)
             reason?.let { AnswerReason(it) }
         }
@@ -173,9 +194,14 @@ fun QuestionContent(
  * `art:sign:<code>` for a road sign, `art:scene:crossroads|crossroads-light|officer` for a street scene.
  */
 @Composable
-fun QuestionImage(path: String, modifier: Modifier = Modifier) {
+fun QuestionImage(
+    path: String,
+    modifier: Modifier = Modifier,
+    /** Marked on the photo, with its enlarged fragment under it. */
+    detail: KeyDetail? = null,
+) {
     if (!path.startsWith("art:")) {
-        AssetImage(path)
+        AssetImage(path, detail = detail)
         return
     }
     val c = ZnakyTheme.colors
@@ -214,7 +240,7 @@ fun QuestionImage(path: String, modifier: Modifier = Modifier) {
 
 /** Decodes the bundled picture off the main thread so scrolling stays smooth. */
 @Composable
-private fun AssetImage(path: String, examPrompt: String? = null) {
+private fun AssetImage(path: String, examPrompt: String? = null, detail: KeyDetail? = null) {
     val context = LocalContext.current
     val bitmap by produceState<ImageBitmap?>(null, path) {
         value = withContext(Dispatchers.IO) {
@@ -295,14 +321,83 @@ private fun AssetImage(path: String, examPrompt: String? = null) {
                 value = null
                 value = if (widthPx == 0) null else withContext(Dispatchers.Default) { runCatching { sharpen(it, widthPx) }.getOrNull() }
             }
+            QuestionPhoto(it, sharp, detail, onZoom = { zoomed = true }, onWidth = { px -> widthPx = px })
+        }
+    }
+}
+
+/** A photo across the whole width; [sharp] is the same one enlarged to it. [detail] is marked over it and shown closer below. */
+@Composable
+fun QuestionPhoto(photo: ImageBitmap, sharp: ImageBitmap?, detail: KeyDetail?, onZoom: () -> Unit, onWidth: (Int) -> Unit = {}) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // One target for the whole photo: the sign in the corner only shows that it can be enlarged.
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                .clickable(role = Role.Button, onClickLabel = "Збільшити") { onZoom() }
+                .semantics { contentDescription = "Фото до питання" },
+        ) {
             Image(
-                bitmap = sharp ?: it,
+                bitmap = sharp ?: photo,
                 contentDescription = null,
                 contentScale = ContentScale.FillWidth,
                 filterQuality = FilterQuality.High,
-                modifier = Modifier.fillMaxWidth().onSizeChanged { s -> widthPx = s.width }.clip(RoundedCornerShape(18.dp)).clickable { zoomed = true },
+                modifier = Modifier.fillMaxWidth().onSizeChanged { onWidth(it.width) },
             )
+            if (detail != null) Canvas(Modifier.matchParentSize()) { spotlight(Offset(detail.x * size.width, detail.y * size.height), detail.radius * size.width) }
+            Box(
+                Modifier.align(Alignment.BottomEnd).padding(8.dp).size(36.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(painterResource(R.drawable.ph_arrows_out_simple), contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp)) }
         }
+        if (detail != null) DetailFragment(photo, detail)
+    }
+}
+
+/** Everything but the circle around [center] goes darker; the picture under it is not changed. */
+fun DrawScope.spotlight(center: Offset, radius: Float, strength: Float = 1f) {
+    val shade = Path().apply {
+        fillType = PathFillType.EvenOdd
+        addRect(Rect(Offset.Zero, size))
+        addOval(Rect(center, radius))
+    }
+    drawPath(shade, Color.Black.copy(alpha = 0.5f * strength))
+    drawCircle(SpotRing.copy(alpha = strength), radius, center, style = Stroke(3.dp.toPx()))
+}
+
+private val SpotRing = Color(0xFFFFB347)
+
+/** The place around the detail, twice as close or closer. */
+@Composable
+private fun DetailFragment(photo: ImageBitmap, detail: KeyDetail) {
+    Canvas(
+        Modifier.fillMaxWidth().aspectRatio(FRAGMENT_RATIO).clip(RoundedCornerShape(18.dp)).border(2.dp, SpotRing, RoundedCornerShape(18.dp))
+            .semantics { contentDescription = "Збільшений фрагмент фото" },
+    ) {
+        val w = (photo.width * detail.radius * 5f).coerceAtMost(minOf(photo.width.toFloat(), photo.height * FRAGMENT_RATIO))
+        val h = w / FRAGMENT_RATIO
+        val left = (photo.width * detail.x - w / 2).coerceIn(0f, photo.width - w)
+        val top = (photo.height * detail.y - h / 2).coerceIn(0f, photo.height - h)
+        drawImage(
+            photo, IntOffset(left.toInt(), top.toInt()), IntSize(w.toInt(), h.toInt()),
+            dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.High,
+        )
+    }
+}
+
+private const val FRAGMENT_RATIO = 2.4f
+
+/** After the answer: the button that marks the detail, then its name and the point of the Rules. */
+@Composable
+fun KeyDetailBlock(detail: KeyDetail, shown: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+    val c = ZnakyTheme.colors
+    if (!shown) {
+        ZButton("Показати важливу деталь", onToggle, modifier.fillMaxWidth(), ButtonKind.Tinted, ImageVector.vectorResource(R.drawable.ph_magnifying_glass))
+        return
+    }
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Важлива деталь: ${detail.title}", style = ZnakyType.bodyStrong, color = c.textPrimary)
+        RuleQuoteBlock(RuleQuote(ruleLabel(detail.point), detail.quote, null, null))
+        ZButton("Прибрати позначку", onToggle, Modifier.fillMaxWidth(), ButtonKind.Tinted)
     }
 }
 

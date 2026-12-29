@@ -1,5 +1,8 @@
 package com.znaky.feature.visual.situations
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.geometry.Offset
+import com.znaky.core.designsystem.component.spotlight
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -72,6 +75,8 @@ internal fun SituationScene(
     height: androidx.compose.ui.unit.Dp = 236.dp,
     /** Numbered badges instead of name pills (the names are in [SceneLegend]). */
     pins: Boolean = false,
+    /** Step 1 of the breakdown: everything but the deciding detail goes darker. */
+    spotlight: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val c = ZnakyTheme.colors
@@ -97,6 +102,7 @@ internal fun SituationScene(
             fly.animateTo(1f, tween(700))
         }
     }
+    val shade by animateFloatAsState(if (spotlight) 1f else 0f, tween(400), label = "spotlight")
     Box(
         modifier
             .fillMaxWidth()
@@ -125,6 +131,8 @@ internal fun SituationScene(
                     pins = pins,
                 )
             }
+            if (shade > 0f) keySpot(situation, version, minOf(time.value, hold), cam, size.width, size.height)
+                ?.let { spotlight(Offset(it[0], it[1]), it[2], shade) }
         }
     }
 }

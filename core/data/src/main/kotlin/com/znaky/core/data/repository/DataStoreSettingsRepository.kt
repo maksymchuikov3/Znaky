@@ -34,6 +34,7 @@ class DataStoreSettingsRepository @Inject constructor(
     private val examAlertKey = booleanPreferencesKey("exam_alert")
     private val eveningKey = booleanPreferencesKey("evening_review")
     private val eveningAtKey = intPreferencesKey("evening_at")
+    private val planOfferKey = booleanPreferencesKey("plan_offer")
     private val reminderOfferKey = booleanPreferencesKey("reminder_offer")
 
     override val licenseCategory: Flow<LicenseCategory> = dataStore.data.map { it.category }.distinctUntilChanged()
@@ -92,6 +93,12 @@ class DataStoreSettingsRepository @Inject constructor(
 
     override suspend fun confirmExamDate() {
         dataStore.edit { it[examDateCheckedKey(it.category.vehicle)] = true }
+    }
+
+    override val planOffer: Flow<Boolean> = dataStore.data.map { it[planOfferKey] ?: false }
+
+    override suspend fun setPlanOffer(pending: Boolean) {
+        dataStore.edit { it[planOfferKey] = pending }
     }
 
     override val reminderOffer: Flow<Boolean> = dataStore.data.map { it[reminderOfferKey] ?: false }

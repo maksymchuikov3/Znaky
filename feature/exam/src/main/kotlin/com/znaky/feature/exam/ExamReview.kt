@@ -1,5 +1,13 @@
 package com.znaky.feature.exam
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.znaky.core.designsystem.component.KeyDetailBlock
+import com.znaky.core.model.KeyDetails
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -245,11 +253,15 @@ private fun ReviewPage(
     modifier: Modifier,
 ) {
     val c = ZnakyTheme.colors
+    val scroll = rememberScrollState()
+    val detail = remember(question.id) { KeyDetails.of(question.id) }
+    var marked by rememberSaveable(question.id) { mutableStateOf(false) }
+    LaunchedEffect(marked) { if (marked) scroll.animateScrollTo(0) }
     Column(
-        modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier.verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        question.imageAsset?.let { QuestionImage(it) }
+        question.imageAsset?.let { QuestionImage(it, detail = detail.takeIf { marked }) }
         Text(question.text, style = ZnakyType.headline.copy(lineHeight = ZnakyType.body.lineHeight), color = c.textPrimary)
         when (chosenId) {
             null -> AnswerLine("Без відповіді", null, Icons.Rounded.Remove, c.textSecondary, c.surfaceMuted)
@@ -257,6 +269,7 @@ private fun ReviewPage(
             else -> AnswerLine("Обрано", question.answerText(chosenId), Icons.Rounded.Close, c.error, c.errorTint, question.reasonFor(chosenId))
         }
         AnswerLine("Правильно", question.answerText(question.correctAnswerId), Icons.Rounded.Check, c.success, c.successTint, question.reasonFor(question.correctAnswerId))
+        detail?.let { KeyDetailBlock(it, marked, { marked = !marked }) }
         ExplanationContent(question, review.rules, onOpenVehicle = actions.onOpenVehicle, onOpenTheory = onOpenTheory)
         // No clause, but the topic is a section of the Rules: there is still a way into the theory.
         if (ruleQuotes(question.ruleRefs, review.rules).isEmpty()) {
