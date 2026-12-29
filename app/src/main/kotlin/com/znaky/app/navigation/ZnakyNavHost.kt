@@ -263,7 +263,6 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 onStart = { navController.navigateToExam(navOptions { launchSingleTop = true }) },
                 onOpenPlan = { open(PlanRoute) },
                 onOpenSettings = { open(SettingsRoute) },
-                onOpenSources = { open(SourcesRoute) },
                 onHome = { navController.popBackStack(HomeRoute, inclusive = false) },
                 onExit = { navController.popBackStack() },
                 // Replace the finished exam with a fresh one instead of stacking attempts.
