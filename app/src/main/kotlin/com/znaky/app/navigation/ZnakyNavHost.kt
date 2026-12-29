@@ -33,7 +33,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -147,6 +149,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
     val done by appViewModel.onboardingDone.collectAsStateWithLifecycle()
     val onlyTest by appViewModel.onlyTest.collectAsStateWithLifecycle()
     val c = ZnakyTheme.colors
+    var homeTaps by remember { mutableIntStateOf(0) }
     // The start screen is decided once, when the setting is first read; finishing
     // onboarding later must not rebuild the navigation graph.
     val loaded = done != null
@@ -254,7 +257,10 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
             tourScreen(onDone = { again ->
                 if (again) navController.popBackStack() else navController.navigate(HomeRoute) { popUpTo<TourRoute> { inclusive = true } }
             })
-            homeScreen(onOpenSection = openSection, onOpenTopic = openTopic, onResume = openResume, onOpenReview = openReview)
+            homeScreen(
+                onOpenSection = openSection, onOpenTopic = openTopic, onResume = openResume, onOpenReview = openReview,
+                homeTaps = { homeTaps },
+            )
             hubScreens(onOpenSection = openSection, onOpenTopic = openTopic, onBack = { navController.popBackStack() }, onOpenReview = openReview)
             practiceScreens(
                 navController,
@@ -332,7 +338,10 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
             exit = slideOutVertically { it } + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            TabBar(currentTab ?: Tab.HOME, onlyTest) { navController.openTab(it) }
+            TabBar(currentTab ?: Tab.HOME, onlyTest) {
+                if (it == Tab.HOME) homeTaps++
+                navController.openTab(it)
+            }
         }
     }
 }

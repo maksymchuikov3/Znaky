@@ -21,7 +21,10 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
@@ -87,6 +90,7 @@ class HomeVehicleTest {
     private var read by mutableIntStateOf(15)
     private var datesAsked = 0
     private var vehicleAsked = 0
+    private var homeTaps by mutableIntStateOf(0)
     private var order by mutableStateOf(emptyList<String>())
 
     @Before
@@ -111,6 +115,7 @@ class HomeVehicleTest {
                             reorderTipClosed = tipClosed, onCloseReorderTip = { tipClosed = true },
                             onAddDate = { datesAsked++ },
                             onVehicle = { vehicleAsked++ },
+                            homeTaps = homeTaps,
                         )
                     }
                 }
@@ -366,6 +371,41 @@ class HomeVehicleTest {
         rule.onNodeWithText("Готово").performClick()
         rule.onNodeWithText("Словник водія").performClick()
         assertEquals(listOf(HomeSection.GLOSSARY), opened)
+    }
+
+    /** A tap outside the tiles is «Готово»: the order stays and nothing under the finger opens. */
+    @Test
+    @Config(qualifiers = "w360dp-h1200dp-xhdpi")
+    fun aTapOutsideTheTilesEndsRearranging() {
+        fun rearrange() {
+            rule.onNodeWithText("Усі питання").performTouchInput { longClick() }
+            rule.onNodeWithText("Готово").assertIsDisplayed()
+        }
+        rearrange()
+        rule.onNodeWithText("Словник водія").performClick()
+        rule.onNodeWithContentDescription("Словник водія: перемістити раніше").performClick()
+        rule.onNodeWithText("Готово").assertIsDisplayed()
+        val moved = listOf("all", "situations", "glossary", "random", "saved", "overview")
+        for (outside in listOf("НАВЧАННЯ", "Продовжити навчання", "Повторення", "ДОДАТКОВО")) {
+            rule.onNodeWithText(outside).performTouchInput { click() }
+            rule.onAllNodesWithText("Готово").assertCountEquals(0)
+            assertEquals(moved, order)
+            rearrange()
+        }
+        homeTaps++
+        rule.onAllNodesWithText("Готово").assertCountEquals(0)
+        assertEquals(emptyList<HomeSection>(), opened)
+        assertEquals(emptyList<ResumeTarget>(), resumed)
+        rule.onNodeWithText("Повторення").performClick()
+        assertEquals(listOf(HomeSection.REPETITION), opened)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h900dp-xhdpi")
+    fun scrollingKeepsRearranging() {
+        rule.onNodeWithText("Усі питання").performScrollTo().performTouchInput { longClick() }
+        rule.onNodeWithText("НАВЧАННЯ").performTouchInput { swipeUp(startY = centerY, endY = centerY - 200f) }
+        rule.onNodeWithText("Готово").assertIsDisplayed()
     }
 
     @Test

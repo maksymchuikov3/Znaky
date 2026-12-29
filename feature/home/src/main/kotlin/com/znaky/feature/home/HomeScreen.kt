@@ -24,6 +24,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +44,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -49,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -73,6 +77,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
@@ -170,6 +176,8 @@ fun NavGraphBuilder.homeScreen(
     /** The main button: the place in the theory, the test of the section or the next section. */
     onResume: (ResumeTarget) -> Unit,
     @Suppress("UNUSED_PARAMETER") onOpenReview: () -> Unit,
+    /** How many times the «Головна» tab was tapped: a tap ends rearranging, like any other outside the tiles. */
+    homeTaps: () -> Int = { 0 },
 ) {
     composable<HomeRoute> {
         val viewModel: HomeViewModel = hiltViewModel()
@@ -186,6 +194,7 @@ fun NavGraphBuilder.homeScreen(
             restored = restored, onCloseRestored = viewModel::closeRestored,
             onVehicle = { choosingVehicle = true },
             onRetry = viewModel::retry,
+            homeTaps = homeTaps(),
         )
         val ready = state as? HomeUiState.Ready
         val examDate = ready?.plan?.examDate?.let(LocalDate::ofEpochDay)
@@ -253,7 +262,8 @@ private val TileInk = Color(0xFF2B2622)
  * Home: the next step of the chosen course with its button, a small exam-plan banner that can be closed
  * (today's questions while the exam date is not chosen, lesson progress for the boat), and every section
  * as a pastel tile: the first four are large, «Повторення» is a row under them and the others are rows of one card «Додатково». A long press on a tile or a tap on the tip above them starts
- * rearranging: tiles jiggle and can be dragged to a new place; the order is kept.
+ * rearranging: tiles jiggle and can be dragged to a new place; the order is kept. «Готово», a tap anywhere outside
+ * the tiles (it opens nothing) or leaving the screen ends it.
  */
 @Composable
 internal fun HomeScreen(
@@ -272,6 +282,7 @@ internal fun HomeScreen(
     onCloseRestored: () -> Unit = {},
     onVehicle: () -> Unit = {},
     onRetry: () -> Unit = {},
+    homeTaps: Int = 0,
 ) {
     val c = ZnakyTheme.colors
     when (state) {
@@ -284,12 +295,24 @@ internal fun HomeScreen(
             val byId = defaults.associateBy { it.id }
             val ids = defaults.map { it.id }
             var order by remember(tileOrder, ids) { mutableStateOf(arrange(tileOrder, ids)) }
-            var editing by rememberSaveable { mutableStateOf(false) }
+            // Not saved: rearranging ends when another tab opens.
+            var editing by remember { mutableStateOf(false) }
             BackHandler(enabled = editing) { editing = false }
+            var seenHomeTaps by remember { mutableIntStateOf(homeTaps) }
+            LaunchedEffect(homeTaps) {
+                if (homeTaps != seenHomeTaps) editing = false
+                seenHomeTaps = homeTaps
+            }
+            val listState = rememberLazyListState()
+            val tileTouch = remember { TileTouch() }
             Box(Modifier.fillMaxSize()) {
                 HomeBackdrop.Draw(Modifier.matchParentSize())
                 LazyColumn(
-                    Modifier.fillMaxSize().statusBarsPadding(),
+                    Modifier
+                        .fillMaxSize()
+                        .doneOnTapOutside(editing, tileTouch, isScrolling = { listState.isScrollInProgress }) { editing = false }
+                        .statusBarsPadding(),
+                    state = listState,
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 112.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -331,6 +354,7 @@ internal fun HomeScreen(
                             tiles = order.mapNotNull { byId[it] },
                             largeTiles = vehicle.largeTiles,
                             editing = editing,
+                            touch = tileTouch,
                             onStartEditing = { editing = true },
                             onSwap = { a, b ->
                                 val i = order.indexOf(a)
@@ -376,6 +400,35 @@ private fun arrange(saved: List<String>, ids: List<String>): List<String> {
     val kept = saved.filter { it in ids }.distinct()
     return kept + ids.filter { it !in kept }
 }
+
+/** Whether the current touch is on a tile that can be moved. */
+private class TileTouch {
+    var onTile = false
+}
+
+/**
+ * While [editing], a tap outside the tiles calls [onDone] and never reaches what is under it, so nothing opens by
+ * accident. Scrolling, and the touch that stops it, do not count as a tap.
+ */
+private fun Modifier.doneOnTapOutside(editing: Boolean, touch: TileTouch, isScrolling: () -> Boolean, onDone: () -> Unit): Modifier =
+    pointerInput(editing) {
+        if (!editing) return@pointerInput
+        awaitEachGesture {
+            // The initial pass comes here before the tiles, which then report the touch as theirs.
+            touch.onTile = false
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (isScrolling()) return@awaitEachGesture
+            while (true) {
+                val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                if (touch.onTile || (change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                if (change.changedToUp()) {
+                    change.consume()
+                    onDone()
+                    break
+                }
+            }
+        }
+    }
 
 /** «Скинути» and «Готово» over the top while rearranging; «Скинути» is opaque, so it reads in both themes. */
 @Composable
@@ -551,6 +604,7 @@ private fun TileGrid(
     tiles: List<HomeTile>,
     largeTiles: Int,
     editing: Boolean,
+    touch: TileTouch,
     onStartEditing: () -> Unit,
     onSwap: (String, String) -> Unit,
     onDrop: () -> Unit,
@@ -626,6 +680,12 @@ private fun TileGrid(
                                 rotationZ = if (dragged) 0f else jiggle?.let { sin(it.value + index * 1.7f) * if (index >= large) 0.35f else 1.1f } ?: 0f
                                 shadowElevation = if (dragged) 14.dp.toPx() else 0f
                                 shape = RoundedCornerShape(if (index >= large) CardRadius else 32.dp)
+                            }
+                            .pointerInput(touch) {
+                                awaitEachGesture {
+                                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                    touch.onTile = true
+                                }
                             }
                             .pointerInput(tile.id) {
                                 detectDragGesturesAfterLongPress(
