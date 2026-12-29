@@ -142,7 +142,7 @@ internal fun ProfileScreen(
 
 /** «Налаштування»: one screen behind every gear. */
 @Composable
-internal fun SettingsScreen(onBack: () -> Unit, onOpenPlan: () -> Unit, onOpenBackup: () -> Unit, onOpenSources: () -> Unit, viewModel: StatsViewModel = hiltViewModel()) {
+internal fun SettingsScreen(onBack: () -> Unit, onOpenPlan: () -> Unit, onOpenBackup: () -> Unit, onOpenSources: () -> Unit, onOpenTour: () -> Unit, viewModel: StatsViewModel = hiltViewModel()) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val theme by viewModel.themeMode.collectAsStateWithLifecycle()
     val settings by viewModel.profileSettings.collectAsStateWithLifecycle()
@@ -162,7 +162,7 @@ internal fun SettingsScreen(onBack: () -> Unit, onOpenPlan: () -> Unit, onOpenBa
                     modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() })
             }
             item(key = "content") { SettingsTab(p, theme, s, viewModel, onOpenPlan, onOpenBackup) }
-            item(key = "about") { AboutSettings(sources, s.category.isWater, onOpenSources) }
+            item(key = "about") { AboutSettings(sources, s.category.isWater, onOpenSources, onOpenTour) }
         }
     }
 }

@@ -201,6 +201,21 @@ private fun Footer(content: @Composable () -> Unit) {
     ) { content() }
 }
 
+/** Where the first launch is: the current step is the long mark. */
+@Composable
+internal fun StepMarks(step: Int, count: Int) {
+    val c = ZnakyTheme.colors
+    Row(
+        Modifier.padding(bottom = 4.dp).clearAndSetSemantics { contentDescription = "Крок ${step + 1} з $count" },
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        repeat(count) { i ->
+            val on = i == step
+            Box(Modifier.size(if (on) 24.dp else 6.dp, 6.dp).clip(CircleShape).background(if (!on) c.textTertiary.copy(alpha = 0.45f) else if (c.isDark) c.link else c.primary))
+        }
+    }
+}
+
 @Composable
 private fun Choice(vehicle: Vehicle, onSelect: (Vehicle) -> Unit) {
     val c = ZnakyTheme.colors

@@ -109,6 +109,7 @@ fun NavGraphBuilder.statsScreen(
     onOpenBackup: () -> Unit = {},
     onOpenSources: () -> Unit = {},
     onOpenDocuments: () -> Unit = {},
+    onOpenTour: () -> Unit = {},
 ) {
     composable<StatsRoute> {
         ProfileScreen(
@@ -123,7 +124,7 @@ fun NavGraphBuilder.statsScreen(
     }
     composable<PlanRoute> { PlanScreen(onBack, onOpenSettings = onOpenPlan, onLesson = onLesson, onMistakes = onMistakes, onMock = onMock) }
     composable<PlanSettingsRoute> { PlanSettingsScreen(onBack) }
-    composable<SettingsRoute> { SettingsScreen(onBack, onOpenPlan, onOpenBackup, onOpenSources) }
+    composable<SettingsRoute> { SettingsScreen(onBack, onOpenPlan, onOpenBackup, onOpenSources, onOpenTour) }
     composable<SourcesRoute> { SourcesScreen(onBack, onOpenDocuments) }
     composable<SourceDocumentsRoute> { SourceDocumentsScreen(onBack) }
     composable<BackupRoute> { BackupScreen(firstLaunch = it.toRoute<BackupRoute>().firstLaunch, onBack = onBack) }

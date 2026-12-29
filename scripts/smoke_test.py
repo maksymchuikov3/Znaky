@@ -223,7 +223,7 @@ UPDATES = {
 }
 
 BACKUP_STEPS = [
-    "Далі", "Додати дату іспиту", "Наступний місяць", EXAM_DAY, f"Зберегти {EXAM_DAY.split(',')[0]}", "Почати навчання", "RESTART", "20 випадкових", "ANSWER", "RESTART",
+    "Далі", "Пропустити", "Додати дату іспиту", "Наступний місяць", EXAM_DAY, f"Зберегти {EXAM_DAY.split(',')[0]}", "Почати навчання", "RESTART", "20 випадкових", "ANSWER", "RESTART",
     # The progress file: saved through the system window, then a changed course is put back from it.
     "Налаштування", "Резервна копія", "SHOT:backup", "Зберегти у файл", "WAIT:3", "SHOT:backup-system-save", "SYSTEM_SAVE", "WAIT:3", "SEE:Файл збережено", "SHOT:backup-saved", "BACK",
     "Тип транспорту", "Мотоцикл", "Зберегти", "Резервна копія", "Відновити з файлу", "WAIT:3", "SHOT:backup-system-open", "FILE:.backup", "WAIT:3", "SEE:Відновити з файлу?", "SHOT:backup-compare",
@@ -235,9 +235,11 @@ BACKUP_STEPS = [
     "Налаштування", "Тип транспорту", "Автомобіль", "Зберегти", "BACK", "SEE:До іспиту", "20 випадкових", "SEE:Далі", "BACK", "SHOT:android-copy-car", "TAB:Профіль", "SEE:менше 1%",
 ]
 DEFAULT_STEPS = [
-    # First launch: only the vehicle, then home, not a test. The date is added on home; the reminder is offered after a lesson.
+    # First launch: only the vehicle, then the tour and home, not a test. The date is added on home; the reminder is offered after a lesson.
     "SHOT:first-launch", "Мотоцикл. Категорії A і A1", "SHOT:first-launch-moto", "Човен. Маломірні судна", "SHOT:first-launch-boat", "Автомобіль. Категорія B",
-    "Далі", "SEE:Змінити курс: Автомобіль", "SHOT:first-home",
+    "Далі",
+    # The tour of the app: four moving scenes, then home.
+    "WAIT:2", "SHOT:tour-theory", "Далі", "WAIT:3", "SHOT:tour-situations", "Далі", "WAIT:2", "SHOT:tour-overview", "Далі", "WAIT:3", "SHOT:tour-exam", "На головну", "SEE:Змінити курс: Автомобіль", "SHOT:first-home",
     "Додати дату іспиту", "Наступний місяць", EXAM_DAY, "SHOT:exam-date", f"Зберегти {EXAM_DAY.split(',')[0]}", "SHOT:home-with-date",
     # Exercise both paths to plan settings before any WebView or theme switches.
     "TAB:Профіль", "SHOT:progress-home", "TAB:Іспит", "SHOT:exam-tab", "План підготовки", "SHOT:plan-today",
@@ -270,7 +272,8 @@ DEFAULT_STEPS = [
     "TAB:Профіль", "SHOT:profile-boat", "Продовжити курс", "BACK", "TAB:Головна",
     "NIGHT:yes", "SHOT:home-boat-dark", "Налаштування", "Тип транспорту", "SHOT:vehicle-choice-dark", "Автомобіль", "Зберегти", "BACK", "SHOT:home-car-dark", "NIGHT:no",
     # Sources of the questions: only in the settings, not on the exam tab.
-    "TAB:Іспит", "SHOT:exam-tab-date", "Налаштування", "Про базу питань", "SHOT:sources", "Інші документи", "SHOT:source-documents", "BACK", "BACK", "BACK", "TAB:Головна",
+    "TAB:Іспит", "SHOT:exam-tab-date", "Налаштування", "Про базу питань", "SHOT:sources", "Інші документи", "SHOT:source-documents", "BACK", "BACK",
+    "Можливості застосунку", "Пропустити", "BACK", "TAB:Головна",
     # «Ситуації в 3D»: open the first scene, walk through the silent tour (3 steps),
     # switch views, answer, go through the breakdown step by step, watch both animations.
     "Ситуації в 3D", "SHOT:situations-gallery", "Рівнозначні перехрестя", "SHOT:topic-preview", "BACK", "Почати", "Далі", "Далі", "Почати", "SHOT:ticket", "Місто", "SHOT:city", "На весь екран", "Схема", "SHOT:situation-full", "Білет", "Згорнути", "Легковий, що наближається праворуч",

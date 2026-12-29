@@ -1335,13 +1335,23 @@ object Traffic3D {
         return floatArrayOf((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, max(hypot(b[2] - b[0], b[3] - b[1]) / 2, width * MIN_SPOT))
     }
 
-    /** The same around the head of a sign or a traffic light standing at ([x], [z]). */
+    /** The same around the head of a traffic light standing at ([x], [z]). */
     fun postSpot(x: Float, z: Float, cam: Camera, width: Float, height: Float): FloatArray? {
         val pr = Proj().apply { set(cam, width, height) }
         val xs = FloatArray(1); val ys = FloatArray(1)
         if (!pr.project(x, POST_HEAD, z, xs, ys, 0)) return null
         val r = max(pr.size(1.5f, pr.depth(x, POST_HEAD, z)), width * MIN_SPOT)
         return floatArrayOf(xs[0], ys[0], r).takeIf { xs[0] in r / 2..width - r / 2 && ys[0] in r / 2..height - r / 2 }
+    }
+
+    /** The same around the signs of one post, as large as [draw] shows them. */
+    fun signSpot(s: SignPost, cam: Camera, width: Float, height: Float): FloatArray? {
+        val pr = Proj().apply { set(cam, width, height) }
+        val boxes = signRects(s, cam, pr, width, FloatArray(1), FloatArray(1)).map { it.second }
+        if (boxes.isEmpty()) return null
+        val l = boxes.minOf { it[0] }; val t = boxes.minOf { it[1] }; val r = boxes.maxOf { it[2] }; val b = boxes.maxOf { it[3] }
+        val x = (l + r) / 2; val y = (t + b) / 2
+        return floatArrayOf(x, y, max(hypot(r - l, b - t) / 2, width * MIN_SPOT)).takeIf { x in 0f..width && y in 0f..height }
     }
 
     private const val MIN_SPOT = 0.055f

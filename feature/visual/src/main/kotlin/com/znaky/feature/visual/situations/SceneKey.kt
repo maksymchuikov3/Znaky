@@ -41,13 +41,15 @@ internal sealed class SceneKey {
             // The red car comes from the south: its sign and its light face south (towards +z).
             fun facesRed(facing: Float, z: Float) = abs(facing) < 1f && z > 0f
             s.stage.lights.firstOrNull { facesRed(it.facing, it.z) }?.let { return Light(it.light) }
-            // On a straight road the sign stands ahead.
-            s.stage.signs.filter { facesRed(it.facing, it.z) || (s.stage.layout == Traffic3D.Layout.ROAD && abs(it.facing) < 1f) }
-                .minByOrNull { it.z }?.let { return Sign(it.code, it.second) }
+            redSign(s)?.let { return Sign(it.code, it.second) }
             return if (s.stage.layout == Traffic3D.Layout.CROSS && (s.topic == Situations3D.Topic.EQUAL || s.topic == Situations3D.Topic.TRAM)) Equal else null
         }
     }
 }
+
+/** The post with the sign for the red car: on its side of a crossroads, or ahead on a straight road. */
+private fun redSign(s: Situations3D.Situation): Traffic3D.SignPost? =
+    s.stage.signs.filter { abs(it.facing) < 1f && (it.z > 0f || s.stage.layout == Traffic3D.Layout.ROAD) }.minByOrNull { it.z }
 
 /**
  * The circle on screen around the detail that decides who goes, for step 1 of the breakdown: the emergency vehicle,
@@ -60,11 +62,11 @@ internal fun keySpot(s: Situations3D.Situation, version: Situations3D.Version, t
     actor(actors.indexOfFirst { it.kind.officer })?.let { return it }
     // The red car comes from the south, see [SceneKey.of].
     val post = when (SceneKey.of(s)) {
-        is SceneKey.Light -> s.stage.lights.firstOrNull { abs(it.facing) < 1f && it.z > 0f }?.let { it.x to it.z }
-        is SceneKey.Sign -> s.stage.signs.filter { abs(it.facing) < 1f && it.z > 0f }.minByOrNull { it.z }?.let { it.x to it.z }
+        is SceneKey.Light -> s.stage.lights.firstOrNull { abs(it.facing) < 1f && it.z > 0f }?.let { Traffic3D.postSpot(it.x, it.z, cam, width, height) }
+        is SceneKey.Sign -> redSign(s)?.let { Traffic3D.signSpot(it, cam, width, height) }
         else -> null
     }
-    post?.let { (x, z) -> Traffic3D.postSpot(x, z, cam, width, height) }?.let { return it }
+    post?.let { return it }
     actor(actors.indexOfFirst { it.kind == Traffic3D.Kind.PEDESTRIAN })?.let { return it }
     // «Якщо не пропустити автобус»: the crash names whom the red car has to let go.
     val named = s.crash.cues.first().text.lowercase()
