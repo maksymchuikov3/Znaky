@@ -217,17 +217,16 @@ class OnboardingTest {
 
     @Test
     fun aFailedLoadCanBeTriedAgain() {
-        var state by mutableStateOf(HomeUiState.ContentError(again = false, loading = false, reason = "x"))
+        var state by mutableStateOf(HomeUiState.ContentError(again = false, loading = false))
         var tries = 0
         show { LoadFailed(state) { tries++ } }
         rule.onNodeWithText("Збій може бути тимчасовим").assertIsDisplayed()
-        rule.onAllNodesWithText("Написати про проблему").assertCountEquals(0)
         save("failed-first")
         rule.onNodeWithText("Спробувати ще раз").performClick()
         state = state.copy(loading = true)
         rule.onNodeWithText("Завантаження…").assertIsNotEnabled()
         state = state.copy(again = true, loading = false)
-        rule.onNodeWithText("Написати про проблему").assertIsDisplayed()
+        rule.onAllNodesWithText("Написати про проблему").assertCountEquals(0)
         assertEquals(1, tries)
         dark = true
         save("failed-again")

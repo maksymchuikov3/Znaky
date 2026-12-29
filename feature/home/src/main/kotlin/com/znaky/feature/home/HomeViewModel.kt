@@ -111,8 +111,8 @@ data class HomeCounts(
 
 sealed interface HomeUiState {
     data object Loading : HomeUiState
-    /** [again]: another try did not help either; [loading]: a try is going on; [reason] goes into the report. */
-    data class ContentError(val again: Boolean = false, val loading: Boolean = false, val reason: String = "") : HomeUiState
+    /** [again]: another try did not help either; [loading]: a try is going on. */
+    data class ContentError(val again: Boolean = false, val loading: Boolean = false) : HomeUiState
 
     @Immutable
     data class Ready(
@@ -260,7 +260,7 @@ class HomeViewModel @Inject constructor(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        Failed(HomeUiState.ContentError(again = again, reason = "${e.javaClass.simpleName}: ${e.message}"))
+        Failed(HomeUiState.ContentError(again = again))
     }
 
     /** One try at a time. */

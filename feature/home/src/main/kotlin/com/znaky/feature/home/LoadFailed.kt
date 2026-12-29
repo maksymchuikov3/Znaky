@@ -1,8 +1,5 @@
 package com.znaky.feature.home
 
-import android.content.Context
-import android.content.Intent
-import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +19,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -31,16 +27,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.znaky.core.designsystem.R
-import com.znaky.core.designsystem.component.ButtonKind
 import com.znaky.core.designsystem.component.ZButton
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 
-/** The questions did not load: another try, and after a second failure what else helps. */
+/** The questions did not load: another try, and after a second failure a line on what else helps. */
 @Composable
 internal fun LoadFailed(state: HomeUiState.ContentError, onRetry: () -> Unit) {
     val c = ZnakyTheme.colors
-    val context = LocalContext.current
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
@@ -58,14 +52,6 @@ internal fun LoadFailed(state: HomeUiState.ContentError, onRetry: () -> Unit) {
         }
         Column(Modifier.widthIn(max = 480.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ZButton(if (state.loading) "Завантаження…" else "Спробувати ще раз", onRetry, Modifier.fillMaxWidth(), enabled = !state.loading)
-            if (state.again) ZButton("Написати про проблему", { context.shareProblem(state.reason) }, Modifier.fillMaxWidth(), kind = ButtonKind.Tinted)
         }
     }
-}
-
-/** The app has no address of its own for letters, so the text goes to whichever app the learner picks. */
-private fun Context.shareProblem(reason: String) {
-    val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
-    val text = "Старт ПДР $version, Android ${Build.VERSION.RELEASE}, ${Build.MANUFACTURER} ${Build.MODEL}. Питання не завантажено: $reason"
-    runCatching { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Написати про проблему")) }
 }
