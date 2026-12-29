@@ -73,7 +73,9 @@ import com.znaky.feature.home.OnboardingRoute
 import com.znaky.feature.home.TrainingRoute
 import com.znaky.feature.home.homeScreen
 import com.znaky.feature.home.hubScreens
+import com.znaky.feature.home.TourRoute
 import com.znaky.feature.home.onboardingScreen
+import com.znaky.feature.home.tourScreen
 import com.znaky.feature.learn.MarkingsRoute
 import com.znaky.feature.learn.ReaderRoute
 import com.znaky.feature.learn.RuleSectionRoute
@@ -241,9 +243,12 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 }
             }
             onboardingScreen(
-                onDone = { navController.navigate(HomeRoute) { popUpTo(OnboardingRoute) { inclusive = true } } },
+                onDone = { navController.navigate(TourRoute()) { popUpTo(OnboardingRoute) { inclusive = true } } },
                 onRestore = { navController.navigate(BackupRoute(firstLaunch = true)) { launchSingleTop = true } },
             )
+            tourScreen(onDone = { again ->
+                if (again) navController.popBackStack() else navController.navigate(HomeRoute) { popUpTo<TourRoute> { inclusive = true } }
+            })
             homeScreen(onOpenSection = openSection, onOpenTopic = openTopic, onResume = openResume, onOpenReview = openReview)
             hubScreens(onOpenSection = openSection, onOpenTopic = openTopic, onBack = { navController.popBackStack() }, onOpenReview = openReview)
             practiceScreens(
@@ -286,6 +291,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 onOpenTopics = { navController.navigate(TopicsRoute) { launchSingleTop = true } },
                 onOpenSources = { open(SourcesRoute) },
                 onOpenDocuments = { open(SourceDocumentsRoute) },
+                onOpenTour = { open(TourRoute(again = true)) },
             )
             learnScreens(navController, onPractice = { topics, title, count, filter ->
                 navController.navigate(PracticeRoute(mode = PracticeMode.TOPIC, topicId = topics, filter = filter, count = count, title = title))

@@ -52,9 +52,9 @@ import com.znaky.core.model.dotted
 import com.znaky.core.model.questionsCount
 import java.time.LocalDate
 
-/** The way to «Про базу питань» at the end of the settings. */
+/** The way to «Про базу питань» and to the tour of the first launch, at the end of the settings. */
 @Composable
-internal fun AboutSettings(sources: ContentSources?, water: Boolean, onOpen: () -> Unit) {
+internal fun AboutSettings(sources: ContentSources?, water: Boolean, onOpen: () -> Unit, onOpenTour: () -> Unit) {
     val c = ZnakyTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Label("Про застосунок")
@@ -64,6 +64,8 @@ internal fun AboutSettings(sources: ContentSources?, water: Boolean, onOpen: () 
                 if (water) "" else sources?.bank?.checked?.let { "Звірено ${it.dotted()}" }.orEmpty(),
                 stacked = true, onClick = onOpen,
             )
+            Divider()
+            LinkRow(DsR.drawable.ph_play, c.purple, c.purpleTint, "Можливості застосунку", value = "", onClick = onOpenTour)
         }
     }
 }

@@ -243,7 +243,7 @@ private fun Footer(content: @Composable () -> Unit) {
 
 /** Where the first launch is: the current step is the long mark. */
 @Composable
-private fun StepMarks(step: Int, count: Int) {
+internal fun StepMarks(step: Int, count: Int) {
     val c = ZnakyTheme.colors
     Row(
         Modifier.padding(bottom = 4.dp).clearAndSetSemantics { contentDescription = "Крок ${step + 1} з $count" },
