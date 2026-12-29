@@ -984,7 +984,7 @@ object Traffic3D {
             }
         }
         // Sign poles and traffic light posts are part of the mesh; their faces are billboards.
-        signs.forEach { s -> mesh.begin(s.x, 1f, s.z); mesh.pole(s.x, s.z, 0f, if (s.second != null) 3.6f else 2.6f, 0.07f, p.metal) }
+        signs.forEach { s -> mesh.begin(s.x, 1f, s.z); mesh.pole(s.x, s.z, 0f, SIGN_FOOT + 0.2f, 0.09f, p.metal) }
         stage.lights.forEach { l -> mesh.begin(l.x, 1f, l.z); mesh.pole(l.x, l.z, 0f, 3.4f, 0.1f, p.metal) }
         Built(flats, mesh, lamps, signs, stage.lights)
     }
@@ -1135,22 +1135,14 @@ object Traffic3D {
         }
         // Signs and traffic lights as billboards that turn with the view.
         for (s in b.signs) {
-            val faceX = sin(s.facing * PI / 180).toFloat() * -1f
-            val faceZ = cos(s.facing * PI / 180).toFloat()
-            val top = if (s.second != null) 3.6f else 2.6f
-            val y = top + 0.15f
-            val d = pr.depth(s.x, y, s.z)
+            val d = pr.depth(s.x, SIGN_FOOT, s.z)
             if (d < NEAR) continue
-            val toCamX = pr.ex - s.x; val toCamZ = pr.ez - s.z
-            val l = hypot(toCamX, toCamZ).coerceAtLeast(0.01f)
-            val facing = (faceX * toCamX + faceZ * toCamZ) / l
-            items += Item(d - 0.3f, 2, d) {
-                if (pr.project(s.x, y, s.z, xs, ys, 0)) {
-                    val size = pr.size(1.5f, d)
-                    drawSign(c, s.code, xs[0], ys[0] - size * 0.15f, size, facing, p)
-                    if (s.second != null && pr.project(s.x, y - 0.95f, s.z, xs, ys, 1)) {
-                        drawSign(c, s.second, xs[1], ys[1] - size * 0.15f, size * 0.8f, facing, p)
-                    }
+            val facing = signFacing(s, cam, pr)
+            // A sign to be read goes over trees, houses and lamp posts.
+            items += Item(if (facing < READABLE) d - 0.3f else 0f, 2, d) {
+                for ((code, r) in signRects(s, cam, pr, c.width, xs, ys)) {
+                    val size = r[2] - r[0]
+                    drawSign(c, code, (r[0] + r[2]) / 2, (r[1] + r[3]) / 2, size, if (facing < READABLE) facing else 1f, p)
                 }
             }
         }
@@ -1256,7 +1248,7 @@ object Traffic3D {
         // Labels next to the vehicles: each pill takes the free spot nearest to its own vehicle, clear of
         // every vehicle in the picture and of the labels already placed. A pill moved away gets a leader line.
         if (pins) {
-            for (l in layoutPins(pr, play, t, states, c.width, c.height, xs, ys)) {
+            for (l in layoutPins(pr, play, t, states, signBoxes(b.signs, cam, pr, c.width), c.width, c.height, xs, ys)) {
                 val a = play.actors[l.actor]
                 pin(c, pinNumber(play, l.actor), l.rect, a.color, a.id == "me")
             }
@@ -1313,7 +1305,7 @@ object Traffic3D {
     private fun pinSize(w: Float) = w * 0.066f
 
     /** Badges for the labelled vehicles: each on the free spot nearest to its own vehicle. */
-    private fun layoutPins(pr: Proj, play: Play, t: Float, states: List<FloatArray>, w: Float, h: Float, xs: FloatArray, ys: FloatArray): List<PlacedLabel> {
+    private fun layoutPins(pr: Proj, play: Play, t: Float, states: List<FloatArray>, signs: List<FloatArray>, w: Float, h: Float, xs: FloatArray, ys: FloatArray): List<PlacedLabel> {
         val d = pinSize(w)
         val boxes = ArrayList<FloatArray>()
         val owners = ArrayList<Int>()
@@ -1329,8 +1321,8 @@ object Traffic3D {
             val corner = if (tiny) floatArrayOf(b[2] + d * 0.2f, b[1] - d * 0.3f) else floatArrayOf(b[2] - d * 0.35f, b[1] - d * 0.65f)
             val l = corner[0].coerceIn(2f, w - d - 2f); val tp = corner[1].coerceIn(2f, h - d - 2f)
             val r0 = floatArrayOf(l, tp, l + d, tp + d)
-            val busy = placed.any { overlap(r0, it.rect) > 0f } || boxes.indices.any { it != k && overlap(r0, boxes[it]) > d * d * 0.25f }
-            val r = if (busy) placeLabel(b, d, d, boxes, placed.map { it.rect }, w, h) else r0
+            val busy = placed.any { overlap(r0, it.rect) > 0f } || boxes.indices.any { it != k && overlap(r0, boxes[it]) > d * d * 0.25f } || signs.any { overlap(r0, it) > 0f }
+            val r = if (busy) placeLabel(b, d, d, boxes + signs, placed.map { it.rect }, w, h) else r0
             placed += PlacedLabel(owners[k], r, b)
         }
         return placed
@@ -1356,9 +1348,9 @@ object Traffic3D {
     private const val POST_HEAD = 3.1f
 
     /** Pins as [draw] places them (for tests and the screenshot checks). */
-    internal fun pinLayout(play: Play, t: Float, cam: Camera, width: Float, height: Float): List<PlacedLabel> {
+    internal fun pinLayout(play: Play, t: Float, cam: Camera, width: Float, height: Float, signs: List<SignPost> = emptyList()): List<PlacedLabel> {
         val pr = Proj().apply { set(cam, width, height) }
-        return layoutPins(pr, play, t, vehicleStates(play, t), width, height, FloatArray(4), FloatArray(4))
+        return layoutPins(pr, play, t, vehicleStates(play, t), signBoxes(signs, cam, pr, width), width, height, FloatArray(4), FloatArray(4))
     }
 
     /** White disc with a coloured ring and the number; the vehicle the question is about is filled red. */
@@ -1442,6 +1434,57 @@ object Traffic3D {
         if (me) c.rect(r[0], r[1], r[2], r[3], stroke(0xFF5B6CF0, size * 0.13f), radius = h / 2)
         c.circle(r[0] + size * 0.95f, r[1] + h / 2, size * 0.34f, fill(if (dot == Colors.AMBULANCE) 0xFFE15B5B else dot))
         c.text(text, r[0] + size * 1.75f + (r[2] - r[0] - size * 2.45f) / 2, r[1] + h / 2, size, p.labelText)
+    }
+
+    /** Height (m) at which the lowest sign of a post starts. */
+    private const val SIGN_FOOT = 1.5f
+    /** A sign turned at least this much to the camera is there to be read: it is never drawn small. */
+    private const val READABLE = 0.35f
+
+    /** How much the face of [s] looks at the camera: 1 straight at it, below 0 its back is seen. */
+    private fun signFacing(s: SignPost, cam: Camera, pr: Proj): Float {
+        val a = (s.facing * PI / 180).toFloat()
+        var x = pr.ex - s.x; var z = pr.ez - s.z
+        // Straight from above the position of the camera says nothing: the sign faces the lower edge of the picture.
+        if (cam.pitch > 70f) { val yaw = (cam.yaw * PI / 180).toFloat(); x = sin(yaw); z = cos(yaw) }
+        return (-sin(a) * x + cos(a) * z) / hypot(x, z).coerceAtLeast(0.01f)
+    }
+
+    /** The signs of one post on screen, top first: code and square box. Readable ones keep a size set by the picture. */
+    private fun signRects(s: SignPost, cam: Camera, pr: Proj, w: Float, xs: FloatArray, ys: FloatArray): List<Pair<String, FloatArray>> {
+        val d = pr.depth(s.x, SIGN_FOOT, s.z)
+        if (d < NEAR || !pr.project(s.x, SIGN_FOOT, s.z, xs, ys, 0)) return emptyList()
+        val x = xs[0]
+        val size = if (signFacing(s, cam, pr) < READABLE) pr.size(1.5f, d) else pr.size(3.4f, d).coerceIn(w * SIGN_MIN, w * SIGN_MAX)
+        fun box(side: Float, bottom: Float) = floatArrayOf(x - side / 2, bottom - side, x + side / 2, bottom)
+        val under = s.second
+        val low = if (under == null) 0f else size * if (under.startsWith("main:")) 0.8f else 0.9f
+        // A post just below the picture still shows its signs whole.
+        val floor = pr.cy * 2 - w * 0.012f
+        val foot = if (ys[0] - floor in 0f..size + low) floor else ys[0]
+        if (under == null) return listOf(s.code to box(size, foot))
+        return listOf(s.code to box(size, foot - low), under to box(low, foot))
+    }
+
+    private const val SIGN_MIN = 0.105f
+    private const val SIGN_MAX = 0.13f
+
+    /** Boxes of the readable signs, kept clear of the number badges. */
+    private fun signBoxes(signs: List<SignPost>, cam: Camera, pr: Proj, w: Float): List<FloatArray> {
+        val xs = FloatArray(1); val ys = FloatArray(1)
+        return signs.filter { signFacing(it, cam, pr) >= READABLE }.flatMap { s -> signRects(s, cam, pr, w, xs, ys).map { it.second } }
+    }
+
+    /** For tests: every readable sign of [stage] as [draw] shows it, and the boxes of the vehicles at [t]. */
+    internal fun signLayout(stage: Stage, play: Play, t: Float, cam: Camera, width: Float, height: Float): Pair<List<FloatArray>, List<FloatArray>> {
+        val pr = Proj().apply { set(cam, width, height) }
+        return signBoxes(stage.signs, cam, pr, width) to labelLayout(play, t, cam, width, height).first
+    }
+
+    /** Sign [code] or the plate of a scene («main:…») in the middle of [c], as large as it fits. */
+    fun sign(c: ArtCanvas, code: String) {
+        if (code.startsWith("main:")) mainPlate(c, code.removePrefix("main:"), c.width / 2, c.height / 2, min(c.width, c.height) / 0.84f, 1f)
+        else RoadSigns.draw(c, code)
     }
 
     private fun drawSign(c: ArtCanvas, code: String, cx: Float, cy: Float, size: Float, facing: Float, p: Palette) {

@@ -588,13 +588,15 @@ internal fun SituationScreen(
                     }
                     SceneLegend(s)
                     sceneKey?.let {
-                        Text("Як читати схему?", style = ZnakyType.bodyStrong, color = c.link,
+                        if (it is SceneKey.Sign) SceneKeyRow(it, onOpen = { keySheet = true })
+                        else Text("Як читати схему?", style = ZnakyType.bodyStrong, color = c.link,
                             modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { keySheet = true }.padding(vertical = 12.dp))
                     }
                 } else {
                     VersionSwitch(right = tab == 1, onSelect = { showVersion(if (it) 1 else 0) })
                     panel()
                     Verdict(s, selected!!)
+                    (sceneKey as? SceneKey.Sign)?.let { SceneKeyCard(it) }
                     WhyCard(s.explanation)
                     RuleCard(s.point, s.explanation + " " + s.answers[s.correct], onOpen = { pause(); onOpenRule(s.section, s.point) })
                     var open by rememberSaveable(index) { mutableStateOf(false) }

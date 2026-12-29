@@ -12,7 +12,10 @@ import kotlin.math.abs
 internal sealed class SceneKey {
     /** [pose] is OfficerScheme's «sides» / «forward» / «up»; [side] is the approach of the red car in its letters. */
     data class Officer(val pose: String, val side: Char, val sideText: String) : SceneKey()
-    data class Sign(val code: String, val plate: Boolean) : SceneKey()
+    /** [second]: what hangs under the sign on the same post, another sign or the plate 7.8 («main:…»). */
+    data class Sign(val code: String, val second: String? = null) : SceneKey() {
+        val plate get() = second?.startsWith("main:") == true
+    }
     data class Light(val light: Traffic3D.Light) : SceneKey()
     /** A crossroads with no priority signs and no lights. */
     data object Equal : SceneKey()
@@ -38,7 +41,9 @@ internal sealed class SceneKey {
             // The red car comes from the south: its sign and its light face south (towards +z).
             fun facesRed(facing: Float, z: Float) = abs(facing) < 1f && z > 0f
             s.stage.lights.firstOrNull { facesRed(it.facing, it.z) }?.let { return Light(it.light) }
-            s.stage.signs.filter { facesRed(it.facing, it.z) }.minByOrNull { it.z }?.let { return Sign(it.code, it.second?.startsWith("main:") == true) }
+            // On a straight road the sign stands ahead.
+            s.stage.signs.filter { facesRed(it.facing, it.z) || (s.stage.layout == Traffic3D.Layout.ROAD && abs(it.facing) < 1f) }
+                .minByOrNull { it.z }?.let { return Sign(it.code, it.second) }
             return if (s.stage.layout == Traffic3D.Layout.CROSS && (s.topic == Situations3D.Topic.EQUAL || s.topic == Situations3D.Topic.TRAM)) Equal else null
         }
     }
@@ -79,7 +84,11 @@ internal fun SceneKey.title(): String = when (this) {
 
 internal fun SceneKey.subtitle(): String = when (this) {
     is SceneKey.Officer -> listOf(poseName(pose), sideText).filter { it.isNotEmpty() }.joinToString(" · ")
-    is SceneKey.Sign -> if (plate) "На дорозі червоного, з табличкою 7.8" else "На дорозі червоного"
+    is SceneKey.Sign -> when {
+        plate -> "На дорозі червоного, з табличкою 7.8 «Напрямок головної дороги»"
+        second != null -> "На дорозі червоного, разом зі знаком $second «${signName(second)}»"
+        else -> "На дорозі червоного"
+    }
     is SceneKey.Light -> "Червоному: ${lightName(light)}"
     SceneKey.Equal -> "Знаків пріоритету і світлофора немає"
 }

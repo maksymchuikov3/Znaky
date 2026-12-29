@@ -53,7 +53,7 @@ class SituationShotsTest {
     @Test
     fun keysAreFound() {
         assertTrue(SceneKey.of(Situations3D.byId("x-osie-L-NSWR")!!) == SceneKey.Officer("sides", 'W', "до червоного правим боком"))
-        assertTrue(SceneKey.of(Situations3D.byId("x-mew-S-ERWL")!!) == SceneKey.Sign("2.1", false))
+        assertTrue(SceneKey.of(Situations3D.byId("x-mew-S-ERWL")!!) == SceneKey.Sign("2.1"))
         assertTrue(SceneKey.of(Situations3D.byId("x-lg-L-NSWR")!!) == SceneKey.Light(Traffic3D.Light.GREEN))
         assertTrue(SceneKey.of(Situations3D.byId("right-hand")!!) == SceneKey.Equal)
     }
@@ -94,9 +94,9 @@ class SituationShotsTest {
             }
         }
         val out = File("build/situation-shots").apply { mkdirs() }
-        for ((sid, tag) in listOf("right-hand" to "equal", "x-osie-L-NSWR" to "officer", "x-mew-S-ERWL" to "sign", "x-lg-L-NSWR" to "light")) {
+        for ((sid, tag) in listOf("right-hand" to "equal", "x-osie-L-NSWR" to "officer", "x-mew-S-ERWL" to "sign", "roundabout" to "signs", "x-bsw-S-ESNRWR" to "plate", "x-lg-L-NSWR" to "light")) {
             for (ans in listOf(false, true)) {
-                if (ans && tag != "officer" && tag != "equal") continue
+                if (ans && tag == "light") continue
                 for (night in listOf(false, true)) {
                     id = sid; answered = ans; dark = night
                     repeat(3) { Thread.sleep(150); rule.waitForIdle() }
