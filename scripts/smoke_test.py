@@ -269,9 +269,8 @@ DEFAULT_STEPS = [
     "TAB:Тест", "SHOT:boat-test", "Почати тест", "SHOT:boat-question", "Закрити", "Завершити", "SHOT:boat-result", "Розібрати 10 питань", "SHOT:boat-review", "BACK", "На головну",
     "TAB:Профіль", "SHOT:profile-boat", "Продовжити курс", "BACK", "TAB:Головна",
     "NIGHT:yes", "SHOT:home-boat-dark", "Налаштування", "Тип транспорту", "SHOT:vehicle-choice-dark", "Автомобіль", "Зберегти", "BACK", "SHOT:home-car-dark", "NIGHT:no",
-    # Sources of the questions, from the exam tab and from the settings.
-    "TAB:Іспит", "SHOT:exam-tab-date", "Питання ГСЦ МВС", "SHOT:sources", "Інші документи", "SHOT:source-documents", "BACK", "BACK",
-    "Налаштування", "Про базу питань", "BACK", "BACK", "TAB:Головна",
+    # Sources of the questions: only in the settings, not on the exam tab.
+    "TAB:Іспит", "SHOT:exam-tab-date", "Налаштування", "Про базу питань", "SHOT:sources", "Інші документи", "SHOT:source-documents", "BACK", "BACK", "BACK", "TAB:Головна",
     # «Ситуації в 3D»: open the first scene, walk through the silent tour (3 steps),
     # switch views, answer, go through the breakdown step by step, watch both animations.
     "Ситуації в 3D", "SHOT:situations-gallery", "Рівнозначні перехрестя", "SHOT:topic-preview", "BACK", "Почати", "Далі", "Далі", "Почати", "SHOT:ticket", "Місто", "SHOT:city", "На весь екран", "Схема", "SHOT:situation-full", "Білет", "Згорнути", "Легковий, що наближається праворуч",
