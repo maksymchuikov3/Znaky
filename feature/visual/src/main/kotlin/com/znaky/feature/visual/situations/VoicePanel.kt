@@ -133,11 +133,12 @@ internal fun VoicePanel(
             val on = @Composable { m: Modifier -> ZButton("Далі", { onStep(shown + 1) }, m) }
             val more = shown < cues.lastIndex
             // The first step stands still: there is nothing to play again.
-            if (large) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (LocalDensity.current.fontScale > 1.15f) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (more) on(Modifier.fillMaxWidth())
                 if (shown > 0) again(Modifier.fillMaxWidth())
             } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (shown > 0) again(Modifier.weight(1f))
+                // As wide as its word: half of a narrow phone broke it in two.
+                if (shown > 0) again(if (more) Modifier else Modifier.weight(1f))
                 if (more) on(Modifier.weight(1f))
             }
         }
