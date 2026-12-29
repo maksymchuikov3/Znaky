@@ -154,6 +154,8 @@ internal fun TourScreen(vehicle: Vehicle, again: Boolean, onDone: () -> Unit, st
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val navigation = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             val letters = (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)
+            // One line for the longest title on a small phone.
+            val narrow = maxWidth < 350.dp
             val sheetHeight = min(maxHeight * 0.72f, TourSheet + TourSheetText * letters + navigation)
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(-TourOverlap)) {
                 Box(Modifier.fillMaxWidth().weight(1f)) {
@@ -177,7 +179,7 @@ internal fun TourScreen(vehicle: Vehicle, again: Boolean, onDone: () -> Unit, st
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(scene.title(vehicle), style = ZnakyType.title, color = c.textPrimary, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+                        Text(scene.title(vehicle), style = if (narrow) ZnakyType.title2 else ZnakyType.title, color = c.textPrimary, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
                         scene.facts(vehicle).forEach { FactRow(it) }
                     }
                     ZButton(

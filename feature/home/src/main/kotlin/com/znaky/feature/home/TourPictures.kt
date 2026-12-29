@@ -89,7 +89,8 @@ internal var openTourAsset: (Context, String) -> InputStream = { context, path -
 @Composable
 internal fun TourPicture(scene: TourScene, vehicle: Vehicle, active: Boolean, bottom: Dp, modifier: Modifier) {
     val dark = ZnakyTheme.colors.isDark
-    val time = rememberSceneTime(active)
+    // On the crossing both cars are in the picture then; the other scenes are complete.
+    val time = rememberSceneTime(active, moment = if (scene == TourScene.SITUATIONS) 1.4f else 3f)
     val about = when (scene) {
         TourScene.THEORY -> if (vehicle.roadRules) "Сторінка правил, кнопка «Слухати» і словник" else "Уроки курсу і словник"
         TourScene.SITUATIONS -> "Тривимірне перехрестя: синє авто проїжджає першим, потім червоне"
@@ -116,10 +117,10 @@ internal fun TourPicture(scene: TourScene, vehicle: Vehicle, active: Boolean, bo
 
 /** Seconds since the page opened. With animations turned off in the phone it is one telling moment. */
 @Composable
-private fun rememberSceneTime(active: Boolean): State<Float> {
+private fun rememberSceneTime(active: Boolean, moment: Float): State<Float> {
     val context = LocalContext.current
     val still = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
-    val time = remember { mutableFloatStateOf(if (still) STILL else 0f) }
+    val time = remember { mutableFloatStateOf(if (still) moment else 0f) }
     LaunchedEffect(active, still) {
         if (!active || still) return@LaunchedEffect
         val start = withFrameNanos { it }
@@ -127,8 +128,6 @@ private fun rememberSceneTime(active: Boolean): State<Float> {
     }
     return time
 }
-
-private const val STILL = 3f
 
 private fun ease(x: Float) = x.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
 
@@ -260,7 +259,9 @@ private fun BoxScope.Overview(vehicle: Vehicle, time: State<Float>) {
         val center = Offset(size.width / 2, size.height * 0.46f)
         drawCircle(Brush.radialGradient(listOf(glow, glow.copy(alpha = 0f)), center, size.width * 0.55f), size.width * 0.55f, center)
     }
-    val model = Modifier.align(Alignment.TopCenter).offset(y = 26.dp).requiredWidth(392.dp).requiredHeight(329.dp)
+    // The motorcycle is higher than the others: smaller, so that the parts do not cover its wheels.
+    val width = if (vehicle == Vehicle.MOTO) 326.dp else 392.dp
+    val model = Modifier.align(Alignment.TopCenter).offset(y = 26.dp).requiredWidth(width).requiredHeight(width * (604f / 720f))
     when (vehicle) {
         // The petrol car and the electric one take turns: the body is the same, what is under it differs.
         Vehicle.CAR -> {
