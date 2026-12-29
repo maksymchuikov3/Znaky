@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -42,7 +44,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -63,10 +64,18 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 // «Знаки й сигнали» of the skipper course: annexes 4 and 5 of «Правила судноплавства на ВВШ». Names and purposes are
-// copied word for word, the pictures are cut out of the official tables (assets/water, tools/content/boat_course.py).
+// copied word for word, the pictures are vector copies of the official ones (assets/water, tools/content/boat_course.py).
+
+/** A picture (its size in dp), words, or a picture with its caption. */
+@Serializable
+internal data class WaterItem(val image: String? = null, val w: Int = 0, val h: Int = 0, val text: String = "")
 
 @Serializable
-internal data class WaterTable(val src: String, val w: Int, val h: Int)
+internal data class WaterRow(val head: String, val cells: List<List<WaterItem>>)
+
+/** The looks or the lights of a sign, laid out as in the table of the annex. */
+@Serializable
+internal data class WaterGrid(val title: String, val columns: List<String>, val rows: List<WaterRow>)
 
 @Serializable
 internal data class WaterSign(
@@ -78,8 +87,11 @@ internal data class WaterSign(
     val image: String,
     val w: Int,
     val h: Int,
-    /** The rows of the official table with the sign, its colours and lights. */
-    val tables: List<WaterTable>,
+    /** Whether the card opens with [image]; otherwise [looks] or [lights] show the sign, so that it is never drawn twice. */
+    val top: Boolean,
+    val looks: WaterGrid? = null,
+    val lights: WaterGrid? = null,
+    val notes: List<String> = emptyList(),
     /** Section of psvv.json and the place of the sign among its points. */
     val section: Int,
     val at: Int,
@@ -184,7 +196,7 @@ internal fun WaterSigns(groups: List<WaterSignGroup>, onBack: () -> Unit, onPlay
     }
 }
 
-/** The sign, its purpose word for word and its row of the official table; a tap on the table enlarges it. The sheet scrolls it. */
+/** The sign, its purpose word for word, its lights and the remarks of the official table. The sheet scrolls it. */
 @Composable
 internal fun SignDetails(sign: WaterSign, onOpenPoint: () -> Unit) {
     val c = ZnakyTheme.colors
@@ -193,13 +205,61 @@ internal fun SignDetails(sign: WaterSign, onOpenPoint: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("${sign.index} · ${sign.name}", style = ZnakyType.title2, color = c.textPrimary, modifier = Modifier.semantics { heading() })
-        SignPicture(sign, "Знак ${sign.index}", Modifier.fillMaxWidth().height(170.dp))
+        if (sign.top) SignPicture(sign, "Знак ${sign.index}", Modifier.fillMaxWidth().height(170.dp))
+        sign.looks?.let { SignGrid(it) }
         Text(sign.about, style = ZnakyType.body, color = c.textPrimary)
+        sign.notes.forEach { Text(it, style = ZnakyType.callout, color = c.textSecondary) }
+        sign.lights?.let { SignGrid(it) }
         Text(
             "Правила судноплавства на ВВШ, додаток ${sign.section - ANNEX_BASE}", style = ZnakyType.footnote, color = c.textSecondary,
         )
-        sign.tables.forEach { DocumentPicture(it.src, it.w, it.h, "Таблиця додатка: ${sign.name}. Збільшити") }
         ZButton("Відкрити пункт", onClick = onOpenPoint, kind = ButtonKind.Tinted, modifier = Modifier.fillMaxWidth())
+    }
+}
+
+/** Titles and captions in the colours of the theme, the pictures on white as printed. */
+@Composable
+internal fun SignGrid(grid: WaterGrid) {
+    val c = ZnakyTheme.colors
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.background).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (grid.title.isNotEmpty()) {
+            Text(grid.title, style = ZnakyType.footnote, color = c.textSecondary, modifier = Modifier.semantics { heading() })
+        }
+        if (grid.columns.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            grid.columns.forEach {
+                Text(it, style = ZnakyType.caption, color = c.textSecondary, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            }
+        }
+        grid.rows.forEach { row ->
+            if (row.head.isNotEmpty()) {
+                Text(row.head, style = ZnakyType.footnote, color = c.textPrimary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            }
+            val pictures = row.cells.any { cell -> cell.any { it.image != null } }
+            Row(
+                if (pictures) Modifier.clip(RoundedCornerShape(10.dp)).background(Color.White).padding(8.dp) else Modifier,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = if (pictures) Alignment.CenterVertically else Alignment.Top,
+            ) {
+                row.cells.forEach { SignCell(it, if (pictures) Color(0xFF1C1C1E) else c.textPrimary, Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SignCell(items: List<WaterItem>, color: Color, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        items.forEach { item ->
+            item.image?.let {
+                AssetPicture(it, "", Modifier.widthIn(max = item.w.dp).fillMaxWidth().aspectRatio(item.w.toFloat() / item.h))
+            }
+            if (item.text.isNotEmpty()) {
+                Text(item.text, style = ZnakyType.footnote, color = color, textAlign = TextAlign.Center)
+            }
+        }
     }
 }
 
@@ -209,16 +269,24 @@ private const val ANNEX_BASE = 8
 /** On white in both themes, as printed. */
 @Composable
 internal fun SignPicture(sign: WaterSign, description: String, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val bitmap by produceState<ImageBitmap?>(null, sign.id) {
-        value = withContext(Dispatchers.IO) { runCatching { context.assets.open(sign.image).use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
-    }
     Box(modifier.clip(RoundedCornerShape(14.dp)).background(Color.White).padding(10.dp), contentAlignment = Alignment.Center) {
-        val b = bitmap
-        if (b != null) Image(
-            b, contentDescription = null, contentScale = ContentScale.Fit, filterQuality = FilterQuality.High,
-            modifier = Modifier.aspectRatio(sign.w.toFloat() / sign.h, matchHeightConstraintsFirst = sign.w < sign.h * 1.4f)
-                .semantics { if (description.isNotEmpty()) contentDescription = description },
-        )
+        AssetPicture(sign.image, description, Modifier.aspectRatio(sign.w.toFloat() / sign.h, matchHeightConstraintsFirst = sign.w < sign.h * 1.4f))
+    }
+}
+
+/** Keeps its place while the picture is being read. */
+@Composable
+private fun AssetPicture(src: String, description: String, modifier: Modifier) {
+    val context = LocalContext.current
+    val bitmap by produceState<ImageBitmap?>(null, src) {
+        value = withContext(Dispatchers.IO) { runCatching { context.assets.open(src).use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
+    }
+    Box(modifier) {
+        bitmap?.let {
+            Image(
+                it, contentDescription = description.ifEmpty { null }, contentScale = ContentScale.Fit, filterQuality = FilterQuality.High,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
 }
