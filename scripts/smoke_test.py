@@ -280,15 +280,15 @@ DEFAULT_STEPS = [
     "Можливості застосунку", "Пропустити", "BACK", "TAB:Головна",
     # «Ситуації в 3D»: open the first scene, walk through the silent tour (3 steps),
     # switch views, answer, watch both animations, go through the breakdown step by step.
-    "Ситуації в 3D", "SHOT:situations-gallery", "Рівнозначні перехрестя", "SHOT:topic-preview", "BACK", "Почати", "Далі", "Далі", "Почати", "SHOT:ticket", "Місто", "SHOT:city", "На весь екран", "Схема", "SHOT:situation-full", "Білет", "Згорнути", "Легковий, що наближається праворуч",
+    "PART", "Ситуації в 3D", "SHOT:situations-gallery", "Рівнозначні перехрестя", "SHOT:topic-preview", "BACK", "Почати", "Далі", "Далі", "Почати", "SHOT:ticket", "Місто", "SHOT:city", "На весь екран", "Схема", "SHOT:situation-full", "Білет", "Згорнути", "Легковий, що наближається праворуч",
     "На весь екран", "SHOT:review-full", "Згорнути", "SHOT:review-summary", "Приклад ДТП", "Правильний проїзд",
     "SCROLL", "Далі", "WAIT:4", "SHOT:review-step-2", "Далі", "WAIT:4", "SHOT:review-step-3", "BACK", "BACK",
-    "Збережене", "BACK",
+    "PART", "Збережене", "BACK",
     "Повторення", "SHOT:repetition", "BACK",
     "20 випадкових", "BACK",
     # «Словник водія»: the «Вгадати термін» game and the flashcards, then back home.
-    "Словник водія", "Вгадати термін", "BACK", "Картки", "BACK", "BACK",
-    "Будова авто", "WAIT:2", "SHOT:overview-actions", "На весь екран · 3D", "WAIT:18", "SHOT:vehicle-ready",
+    "PART", "Словник водія", "Вгадати термін", "BACK", "Картки", "BACK", "BACK",
+    "PART", "Будова авто", "WAIT:2", "SHOT:overview-actions", "На весь екран · 3D", "WAIT:18", "SHOT:vehicle-ready",
     # The sheet over the model: the whole description, the next part, the list of parts.
     "Повний опис", "SHOT:vehicle-sheet-full", "Наступна", "SHOT:vehicle-sheet-next", "BACK", "Усі деталі", "SHOT:vehicle-list", "Коробка передач", "SHOT:vehicle-picked",
     "Розібрати", "WAIT:15", "SHOT:vehicle-fullscreen", "Зібрати", "BACK",
@@ -301,28 +301,28 @@ DEFAULT_STEPS = [
     "Механічна КПП", "SHOT:gearbox-open", "1-ша", "SHOT:gearbox-first", "CHECK_MUTED", "BACK",
     "Механічна КПП", "CHECK_MUTED", "BACK", "Акумулятор", "BACK", "BACK",
     # «Будова» 3D: x-ray, taken apart, one group in focus; screenshots in light and dark. Each course opens its own vehicle.
-    "Будова авто", "WAIT:5", "SWIPE:240", "WAIT:15", "SHOT:overview-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-light-2", "LOG:StartPdr3D",
+    "PART", "Будова авто", "WAIT:5", "SWIPE:240", "WAIT:15", "SHOT:overview-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-light-2", "LOG:StartPdr3D",
     "TOP", "Електромобіль", "WAIT:5", "SHOT:studio-ev", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-ev-light-2", "TOP", "ДВЗ", "WAIT:5",
     "SWIPE:240", "Трансмісія", "WAIT:3", "SHOT:overview-light-3", "SCROLL", "SHOT:overview-light-4", "LOG:StartPdr3D", "BACK",
-    "Налаштування", "Тип транспорту", "Мотоцикл", "Зберегти", "BACK",
+    "PART", "Налаштування", "Тип транспорту", "Мотоцикл", "Зберегти", "BACK",
     "Будова мотоцикла", "WAIT:5", "SHOT:studio-moto", "3D · 360°", "SHOT:live-moto", "SWIPE:240", "SHOT:overview-moto-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-light-2",
     "Зібрати", "SWIPE:500", "SHOT:catalog-moto-light", "Ходова й гальма", "SWIPE:400", "SHOT:catalog-moto-group-light",
     "TOP", "Схема", "SHOT:schema-moto-light", "BACK",
-    "NIGHT:yes", "Будова мотоцикла", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-dark-2",
+    "PART", "NIGHT:yes", "Будова мотоцикла", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-dark-2",
     "Зібрати", "SWIPE:500", "SHOT:catalog-moto-dark", "TOP", "Схема", "SHOT:schema-moto-dark", "BACK", "NIGHT:no",
-    "Налаштування", "Тип транспорту", "Човен", "Зберегти", "BACK",
+    "PART", "Налаштування", "Тип транспорту", "Човен", "Зберегти", "BACK",
     "Будова судна", "WAIT:5", "SWIPE:240", "SHOT:overview-boat-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-boat-light-2", "BACK",
     "NIGHT:yes", "Будова судна", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-boat-dark-2", "BACK",
-    "Налаштування", "Тип транспорту", "Автомобіль", "Зберегти", "BACK",
+    "PART", "Налаштування", "Тип транспорту", "Автомобіль", "Зберегти", "BACK",
     "Будова авто", "WAIT:5", "SWIPE:240", "WAIT:15", "SHOT:overview-dark-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-dark-2",
     "Трансмісія", "WAIT:3", "SHOT:overview-dark-3", "SCROLL", "SHOT:overview-dark-4", "BACK", "NIGHT:no",
     # «Словник водія» screenshots for review (light and dark), saved to shots/ and uploaded by CI.
-    "Словник водія", "SHOT:1-slovnyk-light", "Абсорбер", "SHOT:2-absorber-light", "BACK",
+    "PART", "Словник водія", "SHOT:1-slovnyk-light", "Абсорбер", "SHOT:2-absorber-light", "BACK",
     "Актуатор зчеплення", "SHOT:10-aktuator-light", "BACK", "SWIPE:900", "SWIPE:900", "SHOT:11-slovnyk-nahoru", "Нагору", "SHOT:12-slovnyk-top",
     "Мото", "SHOT:6-slovnyk-moto-light", "Човен", "SHOT:7-slovnyk-choven-light", "Авто",
     "ПДР 1.10", "Автобус", "SHOT:3-avtobus-light", "NIGHT:yes", "SHOT:4-avtobus-dark", "BACK",
     "SHOT:5-slovnyk-pdr-dark", "Мото", "SHOT:8-slovnyk-moto-dark", "Човен", "SHOT:9-slovnyk-choven-dark", "Авто", "NIGHT:no", "BACK",
-    "TAB:Іспит", "Почати іспит", "SHOT:exam-first", "Пропустити", "SHOT:exam-next",
+    "PART", "TAB:Іспит", "Почати іспит", "SHOT:exam-first", "Пропустити", "SHOT:exam-next",
     # The system may close the app during an exam: it opens again on the same question.
     "RESTART", "Питання 2 з 20. Список питань", "SHOT:exam-restored",
     # The review of a finished exam, one question per screen with the official clause.
@@ -466,6 +466,36 @@ check_portrait()
 check("portrait lock")
 check_name()
 check("name")
-for step in sys.argv[3:] or DEFAULT_STEPS:
-    run(step)
+failed = []
+steps = sys.argv[3:] or DEFAULT_STEPS
+i = 0
+while i < len(steps):
+    if steps[i] == "PART":
+        i += 1
+        continue
+    try:
+        run(steps[i])
+        i += 1
+    except SystemExit as e:
+        # A crash ends the run. A step that is not on the screen ends only its part: the next one starts from home,
+        # so one run shows everything that does not fit. The test still fails at the end.
+        if crash_log() or not alive() or "PART" not in steps[i:]:
+            raise
+        print(f"FAILED {steps[i]}: {e}", flush=True)
+        shot(f"failed-{len(failed) + 1}")
+        failed.append(steps[i])
+        i += steps[i:].index("PART") + 1
+        adb("shell", "cmd", "uimode", "night", "no", check=False)
+        run("RESTART")
+        adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False)
+        course = "Автомобіль"
+        if steps[i:i + 2] == ["NIGHT:yes", "Будова мотоцикла"]:
+            course = "Мотоцикл"
+        if steps[i:i + 3] == ["Налаштування", "Тип транспорту", "Автомобіль"]:
+            i += 5
+        if f"Змінити курс: {course}" not in adb("shell", "cat", "/sdcard/ui.xml", check=False):
+            for step in ("Налаштування", "Тип транспорту", course, "Зберегти", "BACK"):
+                run(step)
+if failed:
+    raise SystemExit(f"Not found on screen: {failed}")
 print("Smoke test passed")
