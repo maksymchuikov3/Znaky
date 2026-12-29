@@ -155,7 +155,7 @@ class ReaderShotsTest {
                 pageNo = 0
                 rule.waitForIdle()
                 val idx = points(book.sections.first { it.n == sec }).indexOfFirst { it.label == label }
-                val list = pages.indices.filter { pages[it].point == idx }
+                val list = pages.indices.filter { idx in pages[it].starts || pages[it].point == idx }
                 list.take(3).forEach { pg ->
                     pageNo = pg
                     // Pictures are decoded off the main thread: give them a moment.

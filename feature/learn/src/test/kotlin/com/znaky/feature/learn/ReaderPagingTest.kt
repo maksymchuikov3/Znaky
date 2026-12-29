@@ -18,9 +18,20 @@ class ReaderPagingTest {
     private fun pages(vararg points: List<Piece>) = paginate(points.toList(), 100, 2, ::h, ::split)
     private fun used(page: ReaderPage) = page.pieces.sumOf(::h) + (page.pieces.size - 1).coerceAtLeast(0) * 2
 
-    @Test fun shortPointsTakeOnePageEach() {
+    @Test fun pointsFollowOneAnotherOnThePage() {
         val p = pages(listOf(t(3)), listOf(t(4)))
-        assertEquals(listOf(0, 1), p.map { it.point })
+        assertEquals(1, p.size)
+        assertEquals(listOf(0, 1), p.single().starts)
+    }
+
+    @Test fun aPointGoesOnToTheNextPageAndTheNextOneStartsUnderIt() {
+        val p = pages(listOf(t(1, TextKind.Rule), t(12)), listOf(t(1, TextKind.Rule), t(2)))
+        assertEquals(2, p.size)
+        assertEquals(listOf(0), p[0].starts)
+        assertEquals(listOf(1), p[1].starts)
+        // Opened by the point that starts here, not by the end of the one before.
+        assertEquals(1, p[1].point)
+        assertTrue(p.all { used(it) <= 100 })
     }
 
     @Test fun longTextIsCutBetweenLinesAndNeverOverflows() {
