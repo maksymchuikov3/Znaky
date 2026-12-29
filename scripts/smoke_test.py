@@ -49,7 +49,7 @@ def tap_text(text, last=False):
     up = last
     prev = None
     still = 0
-    for attempt in range(16):
+    for attempt in range(24):
         adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False)
         xml = adb("shell", "cat", "/sdcard/ui.xml", check=False)
         try:
@@ -279,10 +279,10 @@ DEFAULT_STEPS = [
     "TAB:Іспит", "SHOT:exam-tab-date", "Налаштування", "Про базу питань", "SHOT:sources", "Інші документи", "SHOT:source-documents", "BACK", "BACK",
     "Можливості застосунку", "Пропустити", "BACK", "TAB:Головна",
     # «Ситуації в 3D»: open the first scene, walk through the silent tour (3 steps),
-    # switch views, answer, go through the breakdown step by step, watch both animations.
+    # switch views, answer, watch both animations, go through the breakdown step by step.
     "Ситуації в 3D", "SHOT:situations-gallery", "Рівнозначні перехрестя", "SHOT:topic-preview", "BACK", "Почати", "Далі", "Далі", "Почати", "SHOT:ticket", "Місто", "SHOT:city", "На весь екран", "Схема", "SHOT:situation-full", "Білет", "Згорнути", "Легковий, що наближається праворуч",
-    "На весь екран", "SHOT:review-full", "Згорнути", "SHOT:review-summary", "SCROLL", "Далі", "WAIT:4", "SHOT:review-step-2", "Далі", "WAIT:4", "SHOT:review-step-3",
-    "Приклад ДТП", "Правильний проїзд", "BACK", "BACK",
+    "На весь екран", "SHOT:review-full", "Згорнути", "SHOT:review-summary", "Приклад ДТП", "Правильний проїзд",
+    "SCROLL", "Далі", "WAIT:4", "SHOT:review-step-2", "Далі", "WAIT:4", "SHOT:review-step-3", "BACK", "BACK",
     "Збережене", "BACK",
     "Повторення", "SHOT:repetition", "BACK",
     "20 випадкових", "BACK",
