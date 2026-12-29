@@ -402,23 +402,38 @@ class HomeVehicleTest {
         assertEquals(listOf(HomeSection.REPETITION), opened)
     }
 
-    /** The bar with «Готово» takes the place of the tabs; «Скинути» is there only when there is something to reset. */
+    /** The bar with «Готово» takes the place of the tabs; «Скасувати» is there once something moved. */
     @Test
     @Config(qualifiers = "w320dp-h1200dp-xhdpi")
     fun theBarOfRearrangingIsAtTheBottom() {
         fontScale = 2f
         rule.onNodeWithText("Усі питання").performScrollTo().performTouchInput { longClick() }
         rule.onNodeWithText("Готово").assertIsDisplayed().assertHeightIsAtLeast(56.dp)
-        rule.onAllNodesWithText("Скинути").assertCountEquals(0)
+        rule.onAllNodesWithText("Скасувати").assertCountEquals(0)
         assertEquals(true, editing)
         order = listOf("situations", "all", "random", "glossary", "saved", "overview")
-        rule.onNodeWithText("Скинути").assertIsDisplayed()
+        rule.onNodeWithText("Скасувати").assertIsDisplayed()
         save("home-edit-200")
-        rule.onNodeWithText("Скинути").performClick()
+        rule.onNodeWithText("Скасувати").performClick()
         assertEquals(emptyList<String>(), order)
-        rule.onNodeWithText("Готово").performClick()
         rule.onAllNodesWithText("Готово").assertCountEquals(0)
         assertEquals(false, editing)
+    }
+
+    /** «Скасувати» puts back the order from before this rearranging, not the default one. */
+    @Test
+    @Config(qualifiers = "w360dp-h1200dp-xhdpi")
+    fun cancelKeepsTheEarlierOrder() {
+        val mine = listOf("situations", "all", "random", "glossary", "saved", "overview")
+        order = mine
+        rule.onNodeWithText("Усі питання").performTouchInput { longClick() }
+        rule.onAllNodesWithText("Скасувати").assertCountEquals(0)
+        rule.onNodeWithText("Словник водія").performClick()
+        rule.onNodeWithContentDescription("Словник водія: перемістити раніше").performClick()
+        assertEquals(listOf("situations", "all", "glossary", "random", "saved", "overview"), order)
+        rule.onNodeWithText("Скасувати").performClick()
+        assertEquals(mine, order)
+        rule.onAllNodesWithText("Готово").assertCountEquals(0)
     }
 
     @Test

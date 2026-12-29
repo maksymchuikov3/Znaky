@@ -300,6 +300,8 @@ internal fun HomeScreen(
             var order by remember(tileOrder, ids) { mutableStateOf(arrange(tileOrder, ids)) }
             // Not saved: rearranging ends when another screen opens.
             var editing by remember { mutableStateOf(false) }
+            // The saved order as it was when rearranging started, for «Скасувати».
+            val before = remember(editing, ids) { tileOrder }
             BackHandler(enabled = editing) { editing = false }
             val reportEditing by rememberUpdatedState(onEditing)
             DisposableEffect(editing) {
@@ -382,10 +384,11 @@ internal fun HomeScreen(
                     modifier = Modifier.align(Alignment.BottomCenter),
                 ) {
                     EditBar(
-                        canReset = order != ids,
-                        onReset = {
-                            order = ids
-                            onResetTileOrder()
+                        canCancel = order != arrange(before, ids),
+                        onCancel = {
+                            order = arrange(before, ids)
+                            if (before.isEmpty()) onResetTileOrder() else onTileOrder(before)
+                            editing = false
                         },
                         onDone = { editing = false },
                     )
@@ -438,16 +441,21 @@ private fun Modifier.doneOnTapOutside(editing: Boolean, touch: TileTouch, isScro
         }
     }
 
-/** «Скинути» (once the order differs) and a wide «Готово» at the bottom while rearranging, in place of the tabs. */
+/**
+ * «Скасувати» (once something moved, puts it back and ends) and a wide «Готово» at the bottom while rearranging, in
+ * place of the tabs.
+ */
 @Composable
-private fun EditBar(canReset: Boolean, onReset: () -> Unit, onDone: () -> Unit) {
+private fun EditBar(canCancel: Boolean, onCancel: () -> Unit, onDone: () -> Unit) {
     val c = ZnakyTheme.colors
     val dark = c.isDark
     val shape = RoundedCornerShape(36.dp)
     val density = LocalDensity.current
     val under = HomeBackdrop.bottom(dark)
     // Both labels have to fit a 320 dp screen with any phone font.
-    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f))) {
+    val scale = density.fontScale.coerceAtMost(1.3f)
+    val narrow = LocalConfiguration.current.screenWidthDp / scale < 340
+    CompositionLocalProvider(LocalDensity provides Density(density.density, scale)) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -463,10 +471,10 @@ private fun EditBar(canReset: Boolean, onReset: () -> Unit, onDone: () -> Unit) 
                 .padding(8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (canReset) {
+            if (canCancel) {
                 EditButton(
-                    "Скинути", R.drawable.ph_arrow_counter_clockwise, ZnakyType.bodyStrong,
-                    ink = c.textPrimary, fill = if (dark) Color(0xFF3F444D) else Color(0xFFE9EDF4), onClick = onReset,
+                    "Скасувати", R.drawable.ph_arrow_counter_clockwise.takeUnless { narrow }, ZnakyType.bodyStrong,
+                    ink = c.textPrimary, fill = if (dark) Color(0xFF3F444D) else Color(0xFFE9EDF4), onClick = onCancel,
                 )
             }
             EditButton(
@@ -478,18 +486,18 @@ private fun EditBar(canReset: Boolean, onReset: () -> Unit, onDone: () -> Unit) 
 }
 
 @Composable
-private fun EditButton(text: String, @DrawableRes icon: Int, style: TextStyle, ink: Color, fill: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun EditButton(text: String, @DrawableRes icon: Int?, style: TextStyle, ink: Color, fill: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier
             .heightIn(min = 56.dp)
             .clip(RoundedCornerShape(28.dp))
             .background(fill)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
+        if (icon != null) Icon(painterResource(icon), contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
         Text(text, style = style, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
