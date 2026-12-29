@@ -270,6 +270,21 @@ object Crossroads {
         Arm.W to floatArrayOf(-8.6f, 5.4f, 90f), Arm.E to floatArrayOf(8.6f, -5.4f, 270f),
     )
 
+    /** Sign posts stand further from the kerb and before the corner, so the large signs stay off the road. */
+    private val POST_AT = mapOf(
+        Arm.S to floatArrayOf(8f, 12f, 0f), Arm.N to floatArrayOf(-8f, -12f, 180f),
+        Arm.W to floatArrayOf(-12f, 8f, 90f), Arm.E to floatArrayOf(12f, -8f, 270f),
+    )
+
+    /** A post with a plate is twice as tall on screen: it stands further out. */
+    private fun postAt(a: Arm, plate: Boolean): FloatArray {
+        val p = POST_AT.getValue(a)
+        if (!plate) return p
+        fun out(v: Float) = if (v < 0) -1f else 1f
+        return if (a.vertical) floatArrayOf(p[0] + 2.6f * out(p[0]), p[1] + 4f * out(p[1]), p[2])
+        else floatArrayOf(p[0] + 4f * out(p[0]), p[1] + 2.6f * out(p[1]), p[2])
+    }
+
     /** The 7.8 plate for drivers coming from [from]: main road bold among all the arms. */
     private fun plate(from: Arm, main: Set<Arm>, arms: List<Arm>): String {
         fun rel(a: Arm) = "BLTR"[(a.ordinal - from.ordinal + 4) % 4]
@@ -286,7 +301,7 @@ object Crossroads {
             is Control.Signs -> stages.getOrPut("s${k.main}${k.stop}${k.flashing}${c.tee}$tram") {
                 val bend = k.main != null && k.main.toList().let { (a, b) -> a.cw(2) != b }
                 val signs = if (k.main == null) emptyList() else arms.map { a ->
-                    val p = SIGN_AT.getValue(a)
+                    val p = postAt(a, bend)
                     val code = if (a in k.main) "2.3" else if (k.stop && a == Arm.S) "2.2" else "2.1"
                     SignPost(code, p[0], p[1], p[2], second = if (bend) plate(a, k.main, arms) else null)
                 }

@@ -30,7 +30,9 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.domain.readiness.ReadinessCalculator
+import com.znaky.core.domain.repository.Lesson
 import com.znaky.core.domain.repository.LessonProgress
+import com.znaky.core.domain.resume.ResumeTarget
 import com.znaky.core.model.ExamResult
 import com.znaky.core.model.LicenseCategory
 import com.znaky.core.model.TopicProgress
@@ -51,13 +53,15 @@ import java.io.File
 class ProgressTabTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
-    private enum class Case { STUDYING, FIRST_LAUNCH, ONE_EXAM, INTERRUPTED, BOAT }
+    private enum class Case { STUDYING, FIRST_LAUNCH, ONE_EXAM, FAILED, INTERRUPTED, BOAT }
 
     private var dark by mutableStateOf(false)
     private var fontScale by mutableStateOf(1f)
     private var category by mutableStateOf(LicenseCategory.B)
     private var case by mutableStateOf(Case.STUDYING)
     private val opened = mutableListOf<String>()
+    private val resumed = mutableListOf<ResumeTarget>()
+    private val start = ResumeTarget.Start(Lesson("pdr", 1, "Загальні положення"))
 
     private val exams = listOf(17, 18, 19, 18, 18).mapIndexed { i, correct ->
         ExamResult(i.toLong(), i * 86_400_000L, i * 86_400_000L, 20, correct, 20 - correct, correct >= 18)
@@ -77,6 +81,7 @@ class ProgressTabTest {
         val calculator = ReadinessCalculator()
         val taken = when (what) {
             Case.ONE_EXAM -> exams.takeLast(1)
+            Case.FAILED -> listOf(ExamResult(1, 1, 60_001, 20, 14, 3, false))
             Case.INTERRUPTED -> listOf(left)
             Case.FIRST_LAUNCH, Case.BOAT -> emptyList()
             Case.STUDYING -> exams
@@ -85,7 +90,8 @@ class ProgressTabTest {
         return StatsUiState(
             readiness = calculator.calculate(taken, listOf(TopicProgress("t", 1762, known, known))),
             week = emptyList(), streak = 0, recentExams = taken, weakTopics = emptyList(),
-            mistakes = if (what == Case.FIRST_LAUNCH) 0 else 23,
+            mistakes = if (what == Case.FIRST_LAUNCH) 0 else if (what == Case.FAILED) 3 else 23,
+            lastFailed = what == Case.FAILED,
         )
     }
 
@@ -100,7 +106,7 @@ class ProgressTabTest {
                             if (case == Case.BOAT) BoatProgress(LessonProgress(2, 14)) { opened += "course" }
                             else ProgressTab(
                                 profile(case == Case.FIRST_LAUNCH), stats(case), category,
-                                onTrainTopic = { opened += it },
+                                resume = start, onResume = { resumed += it },
                                 onOpenRepetition = { opened += "repetition" }, onOpenTopics = { opened += "topics" },
                                 onMock = { opened += "mock" }, onMistakes = { opened += "mistakes" },
                             )
@@ -122,11 +128,11 @@ class ProgressTabTest {
 
     @Test
     fun figuresOpenWhatIsBehindThem() {
-        rule.onNodeWithContentDescription("84%").assertIsDisplayed()
-        rule.onNodeWithText("Опрацьовано питань").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
+        rule.onNodeWithContentDescription("84 зі 100").assertIsDisplayed()
+        rule.onNodeWithText("Охоплено питань").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
         rule.onNodeWithText("На повторення").performScrollTo().performClick()
         // Past exams and the plan are in «Іспит».
-        rule.onNodeWithText("Складено іспитів").performScrollTo().performClick()
+        rule.onNodeWithText("Складено пробних іспитів").performScrollTo().performClick()
         assertEquals(listOf("topics", "repetition", "mock"), opened)
         rule.onNodeWithText("План підготовки").assertDoesNotExist()
     }
@@ -135,8 +141,8 @@ class ProgressTabTest {
     @Test
     @Config(sdk = [34], qualifiers = "w390dp-h820dp-xhdpi")
     fun wordsStandNextToTheRing() {
-        val ring = rule.onNodeWithContentDescription("84%").getUnclippedBoundsInRoot()
-        val title = rule.onNodeWithText("Готовність до іспиту").getUnclippedBoundsInRoot()
+        val ring = rule.onNodeWithContentDescription("84 зі 100").getUnclippedBoundsInRoot()
+        val title = rule.onNodeWithText("Індекс підготовки").getUnclippedBoundsInRoot()
         assertTrue(title.left > ring.right && title.top < ring.bottom)
         for (night in listOf(false, true)) for (what in listOf(LicenseCategory.B, LicenseCategory.A, LicenseCategory.BOAT)) {
             dark = night
@@ -157,8 +163,8 @@ class ProgressTabTest {
         }
         case = Case.STUDYING
         rule.onNodeWithText("Як рахуємо?").assertHeightIsAtLeast(48.dp).performClick()
-        rule.onNodeWithText("+54%").assertIsDisplayed()
-        rule.onNodeWithText("+30%").assertIsDisplayed()
+        rule.onNodeWithText("+54").assertIsDisplayed()
+        rule.onNodeWithText("+30").assertIsDisplayed()
         rule.onNodeWithText("а не прогнозом результату", substring = true).assertExists()
     }
 
@@ -167,14 +173,17 @@ class ProgressTabTest {
         case = Case.FIRST_LAUNCH
         rule.onNodeWithContentDescription("Оцінки ще немає").assertIsDisplayed()
         rule.onNodeWithText("Як рахуємо?").assertDoesNotExist()
+        // The same step as on home; the exam is not offered yet.
+        rule.onNodeWithText("Розділ 1. Загальні положення").assertExists()
+        rule.onNodeWithText("Пройти пробний іспит", substring = true).assertDoesNotExist()
         rule.onNodeWithText("Почати навчання").performScrollTo().performClick()
-        assertEquals(listOf("tr-01"), opened)
+        assertEquals(listOf<ResumeTarget>(start), resumed)
     }
 
     @Test
     fun aPreliminaryRatingAsksForAnotherExam() {
         case = Case.ONE_EXAM
-        rule.onNodeWithContentDescription("Попередньо 74%").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Попередньо 74 зі 100").assertIsDisplayed()
         rule.onNodeWithText("Пройти пробний іспит · 2 із 3").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
         assertEquals(listOf("mock"), opened)
         rule.onNodeWithText("Як рахуємо?").performScrollTo().performClick()
@@ -182,8 +191,16 @@ class ProgressTabTest {
     }
 
     @Test
+    fun aFailedExamLeadsToItsMistakes() {
+        case = Case.FAILED
+        rule.onNodeWithText("Розібрати 3 помилки").performScrollTo().performClick()
+        rule.onNodeWithText("Новий іспит").performScrollTo().performClick()
+        assertEquals(listOf("mistakes", "mock"), opened)
+    }
+
+    @Test
     fun aFullRatingLeadsToTheMistakes() {
-        rule.onNodeWithText("Опрацювати 23 помилки").performScrollTo().performClick()
+        rule.onNodeWithText("Розібрати 23 помилки").performScrollTo().performClick()
         assertEquals(listOf("mistakes"), opened)
     }
 
@@ -199,7 +216,7 @@ class ProgressTabTest {
         case = Case.BOAT
         rule.onNodeWithContentDescription("14%").assertIsDisplayed()
         rule.onNodeWithText("2 із 14").assertIsDisplayed()
-        rule.onNodeWithText("Готовність до іспиту").assertDoesNotExist()
+        rule.onNodeWithText("Індекс підготовки").assertDoesNotExist()
         rule.onNodeWithText("Продовжити курс").performScrollTo().performClick()
         assertEquals(listOf("course"), opened)
     }

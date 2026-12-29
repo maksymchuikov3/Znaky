@@ -1,5 +1,6 @@
 package com.znaky.feature.stats
 
+import com.znaky.core.domain.resume.ResumeTarget
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -96,6 +97,8 @@ fun NavGraphBuilder.statsScreen(
     onTrainTopic: (String) -> Unit,
     onOpenPlan: () -> Unit = {},
     onBack: () -> Unit = {},
+    /** The same step as the main button of home. */
+    onResume: (ResumeTarget) -> Unit = {},
     onOpenRepetition: () -> Unit = {},
     onLesson: () -> Unit = {},
     onMistakes: () -> Unit = {},
@@ -106,10 +109,11 @@ fun NavGraphBuilder.statsScreen(
     onOpenBackup: () -> Unit = {},
     onOpenSources: () -> Unit = {},
     onOpenDocuments: () -> Unit = {},
+    onOpenTour: () -> Unit = {},
 ) {
     composable<StatsRoute> {
         ProfileScreen(
-            onTrainTopic = onTrainTopic,
+            onResume = onResume,
             onOpenSettings = onOpenSettings,
             onOpenRepetition = onOpenRepetition,
             onOpenTopics = onOpenTopics,
@@ -120,7 +124,7 @@ fun NavGraphBuilder.statsScreen(
     }
     composable<PlanRoute> { PlanScreen(onBack, onOpenSettings = onOpenPlan, onLesson = onLesson, onMistakes = onMistakes, onMock = onMock) }
     composable<PlanSettingsRoute> { PlanSettingsScreen(onBack) }
-    composable<SettingsRoute> { SettingsScreen(onBack, onOpenPlan, onOpenBackup, onOpenSources) }
+    composable<SettingsRoute> { SettingsScreen(onBack, onOpenPlan, onOpenBackup, onOpenSources, onOpenTour) }
     composable<SourcesRoute> { SourcesScreen(onBack, onOpenDocuments) }
     composable<SourceDocumentsRoute> { SourceDocumentsScreen(onBack) }
     composable<BackupRoute> { BackupScreen(firstLaunch = it.toRoute<BackupRoute>().firstLaunch, onBack = onBack) }

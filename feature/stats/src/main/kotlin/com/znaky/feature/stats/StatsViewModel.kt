@@ -1,5 +1,7 @@
 package com.znaky.feature.stats
 
+import com.znaky.core.domain.resume.ObserveResumeUseCase
+import com.znaky.core.domain.resume.ResumeTarget
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -58,6 +60,8 @@ data class StatsUiState(
     val passedInARow: Int = 0,
     /** Questions of the course whose latest answer is wrong, as on home. */
     val mistakes: Int = 0,
+    /** The latest mock exam was not passed. */
+    val lastFailed: Boolean = false,
 )
 
 @Immutable
@@ -101,7 +105,11 @@ class StatsViewModel @Inject constructor(
     private val reminders: ReminderScheduler,
     courses: CourseRepository,
     studyDay: ObserveStudyDayUseCase,
+    resumeTarget: ObserveResumeUseCase,
 ) : ViewModel() {
+    /** What the main button of home opens now. */
+    val resume: StateFlow<ResumeTarget?> = resumeTarget().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     val profileSettings: StateFlow<ProfileSettings?> = combine(
         combine(settings.reminderAt, settings.lastReminderAt, ::Pair),
         settings.reminderDays,
@@ -250,6 +258,7 @@ class StatsViewModel @Inject constructor(
             lastExamsCount = last5.size,
             passedInARow = last5.takeWhile { it.passed }.size,
             mistakes = mistakes.size,
+            lastFailed = exams.maxByOrNull { it.finishedAtMillis }?.passed == false,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }

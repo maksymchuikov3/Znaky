@@ -8,6 +8,8 @@ import com.znaky.core.model.PDR_BOOK
 import com.znaky.core.model.ReviewCard
 import com.znaky.core.model.Topic
 import com.znaky.core.model.Vehicle
+import com.znaky.core.model.isOther
+import com.znaky.core.model.sectionNumber
 import kotlinx.coroutines.flow.Flow
 
 /** Where reading stopped in a course. */
@@ -55,7 +57,9 @@ data class StoredPractice(
     val daily: Boolean = false,
     val epochDay: Long,
     val savedAtMillis: Long = 0,
-    /** The ПДР section whose test this is; null for every other practice. */
+    /** Question id to the answer given, of the questions already passed. */
+    val given: Map<String, String> = emptyMap(),
+    /** The ПДР section or the topic outside the sections whose test this is; null for every other practice. */
     val section: Int? = null,
 ) {
     val isRetry: Boolean get() = index >= goal
@@ -70,6 +74,9 @@ data class StoredPractice(
 
 /** How many questions the short test of a section has. */
 const val SHORT_TEST = 10
+
+/** The quickest check of a section just read. */
+const val QUICK_TEST = 5
 
 /** The test of a ПДР section: the official questions of its [topics]. */
 data class SectionQuestions(val topics: List<Topic>) {
@@ -93,6 +100,14 @@ fun List<Topic>.sectionOf(topicIds: String?): Int? {
     val ids = topicIds.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
     return byRoadSection().entries.firstOrNull { (_, test) -> test.topics.map { it.id }.toSet() == ids }?.key
 }
+
+/** Topics of the exam that no section of the Rules covers (35–39 and those of the category), by number. */
+fun List<Topic>.otherTopics(): List<Topic> =
+    filter { it.isOther }.sortedBy { it.sectionNumber }
+
+/** The number a finished test is remembered by: the section, or a topic outside the sections. */
+fun List<Topic>.testedNumber(topicIds: String?): Int? =
+    sectionOf(topicIds) ?: firstOrNull { it.isOther && it.id == topicIds?.trim() }?.sectionNumber
 
 /** Keeps the reading place, the finished section tests and the unfinished practice of every course. */
 interface ResumeStore {
@@ -139,14 +154,18 @@ sealed interface ResumeTarget {
         val courseDone: Boolean = false,
     ) : ResumeTarget
 
-    /** Every section is read and the test of the last one is finished. */
+    /** Every section is read: the exam also asks about topics outside them. [practice] is the topic left halfway. */
+    data class OtherTopic(val topic: Topic, val practice: StoredPractice? = null) : ResumeTarget
+
+    /** Every section and every other topic is gone through: the mock exam. */
     data object Extra : ResumeTarget
 }
 
 /**
- * One route through the course: read a section, take its test, go on to the next unread section.
+ * One route through the course: read a section, take its test, go on to the next unread section; after the last
+ * one the [others], topics of the exam outside the sections, and then the mock exam.
  * Practice of any other kind never changes it. [lessons] are the sections in order, [tests] and [tested] go by
- * section number, [test] is the section test left halfway.
+ * section number, [test] is the section or topic test left halfway.
  */
 fun resumeTarget(
     reading: ReadingPlace?,
@@ -155,6 +174,7 @@ fun resumeTarget(
     tests: Map<Int, SectionQuestions>,
     tested: Set<Int>,
     answeredBefore: Boolean,
+    others: List<Topic> = emptyList(),
 ): ResumeTarget {
     val here = reading?.let { r -> lessons.indexOfFirst { it.book == r.book && it.section == r.section } } ?: -1
     if (reading != null && here >= 0) {
@@ -173,7 +193,24 @@ fun resumeTarget(
     val last = route.indexOfLast { it.index <= here } + 1
     val next = nextLesson(last.coerceAtLeast(1), read, route.size)
     if (next != null) return ResumeTarget.NextLesson(route[next - 1].value)
-    return ResumeTarget.Extra
+    val other = others.firstOrNull { it.sectionNumber !in tested } ?: return ResumeTarget.Extra
+    return ResumeTarget.OtherTopic(other, test?.takeIf { it.section == other.sectionNumber })
+}
+
+/** What comes after the test of [section], a section or a topic outside them, whatever is read meanwhile. */
+fun targetAfter(
+    section: Int,
+    lessons: List<Lesson>,
+    tests: Map<Int, SectionQuestions>,
+    tested: Set<Int>,
+    others: List<Topic>,
+): ResumeTarget {
+    val done = tested + section
+    others.firstOrNull { it.sectionNumber > section && it.sectionNumber !in done }
+        ?.takeIf { others.any { topic -> topic.sectionNumber == section } }
+        ?.let { return ResumeTarget.OtherTopic(it) }
+    val place = lessons.firstOrNull { it.book == PDR_BOOK && it.section == section }?.let { ReadingPlace(PDR_BOOK, section, finished = true) }
+    return resumeTarget(place, test = null, lessons = lessons, tests = tests, tested = done, answeredBefore = true, others = others)
 }
 
 /** The lesson left halfway, or the first one that is not finished; after the last lesson the course starts over. */

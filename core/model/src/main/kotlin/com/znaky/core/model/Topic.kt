@@ -12,6 +12,36 @@ data class Topic(
     val questionCount: Int = 0,
 )
 
+/** The whole number of the section: 33 for «33.1», 0 when there is none. */
+val Topic.sectionNumber: Int get() = number.substringBefore('.').toIntOrNull() ?: 0
+
+/** Asked at the exam, but outside the 34 sections of the Rules: safety, law, first aid and the category's own topics. */
+val Topic.isOther: Boolean get() = sectionNumber > 34
+
+/** The same by the topic [id] alone: the sections are «tr-01» … «tr-34», «33» with its groups «tr-33-1» … «tr-33-7». */
+fun isOtherTopic(id: String): Boolean = when {
+    ',' in id || id.startsWith(BOAT_TOPIC_PREFIX) -> false
+    id.startsWith("tr-") -> (id.split('-')[1].toIntOrNull() ?: 0) > 34
+    else -> true
+}
+
+/** «Надання домедичної допомоги»: the only topic outside the sections with theory of its own in the app. */
+const val FIRST_AID_TOPIC = "fa-37"
+
+/** «Автомобіль: будова і терміни» instead of «Категорії B1, B: будова і терміни»; other titles stay as they are. */
+val Topic.shortTitle: String
+    get() {
+        val vehicle = when {
+            id.startsWith("${CATEGORY_TOPIC_PREFIX}a-") -> "Мотоцикл"
+            id.startsWith("${CATEGORY_TOPIC_PREFIX}b-") -> "Автомобіль"
+            else -> return title
+        }
+        return "$vehicle: ${title.substringAfter(": ")}"
+    }
+
+/** «35. Основи безпечного водіння» */
+val Topic.numberedTitle: String get() = "$number. $shortTitle"
+
 /**
  * Whether learners of [category] study this topic. Topic ids carry their audience:
  * «mo-…» are the extra motorcycle topics (A, A1), «bt-…» the boat topics (BOAT),

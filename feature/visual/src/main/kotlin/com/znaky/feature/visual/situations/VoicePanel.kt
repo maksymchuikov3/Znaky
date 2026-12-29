@@ -1,5 +1,7 @@
 package com.znaky.feature.visual.situations
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -72,9 +74,9 @@ internal fun stepSpans(cues: List<Situations3D.Cue>, duration: Float): List<Clos
     }
 
 /**
- * The player of a breakdown, the same under the scene and in full screen: play or pause, the steps as
- * parts of the line (a tap goes to the step), the voice button and, while the voice is on, the text of
- * the step and «Озвучувати наступні ситуації». The voice never starts without a tap here.
+ * The breakdown, the same under the scene and in full screen. Without the voice it goes by taps (Maks, 2026-12-29):
+ * the steps as parts of the line, the text of the step, «Повторити» and «Далі». With the voice it plays through:
+ * play or pause, the clock, the text of the step and «Озвучувати наступні ситуації». The voice never starts without a tap here.
  */
 @Composable
 internal fun VoicePanel(
@@ -84,6 +86,8 @@ internal fun VoicePanel(
     voice: Boolean,
     voiceNext: Boolean,
     narrator: Narrator,
+    /** The step shown while the voice is off. */
+    step: Int,
     onToggle: () -> Unit,
     onStep: (Int) -> Unit,
     onVoice: () -> Unit,
@@ -100,29 +104,47 @@ internal fun VoicePanel(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         val large = LocalDensity.current.fontScale > 1.3f
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        val voiced = voice && action != VoiceAction.NO_VOICE
+        if (voiced) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(
                 Modifier.size(48.dp).clip(CircleShape).background(c.primaryTint)
                     .clickable(role = Role.Button, onClick = onToggle)
                     .semantics { contentDescription = if (playing) "Пауза" else "Відтворити" },
                 contentAlignment = Alignment.Center,
             ) { Icon(painterResource(if (playing) R.drawable.ph_pause else R.drawable.ph_play), contentDescription = null, tint = c.link, modifier = Modifier.size(20.dp)) }
-            if (!large) Steps(cues, playback, onStep, Modifier.weight(1f))
+            if (!large) Steps(cues, playback, playback.step, onStep, Modifier.weight(1f))
             Clock(playback.time, playback.duration)
         }
-        if (large) Steps(cues, playback, onStep, Modifier.fillMaxWidth())
+        val shown = if (voiced) playback.step else step
+        if (large || !voiced) Steps(cues, playback, shown, onStep, Modifier.fillMaxWidth())
 
-        if (action == VoiceAction.MUTE || action == VoiceAction.RESUME) {
-            cues.getOrNull(playback.step)?.let { cue ->
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surfaceMuted).padding(horizontal = 12.dp, vertical = 10.dp)) {
-                    Text("Крок ${playback.step + 1} із ${cues.size}", style = ZnakyType.caption, color = c.textSecondary)
-                    Text(cue.text, style = ZnakyType.callout.copy(fontWeight = FontWeight.SemiBold), color = c.textPrimary, modifier = Modifier.padding(top = 2.dp))
-                }
+        cues.getOrNull(shown)?.let { cue ->
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surfaceMuted).padding(horizontal = 12.dp, vertical = 10.dp)
+                    // The voice reads the line itself.
+                    .semantics(mergeDescendants = true) { if (!voiced) liveRegion = LiveRegionMode.Polite },
+            ) {
+                Text(listOfNotNull("Крок ${shown + 1} із ${cues.size}", stepName(shown)).joinToString(" · "), style = ZnakyType.caption, color = c.textSecondary)
+                Text(cue.text, style = ZnakyType.callout.copy(fontWeight = FontWeight.SemiBold), color = c.textPrimary, modifier = Modifier.padding(top = 2.dp))
+            }
+        }
+        if (!voiced) {
+            val again = @Composable { m: Modifier -> ZButton("Повторити", { onStep(shown) }, m, ButtonKind.Tinted, ImageVector.vectorResource(R.drawable.ph_arrow_counter_clockwise)) }
+            val on = @Composable { m: Modifier -> ZButton("Далі", { onStep(shown + 1) }, m) }
+            val more = shown < cues.lastIndex
+            // The first step stands still: there is nothing to play again.
+            if (LocalDensity.current.fontScale > 1.15f) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (more) on(Modifier.fillMaxWidth())
+                if (shown > 0) again(Modifier.fillMaxWidth())
+            } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                // As wide as its word: half of a narrow phone broke it in two.
+                if (shown > 0) again(if (more) Modifier else Modifier.weight(1f))
+                if (more) on(Modifier.weight(1f))
             }
         }
         val wide = Modifier.fillMaxWidth()
         when (action) {
-            VoiceAction.START -> ZButton("Озвучити", onVoice, wide, icon = ImageVector.vectorResource(R.drawable.ph_speaker_high))
+            VoiceAction.START -> ZButton("Озвучити", onVoice, wide, ButtonKind.Plain, icon = ImageVector.vectorResource(R.drawable.ph_speaker_high))
             VoiceAction.MUTE -> ZButton("Вимкнути голос", onMute, wide, ButtonKind.Tinted, ImageVector.vectorResource(R.drawable.ph_speaker_slash))
             VoiceAction.RESUME -> ZButton("Продовжити", onToggle, wide, icon = ImageVector.vectorResource(R.drawable.ph_play))
             VoiceAction.NO_VOICE -> VoiceNotice("Український голос недоступний", "Завантажити голос", narrator::downloadVoice)
@@ -145,7 +167,7 @@ internal fun VoicePanel(
 
 /** The line of the player, cut into the steps of the breakdown; each part fills as its step is shown. */
 @Composable
-private fun Steps(cues: List<Situations3D.Cue>, playback: VoicedPlayback, onStep: (Int) -> Unit, modifier: Modifier) {
+private fun Steps(cues: List<Situations3D.Cue>, playback: VoicedPlayback, current: Int, onStep: (Int) -> Unit, modifier: Modifier) {
     val c = ZnakyTheme.colors
     val spans = remember(cues, playback) { stepSpans(cues, playback.duration) }
     val track = if (c.isDark) c.surfaceMuted else c.separator
@@ -162,7 +184,7 @@ private fun Steps(cues: List<Situations3D.Cue>, playback: VoicedPlayback, onStep
                     .clearAndSetSemantics {
                         contentDescription = "Крок ${i + 1} із ${spans.size}: ${cues[i].text}"
                         role = Role.Button
-                        selected = playback.step == i
+                        selected = current == i
                         onClick { onStep(i); true }
                     },
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -170,7 +192,8 @@ private fun Steps(cues: List<Situations3D.Cue>, playback: VoicedPlayback, onStep
             ) {
                 Box(
                     Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(track).drawBehind {
-                        val done = if (length > 0f) (playback.time.value - span.start) / length else if (playback.time.value > span.start) 1f else 0f
+                        // A step opened by tap counts as gone through, though the first one never moves.
+                        val done = if (i < current || i == 0 && current == 0 && playback.time.value == 0f) 1f else if (length > 0f) (playback.time.value - span.start) / length else if (playback.time.value > span.start) 1f else 0f
                         drawRect(c.primary, size = Size(size.width * done.coerceIn(0f, 1f), size.height))
                     },
                 )

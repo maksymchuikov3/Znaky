@@ -21,15 +21,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -47,10 +46,7 @@ import com.znaky.core.designsystem.component.reminderTime
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.domain.repository.Lesson
-import com.znaky.core.domain.reminder.ReminderScheduler
-import com.znaky.core.domain.repository.ALL_DAYS_MASK
 import com.znaky.core.domain.repository.SettingsRepository
-import com.znaky.core.domain.repository.WEEKDAYS_MASK
 import com.znaky.core.domain.resume.ResumeTarget
 import com.znaky.core.model.LicenseCategory
 import com.znaky.core.model.Vehicle
@@ -112,117 +108,38 @@ class OnboardingTest {
         Unit
     } as SettingsRepository
 
-    private val scheduled = mutableListOf<Int?>()
-    private val reminders = object : ReminderScheduler {
-        override fun schedule(minuteOfDay: Int?) { scheduled += minuteOfDay }
-        override fun scheduleEvening(minuteOfDay: Int?) = Unit
-    }
-
-    private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) = OnboardingViewModel(handle, settings, reminders)
+    private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) = OnboardingViewModel(handle, settings)
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
+    /** The first launch asks only for the vehicle; the date and the reminder come on home after a lesson. */
     @Test
-    fun theConfirmedChoicesAreSaved() {
+    fun onlyTheVehicleIsAskedFor() {
         val handle = SavedStateHandle()
-        val vm = viewModel(handle)
-        vm.select(Vehicle.MOTO)
-        vm.start()
-        assertEquals(OnboardingStep.DATE, vm.step.value)
-        val date = LocalDate.of(2027, 1, 21)
-        vm.date(date)
-        // Closed by the system before the last step: every choice is back, nothing is written.
+        viewModel(handle).select(Vehicle.MOTO)
+        // Closed by the system before the button: the choice is back, nothing is written.
         val again = viewModel(handle)
         assertEquals(Vehicle.MOTO, again.vehicle.value)
-        assertEquals(OnboardingStep.REMINDER, again.step.value)
         idle()
         assertTrue(writes.isEmpty())
-        again.finish(7 * 60 + 35)
+        again.start()
         // A second quick tap changes nothing.
-        again.finish(null)
+        again.start()
         idle()
         assertEquals(
-            listOf(
-                "setLicenseCategory" to LicenseCategory.A, "setExamDate" to date.toEpochDay(),
-                "setReminderDays" to ALL_DAYS_MASK, "setReminderAt" to 7 * 60 + 35, "setReminderOffer" to false, "setOnboardingDone" to true,
-            ),
+            listOf("setLicenseCategory" to LicenseCategory.A, "setPlanOffer" to true, "setReminderOffer" to true, "setOnboardingDone" to true),
             writes,
         )
-        assertEquals(listOf<Int?>(7 * 60 + 35), scheduled)
         assertTrue(again.finished.value)
     }
 
     @Test
-    fun noDateAndNoReminderAreMadeUp() {
+    fun theBoatHasNoPlan() {
         val vm = viewModel()
-        vm.start()
-        vm.date(null)
-        vm.finish(null)
-        idle()
-        assertTrue(writes.none { it.first in setOf("setExamDate", "setReminderAt", "setReminderDays") })
-        assertTrue(scheduled.isEmpty())
-        assertTrue(vm.finished.value)
-    }
-
-    @Test
-    fun theBoatHasNoDateStep() {
-        val vm = viewModel()
-        // A date chosen for the car is not carried over to the boat.
-        vm.start()
-        vm.date(LocalDate.of(2027, 1, 21))
-        vm.back()
-        vm.back()
-        assertEquals(OnboardingStep.VEHICLE, vm.step.value)
         vm.select(Vehicle.BOAT)
         vm.start()
-        assertEquals(OnboardingStep.REMINDER, vm.step.value)
-        vm.finish(null)
         idle()
-        assertTrue(writes.none { it.first == "setExamDate" })
-    }
-
-    @Test
-    fun wheelsStayInsideTheRealDates() {
-        val day = LocalDate.of(2027, 1, 31)
-        assertEquals(LocalDate.of(2027, 2, 28), wheelDate(day, today, month = 2))
-        assertEquals(today, wheelDate(LocalDate.of(2027, 12, 3), today, year = 2026))
-        assertEquals(LocalDate.of(2028, 12, 26), wheelDate(LocalDate.of(2027, 12, 31), today, year = 2028))
-    }
-
-    @Test
-    fun theButtonNamesTheDate() {
-        val dates = mutableListOf<LocalDate?>()
-        show { OnboardingScreen(vehicle, {}, {}, step = OnboardingStep.DATE, onDate = { dates += it }, today = today) }
-        rule.onNodeWithText("Обрати 26 січня").assertIsDisplayed()
-        rule.onNodeWithContentDescription("День").performSemanticsAction(SemanticsActions.SetProgress) { it(20f) }
-        rule.onNodeWithText("Обрати 21 січня").performClick()
-        rule.onNodeWithText("Без дати").performClick()
-        assertEquals(listOf(LocalDate.of(2027, 1, 21), null), dates)
-    }
-
-    /** Maks, 2026-12-28: the sheet does not jump between the steps. */
-    @Test
-    fun theSheetHasOneHeightOnEveryStep() {
-        var step by mutableStateOf(OnboardingStep.VEHICLE)
-        show { OnboardingScreen(vehicle, {}, {}, step = step, today = today) }
-        for (scale in listOf(1f, 2f)) {
-            fontScale = scale
-            val heights = OnboardingStep.entries.map {
-                step = it
-                rule.waitForIdle()
-                rule.onNodeWithTag("onboarding-sheet").fetchSemanticsNode().size.height
-            }
-            assertEquals(1, heights.toSet().size)
-        }
-    }
-
-    @Test
-    fun theFirstLaunchReminderCanBeSkipped() {
-        val finished = mutableListOf<Int?>()
-        show { OnboardingScreen(vehicle, {}, {}, step = OnboardingStep.REMINDER, onFinish = { finished += it }, today = today) }
-        rule.onNodeWithText("Нагадувати о 19:00").assertIsDisplayed()
-        rule.onNodeWithText("Не зараз").performClick()
-        assertEquals(listOf<Int?>(null), finished)
+        assertTrue("setPlanOffer" to false in writes)
     }
 
     @Test
@@ -280,24 +197,39 @@ class OnboardingTest {
     }
 
     @Test
-    fun theReminderNamesItsDays() {
-        var accepted: Pair<Int, Int>? = null
-        show { Sheet { ReminderChoice(false, {}, { h, d -> accepted = h to d }, {}) } }
-        rule.onNodeWithText("Нагадувати в будні о 19:00").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Субота").performClick()
-        rule.onNodeWithContentDescription("Неділя").performClick()
-        rule.onNode(hasText("Нагадувати щодня о 19:00") and hasClickAction()).performClick()
-        assertEquals(19 * 60 to 0b1111111, accepted)
+    fun theOffersCanBePutOff() {
+        val taps = mutableListOf<String>()
+        var plan by mutableStateOf(true)
+        show {
+            Sheet {
+                if (plan) PlanOffer({ taps += "date" }, { taps += "later" })
+                else ReminderOffer(false, {}, { taps += "on" }, { taps += "off" })
+            }
+        }
+        rule.onNodeWithText("Обрати дату").performClick()
+        rule.onNodeWithText("Ще не знаю").performClick()
+        plan = false
+        rule.onNodeWithText("19:00").assertIsDisplayed()
+        rule.onNodeWithText("Увімкнути").performClick()
+        rule.onNodeWithText("Не зараз").performClick()
+        assertEquals(listOf("date", "later", "on", "off"), taps)
     }
 
     @Test
-    fun anyMinuteIsChosenOnTheWheels() {
-        var accepted: Pair<Int, Int>? = null
-        show { Sheet { ReminderChoice(false, {}, { at, d -> accepted = at to d }, {}) } }
-        rule.onNodeWithContentDescription("Години").performSemanticsAction(SemanticsActions.SetProgress) { it(7f) }
-        rule.onNodeWithContentDescription("Хвилини").performSemanticsAction(SemanticsActions.SetProgress) { it(35f) }
-        rule.onNode(hasText("Нагадувати в будні о 07:35") and hasClickAction()).performClick()
-        assertEquals(7 * 60 + 35 to WEEKDAYS_MASK, accepted)
+    fun aFailedLoadCanBeTriedAgain() {
+        var state by mutableStateOf(HomeUiState.ContentError(again = false, loading = false))
+        var tries = 0
+        show { LoadFailed(state) { tries++ } }
+        rule.onNodeWithText("Збій може бути тимчасовим").assertIsDisplayed()
+        save("failed-first")
+        rule.onNodeWithText("Спробувати ще раз").performClick()
+        state = state.copy(loading = true)
+        rule.onNodeWithText("Завантаження…").assertIsNotEnabled()
+        state = state.copy(again = true, loading = false)
+        rule.onAllNodesWithText("Написати про проблему").assertCountEquals(0)
+        assertEquals(1, tries)
+        dark = true
+        save("failed-again")
     }
 
     @Test
@@ -329,11 +261,19 @@ class OnboardingTest {
 
     @Test
     fun homeAsksOneThingAtATime() {
-        val done = ResumeTarget.NextLesson(Lesson("pdr", 1, "Загальні положення"))
-        assertNull(homePrompt(Vehicle.CAR, checkDate = false, offerReminder = true, resume = ResumeTarget.Start(null)))
-        assertEquals(HomePrompt.REMINDER, homePrompt(Vehicle.CAR, checkDate = false, offerReminder = true, resume = done))
-        assertEquals(HomePrompt.CHECK_DATE, homePrompt(Vehicle.CAR, checkDate = true, offerReminder = true, resume = done))
-        assertNull(homePrompt(Vehicle.CAR, checkDate = false, offerReminder = false, resume = done))
+        fun after(section: Int) = ResumeTarget.NextLesson(Lesson("pdr", section, "Загальні положення"))
+        val fresh = HomeOffers(plan = true, reminder = true)
+        // Nothing before the first lesson is finished.
+        assertNull(homePrompt(Vehicle.CAR, fresh, ResumeTarget.Start(null)))
+        assertEquals(HomePrompt.PLAN, homePrompt(Vehicle.CAR, fresh, after(2)))
+        // The reminder waits for the lesson after that.
+        val planned = HomeOffers(reminder = true, offeredAt = after(2).step)
+        assertNull(homePrompt(Vehicle.CAR, planned, after(2)))
+        assertEquals(HomePrompt.REMINDER, homePrompt(Vehicle.CAR, planned, after(3)))
+        // The skipper course has no exam to plan.
+        assertEquals(HomePrompt.REMINDER, homePrompt(Vehicle.BOAT, fresh, after(2)))
+        assertEquals(HomePrompt.CHECK_DATE, homePrompt(Vehicle.CAR, fresh.copy(checkDate = true), after(2)))
+        assertNull(homePrompt(Vehicle.CAR, HomeOffers(), after(2)))
     }
 
     @Test
@@ -345,11 +285,10 @@ class OnboardingTest {
                 when (page) {
                     "date" -> Sheet { ExamDateChoice(today, LocalDate.of(2027, 1, 21), {}, {}) }
                     "check" -> Sheet { CheckDate(LocalDate.of(2027, 1, 19), {}, {}, {}) }
-                    "reminder" -> Sheet { ReminderChoice(false, {}, { _, _ -> }, {}) }
+                    "plan" -> Sheet { PlanOffer({}, {}) }
+                    "reminder" -> Sheet { ReminderOffer(false, {}, {}, {}) }
                     "time" -> TimeChoice(19 * 60 + 35, "Час нагадування", {}, {})
-                    "blocked" -> Sheet { ReminderChoice(true, {}, { _, _ -> }, {}) }
-                    "exam" -> OnboardingScreen(vehicle, {}, {}, step = OnboardingStep.DATE, today = today)
-                    "remind" -> OnboardingScreen(vehicle, {}, {}, step = OnboardingStep.REMINDER, today = today)
+                    "blocked" -> Sheet { ReminderOffer(true, {}, {}, {}) }
                     else -> OnboardingScreen(vehicle, {}, {})
                 }
             }
@@ -358,23 +297,13 @@ class OnboardingTest {
             dark = night
             page = "start"
             for (v in Vehicle.entries) { vehicle = v; save("start-${v.key}-${if (night) "dark" else "light"}") }
-            for (p in listOf("exam", "remind")) for (v in Vehicle.entries) {
-                if (OnboardingStep.DATE !in v.steps && p == "exam") continue
-                page = p
-                vehicle = v
-                save("$p-${v.key}-${if (night) "dark" else "light"}")
-            }
-            for (p in listOf("date", "check", "reminder", "time", "blocked")) { page = p; save("$p-${if (night) "dark" else "light"}") }
+            for (p in listOf("date", "check", "plan", "reminder", "time", "blocked")) { page = p; save("$p-${if (night) "dark" else "light"}") }
         }
     }
 
     @Test
     fun saveLargeFontShots() {
-        var step by mutableStateOf(OnboardingStep.VEHICLE)
-        show { OnboardingScreen(vehicle, {}, {}, step = step, today = today) }
-        for (scale in listOf(1f, 2f)) {
-            fontScale = scale
-            for (s in OnboardingStep.entries) { step = s; save("${s.name.lowercase()}-320-${(scale * 100).toInt()}") }
-        }
+        show { OnboardingScreen(vehicle, {}, {}) }
+        for (scale in listOf(1f, 2f)) { fontScale = scale; save("vehicle-320-${(scale * 100).toInt()}") }
     }
 }

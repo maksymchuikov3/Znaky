@@ -78,6 +78,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.znaky.core.designsystem.component.GroupedList
+import com.znaky.core.designsystem.component.CourseButton
+import com.znaky.core.designsystem.component.SegmentedControl
 import com.znaky.core.designsystem.component.LargeTitle
 import com.znaky.core.designsystem.component.ListRow
 import com.znaky.core.designsystem.component.LoadingBox
@@ -95,6 +97,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
@@ -104,11 +107,14 @@ import com.znaky.core.model.PDR_BOOK
 import com.znaky.core.domain.repository.SettingsRepository
 import com.znaky.core.domain.resume.ReadingPlace
 import com.znaky.core.domain.resume.ResumeStore
+import com.znaky.core.domain.resume.QUICK_TEST
 import com.znaky.core.domain.resume.SHORT_TEST
+import com.znaky.core.domain.resume.otherTopics
 import com.znaky.core.domain.resume.byRoadSection
 import com.znaky.core.domain.resume.placeOnOpening
 import android.content.SharedPreferences
 import javax.inject.Inject
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -117,6 +123,7 @@ import kotlinx.coroutines.launch
 /** A section test: the section's topics (comma-separated), a title, and how many questions (null = all). */
 internal data class SectionTest(val topics: String, val title: String, val count: Int?, val filter: String? = null)
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 internal class RulesViewModel @Inject constructor(
     @ApplicationContext context: Context,
@@ -224,6 +231,10 @@ internal class RulesViewModel @Inject constructor(
 
     val allTopics: StateFlow<List<Topic>> = questions.observeTopics().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Sections and other topics whose test was finished. */
+    val tested: StateFlow<Set<Int>> = vehicle.filterNotNull().flatMapLatest { resume.observeTested(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
     /**
      * Official question topics of each ПДР section, for the section test: «33» spans the seven
      * sign groups (33.1 … 33.7), the others have one topic each.
@@ -243,15 +254,19 @@ internal fun RulesScreen(
     onOpenMarkings: () -> Unit = {},
     onOpenOfficer: () -> Unit = {},
     onOpenMedicine: () -> Unit = {},
+    onOpenTopic: (String) -> Unit = {},
     viewModel: RulesViewModel = hiltViewModel(),
 ) {
     val book by viewModel.book(bookKey).collectAsStateWithLifecycle()
     val pdr = book ?: return LoadingBox()
+    val allTopics by viewModel.allTopics.collectAsStateWithLifecycle()
+    val others = remember(allTopics) { allTopics.otherTopics() }
+    val tested by viewModel.tested.collectAsStateWithLifecycle()
     if (bookKey == PdrText.PDR && !moto) {
         val read by viewModel.read.collectAsStateWithLifecycle()
         val topics by viewModel.topics.collectAsStateWithLifecycle()
         val tests = topics.mapValues { (_, list) -> list.sumOf { it.questionCount } }
-        return TheoryScreen(pdr, read, tests, onBack, onOpen, onOpenSigns, onOpenMarkings, onOpenOfficer, onOpenMedicine)
+        return TheoryScreen(pdr, read, tests, onBack, onOpen, onOpenSigns, onOpenMarkings, onOpenOfficer, onOpenMedicine, others, tested, onOpenTopic)
     }
     val read by viewModel.read.collectAsStateWithLifecycle()
     val sectionTopics by viewModel.topics.collectAsStateWithLifecycle()
@@ -295,7 +310,7 @@ internal fun RulesScreen(
                 )
             }
             item(key = "search") { SectionSearch(query, onQuery = { query = it }) }
-            pdrSections(pdr, query.trim().lowercase(), { "${PdrText.PDR}-${it.n}" in read }, null, tests, onOpen)
+            pdrSections(pdr, query.trim().lowercase(), { "${PdrText.PDR}-${it.n}" in read }, null, tests, onOpen, others, tested, onOpenTopic)
         } else item(key = "list") {
             // Appendices (ПСВВШУ «Д1» … «Д5») get their own group after the numbered sections.
             val (appendices, main) = pdr.sections.partition { it.n.toString() in pdr.sectionLabels }
@@ -447,8 +462,7 @@ internal fun RuleSectionScreen(
                 SectionDoneCard(
                     number = book?.sectionNumber(s.n) ?: s.n.toString(),
                     questions = questionCount,
-                    onShort = { onTest(SectionTest(testTopics, testTitle, SHORT_TEST)) },
-                    onAll = { onTest(SectionTest(testTopics, testTitle, null)) },
+                    onTest = { count -> onTest(SectionTest(testTopics, testTitle, count)) },
                 )
             }
             item(key = "nav") {
@@ -534,11 +548,14 @@ private fun SectionContents(points: List<PdrPoint>, onJump: (Int) -> Unit) {
 
 /**
  * End of a section (variant A «Картка завершення»): a ring with the section number, «Розділ прочитано»,
- * then the section test as two pills (10 питань / Усі N). Mistakes still go to «Повторення».
+ * then how many questions to take (5, 10 or all) and «Закріпити тему». Mistakes still go to «Повторення».
  */
 @Composable
-private fun SectionDoneCard(number: String, questions: Int, onShort: () -> Unit, onAll: () -> Unit) {
+private fun SectionDoneCard(number: String, questions: Int, onTest: (count: Int?) -> Unit) {
     val c = ZnakyTheme.colors
+    // The whole section last; a short one is always taken as a whole.
+    val sizes = listOf(QUICK_TEST, SHORT_TEST).filter { it < questions } + questions
+    var picked by rememberSaveable { mutableStateOf(0) }
     ZCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), radius = 22.dp) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(76.dp).semantics { contentDescription = "Розділ $number прочитано" }, contentAlignment = Alignment.Center) {
@@ -567,12 +584,13 @@ private fun SectionDoneCard(number: String, questions: Int, onShort: () -> Unit,
                     modifier = Modifier.padding(top = 2.dp),
                 )
                 Spacer(Modifier.height(14.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (questions > SHORT_TEST) {
-                        RoundPill("$SHORT_TEST питань", primary = true, onClick = onShort, modifier = Modifier.weight(1f))
-                    }
-                    RoundPill("Усі $questions", primary = questions <= SHORT_TEST, onClick = onAll, modifier = Modifier.weight(1f))
+                if (sizes.size > 1) {
+                    Text("СКІЛЬКИ ПИТАНЬ", style = ZnakyType.footnote, color = c.textTertiary, modifier = Modifier.fillMaxWidth().padding(start = 6.dp, bottom = 6.dp))
+                    SegmentedControl(sizes.map { "$it" }, picked, { picked = it }, Modifier.semantics { contentDescription = "Скільки питань" })
+                    Spacer(Modifier.height(10.dp))
                 }
+                val size = sizes[picked.coerceIn(sizes.indices)]
+                CourseButton("Закріпити тему", questionsCount(size), { onTest(size.takeIf { it < questions }) })
                 Row(
                     Modifier.padding(top = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -583,19 +601,6 @@ private fun SectionDoneCard(number: String, questions: Int, onShort: () -> Unit,
                 }
             }
         }
-    }
-}
-
-/** A fully rounded 52 dp pill: the section test choices. */
-@Composable
-private fun RoundPill(text: String, primary: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val c = ZnakyTheme.colors
-    Box(
-        modifier.heightIn(min = 52.dp).clip(CircleShape).background(if (primary) c.primary else c.primaryTint)
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, style = ZnakyType.button, color = if (primary) c.onPrimary else c.onPrimaryTint, textAlign = TextAlign.Center)
     }
 }
 

@@ -2,12 +2,15 @@
 
 Only the titles of the lessons and cards are ours. Every quote is copied from boat.json (Типова форма місцевих правил,
 order № 493) and psvv.json (Правила судноплавства на ВВШ, order № 91), the texts the reader shows; «…» marks skipped
-paragraphs. The pictures of the signs are cut out of the pictures of annexes 4 and 5 and are not redrawn.
+paragraphs. The pictures of the signs are the vector copies of the scans of annexes 4 and 5 (water_vec.py).
 Run from the repository root:  python3 tools/content/boat_course.py
 """
-import json, pathlib, shutil
+import io, json, pathlib, shutil
 
+import cairosvg
 from PIL import Image
+
+import water_vec
 
 from boat_questions import FORM, ROMAN, WATER, blocks
 
@@ -79,6 +82,8 @@ LESSONS = [
 ]
 
 # Where the sign itself is in the picture of its table row; several boxes stand side by side.
+# The boxes are in units of 1 / ZOOM px (psvv_figs.CRISP_ZOOM).
+ZOOM = 2
 SIGNALS = [
     [(288, 84, 484, 264)], [(288, 84, 484, 264)], [(288, 84, 484, 264)], [(286, 50, 482, 232)], [(290, 83, 484, 264)],
     [(495, 152, 1172, 746)], [(763, 12, 1168, 158)], [(272, 49, 464, 230)], [(272, 49, 464, 232)], [(272, 49, 464, 230)],
@@ -98,6 +103,41 @@ FLOATING = [
     [(236, 212, 362, 332), (582, 212, 706, 332)], [(400, 210, 542, 348), (430, 350, 510, 494), (438, 496, 520, 668)],
     [(262, 214, 408, 360), (536, 214, 682, 360)],
 ]
+
+# Signs shown by their own pictures: rows of numbers of water_vec.PICS; (n, from, to) is a part of a picture that holds
+# both variants of a mark («… або …»). The others are the boxes above, cut out of the table (they need its words).
+DRAWN = {
+    "s01": [[158]], "s02": [[160]], "s03": [[161]], "s04": [[162]], "s05": [[163]], "s08": [[172]], "s09": [[174]], "s10": [[175]], "s11": [[176]],
+    "s12": [[178]], "s13": [[179]], "s14": [[181]], "s15": [[182]], "s16": [[183], [184]], "s17": [[171]],
+    "b01": [[194, 195]], "b02": [[208, 209]], "b03": [[210, 211]], "b04": [[214, 215], [216, 217], [219, 220]], "b05": [[221, 224, 226]],
+    "b06": [[228, 231, 234, 237]], "b07": [[240]], "b08": [[241, 242]], "b09": [[245, 246]], "b10": [[247, 248], [251, 252]],
+    "p01": [[255, 256, 259, 260]], "p02": [[(261, 0, .39), (262, .03, .29)]], "p03": [[268, (269, 0, .27)]], "p04": [[272, (273, 0, .33)]],
+    "p05": [[(276, 0, .26), (276, .74, 1)]], "p06": [[280, 281, 282]], "p07": [[(283, 0, .34), (283, .66, 1)]],
+}
+PX = 5  # px of the picture for one px of the scan
+
+
+def drawn(rows):
+    """The vector pictures side by side, on one base line; every column is centred."""
+    def one(item):
+        n, a, b = item if isinstance(item, tuple) else (item, 0, 1)
+        w, h, svg = water_vec.PICS[n]
+        im = Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=w * PX, output_height=h * PX))).convert("RGB")
+        return im.crop((round(a * im.width), 0, round(b * im.width), im.height))
+
+    grid = [[one(i) for i in row] for row in rows]
+    cols = [max(r[c].width for r in grid) for c in range(len(grid[0]))]
+    gap = 14 * PX
+    heights = [max(i.height for i in r) for r in grid]
+    sheet = Image.new("RGB", (sum(cols) + gap * (len(cols) - 1), sum(heights) + gap // 2 * (len(grid) - 1)), "white")
+    y = 0
+    for r, h in zip(grid, heights):
+        x = 0
+        for i, w in zip(r, cols):
+            sheet.paste(i, (x + (w - i.width) // 2, y + h - i.height))
+            x += w + gap
+        y += h + gap // 2
+    return sheet
 
 
 def quote(ref):
@@ -131,8 +171,8 @@ def unframed(part):
     def line(y):
         return sum(grey.getpixel((x, y)) < 110 for x in range(part.width)) > part.width * 0.8
 
-    top = max([y + 1 for y in range(8) if line(y) and not line(12)], default=0)
-    bottom = min([y for y in range(part.height - 8, part.height) if line(y) and not line(part.height - 12)], default=part.height)
+    top = max([y + 1 for y in range(8 * ZOOM) if line(y) and not line(12 * ZOOM)], default=0)
+    bottom = min([y for y in range(part.height - 8 * ZOOM, part.height) if line(y) and not line(part.height - 12 * ZOOM)], default=part.height)
     return part.crop((0, top, part.width, bottom))
 
 
@@ -154,13 +194,16 @@ def signs(section, first, boxes, prefix):
         if prefix == "b" and point["n"] == "05":  # one row of the table for each kind of vessel
             about = "\n".join([about] + [t.split(" · ")[0] for t in texts if t.startswith("Для ")])
         picture = Image.open(PDR / tables[0]["src"]).convert("RGB")
-        parts = [unframed(picture.crop(box)) for box in crop]
-        gap = 28
+        parts = [unframed(picture.crop([v * ZOOM for v in box])) for box in crop]
+        gap = 28 * ZOOM
         w, h = sum(p.width for p in parts) + gap * (len(parts) - 1), max(p.height for p in parts)
         sheet, x = Image.new("RGB", (w, h), "white"), 0
         for p in parts:
             sheet.paste(p, (x, h - p.height))
             x += p.width + gap
+        if f"{prefix}{k + 1:02}" in DRAWN:
+            sheet = drawn(DRAWN[f"{prefix}{k + 1:02}"])
+            w, h = sheet.size
         file = f"water/{prefix}{k + 1:02}.webp"
         sheet.save(PDR / file, lossless=True)
         out.append({

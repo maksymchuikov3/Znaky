@@ -1,5 +1,9 @@
 package com.znaky.feature.stats
 
+import com.znaky.core.designsystem.component.CourseButton
+import com.znaky.core.domain.resume.ResumeTarget
+import com.znaky.core.domain.resume.action
+import com.znaky.core.domain.resume.whatOpens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -92,7 +96,7 @@ import kotlin.math.roundToInt
 /** «Профіль»: the progress of the active course. The gear opens the same settings screen as on home. */
 @Composable
 internal fun ProfileScreen(
-    onTrainTopic: (String) -> Unit,
+    onResume: (ResumeTarget) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenRepetition: () -> Unit,
     onOpenTopics: () -> Unit,
@@ -105,6 +109,7 @@ internal fun ProfileScreen(
     val stats by viewModel.state.collectAsStateWithLifecycle()
     val settings by viewModel.profileSettings.collectAsStateWithLifecycle()
     val lessons by viewModel.boatLessons.collectAsStateWithLifecycle()
+    val resume by viewModel.resume.collectAsStateWithLifecycle()
     val p = profile ?: return LoadingBox()
     val s = settings ?: return LoadingBox()
     val category = s.category
@@ -129,7 +134,7 @@ internal fun ProfileScreen(
             }
             item(key = "content") {
                 if (category.isWater) BoatProgress(lessons, onOpenCourse)
-                else ProgressTab(p, stats, category, onTrainTopic, onOpenRepetition, onOpenTopics, onMock, onMistakes)
+                else ProgressTab(p, stats, category, resume, onResume, onOpenRepetition, onOpenTopics, onMock, onMistakes)
             }
         }
     }
@@ -137,7 +142,7 @@ internal fun ProfileScreen(
 
 /** «Налаштування»: one screen behind every gear. */
 @Composable
-internal fun SettingsScreen(onBack: () -> Unit, onOpenPlan: () -> Unit, onOpenBackup: () -> Unit, onOpenSources: () -> Unit, viewModel: StatsViewModel = hiltViewModel()) {
+internal fun SettingsScreen(onBack: () -> Unit, onOpenPlan: () -> Unit, onOpenBackup: () -> Unit, onOpenSources: () -> Unit, onOpenTour: () -> Unit, viewModel: StatsViewModel = hiltViewModel()) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val theme by viewModel.themeMode.collectAsStateWithLifecycle()
     val settings by viewModel.profileSettings.collectAsStateWithLifecycle()
@@ -157,7 +162,7 @@ internal fun SettingsScreen(onBack: () -> Unit, onOpenPlan: () -> Unit, onOpenBa
                     modifier = Modifier.padding(horizontal = 20.dp).semantics { heading() })
             }
             item(key = "content") { SettingsTab(p, theme, s, viewModel, onOpenPlan, onOpenBackup) }
-            item(key = "about") { AboutSettings(sources, s.category.isWater, onOpenSources) }
+            item(key = "about") { AboutSettings(sources, s.category.isWater, onOpenSources, onOpenTour) }
         }
     }
 }
@@ -173,7 +178,8 @@ internal fun ProgressTab(
     p: ProfileState,
     stats: StatsUiState?,
     category: LicenseCategory,
-    onTrainTopic: (String) -> Unit,
+    resume: ResumeTarget?,
+    onResume: (ResumeTarget) -> Unit,
     onOpenRepetition: () -> Unit,
     onOpenTopics: () -> Unit,
     onMock: () -> Unit,
@@ -186,26 +192,27 @@ internal fun ProgressTab(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val rated = readiness?.percent != null
         RingCard(
-            category, "Готовність до іспиту", readiness?.percent, readiness?.label ?: "—",
+            category, "Індекс підготовки", readiness?.percent, readiness?.label ?: "—",
             preliminary = readiness?.isPreliminary == true,
-            note = if (rated) null else "Після першого пробного іспиту",
+            note = if (rated) "${readiness.label} зі 100" else "Після першого пробного іспиту",
             action = if (rated) "Як рахуємо?" else null,
             onAction = { explain = true },
         )
-        if (stats != null) NextStep(stats.readiness, stats.mistakes, onMock, onMistakes)
+        // Nothing answered yet: the same first step as on home, the exam waits in its own tab.
+        if (stats != null && p.answered == 0 && stats.readiness.examsTaken == 0) {
+            resume?.let { target ->
+                CourseButton(target.action, target.whatOpens(category.vehicle), { onResume(target) }, Modifier.padding(horizontal = 16.dp))
+            }
+        } else if (stats != null) NextStep(stats.readiness, stats.mistakes, stats.lastFailed, onMock, onMistakes)
         Label("Прогрес")
         Group {
-            FigureRow("Опрацьовано питань", "${p.answered} із ${p.totalQuestions}", onOpenTopics)
+            FigureRow("Охоплено питань", covered(p.answered, p.totalQuestions), onOpenTopics)
             FigureDivider()
             FigureRow("Точність відповідей", if (p.answered == 0) "—" else "${p.accuracy}%")
             FigureDivider()
-            FigureRow("Складено іспитів", readiness?.takeIf { it.examsTaken > 0 }?.let { "${it.examsPassed} із ${it.examsTaken}" } ?: "0", onMock)
+            FigureRow("Складено пробних іспитів", readiness?.takeIf { it.examsTaken > 0 }?.let { "${it.examsPassed} із ${it.examsTaken}" } ?: "0", onMock)
             FigureDivider()
             FigureRow("На повторення", "${p.dueToday}", onOpenRepetition)
-        }
-        val first = p.notStarted.firstOrNull()
-        if (p.answered == 0 && first != null) {
-            QuietAction("Почати навчання", { onTrainTopic(first.id) }, Modifier.padding(horizontal = 16.dp))
         }
         Group {
             LinkRow(DsR.drawable.ph_book_open_text, c.purple, c.purpleTint, "Розділи ПДР",
@@ -215,13 +222,28 @@ internal fun ProgressTab(
     }
 }
 
-/** The one thing to do next: mock exams until the rating is no longer preliminary, then the mistakes. */
+/** «10%»; the first answers already show. */
+private fun covered(answered: Int, total: Int): String = when {
+    answered == 0 || total == 0 -> "0%"
+    answered * 100 < total -> "менше 1%"
+    else -> "${answered * 100 / total}%"
+}
+
+/**
+ * The one thing to do next. After a failed exam it is the mistakes, a new exam comes second; otherwise mock exams
+ * until the rating is no longer preliminary, then the mistakes. The number is that of the questions that open.
+ */
 @Composable
-private fun NextStep(r: ReadinessCalculator.Readiness, mistakes: Int, onMock: () -> Unit, onMistakes: () -> Unit) {
+private fun NextStep(r: ReadinessCalculator.Readiness, mistakes: Int, lastFailed: Boolean, onMock: () -> Unit, onMistakes: () -> Unit) {
     val at = Modifier.padding(horizontal = 16.dp)
+    val review = "Розібрати $mistakes ${pluralForm(mistakes, "помилку", "помилки", "помилок")}"
     when {
+        lastFailed && mistakes > 0 -> Column(at, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            StudyAction(review, onMistakes)
+            QuietAction("Новий іспит", onMock)
+        }
         r.examsTaken < r.examsNeeded -> StudyAction("Пройти пробний іспит · ${r.examsTaken + 1} із ${r.examsNeeded}", onMock, at)
-        mistakes > 0 -> StudyAction("Опрацювати $mistakes ${pluralForm(mistakes, "помилку", "помилки", "помилок")}", onMistakes, at)
+        mistakes > 0 -> StudyAction(review, onMistakes, at)
         else -> StudyAction("Пройти пробний іспит", onMock, at)
     }
 }
@@ -233,13 +255,13 @@ private fun ReadinessSheet(r: ReadinessCalculator.Readiness, onDismiss: () -> Un
     ZSheet(onDismiss) {
         Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Готовність ${r.label}", style = ZnakyType.title2, color = c.textPrimary, modifier = Modifier.weight(1f).semantics { heading() })
+                Text("Індекс підготовки ${r.label}", style = ZnakyType.title2, color = c.textPrimary, modifier = Modifier.weight(1f).semantics { heading() })
                 CloseButton(onDismiss, "Закрити", c.surfaceMuted, c.textSecondary)
             }
-            ReadinessPart("Пробні іспити", "+${r.examPoints}%", "Середній результат ${(r.examAverage * 100).roundToInt()}% · вага 60%")
+            ReadinessPart("Пробні іспити", "+${r.examPoints}", "Середній результат ${(r.examAverage * 100).roundToInt()}% · вага 60%")
             Divider()
             ReadinessPart(
-                "Правильні відповіді", "+${r.coveragePoints}%",
+                "Правильні відповіді", "+${r.coveragePoints}",
                 "${r.correctQuestions} із ${r.totalQuestions} питань, ${(r.topicCoverage * 100).roundToInt()}% · вага 40%",
             )
             Divider()
@@ -271,7 +293,7 @@ internal fun BoatProgress(lessons: LessonProgress?, onOpenCourse: () -> Unit) {
     val l = lessons ?: return LoadingBox()
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val done = (l.share * 100).toInt()
-        RingCard(LicenseCategory.BOAT, "Пройдено уроків", done, "$done%", note = "${l.done} із ${l.total}")
+        RingCard(LicenseCategory.BOAT, "Пройдено уроків", done, "$done%", spoken = "$done%", note = "${l.done} із ${l.total}")
         StudyAction("Продовжити курс", onOpenCourse, Modifier.padding(horizontal = 16.dp))
     }
 }
@@ -295,6 +317,8 @@ private fun RingCard(
     percent: Int?,
     label: String,
     preliminary: Boolean = false,
+    /** What TalkBack says instead of the ring. */
+    spoken: String = percent?.let { if (preliminary) "Попередньо $it зі 100" else "$it зі 100" } ?: "Оцінки ще немає",
     note: String? = null,
     action: String? = null,
     onAction: () -> Unit = {},
@@ -314,7 +338,7 @@ private fun RingCard(
                     )))
                 }
                 Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ReadinessRing(percent, label, preliminary)
+                    ReadinessRing(percent, label, preliminary, spoken)
                     if (!under) Column(Modifier.padding(start = 14.dp).width(116.dp)) {
                         RingWords(title, note, action, onAction, OnScene, OnSceneNote, OnSceneLink)
                     }
@@ -338,15 +362,11 @@ private fun RingWords(title: String, note: String?, action: String?, onAction: (
 }
 
 @Composable
-private fun ReadinessRing(percent: Int?, label: String, preliminary: Boolean) {
+private fun ReadinessRing(percent: Int?, label: String, preliminary: Boolean, spoken: String) {
     val share by animateFloatAsState((percent ?: 0) / 100f, label = "ring")
     Box(
         Modifier.size(92.dp).clearAndSetSemantics {
-            contentDescription = when {
-                percent == null -> "Оцінки ще немає"
-                preliminary -> "Попередньо $percent%"
-                else -> "$percent%"
-            }
+            contentDescription = spoken
         },
         contentAlignment = Alignment.Center,
     ) {

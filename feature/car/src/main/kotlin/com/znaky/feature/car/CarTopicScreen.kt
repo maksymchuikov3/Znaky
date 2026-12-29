@@ -112,7 +112,7 @@ private fun Facts(facts: List<Pair<String, String>>) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         facts.forEach { (title, value) ->
             Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(c.primaryTint).padding(horizontal = 12.dp, vertical = 10.dp)) {
-                Text(title, style = ZnakyType.caption, color = c.textSecondary)
+                Text(title, style = ZnakyType.caption, color = c.onPrimaryTint)
                 Text(value, style = ZnakyType.subhead, color = c.onPrimaryTint)
             }
         }

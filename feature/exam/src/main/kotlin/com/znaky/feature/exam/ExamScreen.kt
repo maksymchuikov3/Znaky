@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -151,8 +152,14 @@ internal fun RunningExam(
         val skip = @Composable { m: Modifier -> ZButton("Пропустити", onClick = { onGoTo(nextIndex(session)) }, kind = ButtonKind.Tinted, modifier = m) }
         val answer = @Composable { m: Modifier -> ZButton("Відповісти", onClick = { selected?.let(onAnswer) }, enabled = selected != null, modifier = m) }
         val buttons = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)
-        // With large text the two words do not fit side by side.
-        if (LocalDensity.current.fontScale > 1.3f) {
+        if (nextIndex(session) == session.currentIndex) {
+            // Nothing is left to skip to.
+            Column(buttons, verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Останнє питання без відповіді", style = ZnakyType.footnote, color = c.textSecondary, textAlign = TextAlign.Center)
+                answer(Modifier.fillMaxWidth())
+            }
+        } else if (LocalDensity.current.fontScale > 1.3f) {
+            // With large text the two words do not fit side by side.
             Column(buttons, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 answer(Modifier.fillMaxWidth())
                 skip(Modifier.fillMaxWidth())
@@ -285,6 +292,10 @@ internal fun ExamResultContent(
                     modifier = Modifier.padding(top = 6.dp),
                 )
                 Text(reason, style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.padding(top = 2.dp))
+                if (test) Text(
+                    "Цей тест не охоплює лоцію, погоду та першу допомогу", style = ZnakyType.footnote, color = c.textSecondary,
+                    modifier = Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.accentTint).padding(horizontal = 12.dp, vertical = 10.dp),
+                )
                 AnswerStrip(session, Modifier.padding(top = 14.dp)) { q ->
                     val target = ReviewGroup.entries.first { g -> groups.getValue(g).any { it.value.id == q.id } }
                     open(target, q)

@@ -121,10 +121,10 @@ object Situations3D {
     private val W_S = route(3.5f, -16f, L, -L, L, -L, 70f)
 
     private val SIGNS_ME_YIELD = listOf(
-        SignPost("2.1", 5.4f, 8.6f, 0f),
-        SignPost("2.1", -5.4f, -8.6f, 180f),
-        SignPost("2.3", -8.6f, 5.4f, 90f),
-        SignPost("2.3", 8.6f, -5.4f, 270f),
+        SignPost("2.1", 8f, 12f, 0f),
+        SignPost("2.1", -8f, -12f, 180f),
+        SignPost("2.3", -12f, 8f, 90f),
+        SignPost("2.3", 12f, -8f, 270f),
     )
 
     private fun lightsGreenForMe() = listOf(
@@ -277,7 +277,7 @@ object Situations3D {
     private fun roundabout(): Situation {
         val stage = Stage(
             Layout.ROUNDABOUT,
-            signs = listOf(SignPost("4.10", 5.6f, 18.2f, 0f, second = "2.1"), SignPost("4.10", -5.6f, -18.2f, 180f, second = "2.1")),
+            signs = listOf(SignPost("4.10", 12f, 26f, 0f, second = "2.1"), SignPost("4.10", -12f, -26f, 180f, second = "2.1")),
             crossArms = emptySet(), ticketZ = 34f,
         )
         val ringR = 10.5f
@@ -412,7 +412,7 @@ object Situations3D {
     private fun overtakeCrossing(): Situation {
         val stage = Stage(
             Layout.ROAD, focusZ = -3f, roadCrossingZ = -22f,
-            signs = listOf(SignPost("5.38.1", 5.4f, -19.6f, 0f), SignPost("5.38.2", -5.4f, -24.4f, 180f)),
+            signs = listOf(SignPost("5.38.1", 12.6f, -16.4f, 0f), SignPost("5.38.2", -12.6f, -27.6f, 180f)),
             ticketZ = 24f,
         )
         val meStraight = route(4f, L, 12f, L, -90f)

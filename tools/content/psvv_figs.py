@@ -4,21 +4,25 @@
 Each job of figs.json is either a picture copied byte for byte from the .docx («copy») or a part
 of one of its tables (signal figures, signs, buoys). A table part is cut out into its own .docx
 (the same page setup and styles, only those rows), laid out by LibreOffice exactly as Word would
-print it, and trimmed to the ink. Nothing is redrawn.
+print it, and trimmed to the ink. The tiny scans of annexes 4 and 5 (signs, lights, buoys) are replaced
+by their clean 1:1 vector copies from water_vec.py and these tables are rendered twice as large.
 
     python3 tools/content/psvv_figs.py psvvshu.docx work/ feature/learn/src/main/assets/pdr/psvv/ \
-        feature/learn/src/main/assets/pdr/psvv.json
+        feature/learn/src/main/assets/pdr/psvv.json [only-prefix,…]
+
+With the last argument (d4_,d5_) only those pictures are made again, the others stay as they are.
 
 Pictures taller than MAX_RATIO × their width (a sign table over several pages) are cut into parts
 at table row borders, so each part fits a phone screen; the book JSON then gets one picture block
 per part, with its pixel size (w, h) for the layout.
 
-Needs soffice (LibreOffice), pypdfium2, Pillow, lxml.
+Needs soffice (LibreOffice), pypdfium2, Pillow, lxml, cairosvg.
 """
 import copy
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -28,9 +32,13 @@ import pypdfium2 as pdfium
 from lxml import etree
 from PIL import Image, ImageChops
 
+import water_vec
+
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 MAX_RATIO = 1.35  # height / width of one picture part
 SCALE = 2.4  # 72 dpi points → ~173 dpi: crisp on a phone, small files
+CRISP = ("d4_", "d5_")  # tables whose pictures are vectors: rendered at CRISP_ZOOM × SCALE
+CRISP_ZOOM = 2
 
 
 def q(tag):
@@ -45,9 +53,15 @@ class Source:
         d = os.path.join(tmp, "src")
         subprocess.run(["unzip", "-o", "-q", path, "-d", d], check=False)
         self.dir = d
+        self.vec = os.path.join(tmp, "vec")
+        water_vec.main(self.vec)
         self.names = sorted(os.path.relpath(os.path.join(r, f), d) for r, _, fs in os.walk(d) for f in fs)
 
     def read(self, name):
+        vector = os.path.join(self.vec, os.path.basename(name))
+        if name.startswith("word/media/") and os.path.exists(vector):
+            with open(vector, "rb") as f:
+                return f.read()
         with open(os.path.join(self.dir, name), "rb") as f:
             return f.read()
 
@@ -99,9 +113,9 @@ def trim(im, pad=12):
     return im.crop((max(0, l - pad), max(0, t - pad), min(im.width, r + pad), min(im.height, b + pad)))
 
 
-def render(pdf_path):
+def render(pdf_path, zoom=1):
     pdf = pdfium.PdfDocument(pdf_path)
-    pages = [trim(pdf[i].render(scale=SCALE).to_pil().convert("RGB")) for i in range(len(pdf))]
+    pages = [trim(pdf[i].render(scale=SCALE * zoom).to_pil().convert("RGB"), 12 * zoom) for i in range(len(pdf))]
     if len(pages) == 1:
         return pages[0]
     w = max(p.width for p in pages)
@@ -164,7 +178,7 @@ def update_book(book_path, sizes):
         f.write("\n")
 
 
-def main(src, work, dest, book_path):
+def main(src, work, dest, book_path, only=""):
     jobs = json.load(open(os.path.join(work, "figs.json"), encoding="utf-8"))
     os.makedirs(dest, exist_ok=True)
     tmp = os.path.join(work, "parts")
@@ -175,6 +189,8 @@ def main(src, work, dest, book_path):
     tables = [t for t in root.find(q("body")) if t.tag == q("tbl")]
     todo = []
     for job in jobs:
+        if only and not job["name"].startswith(tuple(only.split(","))):
+            continue
         if "copy" in job:
             im = Image.open(io.BytesIO(z.read(f"word/media/{job['copy']}"))).convert("RGB")
             im.save(os.path.join(dest, job["name"] + ".webp"), lossless=True, method=4)
@@ -185,13 +201,17 @@ def main(src, work, dest, book_path):
         subprocess.run(["soffice", "--headless", "--convert-to", "pdf", "--outdir", tmp]
                        + [os.path.join(tmp, n + ".docx") for n in todo], check=True, capture_output=True)
         for n in todo:
-            im = render(os.path.join(tmp, n + ".pdf"))
+            im = render(os.path.join(tmp, n + ".pdf"), CRISP_ZOOM if n.startswith(CRISP) else 1)
             im.save(os.path.join(dest, n + ".webp"), quality=88, method=4)
-    sizes = {job["name"]: split_tall(dest, job["name"]) for job in jobs}
+    sizes = {job["name"]: split_tall(dest, job["name"]) for job in jobs if os.path.exists(os.path.join(dest, job["name"] + ".webp"))}
+    for job in jobs:  # pictures left as they are, already in parts
+        if job["name"] not in sizes:
+            parts = sorted(f[:-5] for f in os.listdir(dest) if re.fullmatch(re.escape(job["name"]) + r"_[a-z]\.webp", f))
+            sizes[job["name"]] = [(n, *Image.open(os.path.join(dest, n + ".webp")).size) for n in parts]
     update_book(book_path, sizes)
     total = sum(os.path.getsize(os.path.join(dest, f)) for f in os.listdir(dest))
     print(f"{len(jobs)} pictures, {total // 1024} KB")
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:5])
+    main(*sys.argv[1:6])

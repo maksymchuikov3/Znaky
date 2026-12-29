@@ -12,7 +12,10 @@ import kotlin.math.abs
 internal sealed class SceneKey {
     /** [pose] is OfficerScheme's «sides» / «forward» / «up»; [side] is the approach of the red car in its letters. */
     data class Officer(val pose: String, val side: Char, val sideText: String) : SceneKey()
-    data class Sign(val code: String, val plate: Boolean) : SceneKey()
+    /** [second]: what hangs under the sign on the same post, another sign or the plate 7.8 («main:…»). */
+    data class Sign(val code: String, val second: String? = null) : SceneKey() {
+        val plate get() = second?.startsWith("main:") == true
+    }
     data class Light(val light: Traffic3D.Light) : SceneKey()
     /** A crossroads with no priority signs and no lights. */
     data object Equal : SceneKey()
@@ -38,11 +41,41 @@ internal sealed class SceneKey {
             // The red car comes from the south: its sign and its light face south (towards +z).
             fun facesRed(facing: Float, z: Float) = abs(facing) < 1f && z > 0f
             s.stage.lights.firstOrNull { facesRed(it.facing, it.z) }?.let { return Light(it.light) }
-            s.stage.signs.filter { facesRed(it.facing, it.z) }.minByOrNull { it.z }?.let { return Sign(it.code, it.second?.startsWith("main:") == true) }
+            redSign(s)?.let { return Sign(it.code, it.second) }
             return if (s.stage.layout == Traffic3D.Layout.CROSS && (s.topic == Situations3D.Topic.EQUAL || s.topic == Situations3D.Topic.TRAM)) Equal else null
         }
     }
 }
+
+/** The post with the sign for the red car: on its side of a crossroads, or ahead on a straight road. */
+private fun redSign(s: Situations3D.Situation): Traffic3D.SignPost? =
+    s.stage.signs.filter { abs(it.facing) < 1f && (it.z > 0f || s.stage.layout == Traffic3D.Layout.ROAD) }.minByOrNull { it.z }
+
+/**
+ * The circle on screen around the detail that decides who goes, for step 1 of the breakdown: the emergency vehicle,
+ * the officer, the light or the sign of the red car; without them the road user to give way to.
+ */
+internal fun keySpot(s: Situations3D.Situation, version: Situations3D.Version, t: Float, cam: Traffic3D.Camera, width: Float, height: Float): FloatArray? {
+    val actors = version.play.actors
+    fun actor(i: Int) = if (i < 0) null else Traffic3D.actorSpot(version.play, i, t, cam, width, height)
+    actor(actors.indexOfFirst { it.beacon })?.let { return it }
+    actor(actors.indexOfFirst { it.kind.officer })?.let { return it }
+    // The red car comes from the south, see [SceneKey.of].
+    val post = when (SceneKey.of(s)) {
+        is SceneKey.Light -> s.stage.lights.firstOrNull { abs(it.facing) < 1f && it.z > 0f }?.let { Traffic3D.postSpot(it.x, it.z, cam, width, height) }
+        is SceneKey.Sign -> redSign(s)?.let { Traffic3D.signSpot(it, cam, width, height) }
+        else -> null
+    }
+    post?.let { return it }
+    actor(actors.indexOfFirst { it.kind == Traffic3D.Kind.PEDESTRIAN })?.let { return it }
+    // «Якщо не пропустити автобус»: the crash names whom the red car has to let go.
+    val named = s.crash.cues.first().text.lowercase()
+    val others = actors.indices.filter { actors[it].id != "me" }
+    return others.sortedBy { if (actors[it].label.lowercase().take(5) in named) 0 else 1 }.firstNotNullOfOrNull(::actor)
+}
+
+/** The name of a step after its number: the detail first, then who goes where. */
+internal fun stepName(step: Int): String? = when (step) { 0 -> "Важлива деталь"; 1 -> "Траєкторія"; else -> null }
 
 internal fun SceneKey.title(): String = when (this) {
     is SceneKey.Officer -> "Регулювальник"
@@ -53,7 +86,11 @@ internal fun SceneKey.title(): String = when (this) {
 
 internal fun SceneKey.subtitle(): String = when (this) {
     is SceneKey.Officer -> listOf(poseName(pose), sideText).filter { it.isNotEmpty() }.joinToString(" · ")
-    is SceneKey.Sign -> if (plate) "На дорозі червоного, з табличкою 7.8" else "На дорозі червоного"
+    is SceneKey.Sign -> when {
+        plate -> "На дорозі червоного, з табличкою 7.8 «Напрямок головної дороги»"
+        second != null -> "На дорозі червоного, разом зі знаком $second «${signName(second)}»"
+        else -> "На дорозі червоного"
+    }
     is SceneKey.Light -> "Червоному: ${lightName(light)}"
     SceneKey.Equal -> "Знаків пріоритету і світлофора немає"
 }

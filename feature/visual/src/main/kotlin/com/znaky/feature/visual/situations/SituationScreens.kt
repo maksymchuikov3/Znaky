@@ -362,7 +362,9 @@ internal fun SituationScreen(
     val answered = selected != null
     val version = if (tab == 1) s.right else s.crash
     val duration = version.play.duration
-    val playback = remember(index, tab) { VoicedPlayback(version.cues, duration) }
+    // The step shown now while the voice is off: each next one waits for a tap.
+    var step by rememberSaveable(index, tab) { mutableIntStateOf(0) }
+    val playback = remember(index, tab) { VoicedPlayback(version.cues, duration).apply { show(step) } }
     val time = playback.time
     // Not tied to the tab: switching the version starts it right away.
     var playing by remember(index) { mutableStateOf(false) }
@@ -417,19 +419,27 @@ internal fun SituationScreen(
         voice = true
         playing = true
     }
+    fun showStep(to: Int) {
+        narrator.stop()
+        step = to
+        playback.show(to)
+        // The deciding detail is looked at while nothing moves.
+        playing = to > 0
+    }
     fun showVersion(right: Int) {
         if (tab == right) return
         narrator.stop()
         tab = right
-        playing = true
+        playing = voice
     }
     androidx.compose.runtime.SideEffect { narrator.onInterrupted = { if (voice || tourVoice) pause() } }
     // The scene goes on without the voice, and the panel offers to try again.
-    LaunchedEffect(narrator.failed, narrator.run) { if (narrator.failed) { voice = false; tourVoice = false } }
+    LaunchedEffect(narrator.ready, narrator.available) { if (narrator.ready && !narrator.available && voice) { step = playback.step; playing = false; voice = false } }
+    LaunchedEffect(narrator.failed, narrator.run) { if (narrator.failed) { step = playback.step; voice = false; tourVoice = false } }
 
     LaunchedEffect(playback, playing) {
         if (!playing) return@LaunchedEffect
-        if (playback.ended) playback.restart()
+        if (voice && playback.ended) playback.restart()
         var last = withFrameNanos { it }
         var waited = 0f
         while (playing) {
@@ -440,7 +450,7 @@ internal fun SituationScreen(
             // The speech engine takes a moment to start: the first line waits for it, but not for long.
             if (voice && !narrator.ready && waited < 3f) { waited += passed; continue }
             playback.tick(passed, narrator.reading)?.let { if (voice) narrator.say(it) }
-            if (playback.ended && !narrator.reading) playing = false
+            if (if (voice) playback.ended && !narrator.reading else time.value >= playback.endOf(step)) playing = false
         }
     }
     // Leaving the situation stops the voice.
@@ -463,10 +473,11 @@ internal fun SituationScreen(
             voice = voice,
             voiceNext = voiceNext,
             narrator = narrator,
+            step = step,
             onToggle = { if (playing) pause() else playing = true },
-            onStep = { narrator.stop(); playback.seek(it); playing = true },
+            onStep = { if (voice) { narrator.stop(); playback.seek(it); playing = true } else showStep(it) },
             onVoice = ::voiceFromStart,
-            onMute = { voice = false; viewModel.setVoiceNext(false); narrator.stop() },
+            onMute = { step = playback.step; playing = false; voice = false; viewModel.setVoiceNext(false); narrator.stop() },
             onVoiceNext = viewModel::setVoiceNext,
         )
     }
@@ -524,7 +535,8 @@ internal fun SituationScreen(
                 version = version,
                 time = time,
                 view = view,
-                showPaths = answered,
+                showPaths = answered && (voice || step > 0),
+                spotlight = answered && !voice && step == 0,
                 moving = !answered || playing,
                 // Smaller on short phones so the breakdown text keeps room.
                 height = minOf(236.dp, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.32f),
@@ -568,22 +580,23 @@ internal fun SituationScreen(
                     Answers(s, selected = null) { i ->
                         selected = i
                         viewModel.record(s.id, i == s.correct)
-                        // The breakdown starts right away with the right way through.
+                        // The breakdown starts with the right way through: by steps, or read aloud when that was asked for.
                         tab = 1
-                        playback.restart()
-                        playing = true
+                        if (voice) { playback.restart(); playing = true } else showStep(0)
                         scope.launch { scroll.scrollTo(0) }
                     }
                     }
                     SceneLegend(s)
                     sceneKey?.let {
-                        Text("Як читати схему?", style = ZnakyType.bodyStrong, color = c.link,
+                        if (it is SceneKey.Sign) SceneKeyRow(it, onOpen = { keySheet = true })
+                        else Text("Як читати схему?", style = ZnakyType.bodyStrong, color = c.link,
                             modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { keySheet = true }.padding(vertical = 12.dp))
                     }
                 } else {
                     VersionSwitch(right = tab == 1, onSelect = { showVersion(if (it) 1 else 0) })
                     panel()
                     Verdict(s, selected!!)
+                    (sceneKey as? SceneKey.Sign)?.let { SceneKeyCard(it) }
                     WhyCard(s.explanation)
                     RuleCard(s.point, s.explanation + " " + s.answers[s.correct], onOpen = { pause(); onOpenRule(s.section, s.point) })
                     var open by rememberSaveable(index) { mutableStateOf(false) }

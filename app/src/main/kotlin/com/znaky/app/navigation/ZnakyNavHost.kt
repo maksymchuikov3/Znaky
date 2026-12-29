@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import com.znaky.feature.car.CourseRoute
 import com.znaky.feature.car.GlossaryRoute
 import com.znaky.feature.car.OverviewRoute
+import com.znaky.feature.learn.MedicineRoute
 import com.znaky.feature.learn.SignsRoute
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
@@ -73,7 +74,9 @@ import com.znaky.feature.home.OnboardingRoute
 import com.znaky.feature.home.TrainingRoute
 import com.znaky.feature.home.homeScreen
 import com.znaky.feature.home.hubScreens
+import com.znaky.feature.home.TourRoute
 import com.znaky.feature.home.onboardingScreen
+import com.znaky.feature.home.tourScreen
 import com.znaky.feature.learn.MarkingsRoute
 import com.znaky.feature.learn.ReaderRoute
 import com.znaky.feature.learn.RuleSectionRoute
@@ -237,13 +240,20 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                         openSection(HomeSection.BOAT_COURSE)
                         navController.navigate(CourseLessonRoute("boat", target.id, target.card))
                     }
-                    ResumeTarget.Extra -> navController.navigateToPractice(PracticeMode.RANDOM)
+                    is ResumeTarget.OtherTopic -> target.practice?.let {
+                        navController.navigate(PracticeRoute(topicId = it.topicId, filter = it.filter, count = it.count, title = it.title)) { launchSingleTop = true }
+                    } ?: navController.navigateToTopic(target.topic.id)
+                    // The rules of the exam first, it starts from there.
+                    ResumeTarget.Extra -> navController.showExamTab()
                 }
             }
             onboardingScreen(
-                onDone = { navController.navigate(HomeRoute) { popUpTo(OnboardingRoute) { inclusive = true } } },
+                onDone = { navController.navigate(TourRoute()) { popUpTo(OnboardingRoute) { inclusive = true } } },
                 onRestore = { navController.navigate(BackupRoute(firstLaunch = true)) { launchSingleTop = true } },
             )
+            tourScreen(onDone = { again ->
+                if (again) navController.popBackStack() else navController.navigate(HomeRoute) { popUpTo<TourRoute> { inclusive = true } }
+            })
             homeScreen(onOpenSection = openSection, onOpenTopic = openTopic, onResume = openResume, onOpenReview = openReview)
             hubScreens(onOpenSection = openSection, onOpenTopic = openTopic, onBack = { navController.popBackStack() }, onOpenReview = openReview)
             practiceScreens(
@@ -256,6 +266,13 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 onOpenTheory = openTheory,
                 onOpenVehicle = { kind -> navController.navigate(AnatomyRoute(kind)) { launchSingleTop = true } },
                 onOpenSimilar = { id, ref -> navController.navigateToSimilar(id, ref) },
+                // From a result the course goes on right from home, so «Назад» does not lead to the finished test.
+                onNext = { target ->
+                    navController.popBackStack(HomeRoute, inclusive = false)
+                    openResume(target)
+                },
+                onHome = { navController.popBackStack(HomeRoute, inclusive = false) },
+                onOpenMedicine = { open(MedicineRoute) },
             )
             examScreens(
                 navController,
@@ -263,7 +280,6 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 onStart = { navController.navigateToExam(navOptions { launchSingleTop = true }) },
                 onOpenPlan = { open(PlanRoute) },
                 onOpenSettings = { open(SettingsRoute) },
-                onOpenSources = { open(SourcesRoute) },
                 onHome = { navController.popBackStack(HomeRoute, inclusive = false) },
                 onExit = { navController.popBackStack() },
                 // Replace the finished exam with a fresh one instead of stacking attempts.
@@ -276,6 +292,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 onOpenBackup = { navController.navigate(BackupRoute()) { launchSingleTop = true } },
                 onOpenCourse = { openSection(HomeSection.BOAT_COURSE) },
                 onMock = { navController.showExamTab() },
+                onResume = openResume,
                 onTrainTopic = { navController.navigateToTopic(it) },
                 onOpenPlan = { navController.navigate(PlanSettingsRoute) },
                 onBack = { navController.popBackStack() },
@@ -286,10 +303,11 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 onOpenTopics = { navController.navigate(TopicsRoute) { launchSingleTop = true } },
                 onOpenSources = { open(SourcesRoute) },
                 onOpenDocuments = { open(SourceDocumentsRoute) },
+                onOpenTour = { open(TourRoute(again = true)) },
             )
             learnScreens(navController, onPractice = { topics, title, count, filter ->
                 navController.navigate(PracticeRoute(mode = PracticeMode.TOPIC, topicId = topics, filter = filter, count = count, title = title))
-            })
+            }, onTopic = { navController.navigateToTopic(it) })
             visualScreens(
                 navController,
                 onOpenRule = { section, point -> navController.navigate(if (point.isNotEmpty()) ReaderRoute(section, point = point, peek = true) else RuleSectionRoute(section, peek = true)) },
