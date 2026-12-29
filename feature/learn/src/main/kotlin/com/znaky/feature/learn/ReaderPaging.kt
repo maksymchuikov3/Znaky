@@ -24,8 +24,11 @@ internal sealed interface Piece {
     data class Doc(val src: String, val w: Int, val h: Int, val description: String) : Piece
 }
 
-/** One screen of the reader: the [point] it belongs to and what fits on the screen. */
-internal data class ReaderPage(val point: Int, val pieces: List<Piece>)
+/**
+ * One screen of the reader: what fits on it and the points that start there ([starts]). [point] is the first of them,
+ * or the point that goes on from the page before when none starts here.
+ */
+internal data class ReaderPage(val point: Int, val pieces: List<Piece>, val starts: List<Int>)
 
 /** Text styles of the reader (no colours): the same styles measure the text and draw it. */
 internal class ReaderStyles(private val size: Float, private val family: FontFamily) {
@@ -134,8 +137,9 @@ internal class PageMetrics(
 }
 
 /**
- * Lays the points out on pages that never scroll: every point starts on a new page, and whatever does not fit goes
- * on the next page (a long text is cut between lines, a picture moves whole). Pure: sizes come from [height] / [split].
+ * Lays the points out on pages that never scroll, one after another like in a printed book: a point starts right
+ * under the one before it, and whatever does not fit goes on the next page (a long text is cut between lines, a
+ * picture moves whole). Pure: sizes come from [height] / [split].
  */
 internal fun paginate(
     points: List<List<Piece>>,
@@ -144,33 +148,38 @@ internal fun paginate(
     height: (Piece) -> Int,
     split: (Piece, Int) -> Pair<Piece, Piece>?,
 ): List<ReaderPage> {
+    /** [first]: the point starts with this piece. */
+    class Item(val point: Int, val piece: Piece, val first: Boolean)
+
     val pages = mutableListOf<ReaderPage>()
-    points.forEachIndexed { index, pieces ->
-        var cur = mutableListOf<Piece>()
-        var used = 0
-        val queue = ArrayDeque(pieces)
-        while (queue.isNotEmpty()) {
-            val p = queue.removeFirst()
-            val h = height(p)
-            val lead = if (cur.isEmpty()) 0 else gap
-            if (used + lead + h <= pageHeight) {
-                cur += p; used += lead + h; continue
-            }
-            val parts = split(p, pageHeight - used - lead)
-            when {
-                parts != null -> { cur += parts.first; queue.addFirst(parts.second) }
-                cur.isNotEmpty() -> queue.addFirst(p)
-                else -> cur += p // taller than a page and cannot be cut: shown alone
-            }
-            // A title or a «§» line must not be left alone at the bottom of a page.
-            val carry = mutableListOf<Piece>()
-            while (cur.size > 1 && (cur.last() as? Piece.Txt)?.kind.let { it == TextKind.Title || it == TextKind.Heading || it == TextKind.Rule }) carry.add(0, cur.removeAt(cur.lastIndex))
-            pages += ReaderPage(index, cur)
-            carry.asReversed().forEach { queue.addFirst(it) }
-            cur = mutableListOf(); used = 0
-        }
-        if (cur.isNotEmpty() || pages.none { it.point == index }) pages += ReaderPage(index, cur)
+    fun addPage(items: List<Item>) {
+        val starts = items.filter { it.first }.map { it.point }
+        pages += ReaderPage(starts.firstOrNull() ?: items.first().point, items.map { it.piece }, starts)
     }
+    var cur = mutableListOf<Item>()
+    var used = 0
+    val queue = ArrayDeque(points.flatMapIndexed { index, pieces -> pieces.mapIndexed { k, piece -> Item(index, piece, k == 0) } })
+    while (queue.isNotEmpty()) {
+        val item = queue.removeFirst()
+        val h = height(item.piece)
+        val lead = if (cur.isEmpty()) 0 else gap
+        if (used + lead + h <= pageHeight) {
+            cur += item; used += lead + h; continue
+        }
+        val parts = split(item.piece, pageHeight - used - lead)
+        when {
+            parts != null -> { cur += Item(item.point, parts.first, item.first); queue.addFirst(Item(item.point, parts.second, false)) }
+            cur.isNotEmpty() -> queue.addFirst(item)
+            else -> cur += item // taller than a page and cannot be cut: shown alone
+        }
+        // A title or a «§» line must not be left alone at the bottom of a page.
+        val carry = mutableListOf<Item>()
+        while (cur.size > 1 && (cur.last().piece as? Piece.Txt)?.kind.let { it == TextKind.Title || it == TextKind.Heading || it == TextKind.Rule }) carry.add(0, cur.removeAt(cur.lastIndex))
+        addPage(cur)
+        carry.asReversed().forEach { queue.addFirst(it) }
+        cur = mutableListOf(); used = 0
+    }
+    if (cur.isNotEmpty()) addPage(cur)
     return pages
 }
 

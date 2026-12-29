@@ -111,7 +111,7 @@ internal val Sepia = ReaderColors(Color(0xFFF3E7CF), Color(0xFF3B2F1E), Color(0x
 internal val Night = ReaderColors(Color(0xFF16140F), Color(0xFFCFC8BA), Color(0xFF9C9486), Color(0xFF8FB0F2), Color(0xFF26231C), Color(0xFF5C4A18))
 
 /**
- * «Читалка»: one point of the rules per page, a serif typeface, calm colours. Tap the middle for the
+ * «Читалка»: the rules as running text, page by page, a serif typeface, calm colours. Tap the middle for the
  * menu, the edges turn pages. Text is the rules word for word.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -180,7 +180,7 @@ internal fun ReaderScreen(
         val styles = remember(prefs.size, family) { ReaderStyles(prefs.size, family) }
         val metrics = remember(widthPx, heightPx, styles, density) { PageMetrics(widthPx, heightPx, density, measurer, styles) }
         val pages = remember(metrics, points) { buildReaderPages(context, bookKey, s, points, metrics) }
-        fun firstPageOf(point: Int) = pages.indexOfFirst { it.point == point }.coerceAtLeast(0)
+        fun firstPageOf(point: Int) = pages.indexOfFirst { point in it.starts }.coerceAtLeast(0)
         val resumed = s.points.getOrNull(startIndex)?.takeIf { it.n == startPoint }
         val pointIndex = when {
             resumed != null -> points.indexOfFirst { it === resumed }
@@ -200,8 +200,8 @@ internal fun ReaderScreen(
         var turned by remember { mutableStateOf(false) }
         fun anchorPage(): Int {
             val first = firstPageOf(anchor)
-            val count = pages.count { it.point == anchor }.coerceAtLeast(1)
-            return first + anchorStep.coerceAtMost(count - 1)
+            val last = pages.indexOfLast { anchor in it.starts || it.point == anchor }.coerceAtLeast(first)
+            return (first + anchorStep).coerceAtMost(last)
         }
         // After the text comes one more page: the section test and the next section. Not when a rule is only looked up.
         val pageCount = pages.size + if (peek) 0 else 1
@@ -219,7 +219,8 @@ internal fun ReaderScreen(
             anchor = pages.getOrNull(pager.currentPage)?.point ?: anchor
             anchorStep = pager.currentPage - firstPageOf(anchor)
             if (!peek) {
-                prefs.rememberPage(pageKey, anchor)
+                // The last page may begin with an earlier point: the last one marks the section as read to the end.
+                prefs.rememberPage(pageKey, if (pager.currentPage >= pages.lastIndex) points.lastIndex else anchor)
                 // The boat «Вчити» screen resumes from the last section opened and marks a section read at its last point.
                 viewModel.rememberSection(bookKey, s.n)
                 val place = s.placeOf(bookKey, s.points.indexOfFirst { it === points[anchor] }, finished = pager.currentPage >= pages.lastIndex)
@@ -236,8 +237,9 @@ internal fun ReaderScreen(
             val at = narrator.position
             if (listening && at in pages.indices && at != pager.currentPage) pager.animateScrollToPage(at)
         }
-        val markPrefix = "${SavedPage.PREFIX}$bookKey:${s.n}:$point|"
-        val savedId = saved.firstOrNull { it.startsWith(markPrefix) }
+        // Saved is a point; the page shows the mark of any point that starts on it.
+        val markPrefixes = (pages[page].starts + point).distinct().map { "${SavedPage.PREFIX}$bookKey:${s.n}:$it|" }
+        val savedId = saved.firstOrNull { id -> markPrefixes.any { id.startsWith(it) } }
 
         SwipePages(pager, onMiddleTap = { panel = false }, modifier = Modifier.fillMaxSize(), horizontal = prefs.horizontal) { i ->
             // Taps are read by SwipePages on the pager itself (no overlay); edges turn pages, the middle closes the menu.
