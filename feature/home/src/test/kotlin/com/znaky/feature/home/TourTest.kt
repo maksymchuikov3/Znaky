@@ -47,8 +47,8 @@ class TourTest {
         openTourAsset = { _, path -> File("../car/src/main/assets/$path").inputStream() }
     }
 
-    private fun show(again: Boolean = false) {
-        Settings.Global.putFloat(rule.activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+    private fun show(again: Boolean = false, moving: Boolean = false) {
+        Settings.Global.putFloat(rule.activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, if (moving) 1f else 0f)
         rule.setContent {
             ZnakyTheme(darkTheme = dark) {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
@@ -108,11 +108,16 @@ class TourTest {
     private fun save(name: String) {
         // The pictures are read on another thread.
         repeat(4) { Thread.sleep(200); rule.waitForIdle() }
+        shot(name)
+    }
+
+    private fun shot(name: String): Bitmap {
         val view = rule.activity.window.decorView
         val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         rule.runOnUiThread { view.draw(Canvas(bmp)) }
         File("build/onboarding-shots").apply { mkdirs() }.let { File(it, "$name.png") }.outputStream()
             .use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return bmp
     }
 
     @Test
@@ -126,6 +131,24 @@ class TourTest {
                 page = i
                 save("tour-${v.key}-${i + 1}-${if (night) "dark" else "light"}")
             }
+        }
+    }
+
+    /** The clock of the pictures runs: frames of every scene differ from one second to the next. */
+    @Test
+    fun thePicturesMove() {
+        show(moving = true)
+        rule.mainClock.autoAdvance = false
+        for (i in Vehicle.CAR.tour.indices) {
+            page = i
+            rule.mainClock.advanceTimeByFrame()
+            // The pictures are read on another thread, the clock of the scene goes on by the frames below.
+            repeat(4) { Thread.sleep(200); rule.mainClock.advanceTimeBy(100) }
+            val frames = List(3) { n ->
+                rule.mainClock.advanceTimeBy(1_100)
+                shot("tour-move-${i + 1}-${n + 1}")
+            }
+            assertFalse("scene $i", frames[0].sameAs(frames[1]))
         }
     }
 
