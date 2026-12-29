@@ -90,7 +90,7 @@ class HomeVehicleTest {
     private var read by mutableIntStateOf(15)
     private var datesAsked = 0
     private var vehicleAsked = 0
-    private var homeTaps by mutableIntStateOf(0)
+    private var editing = false
     private var order by mutableStateOf(emptyList<String>())
 
     @Before
@@ -115,7 +115,7 @@ class HomeVehicleTest {
                             reorderTipClosed = tipClosed, onCloseReorderTip = { tipClosed = true },
                             onAddDate = { datesAsked++ },
                             onVehicle = { vehicleAsked++ },
-                            homeTaps = homeTaps,
+                            onEditing = { editing = it },
                         )
                     }
                 }
@@ -368,6 +368,9 @@ class HomeVehicleTest {
         rule.onNodeWithContentDescription("Словник водія: перемістити раніше").assertHeightIsAtLeast(48.dp).performClick()
         assertEquals(listOf("all", "situations", "glossary", "random", "saved", "overview"), order)
         save("home-edit")
+        dark = true
+        save("home-edit-dark")
+        dark = false
         rule.onNodeWithText("Готово").performClick()
         rule.onNodeWithText("Словник водія").performClick()
         assertEquals(listOf(HomeSection.GLOSSARY), opened)
@@ -392,12 +395,30 @@ class HomeVehicleTest {
             assertEquals(moved, order)
             rearrange()
         }
-        homeTaps++
-        rule.onAllNodesWithText("Готово").assertCountEquals(0)
+        rule.onNodeWithText("Готово").performClick()
         assertEquals(emptyList<HomeSection>(), opened)
         assertEquals(emptyList<ResumeTarget>(), resumed)
         rule.onNodeWithText("Повторення").performClick()
         assertEquals(listOf(HomeSection.REPETITION), opened)
+    }
+
+    /** The bar with «Готово» takes the place of the tabs; «Скинути» is there only when there is something to reset. */
+    @Test
+    @Config(qualifiers = "w320dp-h1200dp-xhdpi")
+    fun theBarOfRearrangingIsAtTheBottom() {
+        fontScale = 2f
+        rule.onNodeWithText("Усі питання").performScrollTo().performTouchInput { longClick() }
+        rule.onNodeWithText("Готово").assertIsDisplayed().assertHeightIsAtLeast(56.dp)
+        rule.onAllNodesWithText("Скинути").assertCountEquals(0)
+        assertEquals(true, editing)
+        order = listOf("situations", "all", "random", "glossary", "saved", "overview")
+        rule.onNodeWithText("Скинути").assertIsDisplayed()
+        save("home-edit-200")
+        rule.onNodeWithText("Скинути").performClick()
+        assertEquals(emptyList<String>(), order)
+        rule.onNodeWithText("Готово").performClick()
+        rule.onAllNodesWithText("Готово").assertCountEquals(0)
+        assertEquals(false, editing)
     }
 
     @Test

@@ -20,6 +20,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,10 +40,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -50,9 +54,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -98,6 +103,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -176,8 +182,8 @@ fun NavGraphBuilder.homeScreen(
     /** The main button: the place in the theory, the test of the section or the next section. */
     onResume: (ResumeTarget) -> Unit,
     @Suppress("UNUSED_PARAMETER") onOpenReview: () -> Unit,
-    /** How many times the «Головна» tab was tapped: a tap ends rearranging, like any other outside the tiles. */
-    homeTaps: () -> Int = { 0 },
+    /** Rearranging started or ended: its bar takes the place of the tabs. */
+    onEditing: (Boolean) -> Unit = {},
 ) {
     composable<HomeRoute> {
         val viewModel: HomeViewModel = hiltViewModel()
@@ -194,7 +200,7 @@ fun NavGraphBuilder.homeScreen(
             restored = restored, onCloseRestored = viewModel::closeRestored,
             onVehicle = { choosingVehicle = true },
             onRetry = viewModel::retry,
-            homeTaps = homeTaps(),
+            onEditing = onEditing,
         )
         val ready = state as? HomeUiState.Ready
         val examDate = ready?.plan?.examDate?.let(LocalDate::ofEpochDay)
@@ -254,9 +260,6 @@ internal val Vehicle.meta: String get() = "$categories · " + if (roadRules) "34
 private val StartGreen = Color(0xFF4DB384)
 private val StartGreenDark = Color(0xFF3F8F6B)
 
-/** Text on the pastel tiles and chips: they stay light in the dark theme, so the text stays dark. */
-private val TileInk = Color(0xFF2B2622)
-
 
 /**
  * Home: the next step of the chosen course with its button, a small exam-plan banner that can be closed
@@ -282,7 +285,7 @@ internal fun HomeScreen(
     onCloseRestored: () -> Unit = {},
     onVehicle: () -> Unit = {},
     onRetry: () -> Unit = {},
-    homeTaps: Int = 0,
+    onEditing: (Boolean) -> Unit = {},
 ) {
     val c = ZnakyTheme.colors
     when (state) {
@@ -295,13 +298,13 @@ internal fun HomeScreen(
             val byId = defaults.associateBy { it.id }
             val ids = defaults.map { it.id }
             var order by remember(tileOrder, ids) { mutableStateOf(arrange(tileOrder, ids)) }
-            // Not saved: rearranging ends when another tab opens.
+            // Not saved: rearranging ends when another screen opens.
             var editing by remember { mutableStateOf(false) }
             BackHandler(enabled = editing) { editing = false }
-            var seenHomeTaps by remember { mutableIntStateOf(homeTaps) }
-            LaunchedEffect(homeTaps) {
-                if (homeTaps != seenHomeTaps) editing = false
-                seenHomeTaps = homeTaps
+            val reportEditing by rememberUpdatedState(onEditing)
+            DisposableEffect(editing) {
+                reportEditing(editing)
+                onDispose { reportEditing(false) }
             }
             val listState = rememberLazyListState()
             val tileTouch = remember { TileTouch() }
@@ -372,7 +375,12 @@ internal fun HomeScreen(
                         )
                     }
                 }
-                AnimatedVisibility(editing, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
+                AnimatedVisibility(
+                    editing,
+                    enter = slideInVertically { it } + fadeIn(),
+                    exit = slideOutVertically { it } + fadeOut(),
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                ) {
                     EditBar(
                         canReset = order != ids,
                         onReset = {
@@ -430,44 +438,59 @@ private fun Modifier.doneOnTapOutside(editing: Boolean, touch: TileTouch, isScro
         }
     }
 
-/** «Скинути» and «Готово» over the top while rearranging; «Скинути» is opaque, so it reads in both themes. */
+/** «Скинути» (once the order differs) and a wide «Готово» at the bottom while rearranging, in place of the tabs. */
 @Composable
 private fun EditBar(canReset: Boolean, onReset: () -> Unit, onDone: () -> Unit) {
-    val dark = ZnakyTheme.colors.isDark
-    Row(
-        Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Box(Modifier.weight(1f))
-        if (canReset) {
-            Text(
-                "Скинути",
-                style = ZnakyType.footnote,
-                color = if (dark) Color.White else TileInk,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .then(if (dark) Modifier else Modifier.shadow(2.dp, CircleShape))
-                    .clip(CircleShape)
-                    .background(if (dark) Color(0xFF3B3F47) else Color.White)
-                    .border(1.dp, if (dark) Color.White.copy(alpha = 0.35f) else TileInk.copy(alpha = 0.18f), CircleShape)
-                    .clickable(role = Role.Button, onClick = onReset)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+    val c = ZnakyTheme.colors
+    val dark = c.isDark
+    val shape = RoundedCornerShape(36.dp)
+    val density = LocalDensity.current
+    val under = HomeBackdrop.bottom(dark)
+    // Both labels have to fit a 320 dp screen with any phone font.
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f))) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(0f to under.copy(alpha = 0f), 0.6f to under))
+                .navigationBarsPadding()
+                .padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 10.dp)
+                .shadow(if (dark) 14.dp else 10.dp, shape, ambientColor = Color(0x3328405A), spotColor = Color(0x3328405A))
+                .clip(shape)
+                .background(if (dark) Color(0xFF33373F) else Color.White)
+                .border(1.dp, if (dark) Color(0x1FFFFFFF) else Color(0xFFE7E9ED), shape)
+                // A touch between the buttons does nothing.
+                .pointerInput(Unit) { awaitEachGesture { awaitFirstDown() } }
+                .padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (canReset) {
+                EditButton(
+                    "Скинути", R.drawable.ph_arrow_counter_clockwise, ZnakyType.bodyStrong,
+                    ink = c.textPrimary, fill = if (dark) Color(0xFF3F444D) else Color(0xFFE9EDF4), onClick = onReset,
+                )
+            }
+            EditButton(
+                "Готово", R.drawable.ph_check, ZnakyType.button,
+                ink = if (dark) Color(0xFF15203A) else Color.White, fill = c.link, onClick = onDone, modifier = Modifier.weight(1f),
             )
         }
-        Text(
-            "Готово",
-            style = ZnakyType.footnote,
-            color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(TileInk)
-                .clickable(role = Role.Button, onClick = onDone)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+    }
+}
+
+@Composable
+private fun EditButton(text: String, @DrawableRes icon: Int, style: TextStyle, ink: Color, fill: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .heightIn(min = 56.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(fill)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
+        Text(text, style = style, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
