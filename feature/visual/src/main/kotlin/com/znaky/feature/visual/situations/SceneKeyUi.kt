@@ -31,11 +31,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.znaky.core.art.ArtCanvas
 import com.znaky.core.art.Officer
 import com.znaky.core.art.OfficerScheme
-import com.znaky.core.art.RoadSigns
 import com.znaky.core.art.Situations3D
 import com.znaky.core.art.Traffic3D
 import com.znaky.core.art.fill
@@ -89,7 +89,9 @@ internal fun SceneKeyRow(key: SceneKey, onOpen: () -> Unit, modifier: Modifier =
     val c = ZnakyTheme.colors
     ZCard(modifier.fillMaxWidth(), onClick = onOpen, radius = 20.dp, contentPadding = PaddingValues(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(c.surfaceMuted), contentAlignment = Alignment.Center) {
+            // A sign is shown large: it has to be read at a glance.
+            if (key is SceneKey.Sign) SignArt(key, 72.dp, Modifier.padding(4.dp))
+            else Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(c.surfaceMuted), contentAlignment = Alignment.Center) {
                 KeyArt(key, Modifier.size(40.dp))
             }
             Column(Modifier.weight(1f)) {
@@ -107,14 +109,21 @@ internal fun KeyArt(key: SceneKey, modifier: Modifier = Modifier) {
     ArtImage(null, modifier) {
         when (key) {
             is SceneKey.Officer -> Officer.pose(this, key.pose)
-            is SceneKey.Sign -> sign(this, key.code)
+            is SceneKey.Sign -> Traffic3D.sign(this, key.code)
             is SceneKey.Light -> lightPost(this, key.light)
             SceneKey.Equal -> crossroads(this)
         }
     }
 }
 
-private fun sign(c: ArtCanvas, code: String) = RoadSigns.draw(c, code)
+/** The sign with what hangs under it, as on the post in the scene, as large as they fit. */
+@Composable
+private fun SignArt(key: SceneKey.Sign, size: Dp, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        ArtImage(null, Modifier.size(size)) { Traffic3D.sign(this, key.code) }
+        key.second?.let { ArtImage(null, Modifier.size(size * if (key.plate) 0.7f else 0.9f)) { Traffic3D.sign(this, it) } }
+    }
+}
 
 /** A traffic light head with the red car's signal lit. */
 private fun lightPost(c: ArtCanvas, light: Traffic3D.Light) {
@@ -156,7 +165,7 @@ internal fun SceneKeySheet(key: SceneKey, onDismiss: () -> Unit) {
                     Text("Хто куди може їхати, видно в розборі після відповіді.", style = ZnakyType.footnote.copy(fontWeight = FontWeight.Normal), color = c.textTertiary)
                 }
                 is SceneKey.Sign -> {
-                    KeyArt(key, Modifier.size(120.dp).align(Alignment.CenterHorizontally))
+                    SignArt(key, 176.dp, Modifier.align(Alignment.CenterHorizontally))
                     Text(key.subtitle(), style = ZnakyType.subhead, color = c.textSecondary)
                 }
                 is SceneKey.Light -> {
@@ -211,6 +220,8 @@ internal fun SceneKeyCard(key: SceneKey) {
                     "Схема сигналу: зелені стрілки — куди можна, червоне — заборонено",
                     Modifier.size(132.dp).clip(RoundedCornerShape(16.dp)),
                 ) { OfficerScheme.draw(this, key.pose, key.side.toString(), answers = true, dark = c.isDark) }
+            } else if (key is SceneKey.Sign) {
+                SignArt(key, 88.dp)
             } else {
                 Box(Modifier.size(72.dp).clip(RoundedCornerShape(16.dp)).background(c.surfaceMuted), contentAlignment = Alignment.Center) { KeyArt(key, Modifier.size(56.dp)) }
             }
