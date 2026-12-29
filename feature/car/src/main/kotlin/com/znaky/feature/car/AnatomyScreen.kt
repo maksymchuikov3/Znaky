@@ -322,7 +322,7 @@ private fun LazyListScope.lessonItems(
         item(key = "next") {
             LeadCard(DsR.drawable.ph_play, onClick = { onOpen(next) }, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text(if (next.id == shelf.last || lessons.any { it.id in shelf.done }) "Продовжити" else "Почати", style = ZnakyType.footnote, color = look.muted)
+                    Text(if (next.id == shelf.last || lessons.any { it.id in shelf.done }) "Продовжити" else "Почати", style = ZnakyType.footnote, color = look.onTint)
                     Text(next.title, style = ZnakyType.callout, fontWeight = FontWeight.SemiBold, color = look.ink)
                 }
             }

@@ -95,11 +95,11 @@ internal data class ExplorerLook(
 
 internal val LightLook = ExplorerLook(
     stage = Color(0xFFE3E8F1), panel = Color.White, ink = Color(0xFF2B2F38), muted = Color(0xFF5C6373),
-    accent = Color(0xFF5966BD), onAccent = Color.White, tint = Color(0xFFE9ECFA), onTint = Color(0xFF434F9F), line = Color(0xFFE3E6EE),
+    accent = Color(0xFF5966BD), onAccent = Color.White, tint = Color(0xFFCBD2F4), onTint = Color(0xFF434F9F), line = Color(0xFFE3E6EE),
 )
 internal val DarkLook = ExplorerLook(
     stage = Color(0xFF10141E), panel = Color(0xFF25282F), ink = Color(0xFFF0F1F4), muted = Color(0xFFB6BAC6),
-    accent = Color(0xFFB3BFF5), onAccent = Color(0xFF1E2440), tint = Color(0xFF343A54), onTint = Color(0xFFD3DAFB), line = Color(0xFF3A3E48),
+    accent = Color(0xFFB3BFF5), onAccent = Color(0xFF1E2440), tint = Color(0xFF434C70), onTint = Color(0xFFD3DAFB), line = Color(0xFF3A3E48),
 )
 
 /** Resting positions of the sheet over the 3D model. */
