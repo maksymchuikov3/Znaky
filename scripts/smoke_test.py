@@ -277,7 +277,7 @@ DEFAULT_STEPS = [
     # «Ситуації в 3D»: open the first scene, walk through the silent tour (3 steps),
     # switch views, answer, go through the breakdown step by step, watch both animations.
     "Ситуації в 3D", "SHOT:situations-gallery", "Рівнозначні перехрестя", "SHOT:topic-preview", "BACK", "Почати", "Далі", "Далі", "Почати", "SHOT:ticket", "Місто", "SHOT:city", "На весь екран", "Схема", "SHOT:situation-full", "Білет", "Згорнути", "Легковий, що наближається праворуч",
-    "На весь екран", "SHOT:review-full", "Згорнути", "SHOT:review-summary", "Далі", "WAIT:4", "SHOT:review-step-2", "Далі", "WAIT:4", "SHOT:review-step-3",
+    "На весь екран", "SHOT:review-full", "Згорнути", "SHOT:review-summary", "SCROLL", "Далі", "WAIT:4", "SHOT:review-step-2", "Далі", "WAIT:4", "SHOT:review-step-3",
     "Приклад ДТП", "Правильний проїзд", "BACK", "BACK",
     "Збережене", "BACK",
     "Повторення", "SHOT:repetition", "BACK",
