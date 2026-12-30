@@ -2,6 +2,7 @@ name: iOS Simulator
 on:
   push:
     branches: [ios-development]
+    paths: ['ios/**.swift', 'ios/StartPDR.xcodeproj/**', 'ios/web/**', '.github/workflows/ios.yml']
   workflow_dispatch:
 permissions:
   contents: read

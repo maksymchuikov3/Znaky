@@ -1,4 +1,4 @@
-repositories { mavenCentral() }
+repositories { mavenCentral { metadataSources { mavenPom(); artifact(); ignoreGradleMetadataRedirection() } } }
 configurations { compiler; stdlib }
 dependencies {
     compiler 'org.jetbrains.kotlin:kotlin-compiler-embeddable:2.2.21'
