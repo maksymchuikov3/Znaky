@@ -731,6 +731,10 @@ SCENES = {
     "khvylia", "porom", "sklad_buks", "sklad_shtovkh", "zchal", "buksyruvalnyk", "sud_khid", "motor", "hvynt",
     "yakir", "tryum", "cheka", "mob", "topovyi", "bortovi", "kormovyi", "zvidusil", "navvogni", "postiinyi", "rytm",
     "chastyi", "korot_zv", "tryv_zv", "seria_zv", "tryton",
+    "dross", "el_pedal", "mech_nag", "interkuler", "ventyl_rad", "pryvid_remin", "vkladysh", "reduk_klapan",
+    "kataliz", "dpf", "pov_filtr", "masl_filtr", "crail", "trambler", "startstop", "benzyn", "kulova", "sailent",
+    "torsion", "vent_dysk", "dysbal", "akva", "solenoid", "zapobizh", "spidometr", "tachometr", "remin", "perednat",
+    "obmezh_rem", "podushka", "soc", "artik", "protytum", "korektor", "kolona_ped", "yuz",
 }
 
 # Waves 2–4 (2026-12-14): the rest of the plan from the variant A mockup, drawn with kit.py.
