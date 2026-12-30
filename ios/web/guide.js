@@ -224,12 +224,24 @@ function parts(id){
     const model=tag(root,'div');
     canvasBox(model,'anatomy',id,12);
     const art=tag(root,'img'),bar=tag(root,'div',null,'bar');
-    function set(key){art.src='../anatomy/schema/'+id+'_'+key+'_'+theme+'.webp'}
+    let schema=[];
+    const sections={},rules=source['anatomy/rules'];
+    art.style.maxHeight='none';
+    art.onclick=e=>{
+        const r=art.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+        const nearby=schema.filter(({box:[a,b,c,d]})=>a<=x&&x<=c&&b<=y&&y<=d);
+        if(!nearby.length)return;
+        const detail=sections[nearby[0].id];
+        if(detail){detail.open=true;detail.scrollIntoView({block:'center'})}
+    };
+    function set(key){schema=source.schema[id+'_'+key]||[];art.src='../anatomy/schema/'+id+'_'+key+'_'+theme+'.webp'}
     set('xr');
     for(const [code,label] of [['out','Зовні'],['xr','У розрізі'],['sch','Схема']])button(bar,label,()=>set(code));
     for(const k of v.parts){
         const p=d.parts[k],detail=tag(root,'details');tag(detail,'summary',p.name);detail.ontoggle=()=>{if(detail.open)model.model.focusPart(k)};
-        tag(detail,'p',p.kid);paragraphs(detail,p.how);paragraphs(detail,p.facts);paragraphs(detail,p.check);tag(detail,'p',p.exam)
+        tag(detail,'p',p.kid);paragraphs(detail,p.how);paragraphs(detail,p.facts);paragraphs(detail,p.check);tag(detail,'p',p.exam);
+        sections[k]=detail;
+        for(const ref of rules.refs[k]||[])if(rules.rules[ref])tag(detail,'p',ref+' · '+rules.rules[ref]);
     }
 }
 function sprint(items,kind) {

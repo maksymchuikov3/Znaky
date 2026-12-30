@@ -24,6 +24,7 @@ jobs:
         run: bash ios/prepare.sh
       - name: Validate shared course and exam data
         run: |
+          python3 ios/Checks/coverage.py
           xcrun swiftc ios/Model.swift ios/Checks/main.swift -o "$RUNNER_TEMP/check"
           "$RUNNER_TEMP/check"
       - name: Compile SwiftUI for Simulator

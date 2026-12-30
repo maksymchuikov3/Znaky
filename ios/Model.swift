@@ -77,7 +77,17 @@ private struct WaterBook: Decodable {
 }
 
 struct Library {
+    struct Source: Decodable {
+        let name, date, url: String
+        let number, checked: String?
+    }
+    struct Sources: Decodable {
+        let bank, rules: Source
+        let documents, boat: [Source]
+    }
+    let sources: Sources
     private struct Bank: Decodable {
+        let sources: Sources
         let topics: [Topic]
         let questions: [Question]
         let rules: [String: String]
@@ -97,6 +107,7 @@ struct Library {
         }
         illustrations = try read("pdr/ill/index.json")
         let bank: Bank = try read("content/questions.json")
+        sources = bank.sources
         topics = bank.topics
         questions = bank.questions
         rules = bank.rules

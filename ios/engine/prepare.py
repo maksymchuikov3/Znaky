@@ -60,6 +60,8 @@ priority = (visual/'PriorityScreen.kt').read_text()
 scene += '\n'+priority[priority.index('internal data class PriorityLevel'):priority.index('/** "Хто першим"')]
 turn = (visual/'ExplainScreen.kt').read_text()
 scene += '\n'+turn[turn.index('private val turnLeftCars'):turn.index('private data class ExplainStep')].replace('private val turnLeftCars','internal val turnLeftCars')
+data['anatomy/rules']=json.loads((root/'feature/car/src/main/assets/anatomy/rules.json').read_text())
+data['schema']={f.stem:json.loads(f.read_text()) for f in (root/'feature/car/src/main/assets/anatomy/schema').glob('*.json')}
 data['left'] = re.findall(r'ExplainStep\("([^"]+)", "([^"]+)"',turn)
 assert len(data['left']) == 3
 (dest/'Scene.kt').write_text(scene)

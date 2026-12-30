@@ -46,6 +46,26 @@ struct StudyData: Codable {
         data = raw.flatMap { try? JSONDecoder().decode(StudyData.self, from: $0) } ?? StudyData()
     }
 
+    private var undoKey: String { key + ".beforeImport" }
+    var canUndo: Bool {
+        guard let date = UserDefaults.standard.object(forKey: undoKey + ".date") as? Date else { return false }
+        return Date().timeIntervalSince(date) < 7 * 86400
+    }
+    func restore(_ restored: StudyData) {
+        guard let before = try? JSONEncoder().encode(data) else { return }
+        UserDefaults.standard.set(before, forKey: undoKey)
+        UserDefaults.standard.set(Date(), forKey: undoKey + ".date")
+        data = restored
+    }
+    func undo() {
+        guard canUndo, let raw = UserDefaults.standard.data(forKey: undoKey),
+              var previous = try? JSONDecoder().decode(StudyData.self, from: raw) else { return }
+        previous.reminder = data.reminder
+        UserDefaults.standard.removeObject(forKey: undoKey)
+        UserDefaults.standard.removeObject(forKey: undoKey + ".date")
+        data = previous
+    }
+
     func record(_ question: Question, _ answer: String, unsure: Bool = false) {
         let id = question.id
         var change = data
@@ -92,6 +112,7 @@ struct StudyPanel: View {
     @EnvironmentObject private var study: Study
     @State private var exporting = false
     @State private var importing = false
+    @State private var undo = false
     @State private var candidate: StudyData?
     @State private var info = ""
     private var pool: [Question] { library.pool(study.course) }
@@ -124,9 +145,16 @@ struct StudyPanel: View {
             Section("Резервна копія курсу для iOS") {
                 Button("Експортувати у Файли") { exporting = true }
                 Button("Відновити з файлу") { importing = true }
+                if study.canUndo {
+                    Button("Скасувати відновлення") { undo = true }
+                }
                 if !info.isEmpty { Text(info) }
             }
         }.navigationTitle("Прогрес")
+        .confirmationDialog("Повернути стан до імпорту? Зміни після імпорту буде втрачено.", isPresented: $undo, titleVisibility: .visible) {
+            Button("Повернути попередній стан", role: .destructive) { study.undo(); info = "Попередній стан повернуто" }
+            Button("Скасувати", role: .cancel) {}
+        }
         .fileExporter(isPresented: $exporting, document: StudyBackup(course: study.course.id, data: d), contentType: .json, defaultFilename: "StartPDR-" + study.course.id) { result in
             if case .failure = result { info = "Не вдалося записати файл" }
         }
@@ -149,7 +177,7 @@ struct StudyPanel: View {
             Button("Відновити", role: .destructive) {
                 if var restored = candidate {
                     restored.reminder = study.data.reminder
-                    study.data = restored
+                    study.restore(restored)
                     info = "Курс відновлено"
                 }
             }

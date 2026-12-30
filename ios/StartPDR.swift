@@ -203,8 +203,8 @@ struct Dashboard: View {
                     }
                     Section("Про курс") {
                         Text("Незалежний навчальний проєкт. Матеріали доступні офлайн.")
-                        if course != .boat {
-                            Link("Джерело питань ГСЦ МВС", destination: URL(string: "https://hsc.gov.ua/index/poslugi/vidacha-posvidchennya-vodiya/pitannya-ta-ispit-z-pdr/")!)
+                        NavigationLink("Джерела та документи") {
+                            SourceList(library: library, course: course)
                         }
                     }
                 }.navigationTitle("Профіль")
@@ -321,7 +321,7 @@ struct Topics: View {
         List(library.topics) { topic in
             if let items = grouped[topic.id] {
                 NavigationLink {
-                    Quiz(library: library, questions: items)
+                    TopicPractice(library: library, title: topic.title, items: items)
                 } label: {
                     VStack(alignment: .leading) {
                         Text(topic.number + ". " + topic.title)
@@ -415,5 +415,50 @@ struct CourseTour: View {
                 Text("У профілі відкрийте «Прогрес і повторення», щоб розібрати помилки, налаштувати нагадування або зберегти резервну копію.")
             }
         }.navigationTitle("Як користуватися")
+    }
+}
+
+struct SourceList: View {
+    let library: Library
+    let course: Course
+    var body: some View {
+        let s = library.sources
+        let documents = course == .boat ? s.boat : [s.bank,s.rules] + s.documents
+        List(documents.indices, id: \.self) { i in
+            let doc = documents[i]
+            if let url = URL(string: doc.url), url.scheme == "https" {
+                Link(destination: url) {
+                    VStack(alignment: .leading) {
+                        Text(doc.name + " " + (doc.number ?? ""))
+                        Text(doc.date).font(.caption)
+                        if let checked = doc.checked { Text("Дата звірки в базі · " + checked).font(.caption) }
+                    }
+                }
+            }
+        }.navigationTitle("Джерела")
+    }
+}
+
+struct TopicPractice: View {
+    let library: Library
+    let title: String
+    let items: [Question]
+    @EnvironmentObject private var study: Study
+    var body: some View {
+        let left = items.filter { !study.data.learned.contains($0.id) }
+        let wrong = items.filter { study.data.mistakes.contains($0.id) }
+        List {
+            Text(title).font(.title2.bold())
+            NavigationLink("Усі питання · " + String(items.count)) { Quiz(library: library, questions: items) }
+            if items.count > 10 {
+                NavigationLink("10 випадкових") { Quiz(library: library, questions: Array(items.shuffled().prefix(10))) }
+            }
+            if !left.isEmpty {
+                NavigationLink("Ще не опрацьовано · " + String(left.count)) { Quiz(library: library, questions: left) }
+            }
+            if !wrong.isEmpty {
+                NavigationLink("Помилки · " + String(wrong.count)) { Quiz(library: library, questions: wrong) }
+            }
+        }.navigationTitle("Практика за темою")
     }
 }
