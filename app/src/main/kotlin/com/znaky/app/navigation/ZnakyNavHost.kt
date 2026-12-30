@@ -81,6 +81,7 @@ import com.znaky.feature.home.onboardingScreen
 import com.znaky.feature.home.tourScreen
 import com.znaky.feature.learn.MarkingsRoute
 import com.znaky.feature.learn.ReaderRoute
+import com.znaky.feature.learn.RuleSectionRoute
 import com.znaky.feature.learn.RulesRoute
 import com.znaky.feature.learn.WaterSignsRoute
 import com.znaky.feature.learn.SignSprintRoute
@@ -216,16 +217,17 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 navController.navigate(ReaderRoute(t.section, t.book, point = t.point.orEmpty(), at = t.index, peek = true))
             }
             // The contents stay under the section: «Назад» leads there, with signs, markings and the rest.
-            fun openLesson(section: ReaderRoute) {
-                openSection(if (section.book == PDR_BOOK) HomeSection.RULES else HomeSection.LEARN)
+            fun openLesson(book: String, section: Any) {
+                openSection(if (book == PDR_BOOK) HomeSection.RULES else HomeSection.LEARN)
                 navController.navigate(section)
             }
             val openResume: (ResumeTarget) -> Unit = { target ->
                 when (target) {
-                    is ResumeTarget.Start -> target.lesson?.let { openLesson(ReaderRoute(it.section, it.book)) } ?: openSection(HomeSection.RULES)
-                    is ResumeTarget.NextLesson -> openLesson(ReaderRoute(target.lesson.section, target.lesson.book))
+                    is ResumeTarget.Start -> target.lesson?.let { openLesson(it.book, ReaderRoute(it.section, it.book)) } ?: openSection(HomeSection.RULES)
+                    is ResumeTarget.NextLesson -> openLesson(target.lesson.book, ReaderRoute(target.lesson.section, target.lesson.book))
                     is ResumeTarget.Reading -> with(target.place) {
-                        openLesson(ReaderRoute(section, book, point = point, at = index))
+                        // The view the section was read in last.
+                        openLesson(book, if (asBook) ReaderRoute(section, book, point = point, at = index) else RuleSectionRoute(section, book, point = point, at = index))
                     }
                     // The test left halfway goes on, be it the short one or all questions of the section.
                     is ResumeTarget.SectionTest -> navController.navigate(

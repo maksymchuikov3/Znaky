@@ -18,6 +18,11 @@ import kotlinx.serialization.Serializable
  */
 @Serializable data class ReaderRoute(
     val section: Int, val book: String = "pdr", val page: Int = -1, val point: String = "", val at: Int = -1, val peek: Boolean = false,
+    val moto: Boolean = false,
+)
+/** The same section in the general view «Пункти», opened from the book; [point], [at] and [peek] as in [ReaderRoute]. */
+@Serializable data class RuleSectionRoute(
+    val section: Int, val book: String = "pdr", val moto: Boolean = false, val point: String = "", val at: Int = -1, val peek: Boolean = false,
 )
 @Serializable data object MarkingsRoute
 /** «Знаки й сигнали» of the skipper course (annexes 4 and 5) and the game over them. */
@@ -67,8 +72,8 @@ fun NavGraphBuilder.learnScreens(
             r.book,
             r.moto,
             onBack = back,
-            onOpen = { navController.navigate(ReaderRoute(it, r.book)) },
-            onOpenPoint = { section, point, at -> navController.navigate(ReaderRoute(section, r.book, point = point, at = at)) },
+            onOpen = { navController.navigate(ReaderRoute(it, r.book, moto = r.moto)) },
+            onOpenPoint = { section, point, at -> navController.navigate(ReaderRoute(section, r.book, point = point, at = at, moto = r.moto)) },
             onOpenSigns = { navController.navigate(SignsRoute) },
             onOpenMarkings = { navController.navigate(MarkingsRoute) },
             onOpenOfficer = { navController.navigate(OfficerGuideRoute) },
@@ -82,7 +87,25 @@ fun NavGraphBuilder.learnScreens(
             r.section, r.book, onBack = back, startPage = r.page, startPoint = r.point, startIndex = r.at, peek = r.peek,
             onTest = { onPractice(it.topics, it.title, it.count, it.filter) },
             // The next section takes the place of this one: «Назад» leads to the contents.
-            onOpenSection = { navController.navigate(ReaderRoute(it, r.book)) { popUpTo<ReaderRoute> { inclusive = true } } },
+            onOpenSection = { navController.navigate(ReaderRoute(it, r.book, moto = r.moto)) { popUpTo<ReaderRoute> { inclusive = true } } },
+            // The two views of a section replace each other, so «Назад» leaves the section from either.
+            onPoints = { section, point, at ->
+                navController.navigate(RuleSectionRoute(section, r.book, r.moto, point, at, r.peek)) { popUpTo<ReaderRoute> { inclusive = true } }
+            },
+        )
+    }
+    composable<RuleSectionRoute> { entry ->
+        val r = entry.toRoute<RuleSectionRoute>()
+        RuleSectionScreen(
+            r.section, r.book, r.moto, onBack = back,
+            onTest = { onPractice(it.topics, it.title, it.count, it.filter) },
+            onOpenSign = { group, code -> navController.navigate(SignCardsRoute(group, code)) },
+            onOpenMarkings = { navController.navigate(MarkingsRoute) },
+            onOpenSection = { navController.navigate(RuleSectionRoute(it, r.book, r.moto)) { popUpTo<RuleSectionRoute> { inclusive = true } } },
+            onRead = { point, at ->
+                navController.navigate(ReaderRoute(r.section, r.book, point = point, at = at, peek = r.peek, moto = r.moto)) { popUpTo<RuleSectionRoute> { inclusive = true } }
+            },
+            startPoint = r.point, startAt = r.at, peek = r.peek,
         )
     }
     composable<MarkingsRoute> {

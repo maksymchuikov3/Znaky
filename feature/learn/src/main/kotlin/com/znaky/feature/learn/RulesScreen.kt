@@ -277,7 +277,7 @@ private fun BookSectionGroup(pdr: PdrBook, sections: List<PdrSection>, header: S
     }
 }
 
-private fun pointsLabel(s: PdrSection): String {
+internal fun pointsLabel(s: PdrSection): String {
     val n = s.pointCount
     if (n == 0) return "Без пунктів, лише пояснення"
     val word = when {
@@ -291,7 +291,7 @@ private fun pointsLabel(s: PdrSection): String {
 }
 
 @Composable
-private fun MotoBadge() {
+internal fun MotoBadge() {
     val c = ZnakyTheme.colors
     Text(
         "Мото",

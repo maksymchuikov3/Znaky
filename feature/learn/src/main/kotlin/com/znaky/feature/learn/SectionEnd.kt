@@ -72,12 +72,12 @@ internal fun SectionEnd(
  * then how many questions to take (5, 10 or all) and «Закріпити тему». Mistakes still go to «Повторення».
  */
 @Composable
-private fun SectionDoneCard(number: String, questions: Int, onTest: (count: Int?) -> Unit) {
+internal fun SectionDoneCard(number: String, questions: Int, onTest: (count: Int?) -> Unit, modifier: Modifier = Modifier) {
     val c = ZnakyTheme.colors
     // The whole section last; a short one is always taken as a whole.
     val sizes = listOf(QUICK_TEST, SHORT_TEST).filter { it < questions } + questions
     var picked by rememberSaveable { mutableStateOf(0) }
-    ZCard(Modifier.fillMaxWidth(), radius = 22.dp) {
+    ZCard(modifier.fillMaxWidth(), radius = 22.dp) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(76.dp).semantics { contentDescription = "Розділ $number прочитано" }, contentAlignment = Alignment.Center) {
                 val track = c.primaryTint
@@ -127,7 +127,7 @@ private fun SectionDoneCard(number: String, questions: Int, onTest: (count: Int?
 
 /** «Далі · розділ N»: the next section as a card with its title and a round arrow. */
 @Composable
-private fun NextSectionCard(number: String, title: String, onClick: () -> Unit) {
+internal fun NextSectionCard(number: String, title: String, onClick: () -> Unit) {
     val c = ZnakyTheme.colors
     ZCard(Modifier.fillMaxWidth(), radius = 22.dp, onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

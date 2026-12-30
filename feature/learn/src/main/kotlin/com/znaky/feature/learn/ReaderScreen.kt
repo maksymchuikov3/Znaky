@@ -130,6 +130,8 @@ internal fun ReaderScreen(
     peek: Boolean = false,
     onTest: (SectionTest) -> Unit = {},
     onOpenSection: (Int) -> Unit = {},
+    /** «Пункти»: the same place in the general view of the section; the point's number and position in the section. */
+    onPoints: (section: Int, point: String, at: Int) -> Unit = { _, _, _ -> },
     viewModel: RulesViewModel = hiltViewModel(),
 ) {
     val book by viewModel.book(bookKey).collectAsStateWithLifecycle()
@@ -223,7 +225,7 @@ internal fun ReaderScreen(
                 prefs.rememberPage(pageKey, if (pager.currentPage >= pages.lastIndex) points.lastIndex else anchor)
                 // The boat «Вчити» screen resumes from the last section opened and marks a section read at its last point.
                 viewModel.rememberSection(bookKey, s.n)
-                val place = s.placeOf(bookKey, s.points.indexOfFirst { it === points[anchor] }, finished = pager.currentPage >= pages.lastIndex)
+                val place = s.placeOf(bookKey, s.points.indexOfFirst { it === points[anchor] }, asBook = true, finished = pager.currentPage >= pages.lastIndex)
                 if (turned) viewModel.movePlace(place) else viewModel.openInReader(place)
                 turned = true
             }
@@ -293,6 +295,19 @@ internal fun ReaderScreen(
             Row(Modifier.fillMaxWidth().background(colors.panel).windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 ReaderIcon(rememberVectorPainter(Icons.AutoMirrored.Rounded.ArrowBackIos), "Назад", colors.accent, onBack)
                 Text("Розділ ${book?.sectionNumber(s.n)} · ${s.title}", Modifier.weight(1f).padding(horizontal = 4.dp), style = TextStyle(fontSize = 13.sp), color = colors.muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Row(
+                    Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+                        .clickable(role = Role.Button, onClickLabel = "Загальний вигляд розділу") {
+                            val at = s.points.indexOfFirst { it === points[anchor] }
+                            // From the start of the section the general view opens at its top, with the title.
+                            if (at > 0 && anchor > 0) onPoints(s.n, s.points[at].n, at) else onPoints(s.n, "", -1)
+                        }.padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(painterResource(DsR.drawable.ph_list), contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
+                    Text("Пункти", style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = colors.accent, maxLines = 1)
+                }
             }
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
