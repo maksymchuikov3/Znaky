@@ -254,7 +254,9 @@ BACKUP_STEPS = [
 # animations switched off, and the app then keeps the still picture, so they are switched on for this part.
 LIVE_TERM = [
     "PART", "ANIM:1", "Словник водія", "ПДР 1.10", *["SWIPE:500"] * 6, "Обгін", "SHOT:slovnyk-obgin-1", "SHOT:slovnyk-obgin-2",
-    "LOGGED:glossary scene: first frame", "BACK", "BACK",
+    "LOGGED:glossary scene: first frame", "BACK",
+    # A mechanism: reflections and a cut through the part.
+    "Усі", "Амортизатор", "SHOT:slovnyk-amortyzator", "BACK", "BACK",
     "Налаштування", "Темна", "BACK", "Словник водія", "ПДР 1.10", *["SWIPE:500"] * 6, "Обгін", "SHOT:slovnyk-obgin-dark", "WAIT:15",
     "SHOT:slovnyk-obgin-dark-later", "LOG:StartPdr3D", "BACK", "BACK", "Налаштування", "Світла", "BACK", "ANIM:0",
 ]
