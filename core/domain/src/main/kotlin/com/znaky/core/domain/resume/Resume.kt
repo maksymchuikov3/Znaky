@@ -23,7 +23,7 @@ data class ReadingPlace(
     val label: String = "",
     /** Position among the points of the section, tells apart items with the same number; -1 when unknown. */
     val index: Int = -1,
-    /** Always true since the list «Пункти» is gone; kept so saved progress and its copies stay readable. */
+    /** Read in «Як книга», not in «Пункти». */
     val asBook: Boolean = false,
     /** The end of the section was reached. */
     val finished: Boolean = false,

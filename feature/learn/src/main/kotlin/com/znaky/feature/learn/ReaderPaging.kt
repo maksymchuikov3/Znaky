@@ -190,7 +190,7 @@ internal fun paginate(
 internal fun PdrSection.readerPoints(): List<PdrPoint> =
     points.filter { it.isRead() }.ifEmpty { listOf(PdrPoint(n = "", note = true, blocks = emptyList())) }
 
-private fun PdrPoint.isRead() = !excluded && blocks.isNotEmpty()
+internal fun PdrPoint.isRead() = !excluded && blocks.isNotEmpty()
 
 /**
  * All pages of one section of a book: what the reader shows, page by page. The whole text is here: the section's

@@ -134,6 +134,11 @@ internal class RulesViewModel @Inject constructor(
     /** The latest write of the place; the next one waits for it. */
     private var writing: Job? = null
 
+    /** A section was opened, nothing is read in it yet. */
+    fun openPlace(place: ReadingPlace) = writePlace { v ->
+        placeOnOpening(resume.observeReading(v).first(), place)
+    }
+
     /** The reader opens on a page of its own, so the place moves there unless the section is finished. */
     fun openInReader(place: ReadingPlace) = writePlace { v ->
         placeOnOpening(resume.observeReading(v).first(), place)?.let { place }
@@ -157,6 +162,15 @@ internal class RulesViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { runCatching { questions.ensureContentLoaded() } }
+    }
+
+    /** How many questions of the given topics cite each point of the rules (lettered parts count for their point). */
+    suspend fun questionsPerPoint(topicIds: List<String>): Map<String, Int> {
+        val counts = HashMap<String, Int>()
+        topicIds.flatMap { questions.getQuestionsForTopic(it) }.forEach { q ->
+            q.ruleRefs.map { it.substringBefore(' ') }.distinct().forEach { counts[it] = (counts[it] ?: 0) + 1 }
+        }
+        return counts
     }
 
     val allTopics: StateFlow<List<Topic>> = questions.observeTopics().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -277,7 +291,7 @@ private fun BookSectionGroup(pdr: PdrBook, sections: List<PdrSection>, header: S
     }
 }
 
-private fun pointsLabel(s: PdrSection): String {
+internal fun pointsLabel(s: PdrSection): String {
     val n = s.pointCount
     if (n == 0) return "Без пунктів, лише пояснення"
     val word = when {
@@ -291,7 +305,7 @@ private fun pointsLabel(s: PdrSection): String {
 }
 
 @Composable
-private fun MotoBadge() {
+internal fun MotoBadge() {
     val c = ZnakyTheme.colors
     Text(
         "Мото",

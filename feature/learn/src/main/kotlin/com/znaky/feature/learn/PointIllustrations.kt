@@ -60,6 +60,22 @@ internal object PointIllustrations {
     }
 }
 
+/** The pictures of one point; [dark] picks the evening version. Shows nothing if the point has no picture. */
+@Composable
+internal fun PointPictures(point: String, dark: Boolean, captionColor: Color, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val list = remember(point) { PointIllustrations.forPoint(context, point) }
+    if (list.isEmpty()) return
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        list.forEach { ill ->
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                AssetPicture("pdr/ill/${ill.file}_${if (dark) "D" else "L"}.webp", ill.caption)
+                Text(ill.caption, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = captionColor)
+            }
+        }
+    }
+}
+
 /**
  * Sections 33–34 of the Rules: the picture of a point is the sign itself (33) or the marking itself (34),
  * drawn from our own art in core:art, with the caption «Мал. N». Shows nothing if there is no drawing.

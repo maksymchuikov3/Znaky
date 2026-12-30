@@ -109,7 +109,7 @@ class ReaderShotsTest {
         }
     }
 
-    /** The reader is the only place with the text: nothing of a section may be missing from its pages. */
+    /** Sections open in the reader: nothing of a section may be missing from its pages. */
     @Test
     fun theWholeTextIsOnThePages() {
         fun String.bare() = filterNot { it.isWhitespace() }
