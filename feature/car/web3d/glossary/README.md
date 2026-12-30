@@ -1,0 +1,13 @@
+# Moving pictures of «Словник водія»
+
+Source of `../../src/main/assets/glossary3d/`: small three.js 0.160 (MIT, © three.js authors) scenes drawn live in the
+term's card, so a moving picture costs a few kilobytes instead of a video. All scenes are own work.
+
+- `src/kit.js`: palette, road, trees, cars, path arrow; `bake()` merges a model into a few meshes (few draw calls).
+- `src/obgin.js`: one scene = `{duration, build(kit), frame(t)}`; the loop must be seamless.
+- `src/main.js`: page, 30 fps loop, quality steps for slow phones. The app calls `gl.play(bool)` and gets
+  `Android.onReady()` (first frame is drawn) or `Android.onFail(reason)` (the still picture stays).
+
+A new scene: add `src/<picture>.js`, list it in `src/main.js` and in `GlossaryScenes` (GlossaryScene.kt),
+run `./build.sh`, then `node stills.js <picture>` for `assets/glossary/<picture>_L|D.webp`, the still picture shown in
+the list, until the scene is ready, with animations switched off and where WebGL is missing.

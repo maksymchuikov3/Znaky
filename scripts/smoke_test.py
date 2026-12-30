@@ -334,6 +334,9 @@ DEFAULT_STEPS = [
     "Мото", "SHOT:6-slovnyk-moto-light", "Човен", "SHOT:7-slovnyk-choven-light", "Авто",
     "ПДР 1.10", "Автобус", "SHOT:3-avtobus-light", "NIGHT:yes", "SHOT:4-avtobus-dark", "BACK",
     "SHOT:5-slovnyk-pdr-dark", "Мото", "SHOT:8-slovnyk-moto-dark", "Човен", "SHOT:9-slovnyk-choven-dark", "Авто", "NIGHT:no", "BACK",
+    # A term whose picture is a live 3D scene: two shots show that it moves, then the dark theme.
+    "PART", "Словник водія", "ПДР 1.10", *["SWIPE:500"] * 6, "Обгін", "WAIT:12", "SHOT:slovnyk-obgin-1", "WAIT:1", "SHOT:slovnyk-obgin-2", "LOG:StartPdr3D",
+    "NIGHT:yes", "WAIT:12", "SHOT:slovnyk-obgin-dark", "BACK", "NIGHT:no", "BACK",
     "PART", "TAB:Іспит", "Почати іспит", "SHOT:exam-first", "Пропустити", "SHOT:exam-next",
     # The system may close the app during an exam: it opens again on the same question.
     "RESTART", "Питання 2 з 20. Список питань", "SHOT:exam-restored",

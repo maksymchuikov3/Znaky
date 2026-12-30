@@ -710,6 +710,9 @@ PICS = {
     "dvi_sec": ("Правило двох секунд", p_dvi_sec),
 }
 
+# Drawn by the 3D scenes of feature/car/web3d/glossary (stills.js), not here; the entry above only keeps the term → id pair.
+SCENES = {"obgin"}
+
 # Waves 2–4 (2026-12-14): the rest of the plan from the variant A mockup, drawn with kit.py.
 def _all_pics():
     import wave_a, wave_b, wave_c, wave_d, wave_e, wave_f, wave_g
@@ -725,6 +728,8 @@ if __name__ == "__main__":
     PICS = _all_pics()
     parts = []
     for pid, (_, fn) in PICS.items():
+        if pid in SCENES:
+            continue
         for suf, dark in (("L", False), ("D", True)):
             parts.append(f'<div id="{pid}_{suf}" style="display:inline-block;line-height:0">{svg(T(dark), fn(T(dark)))}</div>')
     open(sys.argv[1], "w").write('<!DOCTYPE html><html><body style="margin:0">' + "".join(parts) + "</body></html>")
