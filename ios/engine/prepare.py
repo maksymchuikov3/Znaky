@@ -17,13 +17,19 @@ for file in [engine / 'Canvas.kt', learn / 'MedicineData.kt', learn / 'SignData.
     (dest / file.name).write_text(s)
 (dest/'SignModel.kt').write_text('package com.znaky.feature.learn\ninternal class RoadSignInfo(val code:String,val name:String,val description:String,val ruleRef:String="33")')
 web = engine.parent / 'web'
+web.mkdir(exist_ok=True)
 (web/'signs.js').write_text('globalThis.signSource=' + json.dumps((art/'resources/com/znaky/core/art/ua-signs.txt').read_text())+';')
 g = root/'feature/car/src/main/kotlin/com/znaky/feature/car/GlossaryTerms.kt'
 terms = []
 for line in g.read_text().splitlines():
     if line.strip().startswith('GlossaryTerm('):
-        args = line.split('GlossaryTerm(',1)[1].strip().removesuffix(',').removesuffix(')')
+        args = line.split('GlossaryTerm(',1)[1].strip().rstrip(",")[:-1]
         args = re.sub(r'TermCategory\.([A-Z_]+)',r'"\1"',args)
         terms.append(json.loads('['+args+']'))
 assert len(terms)>600
 (web/'terms.json').write_text(json.dumps(terms,ensure_ascii=False))
+data = {'terms': terms}
+for f in ['overview/overview','anatomy/parts','water/signs','courses/boat','courses/moto','pdr/psvv','pdr/boat']:
+    base = 'learn' if f.startswith(('pdr','water')) else 'car'
+    data[f] = json.loads((root/f'feature/{base}/src/main/assets/{f}.json').read_text())
+(web/'library.js').write_text('globalThis.materials='+json.dumps(data,ensure_ascii=False)+';')
