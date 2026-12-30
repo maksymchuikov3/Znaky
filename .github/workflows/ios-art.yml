@@ -18,6 +18,7 @@ jobs:
       - run: bash ios/prepare.sh
       - run: |
           node - <<'JS'
+          require('./ios/web/library.js')
           require('./ios/web/signs.js')
           require('./ios/web/art.js')
           const {traffic, signs, markings, aid} = global.catalog
@@ -26,4 +27,6 @@ jobs:
           const ctx = new Proxy({}, {get: (obj, k) => () => ctx})
           for (const s of traffic) for (const v of [0,1]) drawArt(ctx,400,300,'traffic',s.id,1,false,v,0,true)
           for (const s of signs) drawArt(ctx,200,200,'signs',s.id,0,false,0,0,false)
+          for (const s of markings) drawArt(ctx,320,192,'markings',s.id,0,false,0,0,false)
+          for (const id of ['ice','ev','boat','moto']) drawArt(ctx,400,300,'anatomy',id,0.3,false,0,1,false)
           JS

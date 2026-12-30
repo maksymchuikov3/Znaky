@@ -38,3 +38,7 @@ for f in ['overview/overview','anatomy/parts','water/signs','courses/boat','cour
     base = 'learn' if f.startswith(('pdr','water')) else 'car'
     data[f] = json.loads((root/f'feature/{base}/src/main/assets/{f}.json').read_text())
 (web/'library.js').write_text('globalThis.materials='+json.dumps(data,ensure_ascii=False)+';')
+catalog = (learn/'MarkingCatalog.kt').read_text()
+catalog = catalog.replace('import androidx.compose.runtime.Immutable','').replace('import androidx.compose.ui.graphics.Color','').replace('@Immutable','')
+catalog = catalog[:catalog.index('internal data class MarkingGroup')]+'internal object MarkingCatalog {\n'+catalog[catalog.index('    val items ='):]
+(dest/'MarkingCatalog.kt').write_text(catalog)

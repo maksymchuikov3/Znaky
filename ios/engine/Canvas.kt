@@ -1,6 +1,7 @@
 package com.znaky.core.art
 
 import com.znaky.feature.learn.Medicine
+import com.znaky.feature.learn.MarkingCatalog
 import com.znaky.feature.learn.allSigns
 import kotlin.js.json
 import kotlin.math.PI
@@ -79,10 +80,11 @@ fun main() {
             "narration" to arrayOf(s.right,s.crash).map { version -> version.cues.map { json("at" to it.t,"text" to it.text) }.toTypedArray() }.toTypedArray())
         }.toTypedArray(),
         "signs" to allSigns.map { json("title" to it.name,"id" to it.code,"why" to it.description) }.toTypedArray(),
-        "markings" to Markings.numbers.toTypedArray(),
+        "markings" to MarkingCatalog.items.map { json("id" to it.code, "title" to it.name, "why" to it.plain) }.toTypedArray(),
         "aid" to Medicine.chapters.map { json("title" to it.title,"id" to it.art,"why" to it.short,"steps" to it.steps.toTypedArray(),
             "avoid" to it.never.toTypedArray(),"source" to it.source) }.toTypedArray()
     )
+    val models = mutableMapOf<String,Car3D.Renderer>()
     api.drawArt = { ctx:dynamic,w:Float,h:Float,kind:String,key:String,t:Float,dark:Boolean,variant:Int,view:Int,paths:Boolean ->
         val c=Surface(ctx,w,h)
         when(kind){
@@ -96,6 +98,17 @@ fun main() {
             "markings" -> Markings.draw(c,key,dark)
             "officer" -> OfficerScheme.draw(c,key,dark=dark)
             "aid" -> FirstAid.draw(c,key,dark)
+            "anatomy" -> {
+                val vehicle=key.substringBefore(":")
+                val renderer=models.getOrPut(vehicle) {
+                    val model=Anatomy3D.build(Anatomy3D.Kind.valueOf(vehicle.uppercase())) { part ->
+                        val color=api.materials["anatomy/parts"].parts[part]?.color as? Int
+                        0xff000000L or (color ?: 0x85A5BC).toLong()
+                    }
+                    Car3D.Renderer(model.mesh)
+                }
+                renderer.draw(c,t*360f,18f,Car3D.View.entries[view],key.substringAfter(":","").takeIf { it.isNotEmpty() })
+            }
             "car" -> CarScenes.draw(c,CarScenes.Kind.valueOf(key),t,dark)
             "course" -> CourseScenes.draw(c,CourseScenes.Kind.valueOf(key.uppercase()),t,dark)
             else -> Unit
