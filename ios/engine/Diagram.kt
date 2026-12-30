@@ -8,6 +8,9 @@ internal data class Color(val value:Long, val alpha:Float=1f) {
     val paint get()=fill(value,alpha)
 }
 internal data class Offset(val x:Float,val y:Float) {
+    operator fun plus(o:Offset)=Offset(x+o.x,y+o.y)
+    operator fun minus(o:Offset)=Offset(x-o.x,y-o.y)
+    operator fun times(k:Float)=Offset(x*k,y*k)
     companion object { val Zero=Offset(0f,0f) }
 }
 internal data class Size(val width:Float,val height:Float)

@@ -42,7 +42,7 @@ function canvasBox(parent,kind,key,seconds=0,version=0,cues=[]){
     const traffic=kind==='traffic',mechanism=kind==='mechanism';
     const label=mechanism?tag(pane,'p'):null;
     if(mechanism)canvas.style.aspectRatio='4/3';
-    if(kind==='signs'||kind==='officer'){canvas.style.aspectRatio='1';canvas.style.maxWidth='360px'}
+    if(kind==='junction'||kind==='signs'||kind==='officer'){canvas.style.aspectRatio='1';canvas.style.maxWidth='360px'}
     function draw(){
         const w=canvas.clientWidth,h=canvas.clientHeight;
         if(!w||!h)return;
@@ -245,6 +245,7 @@ function sprint(items,kind) {
     })
 }
 function start(){
+    if(mode==='junction')return junction();
     if(mode==='overview')return overview();
     if(mode==='glossary')return glossary();
     if(mode==='books')return boatRefs();
@@ -269,3 +270,23 @@ function start(){
     reference()
 }
 show(start)
+
+function junction(){
+    button(root,'Поворот ліворуч',()=>show(()=>{
+        canvasBox(root,'junction','left',8);
+        for(const [title,why] of source.left){tag(root,'h3',title);tag(root,'p',why)}
+    }));
+    data.priority.forEach((level,i)=>button(root,level.title,()=>show(()=>{
+        tag(root,'h2',level.title);tag(root,'p',level.situation);
+        tag(root,'p','Оберіть автомобілі в порядку проїзду.');
+        const order=[],box=tag(root,'div');
+        for(const color of ['Синій','Жовтий'])button(box,color,e=>{
+            order.push(color);e.target.disabled=true;
+            if(order.length===level.order.length){
+                tag(root,'h3',order.every((v,i)=>level.order[i]===v)?'Правильно':'Перевірте порядок');
+                tag(root,'p',level.hint);
+                canvasBox(root,'junction',String(i),7)
+            }
+        })
+    })))
+}

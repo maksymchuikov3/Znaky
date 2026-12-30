@@ -75,6 +75,7 @@ fun main() {
     val api:dynamic = js("globalThis")
     val cases = Situations3D.all
     api.catalog = json(
+        "priority" to priorityLevels.map { json("title" to it.title,"situation" to it.situation,"order" to it.order.toTypedArray(),"hint" to it.hint) }.toTypedArray(),
         "traffic" to cases.map { s -> json("id" to s.id,"topic" to s.topic.title,"title" to s.title,"question" to s.question,
             "answers" to s.answers.toTypedArray(),"correct" to s.correct,"why" to s.explanation,"rule" to s.point,
             "duration" to arrayOf(Traffic3D.lastFullFrame(s.stage,s.right.play),Traffic3D.lastFullFrame(s.stage,s.crash.play)),
@@ -89,6 +90,13 @@ fun main() {
     api.drawArt = { ctx:dynamic,w:Float,h:Float,kind:String,key:String,t:Float,dark:Boolean,variant:Int,view:Int,paths:Boolean ->
         val c=Surface(ctx,w,h)
         when(kind){
+            "junction" -> {
+                Street.crossroads(c,dark)
+                if(key=="left") Street.trafficLight(c,62f,63f,2)
+                if(key=="1") Street.mainRoadSign(c,64f,72f)
+                val cars=if(key=="left") turnLeftCars else priorityLevels[key.toInt()].cars
+                cars.forEach { car -> car.at(t)?.let { (pos,heading) -> c.drawTrackCar(car,pos,heading) } }
+            }
             "traffic" -> {
                 val s=cases.first{it.id==key}
                 val play=if(variant==1)s.crash.play else s.right.play

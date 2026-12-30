@@ -51,3 +51,16 @@ ice = (g.parent/'OverviewLessonScreen.kt').read_text()
 ice = ice[ice.index('private fun pistonDrop'):]
 ice = re.sub(r'(\d+)\.dp\.toPx\(\)',r'\1f',ice.replace('private fun DrawScope.', 'internal fun DrawScope.'))
 (dest/'Engine.kt').write_text('package diagrams\nimport kotlin.math.*\n'+ice)
+
+visual = root/'feature/visual/src/main/kotlin/com/znaky/feature/visual'
+scene = (visual/'Scene.kt').read_text()
+scene = 'package diagrams\nimport com.znaky.core.art.Math\n' + scene[scene.index('import com.znaky.core.art.ArtCanvas'):]
+scene = scene.replace('@Immutable','').replace('toArgb().toLong()', 'value')
+priority = (visual/'PriorityScreen.kt').read_text()
+scene += '\n'+priority[priority.index('internal data class PriorityLevel'):priority.index('/** "Хто першим"')]
+turn = (visual/'ExplainScreen.kt').read_text()
+scene += '\n'+turn[turn.index('private val turnLeftCars'):turn.index('private data class ExplainStep')].replace('private val turnLeftCars','internal val turnLeftCars')
+data['left'] = re.findall(r'ExplainStep\("([^"]+)", "([^"]+)"',turn)
+assert len(data['left']) == 3
+(dest/'Scene.kt').write_text(scene)
+(web/'library.js').write_text('globalThis.materials='+json.dumps(data,ensure_ascii=False)+';')

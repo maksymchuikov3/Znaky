@@ -3,9 +3,11 @@ import UIKit
 
 @main
 struct StartPDR: App {
+    @AppStorage("theme") private var theme = "system"
     var body: some Scene {
         WindowGroup {
             RootView().tint(Color(red: 0.08, green: 0.48, blue: 0.36))
+                .preferredColorScheme(theme == "light" ? .light : theme == "dark" ? .dark : nil)
                 .environment(\.locale, Locale(identifier: "uk_UA"))
         }
     }
@@ -19,7 +21,9 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if let library, let course = Course(rawValue: choice) {
+            if simulatorCheck {
+                Guide(mode: "traffic", course: .car)
+            } else if let library, let course = Course(rawValue: choice) {
                 CourseRoot(library: library, course: course) { choice = "" }.id(course)
             } else if failed {
                 VStack(spacing: 20) {
@@ -119,6 +123,7 @@ struct Dashboard: View {
     @EnvironmentObject private var study: Study
     private var index: Int { lessons.indices.contains(study.data.lesson) ? study.data.lesson : 0 }
     @State private var reading = false
+    @AppStorage("theme") private var theme = "system"
     private var lessons: [Lesson] { course == .boat ? library.water : library.road }
     private var pool: [Question] { library.pool(course) }
     var body: some View {
@@ -128,10 +133,10 @@ struct Dashboard: View {
                     VStack(alignment: .leading, spacing: 18) {
                         SceneArt(course: course)
                         Text(course.detail).font(.subheadline).foregroundStyle(.secondary)
-                        Text("\(lessons[index].id). " + lessons[index].title).font(.title.bold())
-                        Button(index == 0 && study.data.read.isEmpty ? "Почати навчання" : "Продовжити навчання") {
-                            reading = true
-                        }.buttonStyle(Primary())
+                        nextLesson
+                        NavigationLink {
+                            ReferenceList(course: course)
+                        } label: { tile("Довідник", course == .boat ? "Правила плавання та знаки" : "Знаки, розмітка, допомога", "book") }
                         NavigationLink {
                             List(lessons) { lesson in
                                 Button("\(lesson.id). " + lesson.title) {
@@ -175,15 +180,23 @@ struct Dashboard: View {
                     Reader(library: library, course: course, lessons: lessons, index: $study.data.lesson)
                 }
             }.tabItem { Label("Головна", systemImage: "house") }
-            NavigationStack { ReferenceList(course: course) }
-                .tabItem { Label("Довідник", systemImage: "book") }
             NavigationStack {
                 ExamStart(library: library, course: course)
             }.tabItem { Label(course == .boat ? "Тест" : "Іспит", systemImage: "timer") }
-            NavigationStack { StudyPanel(library: library) }
-                .tabItem { Label("Прогрес", systemImage: "chart.bar") }
             NavigationStack {
                 List {
+                    Section {
+                        NavigationLink("Прогрес і повторення") { StudyPanel(library: library) }
+                        if course != .boat {
+                            NavigationLink("План до іспиту") { StudyPlan(library: library) }
+                        }
+                        NavigationLink("Як користуватися") { CourseTour(course: course) }
+                        Picker("Оформлення", selection: $theme) {
+                            Text("Системне").tag("system")
+                            Text("Світле").tag("light")
+                            Text("Темне").tag("dark")
+                        }
+                    }
                     Section("Тип транспорту") {
                         Text(course.name + " · " + course.detail)
                         Button("Змінити транспорт", action: change)
@@ -196,6 +209,35 @@ struct Dashboard: View {
                     }
                 }.navigationTitle("Профіль")
             }.tabItem { Label("Профіль", systemImage: "person") }
+        }
+    }
+
+    @ViewBuilder private var nextLesson: some View {
+        let lesson = lessons[index]
+        let exercises = library.exercises(for: lesson, course: course)
+        let remaining = exercises.filter { !study.data.learned.contains($0.id) }
+        let unread = lessons.firstIndex { !study.data.read.contains($0.id) }
+        let read = study.data.read.contains(lesson.id)
+        let target = read && remaining.isEmpty ? (unread ?? index) : index
+        if read && remaining.isEmpty && unread == nil && course != .boat {
+            if pool.contains(where: { !study.data.learned.contains($0.id) }) {
+                NavigationLink("Опрацювати інші теми") { Topics(library: library, questions: pool) }.buttonStyle(Primary())
+            } else {
+                NavigationLink("Пройти пробний іспит") { ExamStart(library: library, course: course) }.buttonStyle(Primary())
+            }
+        } else {
+            Text("\(lessons[target].id). " + lessons[target].title).font(.title.bold())
+            if read && !remaining.isEmpty {
+                NavigationLink("Закріпити тему") {
+                    Quiz(library: library, questions: Array(remaining.prefix(10)))
+                }.buttonStyle(Primary())
+            } else {
+                let action = unread == nil ? "Повторити курс" : read ? "Наступна тема" : (index == 0 && study.data.read.isEmpty ? "Почати навчання" : "Продовжити навчання")
+                Button(action) {
+                    study.data.lesson = unread == nil ? 0 : target
+                    reading = true
+                }.buttonStyle(Primary())
+            }
         }
     }
 
@@ -354,5 +396,24 @@ struct HomeTiles: View {
             let mode = ["sit":"traffic","dict":"glossary","car":"overview"][key] ?? key
             Guide(mode: mode, course: course).navigationTitle(names[key] ?? key).navigationBarTitleDisplayMode(.inline)
         }
+    }
+}
+
+struct CourseTour: View {
+    let course: Course
+    var body: some View {
+        List {
+            SceneArt(course: course)
+            Section("1. Навчання") {
+                Text(course == .boat ? "Відкрийте урок про судно та документи. У довіднику є правила плавання й знаки на воді." : "Почніть із першого розділу ПДР. Наприкінці позначте його прочитаним і закріпіть тему на практиці.")
+            }
+            Section("2. Розбір") {
+                Text(course == .boat ? "Відкрийте огляд судна, обертайте модель і розберіть її на вузли." : "У ситуаціях 3D виберіть відповідь і порівняйте правильний проїзд із прикладом ДТП. Озвучення вмикається кнопкою.")
+            }
+            Section("3. Перевірка") {
+                Text(course == .boat ? "Тренувальний тест містить 10 питань. За 20 хвилин дайте щонайменше 7 правильних відповідей." : "Пробний іспит містить 20 питань. За 20 хвилин можна припуститися двох помилок.")
+                Text("У профілі відкрийте «Прогрес і повторення», щоб розібрати помилки, налаштувати нагадування або зберегти резервну копію.")
+            }
+        }.navigationTitle("Як користуватися")
     }
 }

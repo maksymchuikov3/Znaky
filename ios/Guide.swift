@@ -2,6 +2,14 @@ import AVFoundation
 import SwiftUI
 import WebKit
 
+var simulatorCheck: Bool {
+#if targetEnvironment(simulator)
+    return ProcessInfo.processInfo.arguments.contains("-CheckGraphic")
+#else
+    return false
+#endif
+}
+
 final class Voice: NSObject, ObservableObject, WKScriptMessageHandler {
     let synth = AVSpeechSynthesizer()
     func speak(_ text: String) {
@@ -13,7 +21,10 @@ final class Voice: NSObject, ObservableObject, WKScriptMessageHandler {
         synth.speak(speech)
     }
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        if let text = message.body as? String { speak(text) }
+        if simulatorCheck && message.name == "diagnostic", let text = message.body as? String {
+            let report = FileManager.default.temporaryDirectory.appendingPathComponent("graphic.txt")
+            try? text.write(to: report, atomically: true, encoding: .utf8)
+        } else if let text = message.body as? String { speak(text) }
     }
 }
 
@@ -32,6 +43,22 @@ struct Guide: UIViewRepresentable {
         }
         """
         config.userContentController.addUserScript(WKUserScript(source: bridge, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        if simulatorCheck {
+            config.userContentController.add(context.coordinator, name: "diagnostic")
+            let probe = """
+            setTimeout(() => {
+                try {
+                    document.querySelector('#app div button').click();
+                    const c = document.querySelector('canvas');
+                    const ctx = c.getContext('2d');
+                    drawArt(ctx,320,240,'traffic',catalog.traffic[0].id,1,false,0,0,true);
+                    const drawn = ctx.getImageData(0,0,320,240).data.some(x=>x>0);
+                    webkit.messageHandlers.diagnostic.postMessage(drawn ? 'drawn' : 'empty');
+                } catch(e) { webkit.messageHandlers.diagnostic.postMessage(String(e)); }
+            }, 1200);
+            """
+            config.userContentController.addUserScript(WKUserScript(source: probe, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        }
         let view = WKWebView(frame: .zero, configuration: config)
         guard let root = Bundle.main.resourceURL else { return view }
         var target = URLComponents(url: root.appendingPathComponent("web/index.html"), resolvingAgainstBaseURL: false)
@@ -43,6 +70,7 @@ struct Guide: UIViewRepresentable {
     static func dismantleUIView(_ uiView: WKWebView, coordinator: Voice) {
         coordinator.speak("")
         uiView.configuration.userContentController.removeScriptMessageHandler(forName: "voice")
+        uiView.configuration.userContentController.removeScriptMessageHandler(forName: "diagnostic")
         uiView.stopLoading()
     }
 }
@@ -54,6 +82,7 @@ struct ReferenceList: View {
             if course != .boat {
                 Section("Дорожній рух") {
                     link("Ситуації в 3D", "traffic", "view.3d")
+                    link("Хто проїде першим?", "junction", "arrow.triangle.branch")
                     link("Дорожні знаки", "signs", "exclamationmark.triangle")
                     link("Розмітка", "markings", "road.lanes")
                     link("Регулювальник", "officer", "figure.stand")
