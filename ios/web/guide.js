@@ -39,7 +39,9 @@ function canvasBox(parent,kind,key,seconds=0,version=0,cues=[]){
     const pane=tag(parent,'div'), canvas=tag(pane,'canvas'),ctx=canvas.getContext('2d');
     const bar=tag(pane,'div',null,'bar');
     let view=0,paths=false,t=0,playing=false,last=0,audio=false,next=0;
-    const traffic=kind==='traffic';
+    const traffic=kind==='traffic',mechanism=kind==='mechanism';
+    const label=mechanism?tag(pane,'p'):null;
+    if(mechanism)canvas.style.aspectRatio='4/3';
     if(kind==='signs'||kind==='officer'){canvas.style.aspectRatio='1';canvas.style.maxWidth='360px'}
     function draw(){
         const w=canvas.clientWidth,h=canvas.clientHeight;
@@ -49,7 +51,13 @@ function canvasBox(parent,kind,key,seconds=0,version=0,cues=[]){
             canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale)
         }
         ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,w,h);ctx.save();
-        try{drawArt(ctx,w,h,kind,key,traffic?t:t/(seconds||1),dark,version,view,paths)}finally{ctx.restore()}
+        try{
+            if(mechanism){
+                const n=cues.length, pos=Math.min(n-.00001,t*n/seconds),step=Math.floor(pos);
+                label.textContent=cues[step].text;
+                drawArt(ctx,w,h,kind,key,pos-step,dark,step,0,false)
+            }else drawArt(ctx,w,h,kind,key,traffic?t:t/(seconds||1),dark,version,view,paths)
+        }finally{ctx.restore()}
     }
     const resize=new ResizeObserver(draw);resize.observe(canvas);
     const prev=cleanup;cleanup=()=>{resize.disconnect();prev()};
@@ -189,12 +197,18 @@ function overview(){
                 const group=tag(root,'details');tag(group,'summary',g.name);
                 group.ontoggle=()=>{if(group.open)set({focus:g.hue})};
                 for(const s of g.systems)button(group,s.title,()=>show(()=>{
-                    const lesson=lessons[s.lesson];tag(root,'h2',s.title);
-                    if(lesson){
+                    function player(key){
+                        const lesson=lessons[key];
                         tag(root,'h3',lesson.title);
+                        const cues=lesson.steps.map((x,i)=>({at:i*lesson.period/lesson.steps.length,text:x.label+'. '+x.text}));
+                        canvasBox(root,'mechanism',key,lesson.period,0,cues);
+                        if(s.lesson==='ice')button(root,key==='ice'?'Весь двигун':'Один циліндр',()=>show(()=>player(key==='ice'?'i4':'ice')));
                         for(const step of lesson.steps){tag(root,'h3',step.label);tag(root,'p',step.text)}
                         if(lesson.note)tag(root,'p',lesson.note);
                         paragraphs(root,lesson.parts)
+                    }
+                    if(lessons[s.lesson]){
+                        player(s.lesson)
                     }else if(s.card){
                         picture(root,'overview/art/'+s.id+'_'+theme+'.webp',s.title);
                         tag(root,'p',s.card.text);paragraphs(root,s.card.facts);

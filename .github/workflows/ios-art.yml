@@ -30,3 +30,6 @@ jobs:
           for (const s of markings) drawArt(ctx,320,192,'markings',s.id,0,false,0,0,false)
           for (const id of ['ice','ev','boat','moto']) drawArt(ctx,400,300,'anatomy',id,0.3,false,0,1,false)
           JS
+          for (const [key,lesson] of Object.entries(materials['overview/overview'].lessons)) {
+            lesson.steps.forEach((_,i)=>drawArt(ctx,320,240,'mechanism',key,.35,true,i,0,false))
+          }

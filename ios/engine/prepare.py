@@ -42,3 +42,12 @@ catalog = (learn/'MarkingCatalog.kt').read_text()
 catalog = catalog.replace('import androidx.compose.runtime.Immutable','').replace('import androidx.compose.ui.graphics.Color','').replace('@Immutable','')
 catalog = catalog[:catalog.index('internal data class MarkingGroup')]+'internal object MarkingCatalog {\n'+catalog[catalog.index('    val items ='):]
 (dest/'MarkingCatalog.kt').write_text(catalog)
+
+mechanism = (g.parent/'MechanismArt.kt').read_text()
+mechanism = 'package diagrams\n' + mechanism[mechanism.index('import kotlin.math.PI'):]
+(dest/'Mechanism.kt').write_text(mechanism)
+(dest/'Diagram.kt').write_text((engine/'Diagram.kt').read_text())
+ice = (g.parent/'OverviewLessonScreen.kt').read_text()
+ice = ice[ice.index('private fun pistonDrop'):]
+ice = re.sub(r'(\d+)\.dp\.toPx\(\)',r'\1f',ice.replace('private fun DrawScope.', 'internal fun DrawScope.'))
+(dest/'Engine.kt').write_text('package diagrams\nimport kotlin.math.*\n'+ice)

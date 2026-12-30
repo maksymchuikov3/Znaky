@@ -1,4 +1,5 @@
 package com.znaky.core.art
+import diagrams.*
 
 import com.znaky.feature.learn.Medicine
 import com.znaky.feature.learn.MarkingCatalog
@@ -108,6 +109,13 @@ fun main() {
                     Car3D.Renderer(model.mesh)
                 }
                 renderer.draw(c,t*360f,18f,Car3D.View.entries[view],key.substringAfter(":","").takeIf { it.isNotEmpty() })
+            }
+            "mechanism" -> with(DrawScope(c,ctx)) {
+                when(key) {
+                    "ice" -> singleCylinder((variant+t)*180f,dark)
+                    "i4" -> fourCylinders((variant+t)*180f+360f,dark)
+                    else -> mechanism(key,variant,t,dark)
+                }
             }
             "car" -> CarScenes.draw(c,CarScenes.Kind.valueOf(key),t,dark)
             "course" -> CourseScenes.draw(c,CourseScenes.Kind.valueOf(key.uppercase()),t,dark)

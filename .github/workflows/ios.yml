@@ -2,11 +2,12 @@ name: iOS Simulator
 on:
   push:
     branches: [ios-development]
-    paths: ['ios/**', '.github/workflows/ios.yml']
+    paths: ['ios/**', '!ios/**.md', '.github/workflows/ios.yml']
+    # Documentation lives outside the build inputs.
   workflow_dispatch:
 concurrency:
   group: ios-simulator-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
