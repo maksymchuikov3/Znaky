@@ -1,0 +1,234 @@
+import SwiftUI
+import UIKit
+
+@main
+struct StartPDR: App {
+    var body: some Scene {
+        WindowGroup {
+            RootView().tint(Color(red: 0.08, green: 0.48, blue: 0.36))
+                .environment(\.locale, Locale(identifier: "uk_UA"))
+        }
+    }
+}
+
+struct RootView: View {
+    @AppStorage("course") private var choice = ""
+    @State private var library: Library?
+    @State private var failed = false
+    @State private var attempt = 0
+
+    var body: some View {
+        Group {
+            if let library, let course = Course(rawValue: choice) {
+                Dashboard(library: library, course: course) { choice = "" }.id(course)
+            } else if failed {
+                VStack(spacing: 20) {
+                    Text("Не вдалося відкрити навчальні матеріали")
+                    Button("Спробувати ще раз") { failed = false; attempt += 1 }
+                }
+            } else if library == nil {
+                ProgressView("Готуємо матеріали…")
+            } else {
+                CoursePicker { choice = $0.rawValue }
+            }
+        }
+        .task(id: attempt) {
+            do {
+                guard let url = Bundle.main.resourceURL else { throw CocoaError(.fileNoSuchFile) }
+                library = try await Task.detached { try Library(root: url) }.value
+            } catch {
+                print(error)
+                failed = true
+            }
+        }
+    }
+}
+
+struct SceneArt: View {
+    let course: Course
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        let asset = "scene_" + course.art + (scheme == .dark ? "" : "_day")
+        if let file = Bundle.main.path(forResource: asset, ofType: "webp"),
+           let image = UIImage(contentsOfFile: file) {
+            Image(uiImage: image).resizable().scaledToFit()
+                .frame(maxWidth: .infinity, maxHeight: 230)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+struct CoursePicker: View {
+    let choose: (Course) -> Void
+    @State private var selected = Course.car
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                Text("Старт ПДР").font(.largeTitle.bold())
+                SceneArt(course: selected)
+                Text("Оберіть тип транспорту").font(.title2.bold())
+                ForEach(Course.allCases) { course in
+                    Button { selected = course } label: {
+                        HStack(spacing: 16) {
+                            Image(systemName: course == .boat ? "ferry.fill" : course == .moto ? "scooter" : "car.fill")
+                                .frame(width: 32)
+                            VStack(alignment: .leading) {
+                                Text(course.name).font(.headline)
+                                Text(course.detail).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: selected == course ? "checkmark.circle.fill" : "circle")
+                        }.padding().background(.background, in: RoundedRectangle(cornerRadius: 20))
+                    }.accessibilityAddTraits(selected == course ? .isSelected : [])
+                }
+                Button("Почати курс") { choose(selected) }.buttonStyle(Primary())
+            }.padding(20)
+        }.background(Color(uiColor: .systemGroupedBackground))
+    }
+}
+
+struct Primary: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.headline).foregroundStyle(.white)
+            .frame(maxWidth: .infinity).padding()
+            .background(Color(red: 0.05, green: 0.40, blue: 0.30), in: RoundedRectangle(cornerRadius: 18))
+            .opacity(configuration.isPressed ? 0.72 : 1)
+    }
+}
+
+struct Dashboard: View {
+    let library: Library
+    let course: Course
+    let change: () -> Void
+    @State private var index = 0
+    @State private var reading = false
+    private var lessons: [Lesson] { course == .boat ? library.water : library.road }
+    private var pool: [Question] { library.pool(course) }
+    var body: some View {
+        TabView {
+            NavigationStack {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        SceneArt(course: course)
+                        Text(course.detail).font(.subheadline).foregroundStyle(.secondary)
+                        Text("\(lessons[index].id). " + lessons[index].title).font(.title.bold())
+                        Button(index == 0 ? "Почати навчання" : "Продовжити навчання") {
+                            reading = true
+                        }.buttonStyle(Primary())
+                        NavigationLink {
+                            List(lessons) { lesson in
+                                Button("\(lesson.id). " + lesson.title) {
+                                    index = lesson.id - 1
+                                    reading = true
+                                }
+                            }.navigationTitle("Зміст")
+                        } label: {
+                            Label(course == .boat ? "Усі уроки" : "Теорія ПДР", systemImage: "book.fill")
+                                .font(.headline).padding(.vertical, 8)
+                        }
+                        Text("Практика").font(.title2.bold())
+                        NavigationLink {
+                            Topics(library: library, questions: pool)
+                        } label: { tile("Усі питання", "\(pool.count) за темами", "list.bullet.rectangle") }
+                        NavigationLink {
+                            Quiz(library: library, questions: Array(pool.shuffled().prefix(20)))
+                        } label: { tile("20 випадкових", "Без таймера", "dice") }
+                    }.padding()
+                }
+                .background(Color(uiColor: .systemGroupedBackground))
+                .navigationTitle("Старт ПДР")
+                .navigationDestination(isPresented: $reading) {
+                    Reader(library: library, course: course, lessons: lessons, index: $index)
+                }
+            }.tabItem { Label("Головна", systemImage: "house") }
+            NavigationStack {
+                ExamStart(library: library, course: course)
+            }.tabItem { Label(course == .boat ? "Тест" : "Іспит", systemImage: "timer") }
+            NavigationStack {
+                List {
+                    Section("Тип транспорту") {
+                        Text(course.name + " · " + course.detail)
+                        Button("Змінити транспорт", action: change)
+                    }
+                    Section("Про курс") {
+                        Text("Незалежний навчальний проєкт. Матеріали доступні офлайн.")
+                        if course != .boat {
+                            Link("Джерело питань ГСЦ МВС", destination: URL(string: "https://hsc.gov.ua/index/poslugi/vidacha-posvidchennya-vodiya/pitannya-ta-ispit-z-pdr/")!)
+                        }
+                    }
+                }.navigationTitle("Профіль")
+            }.tabItem { Label("Профіль", systemImage: "person") }
+        }
+    }
+
+    private func tile(_ title: String, _ detail: String, _ icon: String) -> some View {
+        HStack(spacing: 16) {
+            Image(systemName: icon).font(.title2)
+            VStack(alignment: .leading) {
+                Text(title).font(.headline)
+                Text(detail).font(.subheadline)
+            }
+            Spacer()
+            Image(systemName: "chevron.right")
+        }.foregroundStyle(Color(red: 0.22, green: 0.16, blue: 0.1))
+            .padding().background(Color(red: 0.92, green: 0.86, blue: 0.79), in: RoundedRectangle(cornerRadius: 20))
+    }
+}
+
+struct Reader: View {
+    let library: Library
+    let course: Course
+    let lessons: [Lesson]
+    @Binding var index: Int
+    private var lesson: Lesson { lessons[index] }
+    var body: some View {
+        let items = library.exercises(for: lesson, course: course)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 22) {
+                Text(lesson.title).font(.title.bold())
+                ForEach(lesson.paragraphs.indices, id: \.self) { i in
+                    Text(lesson.paragraphs[i]).lineSpacing(5).textSelection(.enabled)
+                }
+                if !items.isEmpty {
+                    NavigationLink("Закріпити тему · \(min(10, items.count))") {
+                        Quiz(library: library, questions: Array(items.shuffled().prefix(10)))
+                    }.buttonStyle(Primary())
+                    if items.count > 10 {
+                        NavigationLink("Усі питання розділу (\(items.count))") {
+                            Quiz(library: library, questions: items)
+                        }
+                    }
+                }
+                if index + 1 < lessons.count {
+                    Button("Наступна тема") { index += 1 }.buttonStyle(Primary())
+                } else {
+                    NavigationLink("Усі теми для практики") {
+                        Topics(library: library, questions: library.pool(course))
+                    }
+                }
+            }.padding()
+        }.id(lesson.id)
+            .navigationTitle("Урок \(lesson.id) з \(lessons.count)")
+            .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct Topics: View {
+    let library: Library
+    let questions: [Question]
+    var body: some View {
+        let grouped = Dictionary(grouping: questions, by: \.topicId)
+        List(library.topics) { topic in
+            if let items = grouped[topic.id] {
+                NavigationLink {
+                    Quiz(library: library, questions: items)
+                } label: {
+                    VStack(alignment: .leading) {
+                        Text(topic.number + ". " + topic.title)
+                        Text("Питань: \(items.count)").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }.navigationTitle("Усі питання")
+    }
+}

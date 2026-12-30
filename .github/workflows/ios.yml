@@ -1,0 +1,20 @@
+name: iOS Simulator
+on:
+  push:
+    branches: [ios-development]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate shared course and exam data
+        run: |
+          xcrun swiftc ios/Model.swift ios/Checks/main.swift -o "$RUNNER_TEMP/check"
+          "$RUNNER_TEMP/check"
+      - name: Compile SwiftUI for Simulator
+        run: |
+          xcodebuild -project ios/StartPDR.xcodeproj -target StartPDR -configuration Debug -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO SYMROOT="$RUNNER_TEMP/products" build
