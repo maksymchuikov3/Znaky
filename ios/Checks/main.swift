@@ -5,7 +5,7 @@ let stage = FileManager.default.temporaryDirectory.appendingPathComponent(UUID()
 let fm = FileManager.default
 try fm.createDirectory(at: stage, withIntermediateDirectories: true)
 defer { try? fm.removeItem(at: stage) }
-for (name, path) in ["content": "core/data/src/main/assets/content",
+for (name, path) in ["pdr": "feature/learn/src/main/assets/pdr", "content": "core/data/src/main/assets/content",
                      "pdr.json": "feature/learn/src/main/assets/pdr/pdr.json",
                      "boat.json": "feature/car/src/main/assets/courses/boat.json"] {
     try fm.createSymbolicLink(at: stage.appendingPathComponent(name), withDestinationURL: base.appendingPathComponent(path))

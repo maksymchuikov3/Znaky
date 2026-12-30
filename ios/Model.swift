@@ -85,6 +85,8 @@ struct Library {
     let topics: [Topic]
     let rules: [String: String]
     let questions: [Question]
+    struct Illustration: Decodable { let file, caption: String }
+    let illustrations: [String: [Illustration]]
     let road, water: [Lesson]
     let root: URL
 
@@ -93,6 +95,7 @@ struct Library {
         func read<T: Decodable>(_ path: String) throws -> T {
             try JSONDecoder().decode(T.self, from: Data(contentsOf: root.appendingPathComponent(path)))
         }
+        illustrations = try read("pdr/ill/index.json")
         let bank: Bank = try read("content/questions.json")
         topics = bank.topics
         questions = bank.questions

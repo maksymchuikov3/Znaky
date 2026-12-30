@@ -37,6 +37,7 @@ struct Quiz: View {
     let library: Library
     let exam: Course?
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var study: Study
     @State private var current = 0
     @State private var answers = [String: String]()
     @State private var selected: String?
@@ -96,6 +97,11 @@ struct Quiz: View {
                 do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
             }
         }
+        .onChange(of: done) { _, finished in
+            guard finished, let exam else { return }
+            let passed = answers.count == items.count && correct >= (exam == .boat ? 7 : 18)
+            study.data.attempts.insert(Attempt(id: UUID(), date: Date(), correct: correct, count: items.count, passed: passed), at: 0)
+        }
         .onChange(of: phase) { _, state in if state == .active { refresh() } }
     }
 
@@ -115,12 +121,18 @@ struct Quiz: View {
     private func page(_ q: Question) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             ProgressView(value: Double(answers.count), total: Double(items.count))
+            Button {
+                if study.data.saved.contains(q.id) { study.data.saved.remove(q.id) }
+                else { study.data.saved.insert(q.id) }
+            } label: {
+                Label(study.data.saved.contains(q.id) ? "У збереженому" : "Зберегти питання", systemImage: study.data.saved.contains(q.id) ? "bookmark.fill" : "bookmark")
+            }
             Text(q.text).font(.title3.bold())
             if let file = q.image { picture(file) }
             ForEach(q.answers) { a in
                 Button {
                     selected = a.id
-                    if exam == nil { answers[q.id] = a.id }
+                    if exam == nil { answers[q.id] = a.id; study.record(q, a.id) }
                 } label: {
                     HStack {
                         Image(systemName: selected == a.id ? "checkmark.circle.fill" : "circle")
@@ -133,6 +145,7 @@ struct Quiz: View {
                     refresh()
                     guard !done, let selected, items[current].id == q.id else { return }
                     answers[q.id] = selected
+                    study.record(q, selected)
                     if exam != .boat && answers.count - correct > 2 { done = true }
                     else { advance() }
                 }.buttonStyle(Primary()).disabled(selected == nil).opacity(selected == nil ? 0.45 : 1)
@@ -166,6 +179,9 @@ struct Quiz: View {
                 Text(pass ? "Складено" : "Не складено").font(.title.bold())
                 if remaining == 0 { Text("Час вичерпано") }
                 if exam == .boat { Text("Перевірено лише правила плавання.") }
+            }
+            if !missed.isEmpty {
+                NavigationLink("Опрацювати помилки") { Quiz(library: library, questions: missed) }
             }
             Button("Готово") { dismiss() }.buttonStyle(Primary())
             if !missed.isEmpty { Text("Помилки та пропущені питання").font(.title2.bold()) }

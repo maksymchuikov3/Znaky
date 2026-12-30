@@ -20,7 +20,7 @@ struct RootView: View {
     var body: some View {
         Group {
             if let library, let course = Course(rawValue: choice) {
-                Dashboard(library: library, course: course) { choice = "" }.id(course)
+                CourseRoot(library: library, course: course) { choice = "" }.id(course)
             } else if failed {
                 VStack(spacing: 20) {
                     Text("Не вдалося відкрити навчальні матеріали")
@@ -96,11 +96,28 @@ struct Primary: ButtonStyle {
     }
 }
 
+struct CourseRoot: View {
+    let library: Library
+    let course: Course
+    let change: () -> Void
+    @StateObject private var study: Study
+    init(library: Library, course: Course, change: @escaping () -> Void) {
+        self.library = library
+        self.course = course
+        self.change = change
+        _study = StateObject(wrappedValue: Study(course))
+    }
+    var body: some View {
+        Dashboard(library: library, course: course, change: change).environmentObject(study)
+    }
+}
+
 struct Dashboard: View {
     let library: Library
     let course: Course
     let change: () -> Void
-    @State private var index = 0
+    @EnvironmentObject private var study: Study
+    private var index: Int { lessons.indices.contains(study.data.lesson) ? study.data.lesson : 0 }
     @State private var reading = false
     private var lessons: [Lesson] { course == .boat ? library.water : library.road }
     private var pool: [Question] { library.pool(course) }
@@ -112,19 +129,29 @@ struct Dashboard: View {
                         SceneArt(course: course)
                         Text(course.detail).font(.subheadline).foregroundStyle(.secondary)
                         Text("\(lessons[index].id). " + lessons[index].title).font(.title.bold())
-                        Button(index == 0 ? "Почати навчання" : "Продовжити навчання") {
+                        Button(index == 0 && study.data.read.isEmpty ? "Почати навчання" : "Продовжити навчання") {
                             reading = true
                         }.buttonStyle(Primary())
                         NavigationLink {
                             List(lessons) { lesson in
                                 Button("\(lesson.id). " + lesson.title) {
-                                    index = lesson.id - 1
+                                    study.data.lesson = lesson.id - 1
                                     reading = true
                                 }
                             }.navigationTitle("Зміст")
                         } label: {
                             Label(course == .boat ? "Усі уроки" : "Теорія ПДР", systemImage: "book.fill")
                                 .font(.headline).padding(.vertical, 8)
+                        }
+                        if course != .boat {
+                            NavigationLink { Guide(mode: "traffic", course: course).navigationTitle("Ситуації в 3D").navigationBarTitleDisplayMode(.inline) } label: {
+                                tile("Ситуації в 3D", "Перехрестя, кільце, обгін", "view.3d")
+                            }
+                        }
+                        if !study.data.mistakes.isEmpty {
+                            NavigationLink {
+                                Quiz(library: library, questions: pool.filter { study.data.mistakes.contains($0.id) })
+                            } label: { tile("Розібрати помилки", String(study.data.mistakes.count), "arrow.clockwise") }
                         }
                         Text("Практика").font(.title2.bold())
                         NavigationLink {
@@ -138,12 +165,16 @@ struct Dashboard: View {
                 .background(Color(uiColor: .systemGroupedBackground))
                 .navigationTitle("Старт ПДР")
                 .navigationDestination(isPresented: $reading) {
-                    Reader(library: library, course: course, lessons: lessons, index: $index)
+                    Reader(library: library, course: course, lessons: lessons, index: $study.data.lesson)
                 }
             }.tabItem { Label("Головна", systemImage: "house") }
+            NavigationStack { ReferenceList(course: course) }
+                .tabItem { Label("Довідник", systemImage: "book") }
             NavigationStack {
                 ExamStart(library: library, course: course)
             }.tabItem { Label(course == .boat ? "Тест" : "Іспит", systemImage: "timer") }
+            NavigationStack { StudyPanel(library: library) }
+                .tabItem { Label("Прогрес", systemImage: "chart.bar") }
             NavigationStack {
                 List {
                     Section("Тип транспорту") {
@@ -180,14 +211,34 @@ struct Reader: View {
     let course: Course
     let lessons: [Lesson]
     @Binding var index: Int
+    @EnvironmentObject private var study: Study
+    @StateObject private var voice = Voice()
+    @Environment(\.colorScheme) private var scheme
     private var lesson: Lesson { lessons[index] }
     var body: some View {
         let items = library.exercises(for: lesson, course: course)
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 22) {
                 Text(lesson.title).font(.title.bold())
+                HStack {
+                    Button("Слухати") { voice.speak(lesson.paragraphs.joined(separator: " ")) }
+                    Spacer()
+                    Button("Зупинити") { voice.speak("") }
+                }
                 ForEach(lesson.paragraphs.indices, id: \.self) { i in
                     Text(lesson.paragraphs[i]).lineSpacing(5).textSelection(.enabled)
+                    if course != .boat {
+                        ForEach(library.illustrations[String(lesson.paragraphs[i].prefix { !$0.isWhitespace })] ?? [], id: \.file) { art in
+                            let file = "pdr/ill/" + art.file + (scheme == .dark ? "_D.webp" : "_L.webp")
+                            if let image = UIImage(contentsOfFile: library.root.appendingPathComponent(file).path) {
+                                Image(uiImage: image).resizable().scaledToFit().accessibilityLabel(art.caption)
+                                Text(art.caption).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+                Button(study.data.read.contains(lesson.id) ? "Прочитано ✓" : "Позначити як прочитане") {
+                    study.data.read.insert(lesson.id)
                 }
                 if !items.isEmpty {
                     NavigationLink("Закріпити тему · \(min(10, items.count))") {
@@ -200,14 +251,14 @@ struct Reader: View {
                     }
                 }
                 if index + 1 < lessons.count {
-                    Button("Наступна тема") { index += 1 }.buttonStyle(Primary())
+                    Button("Наступна тема") { voice.speak(""); study.data.read.insert(lesson.id); index += 1 }.buttonStyle(Primary())
                 } else {
                     NavigationLink("Усі теми для практики") {
                         Topics(library: library, questions: library.pool(course))
                     }
                 }
             }.padding()
-        }.id(lesson.id)
+        }.id(lesson.id).onDisappear { voice.speak("") }
             .navigationTitle("Урок \(lesson.id) з \(lessons.count)")
             .navigationBarTitleDisplayMode(.inline)
     }

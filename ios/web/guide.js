@@ -1,0 +1,235 @@
+'use strict';
+const root=document.getElementById('app'), [mode,vehicle]=location.hash.slice(1).split('/');
+const dark=matchMedia('(prefers-color-scheme: dark)').matches, theme=dark?'dark':'light';
+const source=globalThis.materials||{}, data=globalThis.catalog||{};
+let frame=0,stack=[],cleanup=()=>{},stopSpeech=()=>window.webkit?.messageHandlers?.voice?.postMessage('');
+function tag(parent,type,text,cls) {
+    const e=document.createElement(type);
+    if (cls)e.className=cls;
+    if (text!=null)e.textContent=String(text).replaceAll('**','');
+    parent.append(e);return e;
+}
+function button(parent,text,fn,cls){const b=tag(parent,'button',text,cls);b.onclick=fn;return b}
+function speak(text){window.webkit?.messageHandlers?.voice?.postMessage(text)}
+function picture(parent,path,title){
+    const image=tag(parent,'img');image.alt=title||'';image.src='../'+path;image.loading='lazy';
+    image.onerror=()=>image.remove();
+}
+function show(fn,back=false){
+    cancelAnimationFrame(frame);cleanup();cleanup=()=>{};stopSpeech();root.replaceChildren();
+    if(!back)stack.push(fn);
+    if(stack.length>1)button(root,'‹ Назад до списку',()=>{stack.pop();show(stack.at(-1),true)});
+    fn();scrollTo(0,0);
+}
+function menu(entries,open){
+    const search=tag(root,'input');search.type='search';search.placeholder='Пошук';
+    const box=tag(root,'div');
+    function render(){
+        box.replaceChildren();
+        for(const e of entries.filter(e=>e.name.toLowerCase().includes(search.value.toLowerCase().trim())))
+            button(box,e.name+'  ›',()=>show(()=>open(e)));
+        if(!box.children.length)tag(box,'p','Нічого не знайдено');
+    }
+    search.oninput=render;render();
+}
+function paragraphs(parent,arr){
+    for(const text of arr||[])tag(parent,'p',Array.isArray(text)?text.join(' · '):text);
+}
+function canvasBox(parent,kind,key,seconds=0,version=0,cues=[]){
+    const pane=tag(parent,'div'), canvas=tag(pane,'canvas'),ctx=canvas.getContext('2d');
+    const bar=tag(pane,'div',null,'bar');
+    let view=0,paths=false,t=0,playing=false,last=0,audio=false,next=0;
+    const traffic=kind==='traffic';
+    if(kind==='signs'||kind==='officer'){canvas.style.aspectRatio='1';canvas.style.maxWidth='360px'}
+    function draw(){
+        const w=canvas.clientWidth,h=canvas.clientHeight;
+        if(!w||!h)return;
+        const scale=Math.min(devicePixelRatio,2);
+        if(canvas.width!==Math.round(w*scale)||canvas.height!==Math.round(h*scale)){
+            canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale)
+        }
+        ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,w,h);ctx.save();
+        try{drawArt(ctx,w,h,kind,key,traffic?t:t/(seconds||1),dark,version,view,paths)}finally{ctx.restore()}
+    }
+    const resize=new ResizeObserver(draw);resize.observe(canvas);
+    const prev=cleanup;cleanup=()=>{resize.disconnect();prev()};
+    if(seconds){
+        const slider=tag(pane,'input');slider.type='range';slider.min=0;slider.max=seconds;slider.step=.01;slider.value=0;
+        slider.setAttribute('aria-label','Позиція відтворення');
+        function tick(now){
+            if(!playing)return;
+            if(last)t=Math.min(seconds,t+Math.min(.1,(now-last)/1000));last=now;
+            slider.value=t;draw();
+            if(audio&&next<cues.length&&t>=cues[next].at)speak(cues[next++].text);
+            if(t<seconds)frame=requestAnimationFrame(tick);
+            else {playing=false;play.textContent='Повторити'}
+        }
+        const play=button(bar,'Відтворити',()=>{
+            if(t>=seconds){t=0;next=0}
+            playing=!playing;last=0;play.textContent=playing?'Пауза':'Відтворити';
+            cancelAnimationFrame(frame);
+            if(playing)frame=requestAnimationFrame(tick);else stopSpeech()
+        },'primary');
+        slider.oninput=()=>{t=+slider.value;next=cues.filter(x=>x.at<t).length;stopSpeech();draw()};
+        if(cues.length)button(bar,'Озвучити',e=>{
+            audio=!audio;e.target.textContent=audio?'Вимкнути звук':'Озвучити';
+            if(!audio)stopSpeech();else if(!playing)play.click()
+        });
+    }
+    if(traffic){
+        button(bar,'Ракурс',e=>{view=(view+1)%3;e.target.textContent=['Місто','Схема','З білета'][view];draw()});
+        if(seconds)button(bar,'Траєкторії',e=>{paths=!paths;e.target.classList.toggle('active',paths);draw()})
+    }
+    button(bar,'На весь екран',e=>{e.target.textContent=pane.classList.toggle('full')?'Згорнути':'На весь екран'});
+}
+function traffic(s,version=-1){
+    tag(root,'small',s.topic);tag(root,'h2',s.title);
+    if(version<0){
+        canvasBox(root,'traffic',s.id);
+        tag(root,'p',s.question);
+        s.answers.forEach((text,i)=>button(root,text,()=>{
+            s.picked=i;
+            stack.pop();show(()=>traffic(s,0))
+        }));
+        return
+    }
+    const tabs=tag(root,'div',null,'bar');
+    ['Правильний проїзд','Приклад ДТП'].forEach((label,v)=>button(tabs,label,()=>{
+        stack.pop();show(()=>traffic(s,v))
+    },v===version?'active':''));
+    canvasBox(root,'traffic',s.id,s.duration[version],version,s.narration[version]);
+    tag(root,'h3',s.picked===s.correct?'Правильно':'Правильна відповідь');
+    tag(root,'p',s.answers[s.correct]);tag(root,'h3','Чому так?');tag(root,'p',s.why);
+    tag(root,'h3','Правила з ПДР');tag(root,'p',s.rule);
+    button(root,'Ще раз',()=>{stack.pop();show(()=>traffic(s))});
+}
+function glossary(){
+    const terms=source.terms.filter(t=>(t[1]==='WATER')===(vehicle==='boat'));
+    button(root,'Перевірити знання',()=>show(()=>{
+        const draw=()=>{
+            const options=terms.slice().sort(()=>Math.random()-.5).slice(0,4);
+            const term=options[Math.floor(Math.random()*options.length)];
+            tag(root,'p',term[2]);
+            const group=tag(root,'div');
+            options.forEach(t=>button(group,t[0],()=>{
+                group.replaceChildren();tag(group,'h3',t===term?'Правильно':'Правильна відповідь: '+term[0]);
+                button(group,'Далі',()=>{stack.pop();show(draw)},'primary')
+            }))
+        };draw()
+    }));
+    menu(terms.map(t=>({name:t[0],t})),({t})=>{
+        tag(root,'h2',t[0]);if(t[6])picture(root,'glossary/'+t[6]+(dark?'_D':'_L')+'.webp',t[0]);
+        tag(root,'p',t[2]);tag(root,'small',t[3]);paragraphs(root,[t[4],t[5]].filter(Boolean));
+        button(root,'Озвучити',()=>speak(t[2]));
+    })
+}
+function reference(){
+    const list=mode==='officer'?[{id:'sides',title:'Руки в сторони'},{id:'forward',title:'Права рука вперед'},{id:'up',title:'Рука вгору'}]:
+        mode==='markings'?data.markings.map(id=>({id,title:'Розмітка'})):data[mode];
+    menu(list.map(v=>({...v,name:((mode==='signs'||mode==='markings')?v.id+' · ':'')+v.title})),v=>{
+        tag(root,'h2',v.name);canvasBox(root,mode,v.id);tag(root,'p',v.why);
+        paragraphs(root,v.steps);if(v.avoid?.length){tag(root,'h3','Чого уникати');paragraphs(root,v.avoid)}
+        tag(root,'small',v.source);
+        if(mode==='aid')button(root,'Озвучити',()=>speak(v.steps.join('. ')))
+    })
+}
+function boatRefs(){
+    for(const path of ['pdr/boat','pdr/psvv']){
+        const book=source[path];tag(root,'h3',book.title);
+        for(const s of book.sections)button(root,s.title,()=>show(()=>{
+            tag(root,'h2',s.title);
+            for(const point of s.points){
+                tag(root,'h3',point.n);
+                for(const b of point.blocks){
+                    if(b.src)picture(root,b.src);
+                    if(b.text)tag(root,'p',[b.mark,b.text].filter(Boolean).join(' '));
+                    paragraphs(root,b.rows)
+                }
+            }
+        }))
+    }
+}
+function course(){
+    const d=source['courses/'+vehicle];
+    menu((d.chapters||d.lessons).map(v=>({...v,name:v.title})),v=>{
+        tag(root,'h2',v.title);
+        for(const item of v.steps||v.cards)button(root,item.title,()=>show(()=>{
+            tag(root,'h2',item.title);
+            if(item.scene)canvasBox(root,'course',item.scene,7);
+            if(item.text)tag(root,'p',item.text);
+            paragraphs(root,item.facts);
+            if(item.ref)tag(root,'small',item.ref);
+            for(const q of item.quotes||[]){tag(root,'h3',q.label);paragraphs(root,q.text)}
+        }))
+    })
+}
+function overview(){
+    const {vehicles,lessons}=source['overview/overview'];
+    for(const v of vehicles.filter(v=>v.id===vehicle||(vehicle==='car'&&v.id==='ev'))){
+        button(root,v.name,()=>show(()=>{
+            const pane=tag(root,'div'),frame3d=tag(pane,'iframe');
+            frame3d.src='../overview3d/index.html'+(dark?'?dark':'')+'#'+v.id;
+            const controls=tag(pane,'div',null,'bar');
+            const set=o=>frame3d.contentWindow?.rz?.set(o);
+            button(controls,'На весь екран',e=>{e.target.textContent=pane.classList.toggle('full')?'Згорнути':'На весь екран'});
+            const range=tag(pane,'input');range.type='range';range.min=0;range.max=1;range.step=.01;range.value=0;
+            range.setAttribute('aria-label','Розібрати на вузли');
+            range.oninput=()=>set({focus:null,explode:+range.value});
+            button(controls,'Зібрати',()=>{range.value=0;set({focus:null,explode:0,animate:true})});
+            button(controls,'Розібрати',()=>{range.value=1;set({focus:null,explode:1,animate:true})});
+            button(root,'Огляд у розрізі та схема',()=>show(()=>parts(v.id==='car'?'ice':v.id)));
+            for(const g of v.groups){
+                const group=tag(root,'details');tag(group,'summary',g.name);
+                group.ontoggle=()=>{if(group.open)set({focus:g.hue})};
+                for(const s of g.systems)button(group,s.title,()=>show(()=>{
+                    const lesson=lessons[s.lesson];tag(root,'h2',s.title);
+                    if(lesson){
+                        tag(root,'h3',lesson.title);
+                        for(const step of lesson.steps){tag(root,'h3',step.label);tag(root,'p',step.text)}
+                        if(lesson.note)tag(root,'p',lesson.note);
+                        paragraphs(root,lesson.parts)
+                    }else if(s.card){
+                        picture(root,'overview/art/'+s.id+'_'+theme+'.webp',s.title);
+                        tag(root,'p',s.card.text);paragraphs(root,s.card.facts);
+                    }
+                }))
+            }
+        }),'primary')
+    }
+}
+function parts(id){
+    const d=source['anatomy/parts'],v=d.kinds[id];
+    tag(root,'h2',v.title);tag(root,'p',v.lead);
+    const art=tag(root,'img'),bar=tag(root,'div',null,'bar');
+    function set(key){art.src='../anatomy/schema/'+id+'_'+key+'_'+theme+'.webp'}
+    set('xr');
+    for(const [code,label] of [['out','Зовні'],['xr','У розрізі'],['sch','Схема']])button(bar,label,()=>set(code));
+    for(const k of v.parts){
+        const p=d.parts[k],detail=tag(root,'details');tag(detail,'summary',p.name);
+        tag(detail,'p',p.kid);paragraphs(detail,p.how);paragraphs(detail,p.facts);paragraphs(detail,p.check);tag(detail,'p',p.exam)
+    }
+}
+function start(){
+    if(mode==='overview')return overview();
+    if(mode==='glossary')return glossary();
+    if(mode==='books')return boatRefs();
+    if(mode==='water'){
+        for(const group of source['water/signs'].groups){
+            tag(root,'h2',group.title);
+            for(const s of group.signs){
+                const el=tag(root,'details');tag(el,'summary',s.index+' · '+s.name);
+                picture(el,s.image,s.name);tag(el,'p',s.about);for(const t of s.tables||[])picture(el,t.src)
+            }
+        }
+        return
+    }
+    if(mode==='course')return course();
+    if(mode==='traffic')return menu(data.traffic.map(s=>({...s,name:s.topic+' · '+s.title})),s=>traffic(s));
+    if(mode==='car'){
+        for(const [k,title] of Object.entries({BRAKES:'Гальма',ABS:'ABS',STOPPING:'Зупинний шлях',REGEN:'Рекуперація',CHARGING:'Заряджання',HIGH_VOLTAGE:'Висока напруга'}))
+            button(root,title,()=>show(()=>{tag(root,'h2',title);canvasBox(root,'car',k,6)}));
+        return
+    }
+    reference()
+}
+show(start)
