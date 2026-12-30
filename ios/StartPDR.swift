@@ -143,23 +143,30 @@ struct Dashboard: View {
                             Label(course == .boat ? "Усі уроки" : "Теорія ПДР", systemImage: "book.fill")
                                 .font(.headline).padding(.vertical, 8)
                         }
-                        if course != .boat {
-                            NavigationLink { Guide(mode: "traffic", course: course).navigationTitle("Ситуації в 3D").navigationBarTitleDisplayMode(.inline) } label: {
-                                tile("Ситуації в 3D", "Перехрестя, кільце, обгін", "view.3d")
+                        if let pending = study.data.practice {
+                            let bank = Dictionary(uniqueKeysWithValues: pool.map { ($0.id,$0) })
+                            let questions = pending.ids.compactMap { bank[$0] }
+                            if !questions.isEmpty && questions.count == pending.ids.count {
+                                NavigationLink {
+                                    Quiz(library: library, questions: questions, resume: pending)
+                                } label: { tile("Продовжити практику", "Відповідей: \(pending.answers.count) з \(questions.count)", "play.fill") }
                             }
+                        }
+                        let due = pool.filter { (study.data.due[$0.id] ?? .distantFuture) <= Date() }
+                        if !due.isEmpty {
+                            NavigationLink {
+                                Quiz(library: library, questions: due)
+                            } label: { tile("Повторити сьогодні", String(due.count), "calendar") }
                         }
                         if !study.data.mistakes.isEmpty {
                             NavigationLink {
                                 Quiz(library: library, questions: pool.filter { study.data.mistakes.contains($0.id) })
                             } label: { tile("Розібрати помилки", String(study.data.mistakes.count), "arrow.clockwise") }
                         }
-                        Text("Практика").font(.title2.bold())
-                        NavigationLink {
-                            Topics(library: library, questions: pool)
-                        } label: { tile("Усі питання", "\(pool.count) за темами", "list.bullet.rectangle") }
-                        NavigationLink {
-                            Quiz(library: library, questions: Array(pool.shuffled().prefix(20)))
-                        } label: { tile("20 випадкових", "Без таймера", "dice") }
+                        if course != .boat {
+                            NavigationLink("План до іспиту") { StudyPlan(library: library) }
+                        }
+                        HomeTiles(library: library, course: course)
                     }.padding()
                 }
                 .background(Color(uiColor: .systemGroupedBackground))
@@ -281,5 +288,71 @@ struct Topics: View {
                 }
             }
         }.navigationTitle("Усі питання")
+    }
+}
+
+struct HomeTiles: View {
+    let library: Library
+    let course: Course
+    @EnvironmentObject private var study: Study
+    @Environment(\.colorScheme) private var scheme
+    @State private var editing = false
+    @State private var order = [String]()
+    private var all: [String] {
+        course == .boat ? ["water","books","saved","dict","car","list"] : ["list","sit","dice","dict","saved","car"]
+    }
+    private var keys: [String] {
+        guard let value = study.data.order, Set(value) == Set(all), value.count == all.count else { return all }
+        return value
+    }
+    private var questions: [Question] { library.pool(course) }
+    private let names = ["list":"Усі питання","sit":"Ситуації в 3D","dice":"20 випадкових","dict":"Словник","saved":"Збережене","car":"Огляд ТЗ","water":"Знаки на воді","books":"Правила плавання"]
+    var body: some View {
+        HStack {
+            Text("Практика").font(.title2.bold())
+            Spacer()
+            Button("Змінити порядок") { order = keys; editing = true }
+        }
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], spacing: 12) {
+            ForEach(keys, id: \.self) { key in
+                NavigationLink { destination(key) } label: {
+                    VStack(alignment: .leading) {
+                        Text(names[key] ?? key).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                        let asset = (key == "water" ? "sit" : key == "books" ? "list" : key)
+                        let file = "tile_ill_" + asset + (scheme == .dark ? "_dark" : "")
+                        if let path = Bundle.main.path(forResource: file, ofType: "webp"), let image = UIImage(contentsOfFile: path) {
+                            Image(uiImage: image).resizable().scaledToFit().frame(height: 72).accessibilityHidden(true)
+                        }
+                    }.padding(12).background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+                }.buttonStyle(.plain)
+            }
+        }.sheet(isPresented: $editing) {
+            NavigationStack {
+                List {
+                    ForEach(order,id: \.self) { key in Text(names[key] ?? key) }
+                        .onMove { order.move(fromOffsets: $0, toOffset: $1) }
+                }.environment(\.editMode, .constant(.active))
+                    .navigationTitle("Порядок карток")
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Готово") { study.data.order = order; editing = false }
+                        }
+                        ToolbarItem(placement: .cancellationAction) { Button("Скинути") { order = all } }
+                    }
+            }
+        }
+    }
+    @ViewBuilder private func destination(_ key: String) -> some View {
+        switch key {
+        case "list": Topics(library: library, questions: questions)
+        case "dice": Quiz(library: library, questions: Array(questions.shuffled().prefix(20)))
+        case "saved":
+            let saved = questions.filter { study.data.saved.contains($0.id) }
+            if saved.isEmpty { ContentUnavailableView("Ще немає збережених питань", systemImage: "bookmark") }
+            else { Quiz(library: library, questions: saved) }
+        default:
+            let mode = ["sit":"traffic","dict":"glossary","car":"overview"][key] ?? key
+            Guide(mode: mode, course: course).navigationTitle(names[key] ?? key).navigationBarTitleDisplayMode(.inline)
+        }
     }
 }

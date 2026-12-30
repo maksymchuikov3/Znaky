@@ -27,3 +27,16 @@ for course in Course.allCases {
     }
     print(course.name, library.pool(course).count)
 }
+
+let today = Calendar.current.startOfDay(for: Date())
+func plus(_ days: Int) -> Date { Calendar.current.date(byAdding: .day, value: days, to: today)! }
+func schedule(_ old: Int?, _ due: Int, _ right: Bool = true, _ unsure: Bool = false, _ exam: Date? = nil) -> (Int, Date) {
+    Review.next(id: "test", level: old, due: plus(due), right: right, unsure: unsure, exam: exam, now: today)
+}
+precondition(schedule(nil,0) == (1,plus(1)))
+precondition(schedule(2,2) == (2,plus(2)))
+precondition(schedule(2,0,true,true) == (2,plus(1)))
+precondition(schedule(4,0) == (5,plus(60)))
+precondition(schedule(3,0,false) == (0,today))
+precondition(schedule(0,0,false) == (0,plus(1)))
+precondition((plus(3)..<plus(9)).contains(schedule(4,0,true,false,plus(9)).1))

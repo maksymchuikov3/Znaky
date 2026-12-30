@@ -40,6 +40,7 @@ struct Quiz: View {
     @EnvironmentObject private var study: Study
     @State private var current = 0
     @State private var answers = [String: String]()
+    @State private var unsure = false
     @State private var selected: String?
     @State private var done = false
     @State private var exit = false
@@ -48,9 +49,14 @@ struct Quiz: View {
     @State private var deadline: ContinuousClock.Instant?
     @Environment(\.scenePhase) private var phase
 
-    init(library: Library, questions: [Question], exam: Course? = nil) {
+    init(library: Library, questions: [Question], exam: Course? = nil, resume: PracticeState? = nil) {
         self.library = library
         self.exam = exam
+        if let resume, resume.ids == questions.map(\.id), questions.indices.contains(resume.current),
+           Set(resume.ids).count == questions.count, Set(resume.answers.keys).isSubset(of: Set(resume.ids)) {
+            _current = State(initialValue: resume.current)
+            _answers = State(initialValue: resume.answers)
+        }
         _items = State(initialValue: questions)
     }
     // Freeze the random order for this presentation across SwiftUI updates.
@@ -97,8 +103,11 @@ struct Quiz: View {
                 do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
             }
         }
+        .onChange(of: answers) { _, _ in checkpoint() }
+        .onChange(of: current) { _, _ in checkpoint() }
         .onChange(of: done) { _, finished in
-            guard finished, let exam else { return }
+            guard finished else { return }
+            guard let exam else { study.data.practice = nil; return }
             let passed = answers.count == items.count && correct >= (exam == .boat ? 7 : 18)
             study.data.attempts.insert(Attempt(id: UUID(), date: Date(), correct: correct, count: items.count, passed: passed), at: 0)
         }
@@ -129,13 +138,14 @@ struct Quiz: View {
             }
             Text(q.text).font(.title3.bold())
             if let file = q.image { picture(file) }
+            if exam == nil && answers[q.id] == nil { Toggle("Не впевнений у відповіді", isOn: $unsure) }
             ForEach(q.answers) { a in
                 Button {
                     selected = a.id
-                    if exam == nil { answers[q.id] = a.id; study.record(q, a.id) }
+                    if exam == nil { answers[q.id] = a.id; study.record(q, a.id, unsure: unsure) }
                 } label: {
                     HStack {
-                        Image(systemName: selected == a.id ? "checkmark.circle.fill" : "circle")
+                        Image(systemName: (selected ?? answers[q.id]) == a.id ? "checkmark.circle.fill" : "circle")
                         Text(a.text).frame(maxWidth: .infinity, alignment: .leading)
                     }.padding().background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
                 }.foregroundStyle(.primary).disabled(answers[q.id] != nil)
@@ -181,6 +191,14 @@ struct Quiz: View {
                 if exam == .boat { Text("Перевірено лише правила плавання.") }
             }
             if !missed.isEmpty {
+                let refs = Set(missed.flatMap { $0.ruleRefs ?? [] })
+                let used = Set(items.map(\.id))
+                let similar = library.pool(study.course).filter { !used.contains($0.id) && !refs.isDisjoint(with: $0.ruleRefs ?? []) }
+                if !similar.isEmpty {
+                    NavigationLink("Схожі питання за правилами") {
+                        Quiz(library: library, questions: Array(similar.shuffled().prefix(10)))
+                    }
+                }
                 NavigationLink("Опрацювати помилки") { Quiz(library: library, questions: missed) }
             }
             Button("Готово") { dismiss() }.buttonStyle(Primary())
@@ -197,7 +215,13 @@ struct Quiz: View {
         }.padding()
     }
 
+    private func checkpoint() {
+        guard exam == nil, !done else { return }
+        study.data.practice = PracticeState(ids: items.map(\.id), answers: answers, current: current)
+    }
+
     private func advance() {
+        unsure = false
         selected = nil
         for step in 1...items.count {
             let next = (current + step) % items.count

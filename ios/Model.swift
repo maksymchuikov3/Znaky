@@ -156,3 +156,28 @@ struct Library {
         return result
     }
 }
+
+enum Review {
+    static func next(id: String, level: Int?, due: Date?, right: Bool, unsure: Bool, exam: Date?, now: Date) -> (Int, Date) {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: now)
+        func after(_ days: Int) -> Date { cal.date(byAdding: .day, value: days, to: today) ?? today }
+        let previous = due.map { cal.startOfDay(for: $0) } ?? .distantPast
+        if !right { return (0, level == 0 && previous >= today ? after(1) : today) }
+        let old = min(5, max(0, level ?? 0))
+        if old > 0 {
+            if unsure { return (old, after(1)) }
+            if previous > today { return (old, previous) }
+        }
+        let level = min(5, old + 1)
+        let days = [0,1,3,7,14,60][level]
+        if days >= 14, let exam,
+           let left = cal.dateComponents([.day], from: today, to: cal.startOfDay(for: exam)).day, left <= days, left > 3 {
+            let first = max(3, left - 7)
+            let hash = id.utf16.reduce(Int32(0)) { ($0 &* 31) &+ Int32($1) }
+            let width = left - first
+            return (level, after(first + (Int(hash) % width + width) % width))
+        }
+        return (level, after(days))
+    }
+}

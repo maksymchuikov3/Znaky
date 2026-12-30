@@ -24,6 +24,14 @@ struct Guide: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.userContentController.add(context.coordinator, name: "voice")
+        let bridge = """
+        if (window !== window.top) {
+            window.addEventListener('message', e => {
+                if (e.source === window.parent && e.data?.type === 'vehicle') window.rz?.set(e.data.options);
+            });
+        }
+        """
+        config.userContentController.addUserScript(WKUserScript(source: bridge, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         let view = WKWebView(frame: .zero, configuration: config)
         guard let root = Bundle.main.resourceURL else { return view }
         var target = URLComponents(url: root.appendingPathComponent("web/index.html"), resolvingAgainstBaseURL: false)

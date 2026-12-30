@@ -76,6 +76,12 @@ function canvasBox(parent,kind,key,seconds=0,version=0,cues=[]){
             if(!audio)stopSpeech();else if(!playing)play.click()
         });
     }
+    if(kind==='anatomy'){
+        view=1;
+        for(const [v,title] of ['Зовні','У розрізі','Схема'].entries())button(bar,title,()=>{view=v;draw()});
+        pane.focusPart=part=>{key=key.split(':')[0]+':'+part;draw()};
+        pane.style.position='';parent.model=pane;
+    }
     if(traffic){
         button(bar,'Ракурс',e=>{view=(view+1)%3;e.target.textContent=['Місто','Схема','З білета'][view];draw()});
         if(seconds)button(bar,'Траєкторії',e=>{paths=!paths;e.target.classList.toggle('active',paths);draw()})
@@ -125,7 +131,8 @@ function glossary(){
 }
 function reference(){
     const list=mode==='officer'?[{id:'sides',title:'Руки в сторони'},{id:'forward',title:'Права рука вперед'},{id:'up',title:'Рука вгору'}]:
-        mode==='markings'?data.markings.map(id=>({id,title:'Розмітка'})):data[mode];
+        data[mode];
+    if(mode==='signs')button(root,'Тренування знаків',()=>show(()=>sprint(list,'signs')),'primary');
     menu(list.map(v=>({...v,name:((mode==='signs'||mode==='markings')?v.id+' · ':'')+v.title})),v=>{
         tag(root,'h2',v.name);canvasBox(root,mode,v.id);tag(root,'p',v.why);
         paragraphs(root,v.steps);if(v.avoid?.length){tag(root,'h3','Чого уникати');paragraphs(root,v.avoid)}
@@ -170,7 +177,7 @@ function overview(){
             const pane=tag(root,'div'),frame3d=tag(pane,'iframe');
             frame3d.src='../overview3d/index.html'+(dark?'?dark':'')+'#'+v.id;
             const controls=tag(pane,'div',null,'bar');
-            const set=o=>frame3d.contentWindow?.rz?.set(o);
+            const set=o=>frame3d.contentWindow?.postMessage({type:'vehicle',options:o},'*');
             button(controls,'На весь екран',e=>{e.target.textContent=pane.classList.toggle('full')?'Згорнути':'На весь екран'});
             const range=tag(pane,'input');range.type='range';range.min=0;range.max=1;range.step=.01;range.value=0;
             range.setAttribute('aria-label','Розібрати на вузли');
@@ -200,20 +207,35 @@ function overview(){
 function parts(id){
     const d=source['anatomy/parts'],v=d.kinds[id];
     tag(root,'h2',v.title);tag(root,'p',v.lead);
+    const model=tag(root,'div');
+    canvasBox(model,'anatomy',id,12);
     const art=tag(root,'img'),bar=tag(root,'div',null,'bar');
     function set(key){art.src='../anatomy/schema/'+id+'_'+key+'_'+theme+'.webp'}
     set('xr');
     for(const [code,label] of [['out','Зовні'],['xr','У розрізі'],['sch','Схема']])button(bar,label,()=>set(code));
     for(const k of v.parts){
-        const p=d.parts[k],detail=tag(root,'details');tag(detail,'summary',p.name);
+        const p=d.parts[k],detail=tag(root,'details');tag(detail,'summary',p.name);detail.ontoggle=()=>{if(detail.open)model.model.focusPart(k)};
         tag(detail,'p',p.kid);paragraphs(detail,p.how);paragraphs(detail,p.facts);paragraphs(detail,p.check);tag(detail,'p',p.exam)
     }
+}
+function sprint(items,kind) {
+    const variants=items.slice().sort(()=>Math.random()-.5).slice(0,4);
+    const target=variants[Math.floor(Math.random()*variants.length)];
+    if(kind==='signs')canvasBox(root,'signs',target.id);else picture(root,target.image,'Знак');
+    const box=tag(root,'div');
+    for(const choice of variants)button(box,choice.title||choice.name,()=>{
+        box.replaceChildren();
+        tag(box,'h3',choice===target?'Правильно':'Правильна відповідь: '+(target.title||target.name));
+        tag(box,'p',target.why||target.about);
+        button(box,'Наступний знак',()=>{stack.pop();show(()=>sprint(items,kind))},'primary')
+    })
 }
 function start(){
     if(mode==='overview')return overview();
     if(mode==='glossary')return glossary();
     if(mode==='books')return boatRefs();
     if(mode==='water'){
+        button(root,'Тренування знаків',()=>show(()=>sprint(source['water/signs'].groups.flatMap(g=>g.signs),'water')),'primary');
         for(const group of source['water/signs'].groups){
             tag(root,'h2',group.title);
             for(const s of group.signs){

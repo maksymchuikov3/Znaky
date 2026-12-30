@@ -9,7 +9,15 @@ struct Attempt: Codable, Identifiable {
     let passed: Bool
 }
 
+struct PracticeState: Codable {
+    let ids: [String]
+    let answers: [String:String]
+    let current: Int
+}
+
 struct StudyData: Codable {
+    var order: [String]?
+    var practice: PracticeState?
     var lesson = 0
     var read = Set<Int>()
     var saved = Set<String>()
@@ -38,7 +46,7 @@ struct StudyData: Codable {
         data = raw.flatMap { try? JSONDecoder().decode(StudyData.self, from: $0) } ?? StudyData()
     }
 
-    func record(_ question: Question, _ answer: String) {
+    func record(_ question: Question, _ answer: String, unsure: Bool = false) {
         let id = question.id
         var change = data
         if let last = change.lastStudied, !Calendar.current.isDateInToday(last) { change.dailyAnswers.removeAll() }
@@ -47,14 +55,13 @@ struct StudyData: Codable {
         if question.correctAnswerId == answer {
             change.mistakes.remove(id)
             change.learned.insert(id)
-            let level = min(4, max(0, change.streak[id] ?? 0))
-            change.streak[id] = level + 1
-            change.due[id] = Calendar.current.date(byAdding: .day, value: [1,3,7,14,30][level], to: Date())
         } else {
             change.mistakes.insert(id)
-            change.streak[id] = 0
-            change.due[id] = Date()
         }
+        let next = Review.next(id: id, level: change.streak[id], due: change.due[id],
+                               right: question.correctAnswerId == answer, unsure: unsure, exam: change.examDate, now: Date())
+        change.streak[id] = next.0
+        change.due[id] = next.1
         data = change
     }
 
@@ -168,8 +175,11 @@ struct StudyPlan: View {
             if let date = d.examDate {
                 let calendar = Calendar.current
                 let days = max(1,calendar.dateComponents([.day], from: calendar.startOfDay(for: Date()), to: calendar.startOfDay(for: date)).day ?? 1)
-                let count = Int(ceil(Double(left.count) / Double(days)))
+                let count = Int(ceil(Double(left.count) / Double(max(1,days - 3))))
                 Text("Залишилося питань: \(left.count). Орієнтир на день: \(count).")
+                if days <= 3 {
+                    NavigationLink("Пройти пробний іспит") { ExamStart(library: library, course: study.course) }
+                }
                 if count > 0 {
                     NavigationLink("Заняття на сьогодні") {
                         Quiz(library: library, questions: Array(left.prefix(min(count, 20))))
