@@ -726,6 +726,11 @@ SCENES = {
     "suport", "kolodky", "barab", "gol_tsyl", "vak", "reika", "rozval", "skhodzh", "kaster", "perednii", "zadnii",
     "auto_4wd", "pidkl_4wd", "rekup", "hybrid", "halm_sys", "rws", "starter", "generator", "dvirnyky", "nedost",
     "nadl", "abs",
+    "vylka", "maiatnyk", "dempfer", "stoika", "koliaska", "kontrrul", "shimi", "lantsiug", "mokre_zch", "sekv",
+    "vitryl", "hidro", "khid_v", "stoianka_v", "shvart", "zustrich", "obgin_v", "kursy", "hals", "navitrianyi",
+    "khvylia", "porom", "sklad_buks", "sklad_shtovkh", "zchal", "buksyruvalnyk", "sud_khid", "motor", "hvynt",
+    "yakir", "tryum", "cheka", "mob", "topovyi", "bortovi", "kormovyi", "zvidusil", "navvogni", "postiinyi", "rytm",
+    "chastyi", "korot_zv", "tryv_zv", "seria_zv", "tryton",
 }
 
 # Waves 2–4 (2026-12-14): the rest of the plan from the variant A mockup, drawn with kit.py.

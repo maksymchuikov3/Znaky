@@ -11,15 +11,15 @@ function wrap(W) {
   const length = seg.reduce((a, s) => a + s.len, 0);
   return {length, at(s) { s = (s % length + length) % length; for (const g of seg) { if (s <= g.len) { if (g.w) { const a = g.from - s / g.w[2]; return [g.w[0] + g.w[2] * Math.cos(a), g.w[1] + g.w[2] * Math.sin(a), a - PI / 2]; } const u = s / g.len; return [g.p[0] + (g.q[0] - g.p[0]) * u, g.p[1] + (g.q[1] - g.p[1]) * u, Math.atan2(g.q[1] - g.p[1], g.q[0] - g.p[0])]; } s -= g.len; } return this.at(0); }};
 }
-function drive(k, belt, mat, parent, W) {
+function drive(k, belt, mat, parent, W, inner = mat) {
   const P = wrap(W), n = Math.round(P.length / PITCH), step = P.length / n, q = new k.THREE.Object3D(), sets = [];
-  const inst = (geo, count, offset, every, lift, z = 0) => { const m = new k.THREE.InstancedMesh(geo, mat, count); m.frustumCulled = false; m.castShadow = true; parent.add(m); sets.push({m, count, offset, every, lift, z}); };
+  const inst = (geo, count, offset, every, lift, z = 0, mt = mat) => { const m = new k.THREE.InstancedMesh(geo, mt, count); m.frustumCulled = false; m.castShadow = true; parent.add(m); sets.push({m, count, offset, every, lift, z}); };
   const B = k.THREE.BoxGeometry;
   if (belt) {
     const N = 220, pos = [], idx = [], h = .24; for (let i = 0; i <= N; i++) { const [x, y, a] = P.at(P.length * i / N), nx = -Math.sin(a), ny = Math.cos(a); for (const [l, z] of [[.01, h], [.075, h], [.075, -h], [.01, -h]]) pos.push(x + nx * l, y + ny * l, z); }
     for (let i = 0; i < N; i++) for (let j = 0; j < 4; j++) { const a = i * 4 + j, b = i * 4 + (j + 1) % 4; idx.push(a, a + 4, b, b, a + 4, b + 4); }
     let g = new k.THREE.BufferGeometry(); g.setAttribute('position', new k.THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g = g.toNonIndexed(); g.computeVertexNormals(); const m = k.add(g, mat.clone(), 0, 0, 0, parent); m.material.side = k.THREE.DoubleSide; inst(new B(.085, .09, .46), n, 0, 1, -.02);
-  } else { const l = Math.ceil(n / 2); for (const z of [-.13, .13]) inst(new B(PITCH * 1.35, .13, .045), l, 0, 2, 0, z); for (const z of [-.075, .075]) inst(new B(PITCH * 1.35, .13, .045), l, 1, 2, 0, z); inst(new k.THREE.CylinderGeometry(.04, .04, .34, 8).rotateX(PI / 2), n, .5, 1, 0); }
+  } else { const l = Math.ceil(n / 2); for (const z of [-.13, .13]) inst(new B(PITCH * 1.35, .13, .045), l, 0, 2, 0, z); for (const z of [-.075, .075]) inst(new B(PITCH * 1.35, .13, .045), l, 1, 2, 0, z, inner); inst(new k.THREE.CylinderGeometry(.04, .04, .34, 8).rotateX(PI / 2), n, .5, 1, 0, 0, inner); }
   return s => { for (const {m, count, offset, every, lift, z} of sets) { for (let i = 0; i < count; i++) { const [x, y, a] = P.at(s + (i * every + offset) * step); q.position.set(x - Math.sin(a) * lift, y + Math.cos(a) * lift, z); q.rotation.z = a; q.updateMatrix(); m.setMatrixAt(i, q.matrix); } m.instanceMatrix.needsUpdate = true; } };
 }
 
