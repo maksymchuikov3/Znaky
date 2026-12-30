@@ -710,6 +710,33 @@ PICS = {
     "dvi_sec": ("Правило двох секунд", p_dvi_sec),
 }
 
+# Drawn by the 3D scenes of feature/car/web3d/glossary (stills.js), not here; the entry above only keeps the term → id pair.
+SCENES = {
+    "obgin", "vyperedzhennia", "perestr", "dystantsia", "interval", "halmovyi", "zup_shliakh", "chas_reak", "dvi_sec",
+    "zupynka", "avariyka", "vymush", "znak_avar", "pokazhchyky", "slipa", "bsm", "buksyr", "zanos",
+    "esp", "acc", "aeb", "fcw", "lka", "ldw", "ess", "pereshkoda", "nebezpeka",
+    "kolona_tz", "vykhid", "park", "parktronik", "rcta", "daty", "perevaha", "perekhrestia", "povorot",
+    "rozvorot", "perekhid", "pereizd", "shlahbaum", "svitlofor", "blyzhne", "dalne", "auto_dalne", "zaslipl",
+    "chotyrytakt", "tsylindr", "porshen", "shatun", "kryvoship", "klapan", "rozpodval", "svichka", "forsunka",
+    "dyzel", "stysk", "robobiem", "detonatsia", "dvz", "kolinval", "grm", "remin_grm", "lantsiug_grm", "dohc",
+    "makhovyk", "balans_val", "oberty", "opozyt", "vvt", "kompresia", "peredatne", "planet", "mkpp", "neitral",
+    "synkhr", "dyfer", "golovna_per", "lsd", "blok_dyf", "masl_nasos", "zcheplennia", "vyzhym", "dvomas", "dsg",
+    "gidrotr", "variator", "kardan", "shrus", "turbo", "turbina", "westgate", "termostat", "pompa", "radiator",
+    "pidviska", "makfer", "bahatovazh", "pruzhyna", "amort", "kren", "stab", "pnevmo", "torsion_balka", "halm_dysk",
+    "suport", "kolodky", "barab", "gol_tsyl", "vak", "reika", "rozval", "skhodzh", "kaster", "perednii", "zadnii",
+    "auto_4wd", "pidkl_4wd", "rekup", "hybrid", "halm_sys", "rws", "starter", "generator", "dvirnyky", "nedost",
+    "nadl", "abs",
+    "vylka", "maiatnyk", "dempfer", "stoika", "koliaska", "kontrrul", "shimi", "lantsiug", "mokre_zch", "sekv",
+    "vitryl", "hidro", "khid_v", "stoianka_v", "shvart", "zustrich", "obgin_v", "kursy", "hals", "navitrianyi",
+    "khvylia", "porom", "sklad_buks", "sklad_shtovkh", "zchal", "buksyruvalnyk", "sud_khid", "motor", "hvynt",
+    "yakir", "tryum", "cheka", "mob", "topovyi", "bortovi", "kormovyi", "zvidusil", "navvogni", "postiinyi", "rytm",
+    "chastyi", "korot_zv", "tryv_zv", "seria_zv", "tryton",
+    "dross", "el_pedal", "mech_nag", "interkuler", "ventyl_rad", "pryvid_remin", "vkladysh", "reduk_klapan",
+    "kataliz", "dpf", "pov_filtr", "masl_filtr", "crail", "trambler", "startstop", "benzyn", "kulova", "sailent",
+    "torsion", "vent_dysk", "dysbal", "akva", "solenoid", "zapobizh", "spidometr", "tachometr", "remin", "perednat",
+    "obmezh_rem", "podushka", "soc", "artik", "protytum", "korektor", "kolona_ped", "yuz",
+}
+
 # Waves 2–4 (2026-12-14): the rest of the plan from the variant A mockup, drawn with kit.py.
 def _all_pics():
     import wave_a, wave_b, wave_c, wave_d, wave_e, wave_f, wave_g
@@ -725,6 +752,8 @@ if __name__ == "__main__":
     PICS = _all_pics()
     parts = []
     for pid, (_, fn) in PICS.items():
+        if pid in SCENES:
+            continue
         for suf, dark in (("L", False), ("D", True)):
             parts.append(f'<div id="{pid}_{suf}" style="display:inline-block;line-height:0">{svg(T(dark), fn(T(dark)))}</div>')
     open(sys.argv[1], "w").write('<!DOCTYPE html><html><body style="margin:0">' + "".join(parts) + "</body></html>")
