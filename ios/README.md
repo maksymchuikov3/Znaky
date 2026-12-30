@@ -18,3 +18,7 @@ xcodebuild -project ios/StartPDR.xcodeproj -target StartPDR -configuration Debug
 - Профіль → Змінити транспорт → Мото або Човен. Човен має окремий частковий тест із 10 питань.
 
 Перша збірка призначена для перевірки навчального маршруту. Уроки поки текстові. 3D, повний дизайн Android, озвучення, план, нагадування, історія та відновлення сесій ще не реалізовані. Локально запам’ятовується лише вибір курсу.
+
+## Готова збірка для Simulator
+
+У GitHub Actions відкрийте останній успішний iOS Simulator для цієї гілки. У розділі Artifacts завантажте StartPDR-Simulator і розпакуйте обидва ZIP до StartPDR.app. У Xcode відкрийте Xcode → Open Developer Tool → Simulator. Перетягніть StartPDR.app на екран симулятора iPhone. Ця збірка не встановлюється на фізичний iPhone.
