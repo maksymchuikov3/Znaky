@@ -18,7 +18,7 @@ open ios/StartPDR.xcodeproj
 
 ## Готова збірка симулятора
 
-У GitHub Actions відкрийте успішний запуск iOS Simulator і завантажте StartPDR-Simulator. Розпакуйте обидва ZIP і перетягніть StartPDR.app у запущений iPhone Simulator. Збірка призначена лише для симулятора. Для встановлення на фізичний iPhone виберіть у Xcode свою команду в Signing & Capabilities та унікальний Bundle Identifier. `com.znaky.startpdr` тимчасовий. Підпис, іконки для публікації та TestFlight ще потребують підготовки.
+У GitHub Actions відкрийте успішний запуск iOS Simulator і завантажте StartPDR-Simulator. Розпакуйте обидва ZIP і перетягніть StartPDR.app у запущений iPhone Simulator. Збірка призначена лише для симулятора. Для встановлення на фізичний iPhone виберіть у Xcode свою команду в Signing & Capabilities та унікальний Bundle Identifier. `com.znaky.startpdr` тимчасовий. Для симулятора використано масштабовану іконку Android. Перед публікацією перевірте оригінал у роздільності 1024×1024, підпис і TestFlight.
 
 ## Як влаштовано проєкт
 
