@@ -9,6 +9,11 @@ learn = root / 'feature/learn/src/main/kotlin/com/znaky/feature/learn'
 for file in (art / 'kotlin/com/znaky/core/art').glob('*.kt'):
     s = file.read_text().replace('@JvmField ', '').replace('@Synchronized ', '')
     s = s.replace('synchronized(parsed) {', 'run {')
+    if file.name == 'Traffic3D.kt':
+        start = s.index('private val built = object : LinkedHashMap')
+        end = s.index('private fun rect(',start)
+        s = s[:start] + 'private val built = linkedMapOf<Pair<Stage,Boolean>, Built>()\n    ' + s[end:]
+        s = s.replace('built.getOrPut(stage to dark) {', 'built.getOrPut(stage to dark) {\n        if (built.size >= 16) built.remove(built.keys.first())')
     if file.name == 'OfficialSigns.kt':
         s = re.sub('val text = OfficialSigns::class.*', 'val text = js("globalThis.signSource") as String', s)
     (dest / file.name).write_text(s)
