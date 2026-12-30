@@ -1,0 +1,29 @@
+"""Build iOS-only copies of platform-neutral art. Never rewrite Android sources."""
+import json, pathlib, re
+root = pathlib.Path(__file__).resolve().parents[2]
+engine = root / 'ios/engine'
+dest = engine / 'build/input'
+dest.mkdir(exist_ok=True, parents=True)
+art = root / 'core/art/src/main'
+learn = root / 'feature/learn/src/main/kotlin/com/znaky/feature/learn'
+for file in (art / 'kotlin/com/znaky/core/art').glob('*.kt'):
+    s = file.read_text().replace('@JvmField ', '').replace('@Synchronized ', '')
+    s = s.replace('synchronized(parsed) {', 'run {')
+    if file.name == 'OfficialSigns.kt':
+        s = re.sub('val text = OfficialSigns::class.*', 'val text = js("globalThis.signSource") as String', s)
+    (dest / file.name).write_text(s)
+for file in [engine / 'Canvas.kt', learn / 'MedicineData.kt', learn / 'SignData.kt']:
+    s = file.read_text().replace('import androidx.compose.runtime.Immutable','').replace('@Immutable','')
+    (dest / file.name).write_text(s)
+(dest/'SignModel.kt').write_text('package com.znaky.feature.learn\ninternal class RoadSignInfo(val code:String,val name:String,val description:String,val ruleRef:String="33")')
+web = engine.parent / 'web'
+(web/'signs.js').write_text('globalThis.signSource=' + json.dumps((art/'resources/com/znaky/core/art/ua-signs.txt').read_text())+';')
+g = root/'feature/car/src/main/kotlin/com/znaky/feature/car/GlossaryTerms.kt'
+terms = []
+for line in g.read_text().splitlines():
+    if line.strip().startswith('GlossaryTerm('):
+        args = line.split('GlossaryTerm(',1)[1].strip().removesuffix(',').removesuffix(')')
+        args = re.sub(r'TermCategory\.([A-Z_]+)',r'"\1"',args)
+        terms.append(json.loads('['+args+']'))
+assert len(terms)>600
+(web/'terms.json').write_text(json.dumps(terms,ensure_ascii=False))

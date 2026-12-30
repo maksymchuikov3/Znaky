@@ -1,0 +1,29 @@
+name: iOS shared graphics
+on:
+  push:
+    branches: [ios-development]
+    paths: ['ios/engine/**', 'ios/prepare.sh', 'core/art/**', '.github/workflows/ios-art.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: bash ios/prepare.sh
+      - run: |
+          node - <<'JS'
+          require('./ios/web/signs.js')
+          require('./ios/web/art.js')
+          const {traffic, signs, markings, aid} = global.catalog
+          console.log(traffic.length, signs.length, markings.length, aid.length)
+          if (!traffic.length || !signs.length || !markings.length || !aid.length) process.exit(1)
+          const ctx = new Proxy({}, {get: (obj, k) => () => ctx})
+          for (const s of traffic) for (const v of [0,1]) drawArt(ctx,400,300,'traffic',s.id,1,false,v,0,true)
+          for (const s of signs) drawArt(ctx,200,200,'signs',s.id,0,false,0,0,false)
+          JS

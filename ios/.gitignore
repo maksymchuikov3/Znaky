@@ -1,0 +1,7 @@
+engine/build/
+engine/.gradle/
+web/art.js
+web/signs.js
+web/terms.json
+xcuserdata/
+.DS_Store

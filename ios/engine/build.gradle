@@ -1,0 +1,28 @@
+repositories { mavenCentral() }
+configurations { compiler; stdlib }
+dependencies {
+    compiler 'org.jetbrains.kotlin:kotlin-compiler-embeddable:2.2.21'
+    stdlib 'org.jetbrains.kotlin:kotlin-stdlib-js:2.2.21@klib'
+}
+def sources = file('build/input')
+def libs = file('build/klib')
+def web = file('build/web')
+tasks.register('compileLibrary', JavaExec) {
+    classpath = configurations.compiler
+    mainClass = 'org.jetbrains.kotlin.cli.js.K2JSCompiler'
+    inputs.dir sources
+    outputs.dir libs
+    doFirst {
+        args '-Xir-produce-klib-file', '-libraries', configurations.stdlib.singleFile, '-ir-output-dir', libs, '-ir-output-name', 'art', sources
+    }
+}
+tasks.register('renderJS', JavaExec) {
+    dependsOn 'compileLibrary'
+    classpath = configurations.compiler
+    mainClass = 'org.jetbrains.kotlin.cli.js.K2JSCompiler'
+    inputs.dir libs
+    outputs.dir web
+    doFirst {
+        args '-Xir-produce-js', '-Xir-dce', '-Xinclude=' + new File(libs, 'art.klib'), '-libraries', configurations.stdlib.singleFile, '-ir-output-dir', web, '-ir-output-name', 'art', '-main', 'call', '-module-kind', 'plain'
+    }
+}
