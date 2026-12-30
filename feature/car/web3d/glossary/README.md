@@ -4,8 +4,8 @@ Source of `../../src/main/assets/glossary3d/`: small three.js 0.160 (MIT, © thr
 term's card, so a moving picture costs a few kilobytes instead of a video. All scenes are own work.
 
 - `src/kit.js`: palette, road, trees, cars, path arrow; `bake()` merges a model into a few meshes (few draw calls).
-- `src/obgin.js`: one scene = `{duration, build(kit), frame(t)}`; the loop must be seamless.
-- `src/main.js`: page, 30 fps loop, quality steps for slow phones. The app calls `gl.play(bool)` and gets
+- `src/obgin.js`, `road.js`, `junction.js`, `lights.js`: scenes, each `{duration, still, camera, build(kit)}` → `t => {…}`; `cut: true` hides the jump
+- `src/main.js`: `glossary.start({canvas, id, dark})`, 30 fps loop, quality steps for slow phones. The app calls `gl.play(bool)` and gets
   `Android.onReady()` (first frame is drawn) or `Android.onFail(reason)` (the still picture stays).
 
 A new scene: add `src/<picture>.js`, list it in `src/main.js` and in `GlossaryScenes` (GlossaryScene.kt),

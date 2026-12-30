@@ -711,7 +711,13 @@ PICS = {
 }
 
 # Drawn by the 3D scenes of feature/car/web3d/glossary (stills.js), not here; the entry above only keeps the term → id pair.
-SCENES = {"obgin"}
+SCENES = {
+    "obgin", "vyperedzhennia", "perestr", "dystantsia", "interval", "halmovyi", "zup_shliakh", "chas_reak", "dvi_sec",
+    "zupynka", "avariyka", "vymush", "znak_avar", "pokazhchyky", "slipa", "bsm", "buksyr", "zanos",
+    "esp", "acc", "aeb", "fcw", "lka", "ldw", "ess", "pereshkoda", "nebezpeka",
+    "kolona_tz", "vykhid", "park", "parktronik", "rcta", "daty", "perevaha", "perekhrestia", "povorot",
+    "rozvorot", "perekhid", "pereizd", "shlahbaum", "svitlofor", "blyzhne", "dalne", "auto_dalne", "zaslipl",
+}
 
 # Waves 2–4 (2026-12-14): the rest of the plan from the variant A mockup, drawn with kit.py.
 def _all_pics():
