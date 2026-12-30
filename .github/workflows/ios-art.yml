@@ -29,7 +29,13 @@ jobs:
           for (const s of signs) drawArt(ctx,200,200,'signs',s.id,0,false,0,0,false)
           for (const s of markings) drawArt(ctx,320,192,'markings',s.id,0,false,0,0,false)
           for (const id of ['ice','ev','boat','moto']) drawArt(ctx,400,300,'anatomy',id,0.3,false,0,1,false)
-          JS
           for (const [key,lesson] of Object.entries(materials['overview/overview'].lessons)) {
             lesson.steps.forEach((_,i)=>drawArt(ctx,320,240,'mechanism',key,.35,true,i,0,false))
           }
+          for (const s of aid) drawArt(ctx,320,200,'aid',s.id,0,true,0,0,false)
+          for (const s of ['up','sides','forward']) drawArt(ctx,320,320,'officer',s,0,false,0,0,false)
+          for (const g of [...materials['courses/boat'].lessons,...materials['courses/moto'].chapters]) {
+            for(const s of g.steps||g.cards) if(s.scene)drawArt(ctx,320,200,'course',s.scene,.5,false,0,0,false)
+          }
+          console.log('Mechanical lessons', Object.keys(materials['overview/overview'].lessons).length)
+          JS
