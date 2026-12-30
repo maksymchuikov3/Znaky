@@ -253,10 +253,9 @@ BACKUP_STEPS = [
 # A term whose picture is a live 3D scene: two shots show that it moves, then the dark theme. The emulator runs with
 # animations switched off, and the app then keeps the still picture, so they are switched on for this part.
 LIVE_TERM = [
-    "PART", "ANIM:1", "Словник водія", "ПДР 1.10", *["SWIPE:500"] * 6, "Обгін", "SHOT:slovnyk-obgin-1", "SHOT:slovnyk-obgin-2",
-    "LOGGED:glossary scene: first frame", "BACK",
-    # A mechanism: reflections and a cut through the part.
-    "Усі", "Амортизатор", "SHOT:slovnyk-amortyzator", "BACK", "BACK",
+    # A mechanism (reflections, a cut through the part), then a scene on the road.
+    "PART", "ANIM:1", "Словник водія", "Амортизатор", "SHOT:slovnyk-amortyzator-1", "SHOT:slovnyk-amortyzator-2", "LOGGED:glossary scene: first frame",
+    "BACK", "BACK", "Словник водія", "ПДР 1.10", *["SWIPE:500"] * 6, "Обгін", "SHOT:slovnyk-obgin-1", "SHOT:slovnyk-obgin-2", "BACK", "BACK",
     "Налаштування", "Темна", "BACK", "Словник водія", "ПДР 1.10", *["SWIPE:500"] * 6, "Обгін", "SHOT:slovnyk-obgin-dark", "WAIT:15",
     "SHOT:slovnyk-obgin-dark-later", "LOG:StartPdr3D", "BACK", "BACK", "Налаштування", "Світла", "BACK", "ANIM:0",
 ]
