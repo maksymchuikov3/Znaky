@@ -717,6 +717,15 @@ SCENES = {
     "esp", "acc", "aeb", "fcw", "lka", "ldw", "ess", "pereshkoda", "nebezpeka",
     "kolona_tz", "vykhid", "park", "parktronik", "rcta", "daty", "perevaha", "perekhrestia", "povorot",
     "rozvorot", "perekhid", "pereizd", "shlahbaum", "svitlofor", "blyzhne", "dalne", "auto_dalne", "zaslipl",
+    "chotyrytakt", "tsylindr", "porshen", "shatun", "kryvoship", "klapan", "rozpodval", "svichka", "forsunka",
+    "dyzel", "stysk", "robobiem", "detonatsia", "dvz", "kolinval", "grm", "remin_grm", "lantsiug_grm", "dohc",
+    "makhovyk", "balans_val", "oberty", "opozyt", "vvt", "kompresia", "peredatne", "planet", "mkpp", "neitral",
+    "synkhr", "dyfer", "golovna_per", "lsd", "blok_dyf", "masl_nasos", "zcheplennia", "vyzhym", "dvomas", "dsg",
+    "gidrotr", "variator", "kardan", "shrus", "turbo", "turbina", "westgate", "termostat", "pompa", "radiator",
+    "pidviska", "makfer", "bahatovazh", "pruzhyna", "amort", "kren", "stab", "pnevmo", "torsion_balka", "halm_dysk",
+    "suport", "kolodky", "barab", "gol_tsyl", "vak", "reika", "rozval", "skhodzh", "kaster", "perednii", "zadnii",
+    "auto_4wd", "pidkl_4wd", "rekup", "hybrid", "halm_sys", "rws", "starter", "generator", "dvirnyky", "nedost",
+    "nadl", "abs",
 }
 
 # Waves 2–4 (2026-12-14): the rest of the plan from the variant A mockup, drawn with kit.py.

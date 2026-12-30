@@ -4,14 +4,22 @@ import obgin from './obgin.js';
 import road from './road.js';
 import junction from './junction.js';
 import lights from './lights.js';
+import {bench} from './bench.js';
+import engine from './engine.js';
+import crank from './crank.js';
+import gears from './gears.js';
+import clutch from './clutch.js';
+import air from './air.js';
+import chassis from './chassis.js';
+import drive from './drive.js';
 
-const SCENES = {obgin, ...road, ...junction, ...lights};
+const SCENES = {obgin, ...road, ...junction, ...lights, ...engine, ...crank, ...gears, ...clutch, ...air, ...chassis, ...drive};
 
 /** Starts scene `id` on `canvas`; `ready()` comes with the first frame, `fail(reason)` when the still picture has to stay. */
 function start({canvas, id, dark, sharp = 2, keep = false, ready = () => {}, fail = () => {}}) {
-  const def = SCENES[id], R = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'low-power', preserveDrawingBuffer: keep});
+  const def = SCENES[id], R = new THREE.WebGLRenderer({canvas, antialias: true, powerPreference: 'low-power', preserveDrawingBuffer: keep}); R.localClippingEnabled = true;
   R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping;
-  const k = kit(def.night ? 'night' : dark ? 'dark' : 'light'), draw = def.build(k), cam = new THREE.PerspectiveCamera(def.camera.fov, 312 / 170, .5, 400);
+  const k = def.bench ? bench(dark ? 'dark' : 'light', R) : kit(def.night ? 'night' : dark ? 'dark' : 'light'), draw = def.build(k), cam = new THREE.PerspectiveCamera(def.camera.fov, 312 / 170, .5, 400);
   cam.position.set(...def.camera.from); cam.lookAt(...def.camera.to);
   let ratio = Math.min(devicePixelRatio || 1, sharp), w = 0, h = 0, playing = false, dead = false, t = 0, last = 0, slow = 0, step = 0, told = false, raf = 0;
   // Scenes whose end differs from their start (`cut`) dip into the background colour between two rounds.

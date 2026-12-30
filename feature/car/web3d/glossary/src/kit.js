@@ -227,5 +227,7 @@ export function kit(mode) {
       }
     }};
   }
-  return {T, dark, scene, sun, road, cross, zebra, car, truck, moto, bike, person, solid, area, fan, ball, glare, zone, path, mesh, M, THREE};
+  /** Loose trees: [x, z, size]. */
+  const trees = L => { const g = new THREE.Group(); L.forEach(([x, z, s], i) => tree(g, x, z, s, i)); const b = bake(g); scene.add(b); return b; };
+  return {trees, T, dark, scene, sun, road, cross, zebra, car, truck, moto, bike, person, solid, area, fan, ball, glare, zone, path, mesh, M, THREE};
 }
