@@ -1,0 +1,20 @@
+<!doctype html><html lang="uk"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>body{margin:0;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style>
+<canvas></canvas><script src="signs.js"></script><script src="art.js"></script>
+<script>
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),dark=matchMedia('(prefers-color-scheme: dark)'),still=matchMedia('(prefers-reduced-motion: reduce)');
+let last=-100,frame=0,vehicle=location.hash.slice(1).split('/')[1]||'car';
+function draw(ms=0){
+ const w=canvas.clientWidth,h=canvas.clientHeight,k=Math.min(2,devicePixelRatio);
+ if(w&&h&&(ms-last>=32||!ms)){
+  last=ms;
+  if(canvas.width!==Math.round(w*k)||canvas.height!==Math.round(h*k)){canvas.width=Math.round(w*k);canvas.height=Math.round(h*k)}
+  ctx.setTransform(k,0,0,k,0,0);ctx.clearRect(0,0,w,h);
+  drawArt(ctx,w,h,'cockpit',vehicle,still.matches?.55:(ms/1000)%28,dark.matches,0,0,false)
+ }
+ cancelAnimationFrame(frame);if(!still.matches&&!document.hidden)frame=requestAnimationFrame(draw)
+}
+window.selectCourse=v=>{vehicle=v;draw()};
+for(const q of [dark,still])q.onchange=()=>draw();
+window.onresize=document.onvisibilitychange=()=>draw();draw()
+</script></html>

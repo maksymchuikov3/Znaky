@@ -132,7 +132,7 @@ function glossary(){
         };draw()
     }));
     menu(terms.map(t=>({name:t[0],t})),({t})=>{
-        tag(root,'h2',t[0]);if(t[6])picture(root,'glossary/'+t[6]+(dark?'_D':'_L')+'.webp',t[0]);
+        tag(root,'h2',t[0]);if(t[6])termImage(t);
         tag(root,'p',t[2]);tag(root,'small',t[3]);paragraphs(root,[t[4],t[5]].filter(Boolean));
         button(root,'Озвучити',()=>speak(t[2]));
     })
@@ -301,4 +301,23 @@ function junction(){
             }
         })
     })))
+}
+
+function termImage(t){
+    const key=t[6],box=tag(root,'div');
+    box.style.position='relative';
+    picture(box,'glossary/'+key+(dark?'_D':'_L')+'.webp',t[0]);
+    if(!source.animations[key]||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const live=tag(box,'iframe');
+    box.style.aspectRatio='16/10';
+    live.title=source.animations[key];
+    live.style.cssText='position:absolute;inset:0;height:100%;width:100%;opacity:0;margin:0';
+    const ready=e=>{
+        if(e.source!==live.contentWindow)return;
+        if(e.data==='term-ready'){box.firstChild.style.visibility='hidden';live.style.opacity='1'}
+        if(e.data==='term-failed'){box.firstChild.style.visibility='visible';live.remove()}
+    };
+    addEventListener('message',ready);
+    const previous=cleanup;cleanup=()=>{removeEventListener('message',ready);previous()};
+    live.src='../glossary3d/index.html'+(dark?'?dark':'')+'#'+key;
 }

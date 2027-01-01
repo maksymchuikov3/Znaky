@@ -4,32 +4,99 @@ import UIKit
 struct ExamStart: View {
     let library: Library
     let course: Course
+    @EnvironmentObject private var study:Study
     @State private var ticket = [Question]()
-    @State private var showing = false
-    @State private var error = false
-    var body: some View {
+    @State private var showing=false
+    @State private var error=false
+    private var boat:Bool { course == .boat }
+    var body:some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                SceneArt(course: course)
-                Text(course.detail).font(.headline)
-                if course == .boat {
-                    Text("10 питань · 20 хвилин · від 7 правильних відповідей")
-                    Text("Цей тест охоплює лише частину програми. Лоція, погода й перша допомога до нього не входять.")
-                } else {
-                    Text("20 питань · 20 хвилин · до 2 помилок")
-                    Text("Третя помилка завершує іспит. Пропущені питання можна пройти пізніше в межах цієї спроби.")
+            VStack(alignment:.leading,spacing:14) {
+                PageTitle(title:boat ? "Тест":"Іспит",course:course)
+                if study.data.interrupted == true && !showing {
+                    Label("Попередню спробу перервано",systemImage:"exclamationmark.circle").padding().panel()
                 }
-                Button(course == .boat ? "Почати тест" : "Почати іспит") {
-                    ticket = library.ticket(course)
-                    error = ticket.isEmpty
-                    showing = !error
-                }.buttonStyle(Primary())
-                if error { Text("Замало питань для повного білета.") }
-            }.padding()
-        }.navigationTitle(course == .boat ? "Тест за правилами" : "Пробний іспит")
-            .fullScreenCover(isPresented: $showing) {
+                VStack(spacing:16){
+                    HStack(spacing:14) {
+                        Image(systemName:"timer").font(.largeTitle).foregroundStyle(Color.accentColor).frame(width:64,height:64).background(Color.accentColor.opacity(0.1),in:Circle())
+                        VStack(alignment:.leading,spacing:6){
+                            Text(boat ? "Тест за правилами":"Пробний іспит").font(.title3.bold())
+                            Text(boat ? "10 питань, 20 хвилин":"20 питань, 20 хвилин")
+                            Text(boat ? "Потрібно 7 правильних":"Допускаються 2 помилки")
+                        }.font(.footnote)
+                        Spacer(minLength:0)
+                    }
+                    Divider()
+                    Button {
+                        ticket=library.ticket(course)
+                        error=ticket.isEmpty
+                        if !error {study.data.interrupted=true;showing=true}
+                    } label: { Label(boat ? "Почати тест":"Почати іспит",systemImage:"play.fill") }.buttonStyle(Primary())
+                    if error { Text("Замало питань для повного білета.") }
+                }.padding(16).panel(24)
+                if boat {
+                    VStack(alignment:.leading,spacing:6) {
+                        Text("Це не повний іспит").bold()
+                        Text("Тест охоплює правила плавання. Лоції, погоди й першої допомоги тут немає.").font(.subheadline)
+                        NavigationLink("Усі питання"){Topics(library:library,questions:library.pool(course))}
+                    }.padding().panel()
+                } else {
+                    NavigationLink {StudyPlan(library:library)} label:{
+                        HStack {
+                            Label("План підготовки",systemImage:"calendar")
+                            Spacer()
+                            Text(study.data.examDate?.formatted(date:.numeric,time:.omitted) ?? "Обрати дату").font(.footnote)
+                        }.padding().panel()
+                    }
+                }
+                Text(boat ? "ПОПЕРЕДНІ ТЕСТИ":"ПОПЕРЕДНІ ІСПИТИ").font(.footnote.bold()).foregroundStyle(.secondary)
+                if study.data.attempts.isEmpty {
+                    Text(boat ? "Результати з’являться після першого тесту":"Результати з’являться після першого іспиту")
+                        .font(.subheadline).foregroundStyle(.secondary).frame(maxWidth:.infinity).padding().panel()
+                }
+                ForEach(study.data.attempts) { a in
+                    NavigationLink {
+                        AttemptReview(library:library,attempt:a)
+                    } label: {
+                        HStack {
+                            Image(systemName:a.passed ? "checkmark.circle.fill":"xmark.circle.fill").foregroundStyle(a.passed ? Color.green:Color.red)
+                            VStack(alignment:.leading){
+                                Text(a.interrupted == true ? "Перервано":a.passed ? "Складено":"Не складено").font(.headline)
+                                Text(a.date.formatted(date:.numeric,time:.shortened)).font(.footnote)
+                            }
+                            Spacer()
+                            Text("\(a.correct)/\(a.count)").bold()
+                            Image(systemName:"chevron.right").font(.caption)
+                        }.padding().panel()
+                    }.buttonStyle(.plain)
+                }
+            }.padding(16)
+        }.background(Backdrop()).navigationBarTitleDisplayMode(.inline)
+            .fullScreenCover(isPresented:$showing) {
                 NavigationStack { Quiz(library: library, questions: ticket, exam: course) }
             }
+    }
+}
+
+struct AttemptReview: View {
+    let library: Library
+    let attempt: Attempt
+    var body: some View {
+        let lookup=Dictionary(uniqueKeysWithValues:library.questions.map{($0.id,$0)})
+        let questions=(attempt.ids ?? []).compactMap{lookup[$0]}
+        let wrong=questions.filter{attempt.answers?[$0.id] != $0.correctAnswerId}
+        List {
+            Text("\(attempt.correct) із \(attempt.count)").font(.title.bold())
+            if !wrong.isEmpty { NavigationLink("Опрацювати помилки"){ Quiz(library:library,questions:wrong) } }
+            ForEach(questions){ q in
+                DisclosureGroup(q.text){
+                    if let file=q.image,let image=UIImage(contentsOfFile:library.root.appendingPathComponent(file).path){Image(uiImage:image).resizable().scaledToFit()}
+                    Text("Ваша відповідь · "+(q.answers.first{$0.id == attempt.answers?[q.id]}?.text ?? "Пропущено"))
+                    Text("Правильна відповідь · "+(q.answers.first{$0.id == q.correctAnswerId}?.text ?? "")).bold()
+                    ForEach(q.ruleRefs ?? [],id:\.self){ref in if let rule=library.rules[ref]{Text(ref+" · "+rule)}}
+                }
+            }
+        }.navigationTitle("Розбір")
     }
 }
 
@@ -87,7 +154,11 @@ struct Quiz: View {
         }
         .alert("Завершити спробу?", isPresented: $exit) {
             Button("Продовжити", role: .cancel) {}
-            Button("Вийти", role: .destructive) { dismiss() }
+            Button("Вийти", role: .destructive) {
+                study.data.attempts.insert(Attempt(id:UUID(),date:Date(),correct:correct,count:items.count,passed:false,ids:items.map(\.id),answers:answers,interrupted:true),at:0)
+                study.data.interrupted=false
+                dismiss()
+            }
         }
         .sheet(item: Binding<Photo?>(get: { zoom.map { Photo(id: $0) } }, set: { zoom = $0?.id })) { photo in
             NavigationStack {
@@ -108,8 +179,9 @@ struct Quiz: View {
         .onChange(of: done) { _, finished in
             guard finished else { return }
             guard let exam else { study.data.practice = nil; return }
+            study.data.interrupted=false
             let passed = answers.count == items.count && correct >= (exam == .boat ? 7 : 18)
-            study.data.attempts.insert(Attempt(id: UUID(), date: Date(), correct: correct, count: items.count, passed: passed), at: 0)
+            study.data.attempts.insert(Attempt(id: UUID(), date: Date(), correct: correct, count: items.count, passed: passed,ids:items.map(\.id),answers:answers), at: 0)
         }
         .onChange(of: phase) { _, state in if state == .active { refresh() } }
     }

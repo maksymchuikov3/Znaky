@@ -7,6 +7,9 @@ struct Attempt: Codable, Identifiable {
     let date: Date
     let correct, count: Int
     let passed: Bool
+    var ids: [String]?
+    var answers: [String:String]?
+    var interrupted: Bool?
 }
 
 struct PracticeState: Codable {
@@ -16,6 +19,10 @@ struct PracticeState: Codable {
 }
 
 struct StudyData: Codable {
+    var rightCount: Int?
+    var answerCount: Int?
+    var closedPlan: Bool?
+    var interrupted: Bool?
     var order: [String]?
     var practice: PracticeState?
     var lesson = 0
@@ -72,6 +79,8 @@ struct StudyData: Codable {
         if let last = change.lastStudied, !Calendar.current.isDateInToday(last) { change.dailyAnswers.removeAll() }
         change.lastStudied = Date()
         change.dailyAnswers.insert(id)
+        change.answerCount = min(change.answerCount ?? 0, 100000000) + 1
+        if question.correctAnswerId == answer { change.rightCount = min(change.rightCount ?? 0, 100000000) + 1 }
         if question.correctAnswerId == answer {
             change.mistakes.remove(id)
             change.learned.insert(id)
@@ -109,6 +118,7 @@ struct StudyBackup: FileDocument, Codable {
 
 struct StudyPanel: View {
     let library: Library
+    var backupOnly:Bool = false
     @EnvironmentObject private var study: Study
     @State private var exporting = false
     @State private var importing = false
@@ -121,6 +131,7 @@ struct StudyPanel: View {
         let lessons = study.course == .boat ? library.water : library.road
         let d = study.data
         Form {
+            if !backupOnly {
             Section("Мій курс · " + study.course.name) {
                 LabeledContent("Прочитано уроків", value: "\(d.read.count) з \(lessons.count)")
                 LabeledContent("Правильні відповіді", value: "\(d.learned.count) з \(pool.count)")
@@ -142,6 +153,7 @@ struct StudyPanel: View {
                 }
             }
             Reminder()
+            }
             Section("Резервна копія курсу для iOS") {
                 Button("Експортувати у Файли") { exporting = true }
                 Button("Відновити з файлу") { importing = true }
@@ -150,7 +162,7 @@ struct StudyPanel: View {
                 }
                 if !info.isEmpty { Text(info) }
             }
-        }.navigationTitle("Прогрес")
+        }.navigationTitle(backupOnly ? "Резервна копія" : "Прогрес")
         .confirmationDialog("Повернути стан до імпорту? Зміни після імпорту буде втрачено.", isPresented: $undo, titleVisibility: .visible) {
             Button("Повернути попередній стан", role: .destructive) { study.undo(); info = "Попередній стан повернуто" }
             Button("Скасувати", role: .cancel) {}
@@ -199,7 +211,7 @@ struct StudyPlan: View {
         let d = study.data
         let left = library.pool(study.course).filter { !d.learned.contains($0.id) }
         Form {
-            DatePicker("Дата іспиту", selection: Binding(get: { d.examDate ?? Date() }, set: { study.data.examDate = $0 }), in: Calendar.current.startOfDay(for: Date())..., displayedComponents: .date)
+            DatePicker("Дата іспиту", selection: Binding(get: { d.examDate ?? Date() }, set: { study.data.examDate = $0;study.data.closedPlan=false }), in: Calendar.current.startOfDay(for: Date())..., displayedComponents: .date)
             if let date = d.examDate {
                 let calendar = Calendar.current
                 let days = max(1,calendar.dateComponents([.day], from: calendar.startOfDay(for: Date()), to: calendar.startOfDay(for: date)).day ?? 1)

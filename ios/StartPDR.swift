@@ -6,7 +6,7 @@ struct StartPDR: App {
     @AppStorage("theme") private var theme = "system"
     var body: some Scene {
         WindowGroup {
-            RootView().tint(Color(red: 0.08, green: 0.48, blue: 0.36))
+            RootView().tint(Color(ink:0x2F7359))
                 .preferredColorScheme(theme == "light" ? .light : theme == "dark" ? .dark : nil)
                 .environment(\.locale, Locale(identifier: "uk_UA"))
         }
@@ -32,8 +32,8 @@ struct RootView: View {
                 }
             } else if library == nil {
                 ProgressView("Готуємо матеріали…")
-            } else {
-                CoursePicker { choice = $0.rawValue }
+            } else if let library {
+                CoursePicker(library:library) { choice = $0.rawValue }
             }
         }
         .task(id: attempt) {
@@ -50,44 +50,138 @@ struct RootView: View {
 
 struct SceneArt: View {
     let course: Course
+    @State private var lifted=false
     @Environment(\.colorScheme) private var scheme
     var body: some View {
         let asset = "scene_" + course.art + (scheme == .dark ? "" : "_day")
         if let file = Bundle.main.path(forResource: asset, ofType: "webp"),
            let image = UIImage(contentsOfFile: file) {
-            Image(uiImage: image).resizable().scaledToFit()
-                .frame(maxWidth: .infinity, maxHeight: 230)
+            Color.clear.aspectRatio(4,contentMode:.fit)
+                .overlay {
+                    GeometryReader { geo in
+                        let w=geo.size.width
+                        Image(uiImage:image).resizable().scaledToFit().frame(width:w)
+                            .offset(y: -w * (course == .boat ? 165 : 134)/1200)
+                    }
+                }.clipShape(RoundedRectangle(cornerRadius:18))
+                .scaleEffect(lifted ? 0.97 : 1)
+                .onTapGesture {
+                    withAnimation(.spring()){lifted=true}
+                    DispatchQueue.main.asyncAfter(deadline:.now()+0.18){withAnimation(.spring()){lifted=false}}
+                }
                 .accessibilityHidden(true)
         }
     }
 }
 
-struct CoursePicker: View {
-    let choose: (Course) -> Void
-    @State private var selected = Course.car
+extension Color {
+    init(ink: Int) {
+        self.init(red: Double((ink >> 16) & 255)/255, green: Double((ink >> 8) & 255)/255, blue: Double(ink & 255)/255)
+    }
+}
+extension Course {
+    var fullName: String { self == .car ? "Автомобіль" : self == .moto ? "Мотоцикл" : "Човен" }
+    var symbol: String { self == .car ? "car.side.fill" : self == .boat ? "ferry.fill" : "scooter" }
+}
+struct Backdrop: View {
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        let values = scheme == .dark ? [0x2A2D33,0x25282E,0x202328] : [0xF1F3F6,0xEAEEF2,0xE6EAEF]
+        LinearGradient(colors: values.map { Color(ink:$0) }, startPoint:.top, endPoint:.bottom).ignoresSafeArea()
+    }
+}
+struct Panel: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    let radius: CGFloat
+    func body(content: Content) -> some View {
+        let fill = scheme == .dark ? Color(ink:0x34373E).opacity(0.85) : Color.white.opacity(0.94)
+        content.background(fill, in: RoundedRectangle(cornerRadius:radius))
+    }
+}
+extension View {
+    func panel(_ radius: CGFloat = 20) -> some View { modifier(Panel(radius: radius)) }
+}
+struct Policies: View {
+    @Environment(\.dismiss) private var dismiss
     var body: some View {
         ScrollView {
-            VStack(spacing: 18) {
-                Text("Старт ПДР").font(.largeTitle.bold())
-                SceneArt(course: selected)
-                Text("Оберіть тип транспорту").font(.title2.bold())
-                ForEach(Course.allCases) { course in
-                    Button { selected = course } label: {
-                        HStack(spacing: 16) {
-                            Image(systemName: course == .boat ? "ferry.fill" : course == .moto ? "scooter" : "car.fill")
-                                .frame(width: 32)
-                            VStack(alignment: .leading) {
-                                Text(course.name).font(.headline)
-                                Text(course.detail).font(.subheadline).foregroundStyle(.secondary)
+            VStack(alignment:.leading,spacing:14) {
+                Text("Політика конфіденційності").font(.title2.bold())
+                Text("«Старт ПДР» працює без облікового запису й реклами. Прогрес, відповіді, дата іспиту та налаштування зберігаються на пристрої.")
+                Text("Файл прогресу створюється за вашим запитом. Ви обираєте місце зберігання. Сам файл не зашифровано. Після видалення застосунку експортовані копії можуть залишитися.")
+                Text("Нагадування можна вимкнути в застосунку або параметрах iOS.")
+                Text("Умови користування").font(.title2.bold())
+                Text("Це незалежний навчальний проєкт для підготовки до теоретичного іспиту. За наявності розбіжностей керуйтеся офіційними джерелами, переліченими в налаштуваннях.")
+                Button("Зрозуміло") { dismiss() }.buttonStyle(Primary())
+            }.padding(24)
+        }
+    }
+}
+
+struct CoursePicker: View {
+    let library: Library
+    let choose: (Course) -> Void
+    @State private var selected = Course.car
+    @State private var restore = false
+    @State private var policy = false
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var size
+    var body: some View {
+        GeometryReader { geo in
+            let height = min(geo.size.height * 0.72, size.isAccessibilitySize ? 550 : 370)
+            let scene = geo.size.height - height + 30
+            VStack(spacing:-30) {
+                ZStack(alignment:.top) {
+                    Guide(mode:"cockpit",course:selected).allowsHitTesting(false).accessibilityHidden(true)
+                    (Text("Старт ").foregroundColor(scheme == .dark ? .white : Color(ink:0x24344F)) +
+                     Text("ПДР").foregroundColor(Color(ink:scheme == .dark ? 0x7FE8D2 : 0x054A3E)))
+                        .font(.system(size:40,weight:.heavy)).lineLimit(1).minimumScaleFactor(0.6)
+                        .padding(.top,scene / geo.size.width >= 430.0/390 ? geo.size.width * 0.25 : 38)
+                }.frame(height:scene).clipped()
+                ScrollView {
+                    VStack(spacing:12) {
+                        Text("Тип транспорту").font(.title2.bold())
+                        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(spacing:8)) : AnyLayout(HStackLayout(spacing:9))
+                        layout {
+                            ForEach(Course.allCases) { item in
+                                Button { selected = item } label: {
+                                    VStack(spacing:6) {
+                                        Image(systemName:item.symbol).font(.system(size:26))
+                                            .foregroundStyle(item == selected ? Color.accentColor : .secondary)
+                                        Text(item == .car ? item.name : item.fullName).font(.footnote.bold()).lineLimit(1).minimumScaleFactor(0.65)
+                                    }.frame(maxWidth:.infinity,minHeight:78)
+                                        .background(Color.accentColor.opacity(item == selected ? 0.12 : 0.025), in:RoundedRectangle(cornerRadius:17))
+                                        .overlay(RoundedRectangle(cornerRadius:17).stroke(item == selected ? Color.accentColor : Color.secondary.opacity(0.22),lineWidth:item == selected ? 2 : 1))
+                                }.buttonStyle(.plain).accessibilityAddTraits(item == selected ? .isSelected : [])
                             }
-                            Spacer()
-                            Image(systemName: selected == course ? "checkmark.circle.fill" : "circle")
-                        }.padding().background(.background, in: RoundedRectangle(cornerRadius: 20))
-                    }.accessibilityAddTraits(selected == course ? .isSelected : [])
-                }
-                Button("Почати курс") { choose(selected) }.buttonStyle(Primary())
-            }.padding(20)
-        }.background(Color(uiColor: .systemGroupedBackground))
+                        }
+                        Text(selected.detail).font(.subheadline).foregroundStyle(.secondary)
+                        Button("Далі"){choose(selected)}.buttonStyle(Primary())
+                        Button("Відновити з файлу"){restore=true}.font(.headline).frame(minHeight:36)
+                        Button("Продовження означає згоду з Умовами користування та Політикою конфіденційності"){policy=true}
+                            .font(.footnote).multilineTextAlignment(.center)
+                    }.padding(18)
+                }.frame(height:height).background(Color(uiColor:.systemBackground),in:UnevenRoundedRectangle(topLeadingRadius:30,topTrailingRadius:30))
+            }
+        }.background(Color(ink:scheme == .dark ? 0x1B1F2E : 0xE3E7EE).ignoresSafeArea())
+        .sheet(isPresented:$policy){ Policies() }
+        .sheet(isPresented:$restore){ RestoreCourse(course:selected,library:library) { choose(selected) } }
+    }
+}
+struct RestoreCourse: View {
+    let course: Course
+    let library: Library
+    let finish: ()->Void
+    @StateObject private var study: Study
+    init(course:Course,library:Library,finish:@escaping ()->Void) {
+        self.course=course; self.library=library; self.finish=finish
+        _study=StateObject(wrappedValue: Study(course))
+    }
+    var body: some View {
+        NavigationStack {
+            StudyPanel(library:library,backupOnly:true).environmentObject(study)
+                .toolbar { Button("До курсу",action:finish) }
+        }
     }
 }
 
@@ -95,7 +189,7 @@ struct Primary: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.headline).foregroundStyle(.white)
             .frame(maxWidth: .infinity).padding()
-            .background(Color(red: 0.05, green: 0.40, blue: 0.30), in: RoundedRectangle(cornerRadius: 18))
+            .background(Color(ink:0x2F7359), in: RoundedRectangle(cornerRadius: 18))
             .opacity(configuration.isPressed ? 0.72 : 1)
     }
 }
@@ -116,142 +210,188 @@ struct CourseRoot: View {
     }
 }
 
+struct PageTitle: View {
+    let title: String
+    var course: Course?
+    var body: some View {
+        HStack {
+            VStack(alignment:.leading,spacing:3) {
+                Text(title).font(.system(.largeTitle,design:.default,weight:.heavy)).minimumScaleFactor(0.75)
+                if let course { Text(course.name+" · "+course.detail).font(.footnote).foregroundStyle(.secondary) }
+            }
+            Spacer()
+            NavigationLink { SettingsPage() } label: {
+                Image(systemName:"gearshape").font(.title3).frame(width:44,height:44).panel(22)
+            }.accessibilityLabel("Налаштування")
+        }.padding(.leading,4)
+    }
+}
+struct CourseAction: View {
+    let title: String
+    let detail: String
+    var book = false
+    var body: some View {
+        HStack(spacing:14) {
+            Image(systemName:book ? "book" : "play").font(.title2).frame(width:26)
+            VStack(alignment:.leading,spacing:4) {
+                Text(title).font(.system(.title3,weight:.bold)).minimumScaleFactor(0.75)
+                Text(detail).font(.footnote).foregroundStyle(Color(ink:0xF4F6F5))
+            }
+            Spacer(minLength:0)
+        }.multilineTextAlignment(.leading).foregroundStyle(.white)
+            .padding(.horizontal,18).padding(.vertical,10).frame(minHeight:72)
+            .background(Color(ink: book ? 0x39494F : 0x2F7359),in:RoundedRectangle(cornerRadius:20))
+    }
+}
 struct Dashboard: View {
     let library: Library
     let course: Course
     let change: () -> Void
     @EnvironmentObject private var study: Study
-    private var index: Int { lessons.indices.contains(study.data.lesson) ? study.data.lesson : 0 }
     @State private var reading = false
-    @AppStorage("theme") private var theme = "system"
+    @State private var switching = false
+    @AppStorage("course") private var choice = ""
     private var lessons: [Lesson] { course == .boat ? library.water : library.road }
     private var pool: [Question] { library.pool(course) }
+    private var index: Int { lessons.indices.contains(study.data.lesson) ? study.data.lesson : 0 }
     var body: some View {
         TabView {
             NavigationStack {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        SceneArt(course: course)
-                        Text(course.detail).font(.subheadline).foregroundStyle(.secondary)
-                        nextLesson
-                        NavigationLink {
-                            ReferenceList(course: course)
-                        } label: { tile("Довідник", course == .boat ? "Правила плавання та знаки" : "Знаки, розмітка, допомога", "book") }
-                        NavigationLink {
-                            List(lessons) { lesson in
-                                Button("\(lesson.id). " + lesson.title) {
-                                    study.data.lesson = lesson.id - 1
-                                    reading = true
-                                }
-                            }.navigationTitle("Зміст")
-                        } label: {
-                            Label(course == .boat ? "Усі уроки" : "Теорія ПДР", systemImage: "book.fill")
-                                .font(.headline).padding(.vertical, 8)
-                        }
-                        if let pending = study.data.practice {
-                            let bank = Dictionary(uniqueKeysWithValues: pool.map { ($0.id,$0) })
-                            let questions = pending.ids.compactMap { bank[$0] }
-                            if !questions.isEmpty && questions.count == pending.ids.count {
-                                NavigationLink {
-                                    Quiz(library: library, questions: questions, resume: pending)
-                                } label: { tile("Продовжити практику", "Відповідей: \(pending.answers.count) з \(questions.count)", "play.fill") }
-                            }
-                        }
-                        let due = pool.filter { (study.data.due[$0.id] ?? .distantFuture) <= Date() }
-                        if !due.isEmpty {
-                            NavigationLink {
-                                Quiz(library: library, questions: due)
-                            } label: { tile("Повторити сьогодні", String(due.count), "calendar") }
-                        }
-                        if !study.data.mistakes.isEmpty {
-                            NavigationLink {
-                                Quiz(library: library, questions: pool.filter { study.data.mistakes.contains($0.id) })
-                            } label: { tile("Розібрати помилки", String(study.data.mistakes.count), "arrow.clockwise") }
-                        }
-                        if course != .boat {
-                            NavigationLink("План до іспиту") { StudyPlan(library: library) }
-                        }
-                        HomeTiles(library: library, course: course)
-                    }.padding()
-                }
-                .background(Color(uiColor: .systemGroupedBackground))
-                .navigationTitle("Старт ПДР")
-                .navigationDestination(isPresented: $reading) {
-                    Reader(library: library, course: course, lessons: lessons, index: $study.data.lesson)
-                }
-            }.tabItem { Label("Головна", systemImage: "house") }
-            NavigationStack {
-                ExamStart(library: library, course: course)
-            }.tabItem { Label(course == .boat ? "Тест" : "Іспит", systemImage: "timer") }
-            NavigationStack {
-                List {
-                    Section {
-                        NavigationLink("Прогрес і повторення") { StudyPanel(library: library) }
-                        if course != .boat {
-                            NavigationLink("План до іспиту") { StudyPlan(library: library) }
-                        }
-                        NavigationLink("Як користуватися") { CourseTour(course: course) }
-                        Picker("Оформлення", selection: $theme) {
-                            Text("Системне").tag("system")
-                            Text("Світле").tag("light")
-                            Text("Темне").tag("dark")
-                        }
+                    VStack(spacing:12) {
+                        PageTitle(title:"Старт ПДР")
+                        hero
+                        plan
+                        HomeTiles(library:library,course:course)
+                    }.padding(.horizontal,16).padding(.vertical,12)
+                }.background(Backdrop()).toolbar(.hidden,for:.navigationBar)
+                    .navigationDestination(isPresented:$reading) {
+                        Reader(library:library,course:course,lessons:lessons,index:$study.data.lesson)
                     }
-                    Section("Тип транспорту") {
-                        Text(course.name + " · " + course.detail)
-                        Button("Змінити транспорт", action: change)
-                    }
-                    Section("Про курс") {
-                        Text("Незалежний навчальний проєкт. Матеріали доступні офлайн.")
-                        NavigationLink("Джерела та документи") {
-                            SourceList(library: library, course: course)
-                        }
-                    }
-                }.navigationTitle("Профіль")
-            }.tabItem { Label("Профіль", systemImage: "person") }
+            }.tabItem { Label("Головна",systemImage:"house.fill") }
+            NavigationStack { ExamStart(library:library,course:course) }
+                .tabItem { Label(course == .boat ? "Тест":"Іспит",systemImage:"timer") }
+            NavigationStack { ProfilePage(library:library,course:course) }
+                .tabItem { Label("Профіль",systemImage:"person.fill") }
+        }.environment(\.sharedLibrary,library)
+        .confirmationDialog("Тип транспорту",isPresented:$switching,titleVisibility:.visible) {
+            ForEach(Course.allCases) { item in Button(item.fullName+" · "+item.detail){choice=item.id} }
         }
     }
-
+    private var hero: some View {
+        VStack(spacing:10) {
+            SceneArt(course:course)
+            VStack(spacing:0) {
+                Button { switching = true } label: {
+                    HStack(spacing:5) {
+                        Text(course.fullName+" · "+course.detail.prefix(1).lowercased()+String(course.detail.dropFirst()))
+                        Image(systemName:"chevron.down")
+                        Spacer()
+                    }.font(.footnote.weight(.semibold)).frame(minHeight:48).padding(.horizontal,6)
+                }
+                nextLesson
+            }
+            NavigationLink {
+                ContentsPage(library:library,course:course)
+            } label: {
+                let count = lessons.count
+                let subtitle = course == .boat ? "\(count) уроків" : (study.data.read.isEmpty ? "\(count) розділи" : "Прочитано \(study.data.read.count) із \(count)")
+                CourseAction(title: course == .boat ? "Уроки" : "Теорія ПДР",detail:subtitle,book:true)
+            }
+        }.buttonStyle(.plain).padding(10).panel(24)
+    }
     @ViewBuilder private var nextLesson: some View {
-        let lesson = lessons[index]
-        let exercises = library.exercises(for: lesson, course: course)
-        let remaining = exercises.filter { !study.data.learned.contains($0.id) }
-        let unread = lessons.firstIndex { !study.data.read.contains($0.id) }
-        let read = study.data.read.contains(lesson.id)
-        let target = read && remaining.isEmpty ? (unread ?? index) : index
-        if read && remaining.isEmpty && unread == nil && course != .boat {
-            if pool.contains(where: { !study.data.learned.contains($0.id) }) {
-                NavigationLink("Опрацювати інші теми") { Topics(library: library, questions: pool) }.buttonStyle(Primary())
+        let lesson=lessons[index]
+        let remaining=library.exercises(for:lesson,course:course).filter { !study.data.learned.contains($0.id) }
+        let read=study.data.read.contains(lesson.id)
+        let unread=lessons.firstIndex { !study.data.read.contains($0.id) }
+        let target=read && remaining.isEmpty ? (unread ?? 0) : index
+        let item=lessons[target]
+        let detail=(course == .boat ? "Урок " : "Розділ ") + String(item.id) + ". " + item.title
+        if let pending=study.data.practice, !pending.ids.isEmpty {
+            let bank=Dictionary(uniqueKeysWithValues:pool.map { ($0.id,$0) })
+            NavigationLink {
+                Quiz(library:library,questions:pending.ids.compactMap {bank[$0]},resume:pending)
+            } label: { CourseAction(title:"Продовжити вправу",detail:"Відповідей: \(pending.answers.count) із \(pending.ids.count)") }
+        } else if read && !remaining.isEmpty {
+            NavigationLink { Quiz(library:library,questions:Array(remaining.prefix(10))) }
+                label: { CourseAction(title:"Закріпити тему",detail:detail) }
+        } else if unread == nil && course != .boat {
+            if let q=pool.first(where:{!study.data.learned.contains($0.id)}),let topic=library.topics.first(where:{$0.id == q.topicId}) {
+                NavigationLink { TopicPractice(library:library,title:topic.title,items:pool.filter{$0.topicId==topic.id}) }
+                    label: { CourseAction(title:"Опрацювати інші теми",detail:topic.title) }
             } else {
-                NavigationLink("Пройти пробний іспит") { ExamStart(library: library, course: course) }.buttonStyle(Primary())
+                NavigationLink { ExamStart(library:library,course:course) }
+                    label: { CourseAction(title:"Пройти пробний іспит",detail:"20 питань, 20 хвилин") }
             }
         } else {
-            Text("\(lessons[target].id). " + lessons[target].title).font(.title.bold())
-            if read && !remaining.isEmpty {
-                NavigationLink("Закріпити тему") {
-                    Quiz(library: library, questions: Array(remaining.prefix(10)))
-                }.buttonStyle(Primary())
-            } else {
-                let action = unread == nil ? "Повторити курс" : read ? "Наступна тема" : (index == 0 && study.data.read.isEmpty ? "Почати навчання" : "Продовжити навчання")
-                Button(action) {
-                    study.data.lesson = unread == nil ? 0 : target
-                    reading = true
-                }.buttonStyle(Primary())
-            }
+            let action = unread == nil ? "Повторити курс" : read ? "Наступна тема" : (index == 0 && study.data.read.isEmpty ? "Почати навчання" : "Продовжити навчання")
+            Button { study.data.lesson=target; reading=true }
+                label: { CourseAction(title:action,detail:detail) }
         }
     }
-
-    private func tile(_ title: String, _ detail: String, _ icon: String) -> some View {
-        HStack(spacing: 16) {
-            Image(systemName: icon).font(.title2)
-            VStack(alignment: .leading) {
-                Text(title).font(.headline)
-                Text(detail).font(.subheadline)
-            }
+    @ViewBuilder private var plan: some View {
+        if course == .boat {
+            NavigationLink { ContentsPage(library:library,course:course) } label: {
+                row("Курс · Пройдено \(study.data.read.count) із \(lessons.count) уроків","sailboat")
+            }.panel()
+        } else if study.data.closedPlan != true || !study.data.mistakes.isEmpty {
+            VStack(spacing:0) {
+                if study.data.closedPlan != true {
+                    HStack(spacing:0) {
+                        NavigationLink { StudyPlan(library:library) } label: {
+                            if let date=study.data.examDate {
+                                row("План до іспиту · "+date.formatted(date:.numeric,time:.omitted),"calendar")
+                            } else { row("Додати дату іспиту","calendar") }
+                        }
+                        if study.data.examDate != nil {
+                            Button { study.data.closedPlan=true } label: { Image(systemName:"xmark.circle.fill").frame(width:44,height:44) }.accessibilityLabel("Закрити план")
+                        }
+                    }
+                }
+                if !study.data.mistakes.isEmpty {
+                    if study.data.closedPlan != true { Divider() }
+                    NavigationLink { Quiz(library:library,questions:pool.filter{study.data.mistakes.contains($0.id)}) }
+                        label: { row("Опрацювати помилки · \(study.data.mistakes.count)","arrow.clockwise") }
+                }
+            }.panel().overlay(RoundedRectangle(cornerRadius:20).stroke(Color(ink:0xF2877A).opacity(0.2)))
+        }
+    }
+    private func row(_ title:String,_ icon:String)->some View {
+        HStack(spacing:12) {
+            Image(systemName:icon).frame(width:36,height:36).background(Color.accentColor.opacity(0.12),in:RoundedRectangle(cornerRadius:12))
+            Text(title).font(.headline).foregroundStyle(Color.primary)
             Spacer()
-            Image(systemName: "chevron.right")
-        }.foregroundStyle(Color(red: 0.22, green: 0.16, blue: 0.1))
-            .padding().background(Color(red: 0.92, green: 0.86, blue: 0.79), in: RoundedRectangle(cornerRadius: 20))
+            Image(systemName:"chevron.right").font(.footnote)
+        }.padding(.horizontal,16).frame(minHeight:60)
+    }
+}
+struct ContentsPage: View {
+    let library:Library
+    let course:Course
+    @EnvironmentObject private var study:Study
+    @State private var reading=false
+    var body:some View {
+        let lessons=course == .boat ? library.water : library.road
+        List {
+            Section {
+                NavigationLink("Довідник"){ReferenceList(course:course)}
+                if course != .car { NavigationLink("Уроки зі схемами"){Guide(mode:"course",course:course)} }
+            }
+            Section(course == .boat ? "Уроки" : "Розділи ПДР") {
+                ForEach(lessons){ lesson in
+                    Button { study.data.lesson=lesson.id-1;reading=true } label: {
+                        HStack {
+                            Text(String(lesson.id)).bold().frame(width:32)
+                            Text(lesson.title).foregroundStyle(Color.primary)
+                            Spacer()
+                            if study.data.read.contains(lesson.id){ Image(systemName:"checkmark.circle.fill") }
+                        }
+                    }
+                }
+            }
+        }.navigationTitle(course == .boat ? "Уроки":"Теорія ПДР")
+            .navigationDestination(isPresented:$reading){Reader(library:library,course:course,lessons:lessons,index:$study.data.lesson)}
     }
 }
 
@@ -334,58 +474,121 @@ struct Topics: View {
 }
 
 struct HomeTiles: View {
-    let library: Library
-    let course: Course
-    @EnvironmentObject private var study: Study
+    let library:Library
+    let course:Course
+    @EnvironmentObject private var study:Study
     @Environment(\.colorScheme) private var scheme
-    @State private var editing = false
-    @State private var order = [String]()
-    private var all: [String] {
-        course == .boat ? ["water","books","saved","dict","car","list"] : ["list","sit","dice","dict","saved","car"]
+    @State private var editing=false
+    @State private var original=[String]()
+    @AppStorage("tip.closed") private var closed=false
+    private var all:[String] { course == .boat ? ["water","books","saved","dict","car"] : ["list","sit","dice","dict","saved","car"] }
+    private var keys:[String] {
+        let current=(study.data.order ?? []).filter{all.contains($0)}
+        guard Set(current).count == current.count else {return all}
+        return current+all.filter{!current.contains($0)}
     }
-    private var keys: [String] {
-        guard let value = study.data.order, Set(value) == Set(all), value.count == all.count else { return all }
-        return value
+    private var large:Int { course == .boat ? 2 : 4 }
+    private var questions:[Question]{library.pool(course)}
+    private var due:[Question]{questions.filter{(study.data.due[$0.id] ?? .distantFuture) <= Date()}}
+    private var names:[String:String] {
+        ["list":"Усі питання","sit":"Ситуації в 3D","dice":"20 випадкових","dict":course == .boat ? "Словник":"Словник водія","saved":"Збережене","car":course == .car ? "Будова авто":course == .boat ? "Будова судна":"Будова мотоцикла","water":"Знаки","books":"Довідник","rep":"Повторення"]
     }
-    private var questions: [Question] { library.pool(course) }
-    private let names = ["list":"Усі питання","sit":"Ситуації в 3D","dice":"20 випадкових","dict":"Словник","saved":"Збережене","car":"Огляд ТЗ","water":"Знаки на воді","books":"Правила плавання"]
-    var body: some View {
-        HStack {
-            Text("Практика").font(.title2.bold())
-            Spacer()
-            Button("Змінити порядок") { order = keys; editing = true }
+    private func caption(_ k:String)->String {
+        switch k {
+        case "list":return "\(questions.count) питань"
+        case "sit":return "Перехрестя, кільце, обгін"
+        case "dice":return "Швидка розминка"
+        case "dict":return "Терміни простими словами"
+        case "car":return course == .car ? "ДВЗ та електромобіль":""
+        case "saved":return study.data.saved.isEmpty ? "Поки порожньо":"Збережено · \(study.data.saved.count)"
+        case "rep":return due.isEmpty ? (study.data.due.isEmpty ? "Поки порожньо":"На сьогодні все повторено") : "На сьогодні · \(due.count)"
+        case "water":return "Додатки 4 і 5"
+        default:return "2 документи"
         }
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], spacing: 12) {
-            ForEach(keys, id: \.self) { key in
-                NavigationLink { destination(key) } label: {
-                    VStack(alignment: .leading) {
-                        Text(names[key] ?? key).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
-                        let asset = (key == "water" ? "sit" : key == "books" ? "list" : key)
-                        let file = "tile_ill_" + asset + (scheme == .dark ? "_dark" : "")
-                        if let path = Bundle.main.path(forResource: file, ofType: "webp"), let image = UIImage(contentsOfFile: path) {
-                            Image(uiImage: image).resizable().scaledToFit().frame(height: 72).accessibilityHidden(true)
-                        }
-                    }.padding(12).background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
-                }.buttonStyle(.plain)
+    }
+    private func start(){original=keys;closed=true;editing=true}
+    private func move(_ key:String,_ step:Int){
+        var items=keys
+        guard let i=items.firstIndex(of:key),items.indices.contains(i+step) else {return}
+        items.swapAt(i,i+step)
+        withAnimation {study.data.order=items}
+    }
+    var body:some View {
+        VStack(alignment:.leading,spacing:12) {
+            if !closed {
+                HStack {
+                    Button(action:start) {
+                        HStack(spacing:14) {
+                            Image(systemName:"square.grid.2x2.fill").font(.largeTitle).foregroundStyle(Color(ink:0x879FD9))
+                            VStack(alignment:.leading,spacing:3) {
+                                Text("Головна на свій смак").font(.headline)
+                                Text("Утримання плитки змінює порядок").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }.frame(maxWidth:.infinity,alignment:.leading)
+                    }.buttonStyle(.plain)
+                    Button {closed=true} label:{ Image(systemName:"xmark.circle.fill").frame(width:36,height:36) }.foregroundStyle(.secondary).accessibilityLabel("Закрити підказку")
+                }.padding(12).panel()
             }
-        }.sheet(isPresented: $editing) {
-            NavigationStack {
-                List {
-                    ForEach(order,id: \.self) { key in Text(names[key] ?? key) }
-                        .onMove { order.move(fromOffsets: $0, toOffset: $1) }
-                }.environment(\.editMode, .constant(.active))
-                    .navigationTitle("Порядок карток")
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Готово") { study.data.order = order; editing = false }
-                        }
-                        ToolbarItem(placement: .cancellationAction) { Button("Скинути") { order = all } }
-                    }
+            HStack {
+                Text("НАВЧАННЯ").font(.footnote.bold()).foregroundStyle(.secondary)
+                Spacer()
+                if editing {
+                    Button("Скасувати"){study.data.order=original;editing=false}
+                    Button("Готово"){editing=false}.bold()
+                }
+            }.padding(.top,4)
+            LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:10) {
+                ForEach(Array(keys.prefix(large)),id:\.self){ key in tile(key,true) }
             }
+            if course != .boat {tile("rep",false).panel()}
+            Text("ДОДАТКОВО").font(.footnote.bold()).foregroundStyle(.secondary)
+            VStack(spacing:0) {
+                ForEach(Array(keys.dropFirst(large)),id:\.self){ key in
+                    tile(key,false)
+                    if key != keys.last {Divider().padding(.leading,68)}
+                }
+            }.panel()
         }
+    }
+    @ViewBuilder private func tile(_ key:String,_ big:Bool)->some View {
+        if editing && key != "rep" {
+            VStack {
+                Text(names[key] ?? key).font(.headline)
+                HStack {
+                    Button {move(key,-1)} label:{Image(systemName:"arrow.left").frame(width:44,height:44)}.disabled(key == keys.first)
+                    Button {move(key,1)} label:{Image(systemName:"arrow.right").frame(width:44,height:44)}.disabled(key == keys.last)
+                }
+            }.padding(10).frame(maxWidth:.infinity).panel()
+            .draggable(key).dropDestination(for:String.self){ values,_ in
+                guard let value=values.first,let a=keys.firstIndex(of:value),let b=keys.firstIndex(of:key) else{return false}
+                move(value,b-a);return true
+            }
+        } else {
+            NavigationLink { destination(key) } label: { face(key,big) }
+                .buttonStyle(.plain)
+                .simultaneousGesture(LongPressGesture(minimumDuration:0.55).onEnded{_ in if key != "rep"{start()}})
+        }
+    }
+    private func face(_ key:String,_ big:Bool)->some View {
+        let dark=scheme == .dark
+        let asset="tile_ill_"+(key == "books" ? "list":key)+(dark ? "_dark":"")
+        let layout=big ? AnyLayout(VStackLayout(alignment:.leading,spacing:5)):AnyLayout(HStackLayout(spacing:12))
+        return layout {
+            if let file=Bundle.main.path(forResource:asset,ofType:"webp"),let img=UIImage(contentsOfFile:file){
+                Image(uiImage:img).resizable().scaledToFit().frame(width:big ? 58:44,height:big ? 58:44)
+            } else {Image(systemName:"water.waves").font(.title).frame(width:50,height:58)}
+            VStack(alignment:.leading,spacing:3) {
+                Text(names[key] ?? key).font(.headline)
+                if !caption(key).isEmpty{Text(caption(key)).font(.caption).opacity(0.8)}
+            }.frame(maxWidth:.infinity,alignment:.leading)
+            if !big{Image(systemName:"chevron.right").font(.footnote).foregroundStyle(.secondary)}
+        }.padding(.horizontal,14).padding(.vertical,12).frame(maxWidth:.infinity,minHeight:big ? 146:68,alignment:.leading)
+            .foregroundStyle(big ? Color(ink:dark ? 0xDCE4F7:0x3D2B19) : Color.primary)
+            .background(big ? Color(ink:dark ? 0x666D7C:0xE9D9C8):Color.clear,in:RoundedRectangle(cornerRadius:20))
     }
     @ViewBuilder private func destination(_ key: String) -> some View {
         switch key {
+        case "rep": if due.isEmpty { StudyPanel(library:library) } else { Quiz(library:library,questions:due) }
         case "list": Topics(library: library, questions: questions)
         case "dice": Quiz(library: library, questions: Array(questions.shuffled().prefix(20)))
         case "saved":
@@ -398,6 +601,7 @@ struct HomeTiles: View {
         }
     }
 }
+
 
 struct CourseTour: View {
     let course: Course
@@ -460,5 +664,93 @@ struct TopicPractice: View {
                 NavigationLink("Помилки · " + String(wrong.count)) { Quiz(library: library, questions: wrong) }
             }
         }.navigationTitle("Практика за темою")
+    }
+}
+private struct SharedLibraryKey:EnvironmentKey {
+    static var defaultValue:Library? {nil}
+}
+extension EnvironmentValues {
+    var sharedLibrary:Library? {
+        get {self[SharedLibraryKey.self]}
+        set {self[SharedLibraryKey.self]=newValue}
+    }
+}
+struct SettingsPage:View {
+    @Environment(\.sharedLibrary) private var library
+    @EnvironmentObject private var study:Study
+    @AppStorage("theme") private var theme="system"
+    @AppStorage("course") private var choice=""
+    var body:some View {
+        Form {
+            Section("Тип транспорту") {
+                Picker("Курс",selection:$choice) {
+                    ForEach(Course.allCases){ course in Text(course.fullName).tag(course.id) }
+                }
+            }
+            Section("Оформлення"){
+                Picker("Оформлення",selection:$theme){
+                    Text("Системне").tag("system")
+                    Text("Світле").tag("light")
+                    Text("Темне").tag("dark")
+                }.pickerStyle(.segmented)
+            }
+            Reminder()
+            if let library {
+                Section {
+                    if study.course != .boat {NavigationLink("План підготовки"){StudyPlan(library:library)}}
+                    NavigationLink("Резервна копія"){StudyPanel(library:library,backupOnly:true)}
+                    NavigationLink("Як користуватися"){CourseTour(course:study.course)}
+                    NavigationLink("Про базу питань"){SourceList(library:library,course:study.course)}
+                    NavigationLink("Умови й конфіденційність"){Policies()}
+                }
+            }
+        }.navigationTitle("Налаштування")
+    }
+}
+struct ProfilePage:View {
+    let library:Library
+    let course:Course
+    @EnvironmentObject private var study:Study
+    var body:some View {
+        let d=study.data
+        let bank=library.pool(course)
+        let covered=d.learned.union(d.mistakes).count
+        let reviews=d.due.filter{$0.value <= Date()}.count
+        let correct=d.rightCount ?? 0
+        let count=d.answerCount ?? 0
+        ScrollView {
+            VStack(alignment:.leading,spacing:14) {
+                PageTitle(title:"Профіль",course:course)
+                HStack(spacing:16) {
+                    let ratio=course == .boat ? Double(d.read.count)/Double(max(1,library.water.count)) : ((Double(study.readiness(bank.count).filter{$0.isNumber}) ?? 0)/100)
+                    ZStack {
+                        Circle().stroke(Color.secondary.opacity(0.16),lineWidth:9)
+                        Circle().trim(from:0,to:CGFloat(min(1,ratio))).stroke(Color.accentColor,style:StrokeStyle(lineWidth:9,lineCap:.round)).rotationEffect(.degrees(-90))
+                        Text(course == .boat ? "\(d.read.count)/\(library.water.count)" : d.attempts.isEmpty ? "—":study.readiness(bank.count)).font(.title3.bold())
+                    }.frame(width:88,height:88)
+                    VStack(alignment:.leading,spacing:5) {
+                        Text(course == .boat ? "Курс" : "Індекс підготовки").font(.headline)
+                        Text(course == .boat ? "Пройдено уроків" : d.attempts.isEmpty ? "Після першого пробного іспиту" : "Останні іспити й охоплення питань").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                }.padding(20).panel()
+                Text("ПРОГРЕС").font(.footnote.bold()).foregroundStyle(.secondary)
+                VStack(spacing:14) {
+                    LabeledContent("Охоплено питань",value:"\(covered) із \(bank.count)")
+                    Divider()
+                    LabeledContent("Точність відповідей",value:count == 0 ? "—":String(Int(Double(correct)/Double(count)*100))+"%")
+                    Divider()
+                    LabeledContent(course == .boat ? "Складено тестів":"Складено пробних іспитів",value:"\(d.attempts.filter{$0.passed}.count) із \(d.attempts.count)")
+                    Divider()
+                    LabeledContent("На повторення",value:String(reviews))
+                }.padding(18).panel()
+                VStack(alignment:.leading,spacing:18){
+                    NavigationLink("Прогрес і повторення"){StudyPanel(library:library)}
+                    if course != .boat { NavigationLink("План до іспиту"){StudyPlan(library:library)} }
+                    NavigationLink(course == .boat ? "Уроки":"Розділи ПДР"){ContentsPage(library:library,course:course)}
+                    NavigationLink("Довідник"){ReferenceList(course:course)}
+                }.frame(maxWidth:.infinity,alignment:.leading).padding(18).panel()
+            }.padding(16)
+        }.background(Backdrop()).toolbar(.hidden,for:.navigationBar)
     }
 }

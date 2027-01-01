@@ -37,6 +37,9 @@ struct Guide: UIViewRepresentable {
         config.userContentController.add(context.coordinator, name: "voice")
         let bridge = """
         if (window !== window.top) {
+            if(location.pathname.includes('/glossary3d/')){
+                window.Android={onReady:()=>parent.postMessage('term-ready','*'),onFail:()=>parent.postMessage('term-failed','*')};
+            }
             window.addEventListener('message', e => {
                 if (e.source === window.parent && e.data?.type === 'vehicle') window.rz?.set(e.data.options);
             });
@@ -61,12 +64,23 @@ struct Guide: UIViewRepresentable {
         }
         let view = WKWebView(frame: .zero, configuration: config)
         guard let root = Bundle.main.resourceURL else { return view }
-        var target = URLComponents(url: root.appendingPathComponent("web/index.html"), resolvingAgainstBaseURL: false)
+        if mode == "cockpit" {
+            view.isOpaque = false
+            view.backgroundColor = .clear
+            view.scrollView.isScrollEnabled = false
+            view.scrollView.contentInsetAdjustmentBehavior = .never
+        }
+        let page = mode == "cockpit" ? "web/cockpit.html" : "web/index.html"
+        var target = URLComponents(url: root.appendingPathComponent(page), resolvingAgainstBaseURL: false)
         target?.fragment = mode + "/" + course.art
         if let url = target?.url { view.loadFileURL(url, allowingReadAccessTo: root) }
         return view
     }
-    func updateUIView(_ uiView: WKWebView, context: Context) {}
+    func updateUIView(_ uiView: WKWebView, context: Context) {
+        if mode == "cockpit" {
+            uiView.evaluateJavaScript("window.selectCourse?.('\(course.art)')")
+        }
+    }
     static func dismantleUIView(_ uiView: WKWebView, coordinator: Voice) {
         coordinator.speak("")
         uiView.configuration.userContentController.removeScriptMessageHandler(forName: "voice")

@@ -2,12 +2,12 @@ name: iOS Simulator
 on:
   push:
     branches: [ios-development]
-    paths: ['ios/**', '!ios/engine/**', '!ios/**.md', '.github/workflows/ios.yml']
+    paths: ['ios/**', '!ios/**.md', '.github/workflows/ios.yml']
     # Documentation lives outside the build inputs.
   workflow_dispatch:
 concurrency:
   group: ios-simulator-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -37,6 +37,8 @@ jobs:
           test -f "$APP/content/questions.json"
           test -f "$APP/pdr.json"
           test -s "$APP/web/art.js"
+          test -s "$APP/glossary3d/scenes.js"
+          test -s "$APP/web/cockpit.html"
           test -f "$APP/overview3d/index.html"
           test -f "$APP/pdr/ill/index.json"
           test -f "$APP/boat.json"
@@ -48,6 +50,10 @@ jobs:
           xcrun simctl launch "$DEVICE" com.znaky.startpdr
           sleep 5
           xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/first-launch.png"
+          xcrun simctl terminate "$DEVICE" com.znaky.startpdr
+          xcrun simctl launch "$DEVICE" com.znaky.startpdr -course B
+          sleep 4
+          xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/home.png"
           xcrun simctl terminate "$DEVICE" com.znaky.startpdr
           xcrun simctl launch "$DEVICE" com.znaky.startpdr -CheckGraphic
           DATA=$(xcrun simctl get_app_container "$DEVICE" com.znaky.startpdr data)
@@ -65,6 +71,7 @@ jobs:
           path: |
             ${{ runner.temp }}/first-launch.png
             ${{ runner.temp }}/traffic.png
+            ${{ runner.temp }}/home.png
           retention-days: 7
       - name: Package Simulator app with executable permissions
         run: ditto -c -k --keepParent "$RUNNER_TEMP/products/Debug-iphonesimulator/StartPDR.app" "$RUNNER_TEMP/StartPDR-Simulator.zip"
