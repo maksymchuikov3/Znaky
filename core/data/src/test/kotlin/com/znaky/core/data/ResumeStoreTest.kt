@@ -2,6 +2,8 @@ package com.znaky.core.data
 
 import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.znaky.core.data.repository.DataStoreResumeStore
@@ -24,7 +26,8 @@ import java.io.File
 class ResumeStoreTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val file = File(context.cacheDir, "resume-${System.nanoTime()}.preferences_pb")
-    private val store = DataStoreResumeStore(PreferenceDataStoreFactory.create { file }, context)
+    private val data = PreferenceDataStoreFactory.create { file }
+    private val store = DataStoreResumeStore(data, context)
 
     @Test
     fun placesOfTheCoursesAreSeparate() = runTest {
@@ -35,6 +38,15 @@ class ResumeStoreTest {
         assertEquals(car, store.observeReading(Vehicle.CAR).first())
         assertEquals(boat, store.observeReading(Vehicle.BOAT).first())
         assertNull(store.observeReading(Vehicle.MOTO).first())
+    }
+
+    @Test
+    fun aPlaceOfTheVersionsWithoutPointsOpensInPoints() = runTest {
+        data.edit {
+            it[stringPreferencesKey("resume_reading_${Vehicle.CAR.key}")] =
+                """{"book":"pdr","section":16,"point":"16.5","label":"16.5","index":4,"asBook":true,"finished":false,"at":10}"""
+        }
+        assertEquals(ReadingPlace("pdr", 16, "16.5", "16.5", 4, asBook = false, savedAtMillis = 10), store.observeReading(Vehicle.CAR).first())
     }
 
     @Test

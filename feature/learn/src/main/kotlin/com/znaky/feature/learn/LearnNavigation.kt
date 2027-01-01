@@ -12,7 +12,7 @@ import kotlinx.serialization.Serializable
 /** [book]: «pdr» or «boat» (see [PdrText]); [moto] marks the points about motorcycles. */
 @Serializable data class RulesRoute(val book: String = "pdr", val moto: Boolean = false)
 /**
- * A section of a book, opened as a book: the whole text page by page. [point] («9.4») and [at] (its position in the
+ * A section of a book «Як книга»: the whole text page by page, opened from «Пункти» ([RuleSectionRoute]). [point] («9.4») and [at] (its position in the
  * section) open it on that point, where reading stopped or e.g. from the exam mistakes review.
  * [peek]: a rule opened for a look, e.g. from an explanation; the place where reading stopped stays as it was.
  */
@@ -20,7 +20,10 @@ import kotlinx.serialization.Serializable
     val section: Int, val book: String = "pdr", val page: Int = -1, val point: String = "", val at: Int = -1, val peek: Boolean = false,
     val moto: Boolean = false,
 )
-/** The same section in the general view «Пункти», opened from the book; [point], [at] and [peek] as in [ReaderRoute]. */
+/**
+ * The same section in the general view «Пункти»: sections open in it, «Як книга» is one tap away (Maks, 2027-01-02).
+ * [point], [at] and [peek] as in [ReaderRoute].
+ */
 @Serializable data class RuleSectionRoute(
     val section: Int, val book: String = "pdr", val moto: Boolean = false, val point: String = "", val at: Int = -1, val peek: Boolean = false,
 )
@@ -72,8 +75,8 @@ fun NavGraphBuilder.learnScreens(
             r.book,
             r.moto,
             onBack = back,
-            onOpen = { navController.navigate(ReaderRoute(it, r.book, moto = r.moto)) },
-            onOpenPoint = { section, point, at -> navController.navigate(ReaderRoute(section, r.book, point = point, at = at, moto = r.moto)) },
+            onOpen = { navController.navigate(RuleSectionRoute(it, r.book, r.moto)) },
+            onOpenPoint = { section, point, at -> navController.navigate(RuleSectionRoute(section, r.book, r.moto, point, at)) },
             onOpenSigns = { navController.navigate(SignsRoute) },
             onOpenMarkings = { navController.navigate(MarkingsRoute) },
             onOpenOfficer = { navController.navigate(OfficerGuideRoute) },
