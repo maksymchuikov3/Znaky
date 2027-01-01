@@ -79,6 +79,17 @@ class ArtRenderTest {
             }
         }
         // Arms out: straight and right from the sides, nothing from the chest or the back.
+        Officer.poses.take(5).forEach { pose ->
+            Officer.View.entries.forEach { v -> assertTrue("$pose $v", painted(70f, 118f) { Officer.pose(it, pose, view = v) } > 0.1f) }
+        }
+        assertEquals("S", OfficerScheme.allowedTram("sides", 'E'))
+        assertEquals("L", OfficerScheme.allowedTram("forward", 'E'))
+        assertEquals("R", OfficerScheme.allowedTram("forward", 'S'))
+        assertEquals("", OfficerScheme.allowedTram("forward", 'W'))
+        listOf("sides", "forward", "up").forEach { pose ->
+            assertTrue(painted(100f, 100f) { OfficerScheme.draw(it, pose, tram = true) } > 0.99f)
+            assertTrue(painted(100f, 100f) { OfficerScheme.draw(it, pose, "", walkers = true) } > 0.99f)
+        }
         assertEquals("SR", OfficerScheme.allowed("sides", 'W'))
         assertEquals("", OfficerScheme.allowed("sides", 'S'))
     }
