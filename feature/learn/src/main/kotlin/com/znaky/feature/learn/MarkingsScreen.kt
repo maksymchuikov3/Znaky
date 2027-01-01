@@ -134,11 +134,11 @@ internal fun MarkingsScreen(onBack: () -> Unit, onTest: () -> Unit, viewModel: R
                 Modifier
                     .clip(RoundedCornerShape(20.dp))
                     .background(c.surface)
-                    .clickable(role = Role.Button, onClickLabel = "Відкрити розмітку ${m.codes}") { opened = m.code },
+                    .clickable(role = Role.Button, onClickLabel = "Відкрити розмітку ${m.code}") { opened = m.code },
             ) {
-                ArtImage("Розмітка ${m.codes}", Modifier.fillMaxWidth().aspectRatio(160f / 96f)) { Markings.draw(this, m.code, c.isDark) }
+                ArtImage("Розмітка ${m.code}", Modifier.fillMaxWidth().aspectRatio(160f / 96f)) { Markings.draw(this, m.code, c.isDark) }
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(m.codes, style = ZnakyType.caption, color = c.textTertiary)
+                    Text(m.code, style = ZnakyType.caption, color = c.textTertiary)
                     Text(m.name, style = ZnakyType.footnote, color = c.textPrimary, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -170,16 +170,16 @@ internal fun MarkingsScreen(onBack: () -> Unit, onTest: () -> Unit, viewModel: R
     if (m != null) {
         val g = MarkingCatalog.groups.first { it.id == m.group }
         val official = book?.sections?.firstOrNull { it.n == 34 }?.points
-            ?.lastOrNull { it.n == m.code && !it.note }
+            ?.let { MarkingCatalog.officialPoint(it, m.code) }
             ?.blocks?.firstOrNull()?.text
         ZSheet(onDismiss = { opened = null }) {
             Column(
                 Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("${m.codes} · ${m.name}", style = ZnakyType.title2, color = c.textPrimary)
+                Text("${m.code} · ${m.name}", style = ZnakyType.title2, color = c.textPrimary)
                 Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)), contentAlignment = Alignment.Center) {
-                    ArtImage("Розмітка ${m.codes}", Modifier.fillMaxWidth().aspectRatio(160f / 96f)) { Markings.draw(this, m.code, c.isDark) }
+                    ArtImage("Розмітка ${m.code}", Modifier.fillMaxWidth().aspectRatio(160f / 96f)) { Markings.draw(this, m.code, c.isDark) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Pill(g.name, background = g.color.copy(alpha = 0.16f), contentColor = g.color)
