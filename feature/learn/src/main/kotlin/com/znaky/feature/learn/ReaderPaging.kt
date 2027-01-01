@@ -18,6 +18,9 @@ import kotlin.math.roundToInt
 /** Kinds of text in the reader, each with its own style ([ReaderStyles]). */
 internal enum class TextKind { Title, Heading, Rule, Body, Note, Table }
 
+/** Coloured panels of the guide. */
+internal enum class PanelKind { Warn, Tip, Law }
+
 /** One piece of a reader page: a run of text, a picture, the signs of a point (33) or a marking (34). */
 internal sealed interface Piece {
     data class Txt(val text: String, val kind: TextKind) : Piece
@@ -33,8 +36,8 @@ internal sealed interface Piece {
             append(text)
         }.toAnnotatedString()
     }
-    /** The guide: a warning, or a quote of the rules with its point as [label]. */
-    data class Panel(val law: Boolean, val label: String, val text: String) : Piece
+    /** The guide: a warning, practical advice, or a quote of the rules with its point as [label]. */
+    data class Panel(val kind: PanelKind, val label: String, val text: String) : Piece
     /** The guide: a live 3D scene, with the same caption as the other pictures. */
     data class Live(val scene: String, val caption: String, val description: String) : Piece
     data class Grid(val rows: List<List<String>>) : Piece
@@ -81,8 +84,9 @@ private fun blockPieces(blocks: List<PdrBlock>): List<Piece> = buildList {
             "note" -> add(Piece.Txt(b.text, TextKind.Note))
             "img" -> b.src?.let { add(Piece.Doc(it, b.w, b.h, b.text)) }
             "step" -> add(Piece.Step(b.mark.orEmpty(), b.head, b.text))
-            "warn" -> add(Piece.Panel(law = false, label = "", text = b.text))
-            "law" -> add(Piece.Panel(law = true, label = b.mark.orEmpty(), text = b.text))
+            "warn" -> add(Piece.Panel(PanelKind.Warn, label = "", text = b.text))
+            "tip" -> add(Piece.Panel(PanelKind.Tip, label = b.mark.orEmpty(), text = b.text))
+            "law" -> add(Piece.Panel(PanelKind.Law, label = b.mark.orEmpty(), text = b.text))
             "live" -> b.src?.let { add(Piece.Live(it, b.mark.orEmpty(), b.text)) }
             "grid" -> add(Piece.Grid(b.rows))
             else -> add(Piece.Txt(b.text, TextKind.Body))

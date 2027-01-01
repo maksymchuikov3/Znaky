@@ -382,8 +382,11 @@ internal fun ReaderPiece(piece: Piece, metrics: PageMetrics, colors: ReaderColor
             BasicText(piece.words, Modifier.weight(1f), style = metrics.styles.of(TextKind.Body).copy(color = colors.text))
         }
         is Piece.Panel -> {
-            val back = if (piece.law) (if (dark) Color(0xFF23324D) else Color(0xFFE8EFFC)) else if (dark) Color(0xFF3A2A22) else Color(0xFFFBE9DF)
-            val ink = if (piece.law) (if (dark) Color(0xFFB3C8F5) else Color(0xFF2A4F9E)) else if (dark) Color(0xFFF6C6AC) else Color(0xFF7A3A18)
+            val (back, ink) = when (piece.kind) {
+                PanelKind.Law -> if (dark) Color(0xFF23324D) to Color(0xFFB3C8F5) else Color(0xFFE8EFFC) to Color(0xFF2A4F9E)
+                PanelKind.Tip -> if (dark) Color(0xFF22362C) to Color(0xFFB5DEC6) else Color(0xFFE3F2E8) to Color(0xFF1F5B3D)
+                PanelKind.Warn -> if (dark) Color(0xFF3A2A22) to Color(0xFFF6C6AC) else Color(0xFFFBE9DF) to Color(0xFF7A3A18)
+            }
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(back).padding(PageMetrics.PANEL_PAD),
                 verticalArrangement = Arrangement.spacedBy(PageMetrics.LABEL_GAP),
