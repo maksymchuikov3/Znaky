@@ -440,7 +440,7 @@ internal fun CourseLessonScreen(
                     }
                 }
                 if (step.scene == "moto_check") {
-                    ZButton("Відкрити схему будови", onClick = { onOpenAnatomy(course.anatomy) }, kind = ButtonKind.Tinted, icon = Icons.Rounded.ViewInAr, modifier = Modifier.fillMaxWidth())
+                    ZButton("Відкрити 3D-модель", onClick = { onOpenAnatomy(course.anatomy) }, kind = ButtonKind.Tinted, icon = Icons.Rounded.ViewInAr, modifier = Modifier.fillMaxWidth())
                 }
                 Spacer(Modifier.height(8.dp))
             }

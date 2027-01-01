@@ -2,34 +2,29 @@ package com.znaky.feature.car
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
-import com.znaky.core.designsystem.R as DsR
+import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import javax.inject.Inject
 
-/** «Огляд ТЗ»: systems of each vehicle, grouped; each is an animated lesson or a card, both with a mini-test. */
+/** Step-by-step animations; drawn by LessonPlayer.kt and MechanismArt.kt. */
 @Immutable @Serializable
-internal data class OverviewBook(val vehicles: List<OverviewVehicle>, val lessons: Map<String, OverviewLesson>)
-
-@Immutable @Serializable
-internal data class OverviewVehicle(val id: String, val name: String, val groups: List<OverviewGroup>)
-
-@Immutable @Serializable
-internal data class OverviewGroup(val name: String, val icon: String, val hue: String, val systems: List<OverviewSystem>)
-
-@Immutable @Serializable
-internal data class OverviewSystem(val id: String, val title: String, val lesson: String? = null, val card: OverviewCard? = null)
-
-@Immutable @Serializable
-internal data class OverviewCard(val text: String, val facts: List<String>, val q: String, val options: List<String>)
+internal data class OverviewBook(val lessons: Map<String, OverviewLesson>)
 
 @Immutable @Serializable
 internal data class OverviewLesson(
@@ -57,6 +52,14 @@ internal object OverviewContent {
     }.also { cached = it }
 }
 
+/** Null only until the first read of the asset ends. */
+@Composable
+internal fun rememberLessons(): Map<String, OverviewLesson>? {
+    val context = LocalContext.current
+    val lessons by produceState<Map<String, OverviewLesson>?>(null) { value = withContext(Dispatchers.IO) { OverviewContent.load(context).lessons } }
+    return lessons
+}
+
 internal fun stepColor(key: String): Color = when (key) {
     "s0" -> Color(0xFF4F8DF0)
     "s1" -> Color(0xFF8E7BEA)
@@ -64,58 +67,24 @@ internal fun stepColor(key: String): Color = when (key) {
     else -> Color(0xFF3FB08A)
 }
 
-/** Light pastel tile colour and its ink for a group hue. */
-internal fun hueColors(hue: String, dark: Boolean): Pair<Color, Color> {
-    val ink = when (hue) {
-        "orange" -> Color(0xFFE0703A)
-        "purple" -> Color(0xFF7B66D9)
-        "blue" -> Color(0xFF3D8BD9)
-        "red" -> Color(0xFFE0566A)
-        "yellow" -> Color(0xFFC9940F)
-        else -> Color(0xFF2FA66F)
-    }
-    return (if (dark) ink.copy(alpha = 0.18f) else ink.copy(alpha = 0.12f)) to ink
-}
+/** The vehicle of «Будова» that the 3D model [kind] shows. */
+fun vehicleOf(kind: String): String = if (kind == "ice") "car" else kind
 
-internal fun groupIcon(name: String): Int = when (name) {
-    "engine" -> DsR.drawable.ph_engine
-    "gear_six" -> DsR.drawable.ph_gear_six
-    "road_horizon" -> DsR.drawable.ph_road_horizon
-    "warning" -> DsR.drawable.ph_warning
-    "sparkle" -> DsR.drawable.ph_sparkle
-    "motorcycle" -> DsR.drawable.ph_motorcycle
-    "boat" -> DsR.drawable.ph_boat
-    else -> DsR.drawable.ph_car_profile
-}
-
-internal fun vehicleIcon(id: String): Int = when (id) {
-    "ev" -> DsR.drawable.ph_sparkle
-    "moto" -> DsR.drawable.ph_motorcycle
-    "boat" -> DsR.drawable.ph_boat
-    else -> DsR.drawable.ph_car_profile
-}
-
-/** Which 3D model of «Будова авто» belongs to a vehicle tab. */
-internal fun anatomyKind(vehicle: String): String = when (vehicle) {
-    "ev" -> "ev"
-    "moto" -> "moto"
-    "boat" -> "boat"
-    else -> "ice"
-}
+/** The 3D model of a vehicle of «Будова». */
+internal fun anatomyKind(vehicle: String): String = if (vehicle == "car") "ice" else vehicle
 
 @HiltViewModel
 internal class OverviewViewModel @Inject constructor(@ApplicationContext context: Context) : ViewModel() {
-    val book: OverviewBook = OverviewContent.load(context)
     private val prefs = context.getSharedPreferences("overview_done", Context.MODE_PRIVATE)
     private val _done = MutableStateFlow(prefs.getStringSet("done", emptySet()).orEmpty().toSet())
 
-    /** Systems whose mini-test was passed. */
+    /** Topics that were read, see [topicKey], and what was learned in the earlier versions of the section. */
     val done: StateFlow<Set<String>> = _done.asStateFlow()
 
     private val _last = MutableStateFlow(prefs.getString("last", null))
     val last: StateFlow<String?> = _last.asStateFlow()
 
-    // The catalogue, «Будова» and a lesson each have their own model; all of them follow the saved progress.
+    // The contents, a block and a topic each have their own model; all of them follow the saved progress.
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { p, _ ->
         _done.value = p.getStringSet("done", emptySet()).orEmpty().toSet()
         _last.value = p.getString("last", null)
@@ -123,13 +92,18 @@ internal class OverviewViewModel @Inject constructor(@ApplicationContext context
 
     init {
         prefs.registerOnSharedPreferenceChangeListener(listener)
+        // What was learned before the topics were merged stays learned. Runs every time: a restored backup may be old.
+        viewModelScope.launch {
+            val add = withContext(Dispatchers.IO) {
+                val parts = context.getSharedPreferences("anatomy_steps", Context.MODE_PRIVATE).all
+                    .filter { (key, value) -> key.endsWith(".done") && value == true }.keys.map { it.removeSuffix(".done") }.toSet()
+                BlockContent.load(context).inherited(_done.value, parts)
+            }
+            if (!_done.value.containsAll(add)) save(_done.value + add)
+        }
     }
 
     override fun onCleared() = prefs.unregisterOnSharedPreferenceChangeListener(listener)
-
-    fun system(id: String): Pair<OverviewVehicle, OverviewSystem>? = book.vehicles.firstNotNullOfOrNull { v ->
-        v.groups.flatMap { it.systems }.firstOrNull { it.id == id }?.let { v to it }
-    }
 
     fun open(id: String) {
         _last.value = id
@@ -138,7 +112,11 @@ internal class OverviewViewModel @Inject constructor(@ApplicationContext context
 
     fun markDone(id: String) {
         if (id in _done.value) return
-        _done.value = _done.value + id
-        prefs.edit().putStringSet("done", _done.value).apply()
+        save(_done.value + id)
+    }
+
+    private fun save(done: Set<String>) {
+        _done.value = done
+        prefs.edit().putStringSet("done", done).apply()
     }
 }

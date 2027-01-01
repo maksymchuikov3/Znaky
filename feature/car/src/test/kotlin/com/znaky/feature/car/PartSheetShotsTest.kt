@@ -18,7 +18,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -44,6 +44,7 @@ class PartSheetShotsTest {
     private var index by mutableIntStateOf(0)
     private var list by mutableStateOf(false)
     private var covered: Dp = 0.dp
+    private var opened = -1
 
     private fun show(): List<AnatomyPart> {
         val data = Json { ignoreUnknownKeys = true }
@@ -55,7 +56,7 @@ class PartSheetShotsTest {
                 BoxWithConstraints(Modifier.fillMaxSize().background(look.stage)) {
                     PartSheet(
                         part = parts[index], index = index, count = parts.size, look = look, stop = stop, onStop = { stop = it },
-                        onStep = { index += it }, onList = { list = true }, onLesson = {}, onRest = { covered = it },
+                        onStep = { index += it }, onList = { list = true }, onTopic = { opened = index }, onRest = { covered = it },
                     )
                 }
                 if (list) PartList(parts.map { it.name }, index, look, onClose = { list = false }) { index = it; list = false }
@@ -93,20 +94,13 @@ class PartSheetShotsTest {
     @Test
     fun everyStopIsReachable() {
         val parts = show()
-        rule.onNodeWithText(parts[0].kid).assertIsDisplayed()
+        rule.onNodeWithText(parts[0].about).assertIsDisplayed()
         val half = covered
 
-        rule.onNodeWithText("Повний опис").performClick()
-        rule.waitForIdle()
-        assertEquals(SheetStop.Full, stop)
-        assertEquals("the model keeps its place under the open sheet", half, covered)
-
-        rule.onNodeWithText("Наступна").performClick()
-        rule.onNodeWithText(parts[1].name).assertIsDisplayed()
-
-        rule.onNodeWithContentDescription("Згорнути опис").performClick()
-        rule.waitForIdle()
-        assertEquals(SheetStop.Half, stop)
+        rule.onNodeWithContentDescription("Наступна деталь").performClick()
+        rule.onNodeWithText(parts[1].about).assertIsDisplayed()
+        rule.onNodeWithText("Докладніше").performClick()
+        assertEquals(1, opened)
 
         rule.onNodeWithText(parts[1].name).performClick()
         rule.waitForIdle()
@@ -117,10 +111,10 @@ class PartSheetShotsTest {
         rule.waitForIdle()
         assertEquals(SheetStop.Half, stop)
 
-        // A swipe over the description raises the sheet instead of scrolling the text.
-        rule.onNodeWithText(parts[1].kid).performTouchInput { swipeUp(startY = bottom, endY = bottom - 900f) }
+        // The sheet is pulled down by its text too.
+        rule.onNodeWithText(parts[1].about).performTouchInput { swipeDown(startY = top, endY = top + 900f) }
         rule.waitForIdle()
-        assertEquals(SheetStop.Full, stop)
+        assertEquals(SheetStop.Peek, stop)
     }
 
     @Test

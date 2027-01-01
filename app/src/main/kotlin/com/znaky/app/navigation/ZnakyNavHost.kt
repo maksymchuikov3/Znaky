@@ -60,7 +60,7 @@ import com.znaky.core.domain.resume.ResumeTarget
 import com.znaky.core.model.PDR_BOOK
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
-import com.znaky.feature.car.AnatomyRoute
+import com.znaky.feature.car.vehicleOf
 import com.znaky.feature.car.CourseLessonRoute
 import com.znaky.feature.car.carScreens
 import com.znaky.core.designsystem.component.HomeBackdrop
@@ -187,7 +187,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                     HomeSection.MISTAKES -> navController.navigateToPractice(PracticeMode.MISTAKES, once = true)
                     HomeSection.BOOKMARKS -> open(BookmarksRoute)
                     HomeSection.RANDOM -> navController.navigateToPractice(PracticeMode.RANDOM, once = true)
-                    HomeSection.ANATOMY -> open(AnatomyRoute())
+                    HomeSection.ANATOMY -> open(OverviewRoute("car"))
                     HomeSection.GLOSSARY -> open(GlossaryRoute)
                     HomeSection.OFFICER -> open(OfficerGuideRoute)
                     HomeSection.MOTO_COURSE -> open(CourseRoute("moto"))
@@ -268,7 +268,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 onOpenTopics = { navController.navigate(TopicsRoute) { launchSingleTop = true } },
                 onOpenCourse = { openSection(HomeSection.BOAT_COURSE) },
                 onOpenTheory = openTheory,
-                onOpenVehicle = { kind -> navController.navigate(AnatomyRoute(kind)) { launchSingleTop = true } },
+                onOpenVehicle = { kind -> navController.navigate(OverviewRoute(vehicleOf(kind))) { launchSingleTop = true } },
                 onOpenSimilar = { id, ref -> navController.navigateToSimilar(id, ref) },
                 // From a result the course goes on right from home, so «Назад» does not lead to the finished test.
                 onNext = { target ->
@@ -280,7 +280,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
             )
             examScreens(
                 navController,
-                onOpenVehicle = { kind -> navController.navigate(AnatomyRoute(kind)) { launchSingleTop = true } },
+                onOpenVehicle = { kind -> navController.navigate(OverviewRoute(vehicleOf(kind))) { launchSingleTop = true } },
                 onStart = { navController.navigateToExam(navOptions { launchSingleTop = true }) },
                 onOpenPlan = { open(PlanRoute) },
                 onOpenSettings = { open(SettingsRoute) },

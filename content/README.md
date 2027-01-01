@@ -111,7 +111,6 @@ python3 tools/content/build_pack.py
 ```
 python3 tools/content/build_pack.py   # оновлює questions.json (теми й питання mo-/bt-)
 python3 tools/content/courses.py      # тексти курсів: feature/car/src/main/assets/courses/{moto,boat}.json
-python3 tools/content/anatomy_parts.py  # 3D-частини мотоцикла і катера (запускати на parts.json з main)
 ```
 
 Посилання `ruleRefs` для мото — пункти ПДР з підпунктом (`2.3 «г»`), для човнів — назва документа і розділу

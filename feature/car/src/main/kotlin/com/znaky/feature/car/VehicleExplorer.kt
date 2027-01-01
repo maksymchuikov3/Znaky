@@ -2,24 +2,18 @@ package com.znaky.feature.car
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.view.ViewGroup
+import android.webkit.WebView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextOverflow
-import com.znaky.core.designsystem.R as DsR
-import com.znaky.core.designsystem.component.RuleTarget
-import com.znaky.core.designsystem.theme.ZnakyTheme
-import com.znaky.core.designsystem.theme.ZnakyType
-import android.view.ViewGroup
-import android.webkit.WebView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,10 +24,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.znaky.core.designsystem.R as DsR
+import com.znaky.core.designsystem.theme.ZnakyTheme
+import com.znaky.core.designsystem.theme.ZnakyType
 import kotlinx.coroutines.delay
 
 // Mirrors GROUP in web3d/src/90-rz.js. Unmapped items remain available in the numbered catalogue.
@@ -63,18 +62,19 @@ private fun sceneGroups(kind: String) = when (kind) {
     else -> emptyMap()
 }
 
+/** The 3D model on the whole screen: it turns, comes apart, and every part leads to its page ([onTopic]). */
 @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
 @Composable
 internal fun VehicleExplorer(
-    kind: String, data: AnatomyData, selected: String?, onClose: () -> Unit, onOpenTheory: (RuleTarget) -> Unit = {}, onLesson: (String) -> Unit,
+    kind: String, data: AnatomyData, onClose: () -> Unit, onTopic: (part: String) -> Unit,
 ) {
-    val vehicle = if (kind == "ice") "car" else kind
+    val vehicle = vehicleOf(kind)
     var attempt by rememberSaveable { mutableIntStateOf(0) }
     val scene = remember(vehicle, attempt) { Scene() }
     val groups = remember(kind) { sceneGroups(kind) }
     val info = data.kinds.getValue(kind)
     val ids = remember(kind) { info.parts.filter { it in data.parts } }
-    var index by rememberSaveable(kind) { mutableIntStateOf(ids.indexOf(selected).coerceAtLeast(0)) }
+    var index by rememberSaveable(kind) { mutableIntStateOf(0) }
     var apart by rememberSaveable(kind) { mutableStateOf(false) }
     // Close-up of the chosen part's group; only in the exploded view, after a tap on the model.
     var near by rememberSaveable(kind) { mutableStateOf(false) }
@@ -92,7 +92,6 @@ internal fun VehicleExplorer(
     val look = if (dark) DarkLook else LightLook
     var stop by rememberSaveable { mutableStateOf(SheetStop.Half) }
     var covered by remember { mutableStateOf(0.dp) }
-    BackHandler(enabled = stop == SheetStop.Full) { stop = SheetStop.Half }
     BackHandler(enabled = list) { list = false }
     LaunchedEffect(scene, scene.ready) {
         if (!scene.ready) {
@@ -194,9 +193,8 @@ internal fun VehicleExplorer(
             part = part, index = index, count = ids.size, look = look, stop = stop, onStop = { stop = it },
             onStep = { index = (index + it).coerceIn(0, ids.lastIndex) },
             onList = { list = true },
-            onLesson = { onLesson(id) },
+            onTopic = { onTopic(id) },
             onRest = { covered = it },
-            quotes = data.quotes(id), onOpenTheory = onOpenTheory,
         )
         }
     }
