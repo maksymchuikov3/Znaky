@@ -18,7 +18,7 @@ struct ExamStart: View {
                 }
                 VStack(spacing:16){
                     HStack(spacing:14) {
-                        Image(systemName:"timer").font(.largeTitle).foregroundStyle(Color.accentColor).frame(width:64,height:64).background(Color.accentColor.opacity(0.1),in:Circle())
+                        Image(systemName:"timer").font(.largeTitle).foregroundStyle(Color(ink:0x2F7359)).frame(width:64,height:64).background(Color(ink:0x2F7359).opacity(0.1),in:Circle())
                         VStack(alignment:.leading,spacing:6){
                             Text(boat ? "Тест за правилами":"Пробний іспит").font(.title3.bold())
                             Text(boat ? "10 питань, 20 хвилин":"20 питань, 20 хвилин")
@@ -212,7 +212,7 @@ struct Quiz: View {
     private func segment(_ i:Int) -> Color {
         let question=items[i]
         if let answer=answers[question.id] {
-            if exam != nil {return Color.accentColor}
+            if exam != nil {return Color(ink:0x2F7359)}
             return answer == question.correctAnswerId ? Color(ink:0x2F865E) : .red
         }
         return i == current ? .blue : Color.secondary.opacity(0.25)

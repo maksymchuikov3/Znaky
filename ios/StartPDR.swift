@@ -60,7 +60,7 @@ struct SceneArt: View {
                 .overlay {
                     GeometryReader { geo in
                         let w=geo.size.width
-                        Image(uiImage:image).resizable().scaledToFit().frame(width:w)
+                        Image(uiImage:image).resizable().frame(width:w,height:w * 520 / 1200)
                             .offset(y: -w * (course == .boat ? 165 : 134)/1200)
                     }
                 }.clipShape(RoundedRectangle(cornerRadius:18))
@@ -137,7 +137,7 @@ struct CoursePicker: View {
                      Text("ПДР").foregroundColor(Color(ink:scheme == .dark ? 0x7FE8D2 : 0x054A3E)))
                         .font(.system(size:40,weight:.heavy)).lineLimit(1).minimumScaleFactor(0.6)
                         .padding(.top,scene / geo.size.width >= 430.0/390 ? geo.size.width * 0.25 : 38)
-                }.frame(height:scene).clipped()
+                }.frame(height:scene).clipped().background(Color(ink:scheme == .dark ? 0x1B1F2E : 0xE3E7EE).ignoresSafeArea(edges:.top))
                 ScrollView {
                     VStack(spacing:12) {
                         Text("Тип транспорту").font(.title2.bold())
@@ -147,11 +147,11 @@ struct CoursePicker: View {
                                 Button { selected = item } label: {
                                     VStack(spacing:6) {
                                         Image(systemName:item.symbol).font(.system(size:26))
-                                            .foregroundStyle(item == selected ? Color.accentColor : .secondary)
+                                            .foregroundStyle(item == selected ? Color(ink:0x2F7359) : .secondary)
                                         Text(item == .car ? item.name : item.fullName).font(.footnote.bold()).lineLimit(1).minimumScaleFactor(0.65)
                                     }.frame(maxWidth:.infinity,minHeight:78)
-                                        .background(Color.accentColor.opacity(item == selected ? 0.12 : 0.025), in:RoundedRectangle(cornerRadius:17))
-                                        .overlay(RoundedRectangle(cornerRadius:17).stroke(item == selected ? Color.accentColor : Color.secondary.opacity(0.22),lineWidth:item == selected ? 2 : 1))
+                                        .background(Color(ink:0x2F7359).opacity(item == selected ? 0.12 : 0.025), in:RoundedRectangle(cornerRadius:17))
+                                        .overlay(RoundedRectangle(cornerRadius:17).stroke(item == selected ? Color(ink:0x2F7359) : Color.secondary.opacity(0.22),lineWidth:item == selected ? 2 : 1))
                                 }.buttonStyle(.plain).accessibilityAddTraits(item == selected ? .isSelected : [])
                             }
                         }
@@ -163,7 +163,7 @@ struct CoursePicker: View {
                     }.padding(18)
                 }.frame(height:height).background(Color(uiColor:.systemBackground),in:UnevenRoundedRectangle(topLeadingRadius:30,topTrailingRadius:30))
             }
-        }.background(Color(ink:scheme == .dark ? 0x1B1F2E : 0xE3E7EE).ignoresSafeArea())
+        }.background(Color(uiColor:.systemBackground).ignoresSafeArea())
         .sheet(isPresented:$policy){ Policies() }
         .sheet(isPresented:$restore){ RestoreCourse(course:selected,library:library) { choose(selected) } }
     }
@@ -359,7 +359,7 @@ struct Dashboard: View {
     }
     private func row(_ title:String,_ icon:String)->some View {
         HStack(spacing:12) {
-            Image(systemName:icon).frame(width:36,height:36).background(Color.accentColor.opacity(0.12),in:RoundedRectangle(cornerRadius:12))
+            Image(systemName:icon).frame(width:36,height:36).background(Color(ink:0x2F7359).opacity(0.12),in:RoundedRectangle(cornerRadius:12))
             Text(title).font(.headline).foregroundStyle(Color.primary)
             Spacer()
             Image(systemName:"chevron.right").font(.footnote)
@@ -791,7 +791,7 @@ struct ProfilePage:View {
                     let ratio=course == .boat ? Double(d.read.count)/Double(max(1,library.water.count)) : ((Double(study.readiness(bank.count).filter{$0.isNumber}) ?? 0)/100)
                     ZStack {
                         Circle().stroke(Color.secondary.opacity(0.16),lineWidth:9)
-                        Circle().trim(from:0,to:CGFloat(min(1,ratio))).stroke(Color.accentColor,style:StrokeStyle(lineWidth:9,lineCap:.round)).rotationEffect(.degrees(-90))
+                        Circle().trim(from:0,to:CGFloat(min(1,ratio))).stroke(Color(ink:0x2F7359),style:StrokeStyle(lineWidth:9,lineCap:.round)).rotationEffect(.degrees(-90))
                         Text(course == .boat ? "\(d.read.count)/\(library.water.count)" : finished.isEmpty ? "—":study.readiness(bank.count)).font(.title3.bold())
                     }.frame(width:88,height:88)
                     VStack(alignment:.leading,spacing:5) {
