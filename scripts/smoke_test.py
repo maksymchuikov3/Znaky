@@ -71,7 +71,7 @@ def tap_text(text, last=False):
                 time.sleep(1)
                 continue
             # Found by scrolling: the list may still move, or show only the lower edge of the target under the status bar.
-            if attempt and not last and settle < 3 and (xml != prev or (y1 < h // 10 and y2 - y1 < 36)):
+            if attempt and not last and settle < 3 and (xml != prev or (y1 < h // 10 and y2 - y1 < 36) or (y1 + y2) // 2 < h // 24):
                 settle += 1
                 if xml == prev:
                     adb("shell", "input", "swipe", "6", str(h * 2 // 5), "6", str(h * 3 // 5), "400", check=False)

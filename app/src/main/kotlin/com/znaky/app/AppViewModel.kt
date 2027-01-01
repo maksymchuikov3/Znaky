@@ -31,6 +31,9 @@ class AppViewModel @Inject constructor(settings: SettingsRepository, private val
     val onlyTest: StateFlow<Boolean> = settings.licenseCategory.map { it.isWater }
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
+    val explanationVoice: StateFlow<Boolean> = settings.explanationVoice
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     val themeMode: StateFlow<ThemeMode> = settings.themeMode
         .stateIn(viewModelScope, SharingStarted.Eagerly, ThemeMode.LIGHT)
 }
