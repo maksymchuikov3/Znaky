@@ -437,7 +437,7 @@ private fun SettingsTab(p: ProfileState, theme: ThemeMode, s: ProfileSettings, v
             }
             Divider()
             SwitchRow(
-                DsR.drawable.ph_speaker_high, c.purple, c.purpleTint, "Озвучення пояснень", "Автоматично під час відкриття",
+                DsR.drawable.ph_speaker_high, c.purple, c.purpleTint, "Озвучення пояснень", "Під час відкриття",
                 s.explanationVoice, vm::setExplanationVoice,
             )
         }
