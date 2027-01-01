@@ -33,15 +33,20 @@ import com.znaky.core.designsystem.component.ProgressRing
 import com.znaky.core.designsystem.component.SearchField
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
-import com.znaky.core.model.ExamBlock
+import com.znaky.core.model.BOAT_TOPIC_PREFIX
+import com.znaky.core.model.Topic
+import com.znaky.core.model.isOther
 import com.znaky.core.model.pluralForm
 import com.znaky.core.model.questionsCount
+import com.znaky.core.model.shortTitle
 
-internal fun ExamBlock.title() = when (this) {
-    ExamBlock.TRAFFIC_RULES -> "Правила дорожнього руху"
-    ExamBlock.ROAD_SAFETY -> "Безпека руху"
-    ExamBlock.VEHICLE -> "Будова автомобіля"
-    ExamBlock.FIRST_AID -> "Домедична допомога"
+/** The sections of the Rules first, then the exam topics that no section covers: they carry no section number. */
+private enum class TopicGroup(val title: String) { ROAD("Розділи ПДР"), BOAT("Правила плавання"), OTHER("Поза текстом ПДР") }
+
+private val Topic.group get() = when {
+    isOther -> TopicGroup.OTHER
+    id.startsWith(BOAT_TOPIC_PREFIX) -> TopicGroup.BOAT
+    else -> TopicGroup.ROAD
 }
 
 @Composable
@@ -52,8 +57,8 @@ internal fun TopicsScreen(onTopicClick: (String) -> Unit, onBack: () -> Unit, vi
     val c = ZnakyTheme.colors
     // Grouping is recomputed only when the data or the query changes, not on every frame.
     val groups = remember(list, query) {
-        list.filter { query.isBlank() || it.topic.title.contains(query.trim(), ignoreCase = true) || it.topic.number == query.trim() }
-            .groupBy { it.topic.block }
+        list.filter { query.isBlank() || it.topic.shortTitle.contains(query.trim(), ignoreCase = true) || !it.topic.isOther && it.topic.number == query.trim() }
+            .groupBy { it.topic.group }
             .toSortedMap()
     }
     LazyColumn(
@@ -65,14 +70,14 @@ internal fun TopicsScreen(onTopicClick: (String) -> Unit, onBack: () -> Unit, vi
             LargeTitle("Тести за темами", subtitle = "${list.size} ${pluralForm(list.size, "тема", "теми", "тем")} · ${questionsCount(list.sumOf { it.topic.questionCount })}")
         }
         item(key = "search") { SearchField(query, { query = it }, "Тема або номер розділу") }
-        groups.forEach { (block, topics) ->
-            item(key = block.name) {
-                GroupedList(Modifier.padding(horizontal = 16.dp), header = block.title()) {
+        groups.forEach { (group, topics) ->
+            item(key = group.name) {
+                GroupedList(Modifier.padding(horizontal = 16.dp), header = if (group == TopicGroup.OTHER) "${group.title} · ${questionsCount(topics.sumOf { it.topic.questionCount })}" else group.title) {
                     topics.forEachIndexed { i, item ->
                         val p = item.progress
                         ListRow(
-                            title = item.topic.title,
-                            subtitle = "Розділ ${item.topic.number}",
+                            title = item.topic.shortTitle,
+                            subtitle = questionsCount(item.topic.questionCount).let { if (group == TopicGroup.OTHER) it else "Розділ ${item.topic.number} · $it" },
                             showDivider = i > 0,
                             onClick = { onTopicClick(item.topic.id) },
                             leading = {

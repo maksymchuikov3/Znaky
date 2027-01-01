@@ -22,6 +22,7 @@ import com.znaky.core.model.ReviewCard
 import com.znaky.core.model.BOAT_TOPIC_PREFIX
 import com.znaky.core.model.MOTO_TOPIC_PREFIX
 import com.znaky.core.model.Topic
+import com.znaky.core.model.isOther
 import com.znaky.core.model.shortTitle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -103,10 +104,11 @@ internal fun ExamBlock.shortTitle() = when (this) {
     ExamBlock.FIRST_AID -> "Домедична допомога"
 }
 
-/** «Розділ 16 · Проїзд перехресть» for rule sections, «Мото · …», «Судноводій · …» for the extra courses, «Будова авто · Гальма» otherwise. */
+/** «Розділ 16 · Проїзд перехресть» for rule sections, the name alone for topics outside them, «Мото · …», «Судноводій · …» for the extra courses, «Будова авто · Гальма» otherwise. */
 internal fun Topic.label(): String = when {
     id.startsWith(MOTO_TOPIC_PREFIX) -> "Мото · $title"
     id.startsWith(BOAT_TOPIC_PREFIX) -> "Судноводій · $title"
+    isOther -> shortTitle
     number.substringBefore('.').toIntOrNull() != null -> "Розділ $number · $title"
     else -> "${block.shortTitle()} · $title"
 }

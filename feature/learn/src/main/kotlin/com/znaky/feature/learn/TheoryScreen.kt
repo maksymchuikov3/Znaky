@@ -15,11 +15,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.semantics.contentDescription
-import com.znaky.core.model.FIRST_AID_TOPIC
-import com.znaky.core.model.Topic
-import com.znaky.core.model.questionsCount
-import com.znaky.core.model.sectionNumber
-import com.znaky.core.model.shortTitle
 import com.znaky.core.art.FirstAid
 import com.znaky.core.art.Markings
 import com.znaky.core.art.Officer
@@ -90,9 +85,6 @@ internal fun TheoryScreen(
     onOpenMarkings: () -> Unit,
     onOpenOfficer: () -> Unit,
     onOpenMedicine: () -> Unit,
-    others: List<Topic> = emptyList(),
-    tested: Set<Int> = emptySet(),
-    onOpenTopic: (String) -> Unit = {},
     onOpenGuide: () -> Unit = {},
 ) {
     val c = ZnakyTheme.colors
@@ -147,7 +139,7 @@ internal fun TheoryScreen(
             }
             item(key = "sectionsHeader") { Header("Розділи ПДР") }
             item(key = "search") { SectionSearch(query, onQuery = { query = it }) }
-            pdrSections(pdr, q, isRead, here, tests, onOpen, others, tested, onOpenTopic)
+            pdrSections(pdr, q, isRead, here, tests, onOpen)
             if (q.isEmpty() || "основи керування тз посібник".contains(q)) {
                 item(key = "guideHeader") { Header("Посібник, не текст ПДР") }
                 item(key = "guide") { GuideCard(onOpenGuide) }
@@ -190,7 +182,10 @@ private fun GuideCard(onClick: () -> Unit) {
     }
 }
 
-/** The list of sections: by theme, or a flat list of matches while searching. */
+/**
+ * The list of sections: by theme, or a flat list of matches while searching. Only the 34 sections of the Rules:
+ * the exam topics outside them (35–39 and those of the category) have no text and live in «Тести за темами».
+ */
 internal fun LazyListScope.pdrSections(
     pdr: PdrBook,
     q: String,
@@ -198,14 +193,9 @@ internal fun LazyListScope.pdrSections(
     here: Int?,
     tests: Map<Int, Int>,
     onOpen: (Int) -> Unit,
-    /** Topics of the exam outside the sections; the exam asks about them, so they close the list. */
-    others: List<Topic> = emptyList(),
-    tested: Set<Int> = emptySet(),
-    onOpenTopic: (String) -> Unit = {},
 ) {
     val found = pdr.sections.filter { q.isEmpty() || it.title.lowercase().contains(q) || pdr.sectionNumber(it.n) == q }
-    val foundTopics = others.filter { q.isEmpty() || it.shortTitle.lowercase().contains(q) || it.number == q }
-    if (found.isEmpty() && foundTopics.isEmpty()) {
+    if (found.isEmpty()) {
         item(key = "none") {
             Text("Нічого не знайдено. Варто спробувати слово з назви розділу або його номер", style = ZnakyType.callout, color = ZnakyTheme.colors.textTertiary, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
         }
@@ -227,33 +217,6 @@ internal fun LazyListScope.pdrSections(
                 SectionRow(pdr.sectionNumber(s.n), s, isRead(s), s.n == here, icon = if (pdr.romanSections) null else SectionIcons.getOrNull(s.n - 1)) { onOpen(s.n) }
             }
         }
-    }
-    if (foundTopics.isNotEmpty()) {
-        item(key = "othersHeader") { Header("Інші теми іспиту · ${questionsCount(foundTopics.sumOf { it.questionCount })}") }
-        items(foundTopics, key = { "t${it.id}" }) { t -> OtherTopicRow(t, t.sectionNumber in tested) { onOpenTopic(t.id) } }
-    }
-}
-
-/** A topic without a section of its own: the number, the short name and how many questions the exam draws from. */
-@Composable
-private fun OtherTopicRow(topic: Topic, done: Boolean, onClick: () -> Unit) {
-    val c = ZnakyTheme.colors
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(18.dp)).background(c.surface)
-            .clickable(role = Role.Button, onClick = onClick).heightIn(min = 60.dp).padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(
-            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (c.isDark) PeriwinkleDark else Periwinkle),
-            contentAlignment = Alignment.Center,
-        ) { Text(topic.number, style = ZnakyType.bodyStrong, color = if (c.isDark) PeriwinkleInkDark else PeriwinkleInk, maxLines = 1) }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(topic.shortTitle, style = ZnakyType.bodyStrong, color = c.textPrimary)
-            Text(questionsCount(topic.questionCount) + if (topic.id == FIRST_AID_TOPIC) " · є теорія" else "", style = ZnakyType.footnote, color = c.textSecondary)
-        }
-        if (done) Icon(painterResource(DsR.drawable.ph_check_circle), contentDescription = "Опрацьовано", tint = c.success, modifier = Modifier.size(22.dp))
-        else Chevron()
     }
 }
 
