@@ -12,3 +12,5 @@ build/
 !debug.keystore
 keystore.properties
 google-services.json
+node_modules/
+tools/traffic_lights/out/

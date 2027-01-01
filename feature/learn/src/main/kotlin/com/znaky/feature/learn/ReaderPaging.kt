@@ -54,14 +54,16 @@ private fun blockPieces(blocks: List<PdrBlock>): List<Piece> = buildList {
     }
 }
 
-/** The pieces of one point, in reading order (the rules text word for word, then its pictures). */
+/** The pieces of one point, in reading order (the rules text word for word, each picture after the block it shows). */
 internal fun pointPieces(p: PdrPoint, pictures: List<PointIllustration>, signSection: Int?): List<Piece> = buildList {
     p.heading?.let { add(Piece.Txt(it, TextKind.Heading)) }
     addAll(blockPieces(p.headingIntro))
     // «§ 3.8.1»; figures and signs of the ПСВВШУ appendices keep their printed label («Рис. 5», «А.1»).
     if (!p.note) add(Piece.Txt(if (p.label.firstOrNull()?.isDigit() == true) "§ ${p.label}" else p.label, TextKind.Rule))
-    addAll(blockPieces(p.blocks))
-    pictures.forEach { add(Piece.Pic(it)) }
+    textWithPictures(p.blocks, pictures).forEach { (text, ills) ->
+        addAll(blockPieces(text))
+        ills.forEach { add(Piece.Pic(it)) }
+    }
     when (signSection) {
         33 -> if (!p.note && !p.excluded && p.linkedSigns().isNotEmpty()) add(Piece.Signs(p))
         34 -> if (p.markingCodes().isNotEmpty()) add(Piece.Marking(p))
