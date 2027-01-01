@@ -32,6 +32,10 @@ private const val BOAT_COURSE = "boat"
 @Serializable data class OverviewRoute(val vehicle: String = "car")
 @Serializable data class OverviewSystemRoute(val id: String)
 
+/** One block of «Будова», and one part of it. */
+@Serializable data class PartBlockRoute(val id: String)
+@Serializable data class PartTopicRoute(val block: String, val topic: String)
+
 fun NavGraphBuilder.carScreens(
     navController: NavController,
     onTrainTopic: (topicId: String) -> Unit,
@@ -39,6 +43,8 @@ fun NavGraphBuilder.carScreens(
     onOpenRules: () -> Unit,
     /** Opens a cited clause of the Rules in the theory. */
     onOpenTheory: (RuleTarget) -> Unit,
+    /** Starts the questions of an exam topic whose text contains [filter]. */
+    onPractice: (topicId: String, title: String, count: Int, filter: String?) -> Unit,
 ) {
     val back: () -> Unit = { navController.popBackStack() }
     composable<CarTopicRoute> { entry ->
@@ -58,6 +64,40 @@ fun NavGraphBuilder.carScreens(
         SectionTheme {
             OverviewScreen(entry.toRoute<OverviewRoute>().vehicle, onBack = back, onOpenSystem = { navController.navigate(OverviewSystemRoute(it)) }, onOpen3D = { navController.navigate(AnatomyRoute(it)) },
                 onFullscreen = { navController.navigate(AnatomyRoute(it, fullscreen = true)) },
+                onBlock = { navController.navigate(PartBlockRoute(it)) },
+                onTopic = { block, topic -> navController.navigate(PartTopicRoute(block, topic)) },
+            )
+        }
+    }
+    composable<PartBlockRoute> { entry ->
+        val done by hiltViewModel<OverviewViewModel>().done.collectAsStateWithLifecycle()
+        SectionTheme {
+            val book = rememberBlocks()
+            val block = book?.blocks?.get(entry.toRoute<PartBlockRoute>().id)
+            if (book != null && block != null) BlockScreen(
+                book, block, done, onBack = back,
+                onTopic = { navController.navigate(PartTopicRoute(block.id, it)) },
+                onTest = { onPractice(it.topic, it.title, it.count, it.filter) },
+            )
+        }
+    }
+    composable<PartTopicRoute> { entry ->
+        val route = entry.toRoute<PartTopicRoute>()
+        val progress = hiltViewModel<OverviewViewModel>()
+        // Another topic takes the place of this one, so «Назад» leads to the block.
+        fun go(topic: String) = navController.navigate(PartTopicRoute(route.block, topic)) { popUpTo<PartTopicRoute> { inclusive = true } }
+        SectionTheme {
+            val book = rememberBlocks()
+            val block = book?.blocks?.get(route.block)
+            if (book != null && block != null && route.topic in block.topics) TopicScreen(
+                book, block, route.topic, onBack = back,
+                onNext = { next ->
+                    progress.markDone(topicKey(route.topic))
+                    if (next != null) go(next) else back()
+                },
+                onPrevious = { go(it) },
+                onLesson = { navController.navigate(OverviewSystemRoute(it)) },
+                onOpenTheory = onOpenTheory,
             )
         }
     }

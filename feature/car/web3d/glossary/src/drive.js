@@ -96,4 +96,5 @@ S.abs = {duration: 8, cut: true, still: 4.4, camera: {fov: 33, from: [-12, 16, 2
   const A = run([[0, 13], [1.6, 13], [4.6, 3.5], [5.6, 1.2], [6.4, 0], [8, 0]]), B = run([[0, 13], [1.6, 13], [4.05, 0], [8, 0]]), a0 = -26.5, b0 = 8.5 - B(8), ax = t => a0 + A(t), zl = x => 5.25 - 3.5 * smooth(-1, 9.5, x);
   return t => { const x = ax(t), z = zl(x), d = (zl(x + .4) - zl(x - .4)) / .8; blue.at(x, z, 1, d); blue.brake(t > 1.6); const y = b0 + B(t); old.at(y, -5.25, 1, 0); old.brake(t > 1.6); const P = []; for (let q = a0 + 21; q <= x; q += .4) P.push([q, zl(q)]); p.show(P, .8 * wave(1.8, 2.4, 7.4, 7.9, t)); sk.forEach((s, i) => { const L = []; for (let q = b0 + B(1.65) - 1.2; q <= y - 1.2; q += .4) L.push([q, -5.25 + (i ? .85 : -.85)]); s.show(L, .85); }); };
 }};
+export {car, battery, axle, motor, beads};
 export default S;

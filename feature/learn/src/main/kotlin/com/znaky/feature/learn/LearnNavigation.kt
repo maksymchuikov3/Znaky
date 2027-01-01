@@ -30,6 +30,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object WaterSignsGameRoute
 /** The traffic officer's signals (п. 8.8–8.11), laid out like the sign catalogue. */
 @Serializable data object OfficerGuideRoute
+/** «Основи керування ТЗ»: the contents of our own guide; its chapters open in the reader. */
+@Serializable data object GuideRoute
 /** «Медицина»: first aid after a crash. */
 @Serializable data object MedicineRoute
 
@@ -76,6 +78,7 @@ fun NavGraphBuilder.learnScreens(
             onOpenMarkings = { navController.navigate(MarkingsRoute) },
             onOpenOfficer = { navController.navigate(OfficerGuideRoute) },
             onOpenMedicine = { navController.navigate(MedicineRoute) },
+            onOpenGuide = { navController.navigate(GuideRoute) },
         )
     }
     composable<ReaderRoute> { entry ->
@@ -110,6 +113,9 @@ fun NavGraphBuilder.learnScreens(
     }
     composable<OfficerGuideRoute> {
         OfficerScreen(onBack = back, onTest = { onPractice("tr-08", "Тест · регулювальник", null, "егулювальник") })
+    }
+    composable<GuideRoute> {
+        GuideScreen(onBack = back, onOpen = { navController.navigate(ReaderRoute(it, PdrText.GUIDE)) })
     }
     composable<MedicineRoute> {
         MedicineScreen(onBack = back, onTest = { onPractice("fa-37", "Тест · домедична допомога", null, null) })

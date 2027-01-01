@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,8 +47,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -67,6 +64,8 @@ import com.znaky.core.designsystem.component.ScrollTopButton
 import com.znaky.core.designsystem.component.SearchField
 import com.znaky.core.designsystem.component.TopBar
 import com.znaky.core.designsystem.component.ZSheet
+import com.znaky.core.designsystem.component.MovingPicture
+import com.znaky.core.designsystem.component.ScenePicture
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 import com.znaky.core.domain.repository.SettingsRepository
@@ -367,7 +366,7 @@ private fun TermThumb(t: GlossaryTerm) {
     val c = ZnakyTheme.colors
     val s = t.category.style
     if (t.picture != null) {
-        GlossaryPicture(t.picture, c.isDark, t.term, Modifier.size(48.dp), corner = 12, ratio = null, sample = 4)
+        ScenePicture(t.picture, c.isDark, t.term, Modifier.size(48.dp), corner = 12, ratio = null, sample = 4)
     } else {
         Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(s.soft(c.isDark)), contentAlignment = Alignment.Center) {
             Icon(painterResource(s.icon), contentDescription = null, tint = s.ink(c.isDark), modifier = Modifier.size(22.dp))
@@ -415,7 +414,7 @@ private fun TermSheet(
             if (term.official) OfficialQuote(term) else Definition(term.text)
             if (term.picture != null) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (term.picture in GlossaryScenes) GlossaryMovingPicture(term.picture, c.isDark, term.term) else GlossaryPicture(term.picture, c.isDark, term.term)
+                    if (term.picture in GlossaryScenes) MovingPicture(term.picture, c.isDark, GlossaryScenes.getValue(term.picture).let { "${term.term}. $it" }) else ScenePicture(term.picture, c.isDark, term.term)
                     Text(
                         "Мал. ${GlossaryPictureNumbers[term.term]} · ${term.term}",
                         style = ZnakyType.footnote.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
@@ -560,42 +559,6 @@ private fun Badge(text: String, hue: Color) {
         modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(hue.copy(alpha = if (c.isDark) 0.25f else 0.14f)).padding(horizontal = 6.dp, vertical = 2.dp),
     )
 }
-
-/**
- * Own illustration from assets glossary/<id>_L|D.webp. [ratio] null fills [modifier]'s box (thumbnails);
- * [sample] decodes a smaller bitmap (4 → a quarter of each side) for list rows.
- */
-@Composable
-internal fun GlossaryPicture(
-    id: String,
-    dark: Boolean,
-    description: String,
-    modifier: Modifier = Modifier.fillMaxWidth(),
-    corner: Int = 16,
-    ratio: Float? = GLOSSARY_PICTURE_RATIO,
-    sample: Int = 1,
-) {
-    val context = LocalContext.current
-    val path = "glossary/${id}_${if (dark) "D" else "L"}.webp"
-    var bitmap by remember(path, sample) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
-    androidx.compose.runtime.LaunchedEffect(path, sample) {
-        bitmap = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching {
-                val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
-                context.assets.open(path).use { android.graphics.BitmapFactory.decodeStream(it, null, opts)?.asImageBitmap() }
-            }.getOrNull()
-        }
-    }
-    val box = (if (ratio != null) modifier.aspectRatio(ratio) else modifier).clip(RoundedCornerShape(corner.dp))
-    val b = bitmap
-    if (b == null) {
-        Box(box.background(Color(0x14808080)))
-    } else {
-        androidx.compose.foundation.Image(b, contentDescription = description, modifier = box, contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-    }
-}
-
-internal const val GLOSSARY_PICTURE_RATIO = 312f / 170f
 
 
 /** The glossary shelf that matches the licence chosen in onboarding: boat, motorcycle or car. */

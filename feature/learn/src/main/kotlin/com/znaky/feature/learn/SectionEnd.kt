@@ -59,11 +59,12 @@ internal fun SectionEnd(
     next: Pair<String, String>?,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
+    unit: String = "Розділ",
 ) {
     // Scrolls only when a large system font does not fit.
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
-        SectionDoneCard(number, questions, onTest)
-        if (next != null) NextSectionCard(next.first, next.second, onNext)
+        SectionDoneCard(number, questions, onTest, unit = unit)
+        if (next != null) NextSectionCard(next.first, next.second, onNext, unit)
     }
 }
 
@@ -72,14 +73,15 @@ internal fun SectionEnd(
  * then how many questions to take (5, 10 or all) and «Закріпити тему». Mistakes still go to «Повторення».
  */
 @Composable
-internal fun SectionDoneCard(number: String, questions: Int, onTest: (count: Int?) -> Unit, modifier: Modifier = Modifier) {
+internal fun SectionDoneCard(number: String, questions: Int, onTest: (count: Int?) -> Unit, modifier: Modifier = Modifier, unit: String = "Розділ") {
     val c = ZnakyTheme.colors
     // The whole section last; a short one is always taken as a whole.
     val sizes = listOf(QUICK_TEST, SHORT_TEST).filter { it < questions } + questions
+    val done = "${if (unit == "Глава") "Главу" else unit} %sпрочитано"
     var picked by rememberSaveable { mutableStateOf(0) }
     ZCard(modifier.fillMaxWidth(), radius = 22.dp) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(76.dp).semantics { contentDescription = "Розділ $number прочитано" }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(76.dp).semantics { contentDescription = done.format("$number ") }, contentAlignment = Alignment.Center) {
                 val track = c.primaryTint
                 val ring = c.primary
                 Canvas(Modifier.fillMaxSize()) {
@@ -91,11 +93,11 @@ internal fun SectionDoneCard(number: String, questions: Int, onTest: (count: Int
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(number, style = ZnakyType.title2, color = c.textPrimary)
-                    Text("розділ", style = ZnakyType.caption, color = c.textTertiary)
+                    Text(unit.lowercase(), style = ZnakyType.caption, color = c.textTertiary)
                 }
             }
             Spacer(Modifier.height(12.dp))
-            Text("Розділ прочитано", style = ZnakyType.headline, color = c.textPrimary)
+            Text(done.format(""), style = ZnakyType.headline, color = c.textPrimary)
             if (questions > 0) {
                 Text(
                     "Закріплення: ${questionsCount(questions)} лише з цього розділу",
@@ -127,12 +129,12 @@ internal fun SectionDoneCard(number: String, questions: Int, onTest: (count: Int
 
 /** «Далі · розділ N»: the next section as a card with its title and a round arrow. */
 @Composable
-internal fun NextSectionCard(number: String, title: String, onClick: () -> Unit) {
+internal fun NextSectionCard(number: String, title: String, onClick: () -> Unit, unit: String = "Розділ") {
     val c = ZnakyTheme.colors
     ZCard(Modifier.fillMaxWidth(), radius = 22.dp, onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
-                Text("Далі · розділ $number", style = ZnakyType.footnote, color = c.textSecondary)
+                Text("Далі · ${unit.lowercase()} $number", style = ZnakyType.footnote, color = c.textSecondary)
                 Text(title, style = ZnakyType.subhead.copy(fontWeight = FontWeight.SemiBold), color = c.textPrimary)
             }
             Box(Modifier.size(52.dp).clip(CircleShape).background(c.primary), contentAlignment = Alignment.Center) {

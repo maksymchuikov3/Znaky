@@ -156,10 +156,41 @@ class SectionShotsTest {
     @Test
     fun overview() {
         val model = OverviewViewModel(app)
-        walk({ OverviewScreen("car", {}, {}, {}, {}, model) }) {
+        walk({ OverviewScreen("car", {}, {}, {}, {}, viewModel = model) }) {
+            shot("blocks")
+            tap("Деталі")
             shot("catalogue")
             tap("Схема")
             shot("catalogue-schema")
+        }
+    }
+
+    /** From a block to a part, through its topics to the end. */
+    @Test
+    fun blocks() {
+        val book = BlockContent.load(app)
+        val block = book.blocks.getValue("halma")
+        var topic by mutableStateOf<String?>(null)
+        var done by mutableStateOf(emptySet<String>())
+        var target: RuleTarget? = null
+        walk({
+            val open = topic
+            if (open == null) BlockScreen(book, block, done, onBack = {}, onTopic = { topic = it }, onTest = {})
+            else TopicScreen(book, block, open, onBack = { topic = null }, onNext = { done = done + topicKey(open); topic = it }, onPrevious = { topic = it }, onLesson = {}, onOpenTheory = { target = it })
+        }) {
+            done = emptySet()
+            shot("block")
+            tap("Дискові гальма")
+            shot("block-topic")
+            rule.onNodeWithText("Відкрити в теорії").performScrollTo()
+            shot("block-topic-end")
+            rule.onNodeWithText("Відкрити в теорії").performClick()
+            assertEquals(31, target?.section)
+            block.topics.drop(1).forEach { tap("Далі: ${book.topics.getValue(it).title}") }
+            tap("Завершити блок")
+            settle()
+            assertEquals(block.topics.map(::topicKey).toSet(), done)
+            rule.onNodeWithText("7 / 7").assertExists()
         }
     }
 

@@ -71,10 +71,13 @@ def tap_text(text, last=False):
                 time.sleep(1)
                 continue
             # Found by scrolling: the list may still move, or show only the lower edge of the target under the status bar.
-            if attempt and not last and settle < 3 and (xml != prev or (y1 < h // 10 and y2 - y1 < 36) or (y1 + y2) // 2 < h // 24):
+            # A target whose middle is under the status bar cannot be tapped: it is pulled down until it shows.
+            cut = y1 < h // 10 and (y2 - y1 < 36 or (y1 + y2) // 2 < h // 20)
+            if attempt and not last and settle < (8 if cut else 3) and (xml != prev or cut):
                 settle += 1
-                if xml == prev:
-                    adb("shell", "input", "swipe", "6", str(h * 2 // 5), "6", str(h * 3 // 5), "400", check=False)
+                if cut and (xml == prev or settle >= 3):
+                    x = "6" if settle <= 4 else str(w // 2)
+                    adb("shell", "input", "swipe", x, str(h * 2 // 5), x, str(h * 3 // 5), "400", check=False)
                     time.sleep(1)
                 prev = xml
                 continue
@@ -257,7 +260,16 @@ LIVE_TERM = [
     "PART", "ANIM:1", "Словник водія", "Амортизатор", "SHOT:slovnyk-amortyzator-1", "SHOT:slovnyk-amortyzator-2", "LOGGED:glossary scene: first frame",
     "BACK", "BACK", "Словник водія", "ПДР 1.10", *["SWIPE:500"] * 6, "Обгін", "SHOT:slovnyk-obgin-1", "SHOT:slovnyk-obgin-2", "BACK", "BACK",
     "Налаштування", "Темна", "BACK", "Словник водія", "ПДР 1.10", *["SWIPE:500"] * 6, "Обгін", "SHOT:slovnyk-obgin-dark", "WAIT:15",
-    "SHOT:slovnyk-obgin-dark-later", "LOG:StartPdr3D", "BACK", "BACK", "Налаштування", "Світла", "BACK", "ANIM:0",
+    "SHOT:slovnyk-obgin-dark-later", "LOG:StartPdr3D", "BACK", "BACK", "Налаштування", "Світла", "BACK",
+    # The guide «Основи керування ТЗ» at the end of the theory: a live scene on a page of the reader.
+    "PART", "ANIM:1", "Теорія ПДР", *["SWIPE:1100"] * 6, "Основи керування ТЗ", "SHOT:osnovy-zmist", "Швидкість і дистанція", "WAIT:6", "SHOT:osnovy-hlava-4",
+    "TURN", "WAIT:6", "SHOT:osnovy-hlava-4-2", "LOGGED:glossary scene: first frame, zup_shvydkist", "TURN", "WAIT:5", "SHOT:osnovy-hlava-4-3", "BACK",
+    "Посадка за кермом", "TURN", "WAIT:5", "SHOT:osnovy-hlava-1", "BACK", "BACK", "BACK",
+    # «Будова»: the blocks, one block, one part with its live scene, the next part, the questions of a block.
+    "PART", "ANIM:1", "Будова авто", "SHOT:bloky", "Гальма", "WAIT:6", "SHOT:blok-halma", "Дискові гальма", "WAIT:6", "SHOT:vuzol-dysk",
+    "LOGGED:glossary scene: first frame, halm_dysk", "Далі: Барабанні гальма", "WAIT:5", "SHOT:vuzol-baraban", "BACK", "BACK", "Лампи на панелі", "Тест: 22 питання", "WAIT:3", "SHOT:blok-lampy-test",
+    "PART", "RESTART", "Налаштування", "Темна", "BACK", "Будова авто", "SHOT:bloky-dark", "Догляд і перевірка", "WAIT:5", "SHOT:blok-dohliad-dark", "Рівень оливи", "WAIT:5", "SHOT:vuzol-olyva-dark",
+    "BACK", "BACK", "BACK", "Налаштування", "Світла", "BACK", "ANIM:0",
 ]
 DEFAULT_STEPS = [
     # First launch: only the vehicle, then the tour and home, not a test. The date is added on home; the reminder is offered after a lesson.
@@ -309,7 +321,7 @@ DEFAULT_STEPS = [
     "20 випадкових", "BACK",
     # «Словник водія»: the «Вгадати термін» game and the flashcards, then back home.
     "PART", "Словник водія", "Вгадати термін", "BACK", "Картки", "BACK", "BACK",
-    "PART", "Будова авто", "WAIT:2", "SHOT:overview-actions", "На весь екран · 3D", "WAIT:18", "SHOT:vehicle-ready",
+    "PART", "Будова авто", "Деталі", "WAIT:2", "SHOT:overview-actions", "На весь екран · 3D", "WAIT:18", "SHOT:vehicle-ready",
     # The sheet over the model: the whole description, the next part, the list of parts.
     "Повний опис", "SHOT:vehicle-sheet-full", "Наступна", "SHOT:vehicle-sheet-next", "BACK", "Усі деталі", "SHOT:vehicle-list", "Коробка передач", "SHOT:vehicle-picked",
     "Розібрати", "WAIT:15", "SHOT:vehicle-fullscreen", "Зібрати", "BACK",
@@ -322,20 +334,20 @@ DEFAULT_STEPS = [
     "Механічна КПП", "SHOT:gearbox-open", "1-ша", "SHOT:gearbox-first", "CHECK_MUTED", "BACK",
     "Механічна КПП", "CHECK_MUTED", "BACK", "Акумулятор", "BACK", "BACK",
     # «Будова» 3D: x-ray, taken apart, one group in focus; screenshots in light and dark. Each course opens its own vehicle.
-    "PART", "Будова авто", "WAIT:5", "SWIPE:240", "WAIT:15", "SHOT:overview-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-light-2", "LOG:StartPdr3D",
-    "TOP", "Електромобіль", "WAIT:5", "SHOT:studio-ev", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-ev-light-2", "TOP", "ДВЗ", "WAIT:5",
+    "PART", "Будова авто", "Деталі", "WAIT:5", "SWIPE:240", "WAIT:15", "SHOT:overview-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-light-2", "LOG:StartPdr3D",
+    "TOP", "Авто з ДВЗ", "Електромобіль", "WAIT:5", "SHOT:studio-ev", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-ev-light-2", "TOP", "Електромобіль", "Авто з ДВЗ", "WAIT:5",
     "SWIPE:240", "Трансмісія", "WAIT:3", "SHOT:overview-light-3", "SCROLL", "SHOT:overview-light-4", "LOG:StartPdr3D", "BACK",
     "PART", "Налаштування", "Тип транспорту", "Мотоцикл", "Зберегти", "BACK",
-    "Будова мотоцикла", "WAIT:5", "SHOT:studio-moto", "3D · 360°", "SHOT:live-moto", "SWIPE:240", "SHOT:overview-moto-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-light-2",
+    "Будова мотоцикла", "Деталі", "WAIT:5", "SHOT:studio-moto", "3D · 360°", "SHOT:live-moto", "SWIPE:240", "SHOT:overview-moto-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-light-2",
     "Зібрати", "SWIPE:500", "SHOT:catalog-moto-light", "Ходова й гальма", "SWIPE:400", "SHOT:catalog-moto-group-light",
     "TOP", "Схема", "SHOT:schema-moto-light", "BACK",
-    "PART", "NIGHT:yes", "Будова мотоцикла", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-dark-2",
+    "PART", "NIGHT:yes", "Будова мотоцикла", "Деталі", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-dark-2",
     "Зібрати", "SWIPE:500", "SHOT:catalog-moto-dark", "TOP", "Схема", "SHOT:schema-moto-dark", "BACK", "NIGHT:no",
     "PART", "Налаштування", "Тип транспорту", "Човен", "Зберегти", "BACK",
-    "Будова судна", "WAIT:5", "SWIPE:240", "SHOT:overview-boat-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-boat-light-2", "BACK",
-    "NIGHT:yes", "Будова судна", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-boat-dark-2", "BACK",
+    "Будова судна", "Деталі", "WAIT:5", "SWIPE:240", "SHOT:overview-boat-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-boat-light-2", "BACK",
+    "NIGHT:yes", "Будова судна", "Деталі", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-boat-dark-2", "BACK",
     "PART", "Налаштування", "Тип транспорту", "Автомобіль", "Зберегти", "BACK",
-    "Будова авто", "WAIT:5", "SWIPE:240", "WAIT:15", "SHOT:overview-dark-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-dark-2",
+    "Будова авто", "Деталі", "WAIT:5", "SWIPE:240", "WAIT:15", "SHOT:overview-dark-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-dark-2",
     "Трансмісія", "WAIT:3", "SHOT:overview-dark-3", "SCROLL", "SHOT:overview-dark-4", "BACK", "NIGHT:no",
     # «Словник водія» screenshots for review (light and dark), saved to shots/ and uploaded by CI.
     "PART", "Словник водія", "SHOT:1-slovnyk-light", "Абсорбер", "SHOT:2-absorber-light", "BACK",
@@ -395,6 +407,11 @@ def run(step):
         w, h = screen_size()
         dy = int(step[6:])
         adb("shell", "input", "swipe", str(w // 5), str(h * 9 // 10), str(w // 5), str(h * 9 // 10 - dy), "600", check=False)
+        time.sleep(2)
+    elif step == "TURN":
+        # The next page of the reader, with a swipe below the pictures.
+        w, h = screen_size()
+        adb("shell", "input", "swipe", str(w * 4 // 5), str(h * 3 // 4), str(w // 5), str(h * 3 // 4), "250", check=False)
         time.sleep(2)
     elif step.startswith("LOG:"):
         # Prints the app's log lines with this tag (diagnostics of WebView screens).

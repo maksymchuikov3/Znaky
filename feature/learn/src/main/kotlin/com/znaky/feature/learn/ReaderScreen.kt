@@ -64,6 +64,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
@@ -78,6 +80,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.znaky.core.designsystem.R as DsR
 import com.znaky.core.designsystem.component.LoadingBox
+import com.znaky.core.designsystem.component.MovingPicture
 import com.znaky.core.model.SavedPage
 import kotlinx.coroutines.launch
 
@@ -159,8 +162,10 @@ internal fun ReaderScreen(
     DisposableEffect(Unit) { onDispose { prefs.save() } }
     val saved by viewModel.bookmarks.collectAsStateWithLifecycle()
     val sectionNo = book?.sectionNumber(s.n)
-    fun pageTitle(i: Int) = points[i].let { p -> if (p.note) "Сторінка ${i + 1}" else "п. ${p.label}" }
-    val sectionTitle = "Розділ $sectionNo · ${s.title}".replace("|", " ")
+    val unit = book?.unit ?: "Розділ"
+    val guide = bookKey == PdrText.GUIDE
+    fun pageTitle(i: Int) = points[i].let { p -> if (guide) "${p.n} ${p.heading.orEmpty()}" else if (p.note) "Сторінка ${i + 1}" else "п. ${p.label}" }
+    val sectionTitle = "$unit $sectionNo · ${s.title}".replace("|", " ")
     // Pages saved before they moved to «Збережене» (kept only in the reader's own settings).
     LaunchedEffect(key) {
         val old = prefs.marks.filter { it.startsWith("$key:") }
@@ -224,9 +229,12 @@ internal fun ReaderScreen(
                 // The last page may begin with an earlier point: the last one marks the section as read to the end.
                 prefs.rememberPage(pageKey, if (pager.currentPage >= pages.lastIndex) points.lastIndex else anchor)
                 // The boat «Вчити» screen resumes from the last section opened and marks a section read at its last point.
-                viewModel.rememberSection(bookKey, s.n)
-                val place = s.placeOf(bookKey, s.points.indexOfFirst { it === points[anchor] }, asBook = true, finished = pager.currentPage >= pages.lastIndex)
-                if (turned) viewModel.movePlace(place) else viewModel.openInReader(place)
+                // The guide is no part of the course: «Продовжити навчання» stays where the rules were left.
+                if (!guide) {
+                    viewModel.rememberSection(bookKey, s.n)
+                    val place = s.placeOf(bookKey, s.points.indexOfFirst { it === points[anchor] }, asBook = true, finished = pager.currentPage >= pages.lastIndex)
+                    if (turned) viewModel.movePlace(place) else viewModel.openInReader(place)
+                }
                 turned = true
             }
             if (pager.currentPage >= pages.lastIndex) viewModel.markRead(bookKey, s.n)
@@ -253,7 +261,8 @@ internal fun ReaderScreen(
             ) {
                 val shown = pages.getOrNull(i)
                 if (shown != null) {
-                    shown.pieces.forEach { piece -> ReaderPiece(piece, metrics, colors) }
+                    // Only the page being read runs its 3D scene; the pages beside it wait with the still picture.
+                    shown.pieces.forEach { piece -> ReaderPiece(piece, metrics, colors, live = pager.settledPage == i) }
                 } else {
                     val sectionTopics = if (bookKey == PdrText.PDR) topics[s.n].orEmpty() else emptyList()
                     val next = book?.sections.orEmpty().let { all -> all.getOrNull(all.indexOfFirst { it.n == s.n } + 1) }
@@ -264,6 +273,7 @@ internal fun ReaderScreen(
                         next = next?.let { (book?.sectionNumber(it.n) ?: it.n.toString()) to it.title },
                         onNext = { next?.let { onOpenSection(it.n) } },
                         modifier = Modifier.padding(bottom = 96.dp),
+                        unit = unit,
                     )
                 }
             }
@@ -285,7 +295,7 @@ internal fun ReaderScreen(
             )
         }
         if (listenChoice) {
-            ListenFromSheet(page + 1, colors, onDismiss = { listenChoice = false }) { fromStart ->
+            ListenFromSheet(page + 1, colors, onDismiss = { listenChoice = false }, of = if (guide) "глави" else "розділу") { fromStart ->
                 listenChoice = false
                 narrator.play(spokenPages(pages, if (fromStart) 0 else page), key)
             }
@@ -294,8 +304,8 @@ internal fun ReaderScreen(
         Box(Modifier.align(Alignment.TopCenter)) {
             Row(Modifier.fillMaxWidth().background(colors.panel).windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 ReaderIcon(rememberVectorPainter(Icons.AutoMirrored.Rounded.ArrowBackIos), "Назад", colors.accent, onBack)
-                Text("Розділ ${book?.sectionNumber(s.n)} · ${s.title}", Modifier.weight(1f).padding(horizontal = 4.dp), style = TextStyle(fontSize = 13.sp), color = colors.muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                Row(
+                Text("$unit ${book?.sectionNumber(s.n)} · ${s.title}", Modifier.weight(1f).padding(horizontal = 4.dp), style = TextStyle(fontSize = 13.sp), color = colors.muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (!guide) Row(
                     Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
                         .clickable(role = Role.Button, onClickLabel = "Загальний вигляд розділу") {
                             val at = s.points.indexOfFirst { it === points[anchor] }
@@ -338,12 +348,12 @@ internal fun ReaderScreen(
  * longer match its measurement.
  */
 @Composable
-internal fun ReaderPiece(piece: Piece, metrics: PageMetrics, colors: ReaderColors) {
+internal fun ReaderPiece(piece: Piece, metrics: PageMetrics, colors: ReaderColors, live: Boolean = true) {
     val dark = colors == Night
     when (piece) {
         is Piece.Txt -> when (piece.kind) {
             // Point number «§ 1.2» centred between two hairlines (variant D).
-            TextKind.Rule -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            TextKind.Rule -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PageMetrics.RULE_GAP)) {
                 val line = colors.muted.copy(alpha = 0.3f)
                 Box(Modifier.weight(1f).height(1.dp).background(line))
                 BasicText(piece.text, style = metrics.styles.of(TextKind.Rule).copy(color = colors.accent))
@@ -364,8 +374,61 @@ internal fun ReaderPiece(piece: Piece, metrics: PageMetrics, colors: ReaderColor
             val ratio = if (piece.w > 0 && piece.h > 0) piece.w.toFloat() / piece.h else PICTURE_RATIO
             DocumentPicture(piece.src, piece.w, piece.h, piece.description, Modifier.height(h).aspectRatio(ratio, matchHeightConstraintsFirst = true))
         }
+        is Piece.Step -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PageMetrics.BADGE_GAP)) {
+            if (piece.mark.isEmpty()) Box(Modifier.size(PageMetrics.BADGE))
+            else Box(Modifier.size(PageMetrics.BADGE).clip(CircleShape).background(if (dark) BadgeDark else Badge), contentAlignment = Alignment.Center) {
+                BasicText(piece.mark, style = metrics.styles.badge.copy(color = if (dark) Color(0xFF2B1508) else Color.White))
+            }
+            BasicText(piece.words, Modifier.weight(1f), style = metrics.styles.of(TextKind.Body).copy(color = colors.text))
+        }
+        is Piece.Panel -> {
+            val (back, ink) = when (piece.kind) {
+                PanelKind.Law -> if (dark) Color(0xFF23324D) to Color(0xFFB3C8F5) else Color(0xFFE8EFFC) to Color(0xFF2A4F9E)
+                PanelKind.Tip -> if (dark) Color(0xFF22362C) to Color(0xFFB5DEC6) else Color(0xFFE3F2E8) to Color(0xFF1F5B3D)
+                PanelKind.Warn -> if (dark) Color(0xFF3A2A22) to Color(0xFFF6C6AC) else Color(0xFFFBE9DF) to Color(0xFF7A3A18)
+            }
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(back).padding(PageMetrics.PANEL_PAD),
+                verticalArrangement = Arrangement.spacedBy(PageMetrics.LABEL_GAP),
+            ) {
+                if (piece.label.isNotEmpty()) BasicText(piece.label, style = metrics.styles.caption.copy(color = ink))
+                BasicText(piece.text, style = metrics.styles.panel.copy(color = ink))
+            }
+        }
+        is Piece.Live -> Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val h = with(LocalDensity.current) { metrics.livePictureHeight(piece.caption).toDp() }
+            // 44 dp of the picture on each side still turn the page, as everywhere on the screen.
+            MovingPicture(piece.scene, dark, piece.description, Modifier.align(Alignment.CenterHorizontally).height(h), live = live, edge = 44.dp)
+            BasicText(piece.caption, style = metrics.styles.caption.copy(color = colors.muted))
+        }
+        is Piece.Grid -> {
+            val widths = remember(piece, metrics) { metrics.columns(piece) }
+            val density = LocalDensity.current
+            val line = colors.muted.copy(alpha = 0.25f)
+            Column(Modifier.fillMaxWidth()) {
+                piece.rows.forEachIndexed { r, row ->
+                    Row(
+                        Modifier.fillMaxWidth().drawBehind { drawLine(line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
+                            .padding(vertical = PageMetrics.CELL_PAD),
+                        horizontalArrangement = Arrangement.spacedBy(PageMetrics.CELL_GAP),
+                    ) {
+                        row.forEachIndexed { c, text ->
+                            val style = if (r == 0) metrics.styles.cellHead.copy(color = GridTints[text]?.let { if (dark) it.second else it.first } ?: colors.muted) else metrics.styles.cell.copy(color = colors.text)
+                            BasicText(text, Modifier.width(with(density) { widths[c].toDp() }), style = style)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
+
+/** Orange of the numbers on the 3D pictures; the numbers in the text match them. */
+private val Badge = Color(0xFFD9632F)
+private val BadgeDark = Color(0xFFF0905F)
+
+/** Columns named like the coloured stretches of road on the picture above the table (light and dark theme). */
+private val GridTints = mapOf("Реакція" to (Color(0xFF9A5B00) to Color(0xFFF0A63C)), "Гальмування" to (Color(0xFFC0392F) to Color(0xFFF08A82)))
 
 @Composable
 private fun ReaderIcon(icon: androidx.compose.ui.graphics.painter.Painter, label: String, tint: Color, onClick: () -> Unit) {
@@ -445,15 +508,15 @@ private fun ReadingMenu(
  * Where «Слухати» starts: «З цієї сторінки» (first, highlighted) or «З початку розділу». Nothing is remembered.
  */
 @Composable
-private fun ListenFromSheet(page: Int, colors: ReaderColors, onDismiss: () -> Unit, onPick: (fromStart: Boolean) -> Unit) {
+private fun ListenFromSheet(page: Int, colors: ReaderColors, onDismiss: () -> Unit, of: String, onPick: (fromStart: Boolean) -> Unit) {
     com.znaky.core.designsystem.component.ZSheet(onDismiss = onDismiss, containerColor = colors.bg) {
-        ListenFromContent(page, colors, onDismiss, onPick)
+        ListenFromContent(page, colors, onDismiss, of, onPick)
     }
 }
 
 /** The inside of [ListenFromSheet] (also drawn by the screenshot test). */
 @Composable
-internal fun ListenFromContent(page: Int, colors: ReaderColors, onDismiss: () -> Unit, onPick: (fromStart: Boolean) -> Unit) {
+internal fun ListenFromContent(page: Int, colors: ReaderColors, onDismiss: () -> Unit, of: String = "розділу", onPick: (fromStart: Boolean) -> Unit) {
     Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Слухати", Modifier.weight(1f), style = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.Bold), color = colors.text)
@@ -463,7 +526,7 @@ internal fun ListenFromContent(page: Int, colors: ReaderColors, onDismiss: () ->
             ) { Icon(painterResource(DsR.drawable.ph_x), contentDescription = "Закрити", tint = colors.muted, modifier = Modifier.size(14.dp)) }
         }
         ListenOption("З цієї сторінки", "стор. $page", DsR.drawable.ph_play, true, colors) { onPick(false) }
-        ListenOption("З початку розділу", "стор. 1", DsR.drawable.ph_book_open_text, false, colors) { onPick(true) }
+        ListenOption("З початку $of", "стор. 1", DsR.drawable.ph_book_open_text, false, colors) { onPick(true) }
     }
 }
 
