@@ -40,3 +40,12 @@ precondition(schedule(4,0) == (5,plus(60)))
 precondition(schedule(3,0,false) == (0,today))
 precondition(schedule(0,0,false) == (0,plus(1)))
 precondition((plus(3)..<plus(9)).contains(schedule(4,0,true,false,plus(9)).1))
+
+func fixture(_ id:String, _ text:String, _ rules:[String]) -> Question {
+    Question(id:id,topicId:"demo",text:text,correctAnswerId:"a",answers:[.init(id:"a",text:"yes")],categories:["B"],ruleRefs:rules,image:nil)
+}
+let baseQuestion = fixture("0","test",["a","b"])
+let candidates = [baseQuestion,fixture("1","test",["a","b"]),fixture("2","partial",["a"]),fixture("3","extra",["a","b","c"]),fixture("4","exact",["a","b"])]
+precondition(Related.questions(for:[baseQuestion],in:candidates,seen:[]).first?.id == "4")
+precondition(Related.questions(for:[baseQuestion],in:candidates,seen:["4"]).first?.id == "3")
+precondition(Related.questions(for:[baseQuestion],in:candidates,seen:["2","3","4"]).isEmpty)

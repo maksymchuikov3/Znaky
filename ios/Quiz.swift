@@ -140,6 +140,8 @@ struct Quiz: View {
             else { Text("Для цієї теми немає питань.") }
         }
         .id(done ? -1 : current)
+        .background(Backdrop())
+        .toolbar(.hidden,for:.tabBar)
         .navigationTitle(done ? "Результат" : "Питання \(current + 1) з \(items.count)")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -199,9 +201,37 @@ struct Quiz: View {
         } else { Text("Не вдалося відкрити ілюстрацію").foregroundStyle(.red) }
     }
 
+    private func outline(_ q:Question, _ id:String) -> Color {
+        if let chosen=answers[q.id], exam == nil {
+            if id == q.correctAnswerId {return Color(ink:0x2F865E)}
+            if id == chosen {return .red}
+        }
+        return selected == id ? .blue : .clear
+    }
+
+    private func segment(_ i:Int) -> Color {
+        let question=items[i]
+        if let answer=answers[question.id] {
+            if exam != nil {return Color.accentColor}
+            return answer == question.correctAnswerId ? Color(ink:0x2F865E) : .red
+        }
+        return i == current ? .blue : Color.secondary.opacity(0.25)
+    }
+    @ViewBuilder private var progress:some View {
+        if items.count > 30 {
+            ProgressView(value:Double(current+1),total:Double(items.count))
+        } else {
+            HStack(spacing:4) {
+                ForEach(items.indices,id:\.self) { i in
+                    Capsule().fill(segment(i)).frame(height:5)
+                }
+            }.accessibilityElement(children:.ignore).accessibilityLabel("Відповідей \(answers.count) із \(items.count)")
+        }
+    }
+
     private func page(_ q: Question) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            ProgressView(value: Double(answers.count), total: Double(items.count))
+            progress
             Button {
                 if study.data.saved.contains(q.id) { study.data.saved.remove(q.id) }
                 else { study.data.saved.insert(q.id) }
@@ -210,7 +240,7 @@ struct Quiz: View {
             }
             Text(q.text).font(.title3.bold())
             if let file = q.image { picture(file) }
-            if exam == nil && answers[q.id] == nil { Toggle("Не впевнений у відповіді", isOn: $unsure) }
+            if exam == nil && answers[q.id] == nil { Toggle("Є сумнів у відповіді", isOn: $unsure) }
             ForEach(q.answers) { a in
                 Button {
                     selected = a.id
@@ -219,7 +249,10 @@ struct Quiz: View {
                     HStack {
                         Image(systemName: (selected ?? answers[q.id]) == a.id ? "checkmark.circle.fill" : "circle")
                         Text(a.text).frame(maxWidth: .infinity, alignment: .leading)
-                    }.padding().background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+                    }.padding().panel(16)
+                    .overlay {
+                        RoundedRectangle(cornerRadius:16).stroke(outline(q,a.id),lineWidth:2)
+                    }
                 }.foregroundStyle(.primary).disabled(answers[q.id] != nil)
             }
             if exam != nil {
@@ -263,12 +296,10 @@ struct Quiz: View {
                 if exam == .boat { Text("Перевірено лише правила плавання.") }
             }
             if !missed.isEmpty {
-                let refs = Set(missed.flatMap { $0.ruleRefs ?? [] })
-                let used = Set(items.map(\.id))
-                let similar = library.pool(study.course).filter { !used.contains($0.id) && !refs.isDisjoint(with: $0.ruleRefs ?? []) }
+                let similar = Related.questions(for:missed,in:library.pool(study.course),seen:Set(items.map(\.id)))
                 if !similar.isEmpty {
                     NavigationLink("Схожі питання за правилами") {
-                        Quiz(library: library, questions: Array(similar.shuffled().prefix(10)))
+                        Quiz(library: library, questions: similar)
                     }
                 }
                 NavigationLink("Опрацювати помилки") { Quiz(library: library, questions: missed) }

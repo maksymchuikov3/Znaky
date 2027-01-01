@@ -780,6 +780,7 @@ struct ProfilePage:View {
         let d=study.data
         let bank=library.pool(course)
         let covered=d.learned.union(d.mistakes).count
+        let finished=d.attempts.filter{$0.interrupted != true}
         let reviews=d.due.filter{$0.value <= Date()}.count
         let correct=d.rightCount ?? 0
         let count=d.answerCount ?? 0
@@ -791,11 +792,11 @@ struct ProfilePage:View {
                     ZStack {
                         Circle().stroke(Color.secondary.opacity(0.16),lineWidth:9)
                         Circle().trim(from:0,to:CGFloat(min(1,ratio))).stroke(Color.accentColor,style:StrokeStyle(lineWidth:9,lineCap:.round)).rotationEffect(.degrees(-90))
-                        Text(course == .boat ? "\(d.read.count)/\(library.water.count)" : d.attempts.isEmpty ? "—":study.readiness(bank.count)).font(.title3.bold())
+                        Text(course == .boat ? "\(d.read.count)/\(library.water.count)" : finished.isEmpty ? "—":study.readiness(bank.count)).font(.title3.bold())
                     }.frame(width:88,height:88)
                     VStack(alignment:.leading,spacing:5) {
                         Text(course == .boat ? "Курс" : "Індекс підготовки").font(.headline)
-                        Text(course == .boat ? "Пройдено уроків" : d.attempts.isEmpty ? "Після першого пробного іспиту" : "Останні іспити й охоплення питань").font(.subheadline).foregroundStyle(.secondary)
+                        Text(course == .boat ? "Пройдено уроків" : finished.isEmpty ? "Після першого пробного іспиту" : "Останні іспити й охоплення питань").font(.subheadline).foregroundStyle(.secondary)
                     }
                     Spacer()
                 }.padding(20).panel()
@@ -805,7 +806,7 @@ struct ProfilePage:View {
                     Divider()
                     LabeledContent("Точність відповідей",value:count == 0 ? "—":String(Int(Double(correct)/Double(count)*100))+"%")
                     Divider()
-                    LabeledContent(course == .boat ? "Складено тестів":"Складено пробних іспитів",value:"\(d.attempts.filter{$0.passed}.count) із \(d.attempts.count)")
+                    LabeledContent(course == .boat ? "Складено тестів":"Складено пробних іспитів",value:"\(finished.filter{$0.passed}.count) із \(finished.count)")
                     Divider()
                     LabeledContent("На повторення",value:String(reviews))
                 }.padding(18).panel()

@@ -52,7 +52,9 @@ struct StudyData: Codable {
     init(_ course: Course) {
         self.course = course
         let raw = UserDefaults.standard.data(forKey: "study.v1." + course.id)
-        data = raw.flatMap { try? JSONDecoder().decode(StudyData.self, from: $0) } ?? StudyData()
+        var saved = raw.flatMap { try? JSONDecoder().decode(StudyData.self, from: $0) } ?? StudyData()
+        saved.learned.subtract(saved.mistakes)
+        data = saved
     }
 
     private var undoKey: String { key + ".beforeImport" }
@@ -64,7 +66,9 @@ struct StudyData: Codable {
         guard let before = try? JSONEncoder().encode(data) else { return }
         UserDefaults.standard.set(before, forKey: undoKey)
         UserDefaults.standard.set(Date(), forKey: undoKey + ".date")
-        data = restored
+        var normalized = restored
+        normalized.learned.subtract(restored.mistakes)
+        data = normalized
     }
     func undo() {
         guard canUndo, let raw = UserDefaults.standard.data(forKey: undoKey),
@@ -87,6 +91,7 @@ struct StudyData: Codable {
             change.mistakes.remove(id)
             change.learned.insert(id)
         } else {
+            change.learned.remove(id)
             change.mistakes.insert(id)
         }
         let next = Review.next(id: id, level: change.streak[id], due: change.due[id],
@@ -97,7 +102,7 @@ struct StudyData: Codable {
     }
 
     func readiness(_ total: Int) -> String {
-        let recent = data.attempts.prefix(5)
+        let recent = data.attempts.filter { $0.interrupted != true }.prefix(5)
         guard !recent.isEmpty, total > 0 else { return "Після першого іспиту" }
         let average = recent.map { Double($0.correct) / Double($0.count) }.reduce(0,+) / Double(recent.count)
         let points = Int((average * 60).rounded() + (Double(data.learned.count) / Double(total) * 40).rounded())
@@ -151,7 +156,7 @@ struct StudyPanel: View {
             Section("Останні спроби") {
                 if d.attempts.isEmpty { Text("Спроб ще немає") }
                 ForEach(d.attempts.prefix(10)) { a in
-                    LabeledContent(a.date.formatted(date: .numeric, time: .shortened), value: "\(a.correct)/\(a.count) · " + (a.passed ? "Складено" : "Не складено"))
+                    LabeledContent(a.date.formatted(date: .numeric, time: .shortened), value: "\(a.correct)/\(a.count) · " + (a.interrupted == true ? "Перервано" : a.passed ? "Складено" : "Не складено"))
                 }
             }
             Reminder()

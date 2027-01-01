@@ -192,3 +192,38 @@ enum Review {
         return (level, after(days))
     }
 }
+
+// Same tie-break as Kotlin String.hashCode, including overflow and UTF-16 code units.
+enum Related {
+    private static func tie(_ text:String) -> Int32 {
+        text.utf16.reduce(Int32(0)) { ($0 &* 31) &+ Int32($1) }
+    }
+    static func questions(for targets:[Question], in pool:[Question], seen:Set<String>, onlyUnseen:Bool = true, limit:Int = 10) -> [Question] {
+        var byRule = [String:[Question]]()
+        for q in pool {
+            for ref in q.ruleRefs ?? [] { byRule[ref,default:[]].append(q) }
+        }
+        var result = [Question]()
+        var used = Set<String>()
+        for target in targets {
+            let refs = Set(target.ruleRefs ?? [])
+            var best:Question?
+            var rank:(Int,Int,Int,Int32)?
+            for ref in target.ruleRefs ?? [] {
+                for q in byRule[ref] ?? [] {
+                    if q.id == target.id || (onlyUnseen && seen.contains(q.id)) { continue }
+                    if q.text == target.text && q.image == target.image && Set(q.answers.map(\.text)) == Set(target.answers.map(\.text)) {continue}
+                    let rules = q.ruleRefs ?? []
+                    let shared = rules.filter { refs.contains($0) }.count
+                    let value = (seen.contains(q.id) ? 1 : 0, -shared, rules.count, tie(target.id+q.id))
+                    if let prior = rank, prior <= value { continue }
+                    best = q
+                    rank = value
+                }
+            }
+            if let best, used.insert(best.id).inserted { result.append(best) }
+            if result.count >= limit {break}
+        }
+        return result
+    }
+}
