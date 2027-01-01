@@ -64,7 +64,7 @@ internal fun pointPieces(p: PdrPoint, pictures: List<PointIllustration>, signSec
     pictures.forEach { add(Piece.Pic(it)) }
     when (signSection) {
         33 -> if (!p.note && !p.excluded && p.linkedSigns().isNotEmpty()) add(Piece.Signs(p))
-        34 -> if (!p.note && !p.excluded && com.znaky.core.art.Markings.has(p.n)) add(Piece.Marking(p))
+        34 -> if (p.markingCodes().isNotEmpty()) add(Piece.Marking(p))
     }
 }
 
@@ -107,7 +107,19 @@ internal class PageMetrics(
             val rows = (n + perRow - 1) / perRow
             picTop + rows * s + (rows - 1) * g + capGap + captionOf(signMarkingCaption(33, p.point))
         }
-        is Piece.Marking -> picTop + (width * 96f / 160f).roundToInt() + capGap + captionOf(signMarkingCaption(34, p.point))
+        is Piece.Marking -> {
+            val n = p.point.markingCodes().size
+            val pictures = if (n <= 1) {
+                (width * 96f / 160f).roundToInt()
+            } else {
+                // Two columns, each picture with its number under it (see MarkingGrid).
+                val g = with(density) { MARKING_GAP.roundToPx() }
+                val cell = (((width - g) / 2) * 96f / 160f).roundToInt() + with(density) { 2.dp.roundToPx() } + captionOf("2.1.1")
+                val rows = (n + 1) / 2
+                rows * cell + (rows - 1) * g
+            }
+            picTop + pictures + capGap + captionOf(signMarkingCaption(34, p.point))
+        }
         is Piece.Doc -> picTop + docHeight(p)
     }
 
