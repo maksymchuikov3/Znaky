@@ -39,4 +39,7 @@ jobs:
           }
           console.log('Mechanical lessons', Object.keys(materials['overview/overview'].lessons).length)
           for(const key of ['left','0','1']) drawArt(ctx,320,320,'junction',key,.25,false,0,0,false)
+          global.Path2D=class {constructor(){return ctx}}
+          for (const id of ["car","boat","moto"]) for(const dark of [true,false]) drawArt(ctx,390,494,"cockpit",id,0.4,dark,44,0,false)
+          console.log("Animated terms",Object.keys(materials.animations).length)
           JS

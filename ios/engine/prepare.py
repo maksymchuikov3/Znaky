@@ -66,3 +66,21 @@ data['left'] = re.findall(r'ExplainStep\("([^"]+)", "([^"]+)"',turn)
 assert len(data['left']) == 3
 (dest/'Scene.kt').write_text(scene)
 (web/'library.js').write_text('globalThis.materials='+json.dumps(data,ensure_ascii=False)+';')
+
+hero=root/'core/designsystem/src/main/kotlin/com/znaky/core/designsystem/hero'
+cockpit=(hero/'CockpitScene.kt').read_text()
+cockpit='package diagrams\nimport kotlin.math.*\n'+cockpit[cockpit.index('const val COCKPIT_W'):]
+cockpit=cockpit[:cockpit.index('@Composable')]+'''
+private val sharedShapes by lazy { CockpitShapes() }
+private val palette = listOf(CockpitInk(false),CockpitInk(true))
+internal fun DrawScope.cockpit(vehicle:Vehicle,dark:Boolean,t:Float,top:Float) {
+    val shapes = sharedShapes
+    val ink = palette[if(dark) 1 else 0]
+    run {
+'''+cockpit[cockpit.index('        val k = size.width / COCKPIT_W'):]
+cockpit=cockpit.replace('statusBar.getTop(this)', 'top').replace('PathParser().parsePathString(data).toPath()', 'Path(data)')
+(dest/'Cockpit.kt').write_text(cockpit)
+scenes=(g.parent/'GlossaryScene.kt').read_text()
+data['animations']=dict(re.findall(r'^    "([a-zA-Z_0-9-]+)" to "(.+)",$',scenes,re.M))
+assert len(data['animations'])>=200
+(web/'library.js').write_text('globalThis.materials='+json.dumps(data,ensure_ascii=False)+';')

@@ -70,6 +70,16 @@ class GlossaryTest {
     }
 
     @Test
+    fun movingPicturesBelongToTermsAndAreInTheBundle() {
+        val bundle = java.io.File("src/main/assets/glossary3d/scenes.js").readText()
+        GlossaryScenes.keys.forEach { id ->
+            assertTrue(id, GlossaryTerms.any { it.picture == id })
+            assertTrue("$id: run web3d/glossary/build.sh", Regex("\\b$id\\b").containsMatchIn(bundle))
+            assertTrue(id, listOf("L", "D").all { java.io.File("src/main/assets/glossary/${id}_$it.webp").exists() })
+        }
+    }
+
+    @Test
     fun searchFindsAbbreviations() {
         assertTrue(filterGlossary(GlossaryTerms, null, "GDI").any { it.term == "Безпосереднє впорскування" })
         assertTrue(filterGlossary(GlossaryTerms, null, "акселератор").any { it.term == "Педаль газу" })

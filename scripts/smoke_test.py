@@ -250,6 +250,15 @@ BACKUP_STEPS = [
     "ANDROID_COPY", "SEE:Прогрес відновлено", "SEE:Змінити курс: Мотоцикл", "SHOT:android-copy-restored",
     "Налаштування", "Тип транспорту", "Автомобіль", "Зберегти", "BACK", "SEE:До іспиту", "20 випадкових", "SEE:Далі", "BACK", "SHOT:android-copy-car", "TAB:Профіль", "SEE:менше 1%",
 ]
+# A term whose picture is a live 3D scene: two shots show that it moves, then the dark theme. The emulator runs with
+# animations switched off, and the app then keeps the still picture, so they are switched on for this part.
+LIVE_TERM = [
+    # A mechanism (reflections, a cut through the part), then a scene on the road.
+    "PART", "ANIM:1", "Словник водія", "Амортизатор", "SHOT:slovnyk-amortyzator-1", "SHOT:slovnyk-amortyzator-2", "LOGGED:glossary scene: first frame",
+    "BACK", "BACK", "Словник водія", "ПДР 1.10", *["SWIPE:500"] * 6, "Обгін", "SHOT:slovnyk-obgin-1", "SHOT:slovnyk-obgin-2", "BACK", "BACK",
+    "Налаштування", "Темна", "BACK", "Словник водія", "ПДР 1.10", *["SWIPE:500"] * 6, "Обгін", "SHOT:slovnyk-obgin-dark", "WAIT:15",
+    "SHOT:slovnyk-obgin-dark-later", "LOG:StartPdr3D", "BACK", "BACK", "Налаштування", "Світла", "BACK", "ANIM:0",
+]
 DEFAULT_STEPS = [
     # First launch: only the vehicle, then the tour and home, not a test. The date is added on home; the reminder is offered after a lesson.
     "SHOT:first-launch", "Мотоцикл. Категорії A і A1", "SHOT:first-launch-moto", "Човен. Маломірні судна", "SHOT:first-launch-boat", "Автомобіль. Категорія B",
@@ -334,6 +343,7 @@ DEFAULT_STEPS = [
     "Мото", "SHOT:6-slovnyk-moto-light", "Човен", "SHOT:7-slovnyk-choven-light", "Авто",
     "ПДР 1.10", "Автобус", "SHOT:3-avtobus-light", "NIGHT:yes", "SHOT:4-avtobus-dark", "BACK",
     "SHOT:5-slovnyk-pdr-dark", "Мото", "SHOT:8-slovnyk-moto-dark", "Човен", "SHOT:9-slovnyk-choven-dark", "Авто", "NIGHT:no", "BACK",
+    *LIVE_TERM,
     "PART", "TAB:Іспит", "Почати іспит", "SHOT:exam-first", "Пропустити", "SHOT:exam-next",
     # The system may close the app during an exam: it opens again on the same question.
     "RESTART", "Питання 2 з 20. Список питань", "SHOT:exam-restored",
@@ -389,6 +399,11 @@ def run(step):
     elif step.startswith("LOG:"):
         # Prints the app's log lines with this tag (diagnostics of WebView screens).
         print(adb("logcat", "-d", "-s", f"{step[4:]}:*", check=False)[-4000:])
+    elif step.startswith("LOGGED:"):
+        if step[7:] not in adb("logcat", "-d", "-s", "StartPdr3D:*", check=False):
+            raise SystemExit(f"Not in the log: {step[7:]}")
+    elif step.startswith("ANIM:"):
+        adb("shell", "settings", "put", "global", "animator_duration_scale", step[5:])
     elif step.startswith("WAIT:"):
         time.sleep(int(step[5:]))
     elif step.startswith("FILE:"):
@@ -479,7 +494,7 @@ check("portrait lock")
 check_name()
 check("name")
 failed = []
-steps = sys.argv[3:] or DEFAULT_STEPS
+steps = ["Далі", "Пропустити", "WAIT:2", *LIVE_TERM] if sys.argv[3:] == ["LIVE_TERM"] else sys.argv[3:] or DEFAULT_STEPS
 i = 0
 while i < len(steps):
     if steps[i] == "PART":

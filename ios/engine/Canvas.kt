@@ -90,6 +90,7 @@ fun main() {
     api.drawArt = { ctx:dynamic,w:Float,h:Float,kind:String,key:String,t:Float,dark:Boolean,variant:Int,view:Int,paths:Boolean ->
         val c=Surface(ctx,w,h)
         when(kind){
+            "cockpit" -> DrawScope(c,ctx).cockpit(Vehicle.valueOf(key.uppercase()),dark,t,variant.toFloat())
             "junction" -> {
                 Street.crossroads(c,dark)
                 if(key=="left") Street.trafficLight(c,62f,63f,2)

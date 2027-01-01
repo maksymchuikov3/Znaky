@@ -415,7 +415,7 @@ private fun TermSheet(
             if (term.official) OfficialQuote(term) else Definition(term.text)
             if (term.picture != null) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    GlossaryPicture(term.picture, c.isDark, term.term)
+                    if (term.picture in GlossaryScenes) GlossaryMovingPicture(term.picture, c.isDark, term.term) else GlossaryPicture(term.picture, c.isDark, term.term)
                     Text(
                         "Мал. ${GlossaryPictureNumbers[term.term]} · ${term.term}",
                         style = ZnakyType.footnote.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
@@ -595,7 +595,7 @@ internal fun GlossaryPicture(
     }
 }
 
-private const val GLOSSARY_PICTURE_RATIO = 312f / 170f
+internal const val GLOSSARY_PICTURE_RATIO = 312f / 170f
 
 
 /** The glossary shelf that matches the licence chosen in onboarding: boat, motorcycle or car. */
