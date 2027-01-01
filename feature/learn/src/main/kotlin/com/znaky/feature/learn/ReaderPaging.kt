@@ -206,8 +206,21 @@ internal class PageMetrics(
         return minOf(full + with(density) { 12.dp.roundToPx() }, pageHeight - picTop).coerceAtLeast(1)
     }
 
-    /** Splits a long text between whole lines so that the first part fits in [room] px; null if not even one line fits. */
+    /**
+     * Splits a long text between whole lines so that the first part fits in [room] px; null if not even one line fits.
+     * A line that becomes the last one may be a few px taller than it was inside the text: then one line less.
+     */
     fun split(p: Piece, room: Int): Pair<Piece, Piece>? {
+        var limit = room
+        while (true) {
+            val parts = splitOnce(p, limit) ?: return null
+            val over = height(parts.first) - room
+            if (over <= 0) return parts
+            limit -= over
+        }
+    }
+
+    private fun splitOnce(p: Piece, room: Int): Pair<Piece, Piece>? {
         when (p) {
             is Piece.Step -> {
                 val parts = cut(p.words.text, measure(p.words, styles.of(TextKind.Body), stepWidth), room) ?: return null
