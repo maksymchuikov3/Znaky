@@ -3,8 +3,10 @@ package com.znaky.core.art
 /**
  * Official artwork of the Ukrainian road signs (ДСТУ 4100:2021), traced from the public-domain
  * vector files of Wikimedia Commons («SVG road signs in Ukraine», via the MIT package
- * `@road-signs/ua`) and flattened by `tools/signs/convert.py` into `ua-signs.txt`:
- * every sign fitted in the 100 × 100 box, one line per filled or stroked shape.
+ * `@road-signs/ua`) and flattened by `tools/signs/convert.py` into `ua-signs.txt`.
+ * Signs that the annex of the Rules
+ * (Додаток 1 до ПДР, КМУ № 1091) shows differently are rebuilt by `tools/signs/pdr_annex.py`.
+ * Every sign is fitted in the 100 × 100 box, one line per filled or stroked shape.
  *
  * Line format: `# code w h` starts a sign; `F argb evenOdd d [| clip]` is a fill,
  * `S argb width capJoin d [| clip]` a stroke, where `d` is SVG path data with absolute commands.

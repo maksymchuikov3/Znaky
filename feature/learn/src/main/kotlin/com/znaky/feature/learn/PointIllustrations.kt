@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
@@ -120,10 +122,35 @@ internal fun SignMarkingPicture(section: Int, p: PdrPoint, dark: Boolean, captio
             }
         }
         34 -> {
-            if (!Markings.has(p.n)) return
+            val codes = remember(p.n, p.codes) { p.markingCodes() }
+            if (codes.isEmpty()) return
             Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                ArtImage("Розмітка ${p.n}", Modifier.fillMaxWidth().aspectRatio(160f / 96f).clip(RoundedCornerShape(16.dp))) { Markings.draw(this, p.n, dark) }
+                if (codes.size == 1) {
+                    ArtImage("Розмітка ${codes[0]}", Modifier.fillMaxWidth().aspectRatio(160f / 96f).clip(RoundedCornerShape(16.dp))) { Markings.draw(this, codes[0], dark) }
+                } else {
+                    MarkingGrid(codes, dark, captionColor)
+                }
                 Text(caption, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = captionColor)
+            }
+        }
+    }
+}
+
+internal val MARKING_GAP = 10.dp
+
+/** Variants of one marking side by side, two in a row, each with its number. */
+@Composable
+private fun MarkingGrid(codes: List<String>, dark: Boolean, captionColor: Color) {
+    Column(verticalArrangement = Arrangement.spacedBy(MARKING_GAP)) {
+        codes.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(MARKING_GAP)) {
+                row.forEach { code ->
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        ArtImage("Розмітка $code", Modifier.fillMaxWidth().aspectRatio(160f / 96f).clip(RoundedCornerShape(12.dp))) { Markings.draw(this, code, dark) }
+                        Text(code, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = captionColor)
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
