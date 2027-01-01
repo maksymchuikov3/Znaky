@@ -134,8 +134,8 @@ sealed interface HomeUiState {
         val lessons: LessonProgress = LessonProgress(0, 0),
         /** Sections of the ПДР read to the end. */
         val theory: LessonProgress = LessonProgress(0, 0),
-        /** Chapters of the guide «Основи керування ТЗ» read to the end. */
-        val guideRead: Set<Int> = emptySet(),
+        /** How many chapters of the guide «Основи керування ТЗ» are read to the end. */
+        val guideRead: Int = 0,
         /** The question to ask over home, if there is one. */
         val prompt: HomePrompt? = null,
     ) : HomeUiState {
@@ -339,7 +339,7 @@ class HomeViewModel @Inject constructor(
         )
     }
 
-    private val extras = combine(plan, counts, combine(course, asks, combine(theory, guide) { a, b -> a to b }) { k, a, t -> Triple(k, a, t) }) { p, c, k -> Triple(p, c, k) }
+    private val extras = combine(plan, counts, combine(course, asks, combine(theory, guide) { t, g -> t to g }) { k, a, t -> Triple(k, a, t) }) { p, c, k -> Triple(p, c, k) }
 
     val uiState: StateFlow<HomeUiState> = combine(contentState, settings.licenseCategory, combine(streak, extras) { a, b -> a to b }) { loaded, category, rest ->
         when (loaded) {
@@ -358,9 +358,8 @@ class HomeViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState.Loading)
 }
 
-/** Chapters of «Основи керування ТЗ» among the [read] sections of every book («osnovy-4»). */
-internal fun guideChapters(read: Set<String>): Set<Int> =
-    read.mapNotNullTo(mutableSetOf()) { id -> id.removePrefix("osnovy-").takeIf { it != id }?.toIntOrNull()?.takeIf { it in 1..GUIDE_CHAPTERS } }
+/** How many chapters of «Основи керування ТЗ» are among the [read] sections of every book («osnovy-4»). */
+internal fun guideChapters(read: Set<String>): Int = (1..GUIDE_CHAPTERS).count { "osnovy-$it" in read }
 
 /** Chapters in assets/pdr/osnovy.json of feature:learn. */
 internal const val GUIDE_CHAPTERS = 9
