@@ -184,7 +184,8 @@ internal fun TopicScreen(
                 Text(topic.head, style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.semantics { heading() })
                 topic.signs.forEach { Sign(it) }
             }
-            book.quotes(topic).forEach { RuleQuoteBlock(it, onOpen = onOpenTheory) }
+            val quotes = book.quotes(topic)
+            if (quotes.isNotEmpty()) Panel { quotes.forEach { RuleQuoteBlock(it, onOpen = onOpenTheory) } }
             if (topic.lesson != null) LeadCard(DsR.drawable.ph_play, onClick = { onLesson(topic.lesson) }, back = c.surface) {
                 Column(Modifier.weight(1f)) {
                     Text("Урок з анімацією", style = ZnakyType.bodyStrong, color = c.textPrimary)
