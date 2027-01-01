@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -88,6 +89,7 @@ class HomeVehicleTest {
     private var tipClosed by mutableStateOf(true)
     private var due by mutableIntStateOf(23)
     private var read by mutableIntStateOf(15)
+    private var guideRead by mutableStateOf(emptySet<Int>())
     private var datesAsked = 0
     private var vehicleAsked = 0
     private var editing = false
@@ -105,7 +107,7 @@ class HomeVehicleTest {
                                 saved = 3, streak = 2, category = category,
                                 plan = HomePlan(examDate = examDate, daysLeft = examDate?.let { 24 }, readiness = readiness, answeredToday = 12, todayTarget = 40),
                                 counts = HomeCounts(questions = if (category.isWater) 92 else 1762, due = if (practised) due else 0, saved = if (practised) 3 else 0, mistakes = mistakes, practised = practised),
-                                resume = resume, lessons = LessonProgress(2, 8), bannerClosed = planClosed, theory = LessonProgress(read, 34),
+                                resume = resume, lessons = LessonProgress(2, 8), bannerClosed = planClosed, theory = LessonProgress(read, 34), guideRead = guideRead,
                             ),
                             tileOrder = order,
                             onOpenSection = { opened += it },
@@ -154,6 +156,29 @@ class HomeVehicleTest {
         listOf("Авто", "Мото", "Човен").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
         category = LicenseCategory.A
         rule.onNodeWithContentDescription("Змінити курс: Мотоцикл · категорії A і A1").assertIsDisplayed()
+    }
+
+    /** «Основи керування ТЗ» is a block of its own under «Будова авто», for the car only. */
+    @Test
+    @Config(qualifiers = "w360dp-h1400dp-xhdpi")
+    fun theDrivingGuideIsUnderTheVehicle() {
+        rule.onNodeWithContentDescription("Основи керування ТЗ, 9 глав").assertIsDisplayed()
+        guideRead = guideChapters(setOf("osnovy-1", "osnovy-2", "osnovy-12", "pdr-3", "moto:pdr-4"))
+        save("home-guide-light")
+        rule.onNodeWithContentDescription("Основи керування ТЗ, прочитано 2 з 9 глав").performClick()
+        assertEquals(listOf(HomeSection.DRIVING_BASICS), opened)
+        dark = true
+        save("home-guide-dark")
+        for (other in listOf(LicenseCategory.A, LicenseCategory.BOAT)) {
+            category = other
+            rule.onAllNodesWithContentDescription("Основи керування ТЗ, прочитано 2 з 9 глав").assertCountEquals(0)
+        }
+    }
+
+    @Test
+    fun theDrivingGuideHasAsManyChaptersAsItsBook() {
+        val book = org.json.JSONObject(File("../learn/src/main/assets/pdr/osnovy.json").readText())
+        assertEquals(GUIDE_CHAPTERS, book.getJSONArray("sections").length())
     }
 
     /** The course changes from the card; the exam has a tab of its own. */

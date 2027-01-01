@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.lazy.LazyColumn
@@ -123,6 +124,7 @@ import com.znaky.core.designsystem.component.TheoryColors
 import com.znaky.core.designsystem.component.Divider
 import com.znaky.core.designsystem.component.LinearBar
 import com.znaky.core.designsystem.component.LoadingBox
+import com.znaky.core.designsystem.component.MovingPicture
 import com.znaky.core.designsystem.component.VehicleSheet
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
@@ -165,6 +167,8 @@ enum class HomeSection {
     ANATOMY,
     GLOSSARY,
     OFFICER,
+    /** «Основи керування ТЗ»: our own guide for the car. */
+    DRIVING_BASICS,
     /** Theory courses outside the car programme and their 3D models. */
     MOTO_COURSE,
     BOAT_COURSE,
@@ -375,6 +379,9 @@ internal fun HomeScreen(
                                 }
                             },
                         )
+                    }
+                    if (vehicle == Vehicle.CAR) item(key = "drivingBasics") {
+                        GuideBlock(state.guideRead, enabled = !editing) { onOpenSection(HomeSection.DRIVING_BASICS) }
                     }
                 }
                 AnimatedVisibility(
@@ -614,6 +621,47 @@ private fun FixedRow(tile: HomeTile, enabled: Boolean, onOpen: () -> Unit) {
             Modifier.fillMaxWidth().clip(RoundedCornerShape(CardRadius)).clickable(enabled = enabled, role = Role.Button, onClick = onOpen).heightIn(min = 60.dp),
             contentAlignment = Alignment.CenterStart,
         ) { CardRowContent(tile, ZnakyTheme.colors.isDark, picked = false, isFirst = true, isLast = true, onMove = {}) }
+    }
+}
+
+/**
+ * «Основи керування ТЗ» under the card «Додатково» (Maks, 2027-01-02): a live scene of the guide and a mark for every chapter read.
+ * It has a constant place and is not rearranged.
+ */
+@Composable
+private fun GuideBlock(read: Set<Int>, enabled: Boolean, onOpen: () -> Unit) {
+    val c = ZnakyTheme.colors
+    val count = if (read.isEmpty()) "$GUIDE_CHAPTERS глав" else "${read.size} з $GUIDE_CHAPTERS глав"
+    Box(Modifier.fillMaxWidth()) {
+        CardBackground(Modifier.matchParentSize())
+        Column(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
+            Box(
+                Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp).height(136.dp).clip(RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                // Wider than high: the top and the bottom of the scene are cut.
+                MovingPicture("kermo", c.isDark, "", Modifier.fillMaxWidth().wrapContentHeight(unbounded = true), live = enabled)
+            }
+            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 14.dp, top = 12.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Основи керування ТЗ", style = ZnakyType.headline, color = c.textPrimary, modifier = Modifier.weight(1f))
+                    Icon(painterResource(R.drawable.ph_caret_right_line), contentDescription = null, tint = c.textSecondary, modifier = Modifier.size(18.dp))
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        for (n in 1..GUIDE_CHAPTERS) {
+                            Box(Modifier.weight(1f).height(5.dp).clip(CircleShape).background(if (n in read) c.success else c.textPrimary.copy(alpha = 0.12f)))
+                        }
+                    }
+                    Text(count, style = ZnakyType.subhead, color = c.textSecondary)
+                }
+            }
+        }
+        // Over the scene, which would take the touches itself.
+        Box(
+            Modifier.matchParentSize().clip(RoundedCornerShape(CardRadius)).clickable(enabled = enabled, role = Role.Button, onClick = onOpen)
+                .semantics { contentDescription = "Основи керування ТЗ, " + if (read.isEmpty()) count else "прочитано $count" },
+        )
     }
 }
 
