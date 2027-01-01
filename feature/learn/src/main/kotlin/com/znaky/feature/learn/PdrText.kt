@@ -140,3 +140,7 @@ internal fun PdrPoint.linkedSigns(): List<RoadSignInfo> {
     return expandCodes(codes ?: n).mapNotNull { SignCatalog.byCode(it) }
         .filter { name == null || it.name.key() == name }
 }
+
+/** Markings drawn for a section-34 item: all the codes it covers («2.1.1-2.1.6» → six pictures). */
+internal fun PdrPoint.markingCodes(): List<String> =
+    if (note || excluded) emptyList() else expandCodes(codes ?: n).flatMap { com.znaky.core.art.Markings.variants(it) }

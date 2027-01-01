@@ -1,31 +1,37 @@
 package com.znaky.core.art
 
 /**
- * Road markings of section 34 of the ПДР (ДСТУ 2587), one picture per item of the Rules.
+ * Road markings of section 34 of the ПДР (ДСТУ 2587), one picture per marking.
  *
- * Horizontal markings are drawn on a patch of asphalt seen from above, with traffic going
- * to the right; vertical markings on the object they are painted on. Every picture is laid out
- * in a 160 × 96 box scaled to the canvas. Dash-to-gap ratios follow the standard: 1.5 is 1:3,
- * 1.6 is 3:1, 1.7 is short 1:1. Drawings are simplified, sizes are not to scale.
+ * Horizontal markings are drawn on a patch of asphalt seen from above: lines and crossings with
+ * traffic going to the right, arrows, words and signs upright, as the driver sees them (traffic
+ * going up). Vertical markings are drawn on the object they are painted on. Every picture is laid
+ * out in a 160 × 96 box scaled to the canvas. Dash-to-gap ratios follow the standard: 1.5 and 1.8
+ * are 1:3, 1.6, 1.9 and 1.11 are 3:1, 1.7 is short 1:1. Shapes and colours are checked against the
+ * official pictures (pdr.infotech.gov.ua/theory/road-markings); sizes are not to scale.
  */
 object Markings {
     private const val PAINT = 0xFFF6F6F1
     private const val YELLOW = 0xFFF2C230
     private const val RED = 0xFFD9443A
     private const val BLACK = 0xFF1B1D21
+    private const val BLUE = 0xFF2F7FE6
     private const val W = 160f
     private const val H = 96f
 
-    /** Codes of the items of section 34, as the Rules print them (one picture per item). */
+    /** Every marking of section 34, in the order of the Rules. */
     val numbers = listOf(
         "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8", "1.9", "1.10.1", "1.10.2", "1.10.3", "1.11", "1.12", "1.13",
-        "1.14.1", "1.14.2", "1.14.3", "1.15", "1.16.1", "1.16.4", "1.17.1", "1.17.2", "1.17.3", "1.18", "1.19", "1.20", "1.21",
+        "1.14.1", "1.14.2", "1.14.3", "1.15", "1.16.1", "1.16.2", "1.16.3", "1.16.4", "1.17.1", "1.17.2", "1.17.3", "1.18", "1.19", "1.20", "1.21",
         "1.22", "1.23", "1.24", "1.25", "1.26", "1.27", "1.28.1", "1.28.2", "1.28.3", "1.29", "1.30", "1.31", "1.32", "1.33",
-        "1.34", "1.35", "1.36", "1.37", "1.38", "1.39.1", "1.40",
-        "2.1.1", "2.2.1", "2.3.1", "2.4", "2.5", "2.6",
+        "1.34", "1.35", "1.36", "1.37", "1.38", "1.39.1", "1.39.2", "1.40",
+        "2.1.1", "2.1.2", "2.1.3", "2.1.4", "2.1.5", "2.1.6", "2.2.1", "2.2.2", "2.3.1", "2.3.2", "2.3.3", "2.4", "2.5.1", "2.5.2", "2.6",
     )
 
     fun has(number: String) = number in numbers
+
+    /** Drawings of an item of the Rules: the code itself or its variants («2.5» → 2.5.1 and 2.5.2). */
+    fun variants(code: String): List<String> = numbers.filter { it == code || it.startsWith("$code.") }
 
     fun draw(c: ArtCanvas, number: String, dark: Boolean) = c.layer {
         scale(c.width / W, c.height / H)
@@ -44,8 +50,8 @@ object Markings {
             "1.5" -> dashes(48f, 10f, 30f)
             "1.6" -> dashes(48f, 30f, 10f)
             "1.7" -> dashes(48f, 7f, 7f)
-            "1.8" -> { dashes(48f, 14f, 14f, w = 5f); line(20f, 1.8f, alpha = 0.3f); line(76f, 1.8f, alpha = 0.3f) }
-            "1.9" -> { dashes(45f, 10f, 30f); dashes(51f, 10f, 30f, phase = 20f) }
+            "1.8" -> { dashes(48f, 10f, 30f, w = 5f); line(20f, 1.8f, alpha = 0.3f); line(76f, 1.8f, alpha = 0.3f) }
+            "1.9" -> { dashes(45f, 30f, 10f); dashes(51f, 30f, 10f) }
             "1.10.1" -> { curb(dark); dashes(17.6f, 9f, 9f, w = 2.4f, color = YELLOW) }
             "1.10.2" -> {
                 curb(dark)
@@ -62,7 +68,7 @@ object Markings {
                     }
                 }
             }
-            "1.11" -> { line(45f); dashes(51f, 10f, 30f) }
+            "1.11" -> { line(45f); dashes(51f, 30f, 10f) }
             "1.12" -> { line(48f, x1 = 112f); rect(112f, 48f, 118f, 92f, fill(PAINT)); lane(this, 70f, 50f) }
             "1.13" -> {
                 line(48f, x1 = 108f)
@@ -70,85 +76,81 @@ object Markings {
                 while (y < 90f) { path(ArtPath.roundedPolygon(0.4f, 118f, y, 118f, y + 7f, 108f, y + 3.5f), fill(PAINT)); y += 10f }
                 lane(this, 70f, 50f)
             }
-            "1.14.1", "1.14.2", "1.14.3" -> {
-                val second = when (n) { "1.14.2" -> RED; "1.14.3" -> YELLOW; else -> null }
-                var y = 8f; var i = 0
-                while (y < 88f) {
-                    val color = if (second != null && i % 2 == 1) second else PAINT
-                    rect(62f, y, 98f, y + 6f, fill(color)); y += 11f; i++
-                }
+            "1.14.1" -> { var y = 8f; while (y < 88f) { rect(62f, y, 98f, y + 6f, fill(PAINT)); y += 11f } }
+            "1.14.2" -> { var y = 6f; var i = 0; while (y < 88f) { rect(60f, y, 100f, y + 7.6f, fill(if (i % 2 == 0) PAINT else RED)); y += 7.6f; i++ } }
+            "1.14.3" -> {
+                var y = 8f
+                while (y < 88f) { rect(50f, y, 72f, y + 6f, fill(PAINT)); rect(88f, y, 110f, y + 6f, fill(PAINT)); y += 11f }
+                rect(72f, 8f, 75f, 91f, fill(RED)); rect(85f, 8f, 88f, 91f, fill(RED))
             }
             "1.15" -> {
-                for (x in listOf(66f, 92f)) { var y = 6f; while (y < 90f) { rect(x - 2.5f, y, x + 2.5f, y + 5f, fill(PAINT)); y += 10f } }
-                at(79f, 48f, 0.55f) { bicycle(PAINT, 3.4f) }
+                rect(58f, 0f, 102f, 96f, fill(RED))
+                for (x in listOf(58f, 98f)) { var y = 2f; while (y < 96f) { rect(x, y, x + 4f, y + 4f, fill(PAINT)); y += 8f } }
             }
             "1.16.1" -> {
-                val island = ArtPath.roundedPolygon(1f, 30f, 48f, 80f, 36f, 130f, 48f, 80f, 60f)
-                hatch(this, island, PAINT)
-                line(0f, 48f, 30f, 48f, stroke(PAINT, 2.2f)); line(130f, 48f, 160f, 48f, stroke(PAINT, 2.2f))
+                hatch(this, ArtPath.roundedPolygon(1f, 44f, 48f, 130f, 30f, 130f, 66f), PAINT)
+                line(0f, 48f, 44f, 48f, stroke(PAINT, 2.2f))
             }
+            // The chevrons point at the oncoming traffic: towards the nose where flows part, away from it where they merge.
+            "1.16.2" -> { chevronIsland(this, 40f, 130f); line(0f, 48f, 40f, 48f, stroke(PAINT, 2.2f)) }
+            "1.16.3" -> { chevronIsland(this, 120f, 30f); line(120f, 48f, 160f, 48f, stroke(PAINT, 2.2f)) }
             "1.16.4" -> {
-                val island = ArtPath.roundRect(52f, 36f, 108f, 60f, 3f)
+                val island = ArtPath.roundRect(50f, 34f, 110f, 62f, 14f)
                 hatch(this, island, PAINT)
                 line(0f, 48f, 44f, 48f, stroke(PAINT, 2.2f)); line(116f, 48f, 160f, 48f, stroke(PAINT, 2.2f))
             }
-            "1.17.1" -> { curb(dark); zigzag(this, 24f, 46f, 26f, 116f, YELLOW) }
+            "1.17.1" -> { curb(dark); zigzag(this, 24f, 42f, 24f, 136f, ends = true) }
             "1.17.2" -> {
                 rails(this, 40f); rails(this, 56f)
-                zigzag(this, 20f, 34f, 22f, 132f, YELLOW); zigzag(this, 62f, 76f, 22f, 132f, YELLOW)
+                zigzag(this, 18f, 32f, 0f, 160f); zigzag(this, 72f, 86f, 0f, 160f)
             }
             "1.17.3" -> {
                 curb(dark)
-                rect(34f, 22f, 126f, 56f, stroke(PAINT, 1.8f))
-                text("TAXI", 80f, 40f, 15f, PAINT)
+                val d = stroke(YELLOW, 2.2f, cap = Cap.BUTT, dash = floatArrayOf(9f, 7f))
+                line(28f, 17f, 28f, 58f, d); line(132f, 17f, 132f, 58f, d); line(28f, 58f, 132f, 58f, d)
+                text("TAXI", 80f, 38f, 20f, YELLOW)
             }
             "1.18" -> {
-                line(32f, 1.8f, alpha = 0.6f); line(64f, 1.8f, alpha = 0.6f)
-                laneArrow(this, 16f, 0); laneArrow(this, 48f, 1); laneArrow(this, 80f, 2)
+                for (x in listOf(40f, 80f, 120f)) rect(x - 0.9f, 0f, x + 0.9f, H, fill(PAINT, 0.6f))
+                for (k in 0..3) laneArrow(this, 20f + k * 40f, k)
             }
             "1.19" -> {
                 dashes(48f, 10f, 30f, x1 = 70f); line(48f, x0 = 120f)
                 path(ArtPath().moveTo(40f, 70f).quadTo(92f, 70f, 112f, 50f), stroke(PAINT, 4f, cap = Cap.BUTT))
                 arrowHead(116f, 46f, -42f, 7f, 9f, PAINT)
             }
-            "1.20" -> {
-                path(ArtPath.roundedPolygon(1f, 52f, 18f, 52f, 78f, 116f, 48f), stroke(PAINT, 4.4f))
-                line(48f, x1 = 30f)
-            }
-            "1.21" -> { layer { scale(1.6f, 1f); text("STOP", 50f, 48f, 26f, PAINT, condensed = true) } }
+            "1.20" -> { laneUp(); path(ArtPath.roundedPolygon(0.5f, 58f, 14f, 102f, 14f, 80f, 84f), stroke(PAINT, 8f, roundJoin = false)) }
+            "1.21" -> { laneUp(); tall("STOP", 80f, 48f, 42f, 0.48f) }
             "1.22" -> {
-                for (x in listOf(50f, 72f, 94f)) {
-                    var y = 12f
-                    while (y < 84f) { path(ArtPath.roundedPolygon(0.4f, x, y, x, y + 7f, x + 9f, y + 3.5f), fill(PAINT)); y += 12f }
+                for (k in 0..6) rect(65f, 9f + k * 12f, 95f, 15f + k * 12f, fill(PAINT))
+                for (k in 0..12) {
+                    val len = if (k % 2 == 0) 11f else 22f; val y = 10.2f + k * 6f
+                    rect(60f - len, y, 60f, y + 3.4f, fill(PAINT)); rect(100f, y, 100f + len, y + 3.4f, fill(PAINT))
                 }
             }
             "1.23" -> {
-                rect(54f, 0f, 106f, 96f, fill(if (dark) 0xFF4A515B else 0xFF6B7480))
-                for (x in listOf(62f, 84f)) {
-                    var y = 10f
-                    while (y < 86f) { path(ArtPath.roundedPolygon(0.4f, x, y, x, y + 10f, x + 12f, y + 5f), fill(PAINT)); y += 18f }
-                }
+                rect(64f, 0f, 96f, 96f, fill(BLACK))
+                for (k in 0..2) rect(68f, 6f + k * 31f, 92f, 28f + k * 31f, fill(YELLOW))
             }
             "1.24" -> {
                 for (yy in listOf(16f, 48f, 80f)) {
-                    val p = ArtPath().moveTo(0f, yy)
-                    var x = 0f; var up = true
-                    while (x < 160f) { x += 10f; p.lineTo(x, yy + if (up) -4f else 4f); up = !up }
-                    path(p, stroke(PAINT, 2.2f, roundJoin = false))
+                    path(ArtPath().moveTo(-4f, yy - 3f).lineTo(16f, yy + 4f).lineTo(42f, yy - 4f).lineTo(68f, yy + 4f).lineTo(96f, yy - 5f).lineTo(96f, yy + 5f), stroke(PAINT, 2.6f, cap = Cap.BUTT, roundJoin = false))
                 }
+                var y = 4f; while (y < 92f) { rect(114f, y, 148f, y + 6f, fill(PAINT)); y += 12f }
             }
             "1.25" -> { var x = 20f; var gap = 26f; while (x < 150f) { rect(x, 8f, x + 7f, 88f, fill(YELLOW)); x += gap; gap = maxOf(gap - 3.5f, 11f) } }
-            "1.26" -> { rect(40f, 26f, 120f, 70f, stroke(PAINT, 2f)); text("М-06", 80f, 48f, 18f, PAINT) }
-            "1.27" -> { line(14f, 5f); layer { scale(1.7f, 1f); text("А", 47f, 52f, 34f, PAINT) } }
-            "1.28.1" -> { line(14f, 5f); layer { scale(1.5f, 1f); text("А", 36f, 52f, 30f, PAINT) }; at(110f, 54f, 0.9f) { bicycle(PAINT, 3f) } }
+            "1.26" -> { laneUp(); tall("М-06", 80f, 48f, 42f, 0.46f) }
+            "1.27" -> { laneUp(5f); tall("А", 80f, 48f, 62f, 0.62f) }
+            "1.28.1" -> { laneUp(5f); tall("А", 80f, 28f, 46f, 0.62f); at(80f, 72f, 0.9f) { bicycle(PAINT, 3f) } }
             "1.28.2" -> {
-                line(48f, 1.8f)
-                at(56f, 30f, 0.7f) { pedestrian(PAINT) }
-                at(80f, 72f, 0.8f) { bicycle(PAINT, 3f) }
+                laneUp(5f)
+                at(74f, 32f, 0.9f) { pedestrian(PAINT) }; at(94f, 37f, 0.55f) { pedestrian(PAINT) }
+                at(80f, 72f, 0.9f) { bicycle(PAINT, 3f) }
             }
             "1.28.3" -> {
-                at(60f, 48f, 1f) { bicycle(PAINT, 3f) }
-                for (x in listOf(98f, 112f)) poly(PAINT, 4f, x, 32f, x + 10f, 48f, x, 64f, cap = Cap.BUTT)
+                laneUp()
+                at(80f, 24f, 0.9f) { bicycle(PAINT, 3f) }
+                for (y in listOf(56f, 72f)) poly(PAINT, 5.4f, 60f, y + 14f, 80f, y, 100f, y + 14f, cap = Cap.BUTT)
             }
             "1.29" -> painted(this, "1.32")
             "1.30" -> painted(this, "1.39")
@@ -156,20 +158,19 @@ object Markings {
             "1.32" -> painted(this, "5.43")
             "1.33" -> {
                 curb(dark)
-                rect(16f, 18f, 144f, 46f, stroke(PAINT, 2f))
-                for (x in listOf(48f, 80f, 112f)) line(x, 18f, x, 46f, stroke(PAINT, 2f, dash = floatArrayOf(4f, 4f)))
-                text("P", 32f, 32f, 13f, PAINT)
+                at(50f, 32f, 0.62f) { carTop(this) }; at(112f, 32f, 0.62f) { carTop(this) }
+                line(50f, 2.6f, BLUE)
             }
             "1.34" -> { curb(dark); bays(this) }
-            "1.35" -> { curb(dark); bays(this); at(80f, 44f, 0.62f) { wheelchair(PAINT, 0xFF000000) } }
-            "1.36" -> { line(30f, 5f); line(62f, 5f); at(80f, 46f, 0.8f) { bicycle(PAINT, 3f) } }
+            "1.35" -> { curb(dark); bays(this); at(81f, 42f, 0.95f) { wheelchair(PAINT, 0xFF000000) } }
+            "1.36" -> { laneUp(5f); at(80f, 48f, 1.25f) { bicycle(PAINT, 3f) } }
             "1.37" -> {
-                line(30f, 5f); line(62f, 5f)
-                at(48f, 46f, 0.6f) { bicycle(PAINT, 3f) }
-                arrow(90f, 46f, 126f, 46f, 5f, 12f, 10f, PAINT)
+                for (x in listOf(20f, 140f)) rect(x - 2.5f, 0f, x + 2.5f, H, fill(PAINT))
+                bikeArrow(this, 48f, 1); bikeArrow(this, 80f, 2); bikeArrow(this, 108f, 3)
             }
-            "1.38" -> { curb(dark); bays(this); text("EV", 80f, 40f, 14f, PAINT); lightning(this, 80f, 58f) }
-            "1.39.1" -> { line(14f, 5f); layer { scale(1.45f, 1f); text("ШКОЛА", 55f, 50f, 16f, PAINT) } }
+            "1.38" -> { curb(dark); bays(this); plug(this, 80f, 42f) }
+            "1.39.1" -> { laneUp(x0 = 14f, x1 = 146f); tall("ШКОЛА", 80f, 48f, 44f, 0.48f) }
+            "1.39.2" -> { laneUp(x0 = 14f, x1 = 146f); tall("SCHOOL", 80f, 48f, 44f, 0.46f) }
             "1.40" -> { curb(dark); bays(this); pram(this, 80f, 44f) }
         }
         wear(this, n, dark)
@@ -230,12 +231,24 @@ object Markings {
         path(shape, stroke(color, 2.2f))
     }
 
-    private fun zigzag(c: ArtCanvas, yTop: Float, yBottom: Float, x0: Float, x1: Float, color: Long) = with(c) {
-        rect(x0, yBottom - 1.1f, x1, yBottom + 1.1f, fill(color))
-        val p = ArtPath().moveTo(x0, yBottom)
-        var x = x0; var up = true
-        while (x < x1) { x += 9f; p.lineTo(x.coerceAtMost(x1), if (up) yTop else yBottom); up = !up }
-        path(p, stroke(color, 2.2f, roundJoin = false))
+    private fun zigzag(c: ArtCanvas, yTop: Float, yBottom: Float, x0: Float, x1: Float, ends: Boolean = false) = with(c) {
+        val p = ArtPath()
+        if (ends) p.moveTo(x0, yBottom + 3f).lineTo(x0, yTop) else p.moveTo(x0, yBottom)
+        var x = x0; var up = !ends
+        while (x < x1 - 0.1f) { x += 10f; p.lineTo(x, if (up) yTop else yBottom); up = !up }
+        if (ends) p.lineTo(x, yBottom + 3f)
+        path(p, stroke(YELLOW, 2.2f, cap = Cap.BUTT, roundJoin = false))
+    }
+
+    /** Directional island of 1.16.2 and 1.16.3: nose at [nose], wide end at [base], chevrons pointing left. */
+    private fun chevronIsland(c: ArtCanvas, nose: Float, base: Float) = with(c) {
+        val shape = ArtPath.roundedPolygon(1f, nose, 48f, base, 28f, base, 68f)
+        layer {
+            clip(shape)
+            var x = 20f
+            while (x < 150f) { poly(PAINT, 4.4f, x + 16f, 24f, x, 48f, x + 16f, 72f, cap = Cap.BUTT); x += 13f }
+        }
+        path(shape, stroke(PAINT, 2.6f))
     }
 
     private fun rails(c: ArtCanvas, y: Float) = with(c) {
@@ -243,39 +256,64 @@ object Markings {
         rect(0f, y + 7f, W, y + 9f, fill(0xFFB8BEC6))
     }
 
-    /** Arrow of 1.18 in a lane centred on [y]: 0 left, 1 straight, 2 straight or right. */
-    private fun laneArrow(c: ArtCanvas, y: Float, kind: Int) = with(c) {
+    /** Arrow of 1.18 in a lane centred on [x], traffic going up: 0 left, 1 straight, 2 straight or right, 3 left past a closed first road. */
+    private fun laneArrow(c: ArtCanvas, x: Float, kind: Int) = with(c) {
         when (kind) {
-            0 -> { poly(PAINT, 4f, 50f, y, 96f, y, 112f, y - 10f, cap = Cap.BUTT); arrowHead(114f, y - 12f, -60f, 6f, 8f, PAINT) }
-            1 -> arrow(50f, y, 118f, y, 4f, 12f, 12f, PAINT)
+            0 -> { poly(PAINT, 4f, x + 5f, 80f, x + 5f, 34f, x - 4f, 26f, cap = Cap.BUTT); arrowHead(x - 10f, 21f, -140f, 9f, 11f, PAINT) }
+            1 -> arrow(x, 80f, x, 14f, 4f, 11f, 14f, PAINT)
+            2 -> {
+                arrow(x - 4f, 80f, x - 4f, 14f, 4f, 11f, 14f, PAINT)
+                poly(PAINT, 4f, x - 4f, 58f, x + 5f, 48f, cap = Cap.BUTT); arrowHead(x + 11f, 42f, -45f, 9f, 11f, PAINT)
+            }
             else -> {
-                arrow(50f, y, 118f, y, 4f, 12f, 12f, PAINT)
-                poly(PAINT, 4f, 76f, y, 96f, y, 108f, y + 9f, cap = Cap.BUTT); arrowHead(110f, y + 11f, 60f, 6f, 8f, PAINT)
+                poly(PAINT, 4f, x + 6f, 80f, x + 6f, 34f, x - 3f, 26f, cap = Cap.BUTT); arrowHead(x - 9f, 21f, -140f, 9f, 11f, PAINT)
+                poly(PAINT, 4f, x + 6f, 62f, x - 6f, 62f, cap = Cap.BUTT); rect(x - 9f, 55f, x - 5f, 69f, fill(PAINT))
             }
         }
     }
 
-    /** A sign painted on the road: stretched along the direction of travel, as drivers see it foreshortened. */
+    /** Thin open arrow of 1.37, traffic going up: 1 straight, 2 right, 3 straight or right. */
+    private fun bikeArrow(c: ArtCanvas, x: Float, kind: Int) = with(c) {
+        val w = 3.4f
+        if (kind != 2) { poly(PAINT, w, x, 80f, x, 18f, cap = Cap.BUTT); poly(PAINT, w, x - 7f, 25f, x, 17f, x + 7f, 25f, cap = Cap.BUTT) }
+        if (kind == 2) { poly(PAINT, w, x - 4f, 80f, x - 4f, 36f, x + 9f, 24f, cap = Cap.BUTT); poly(PAINT, w, x - 0.5f, 22f, x + 10f, 23f, x + 9f, 33f, cap = Cap.BUTT) }
+        if (kind == 3) { poly(PAINT, w, x, 54f, x + 17f, 54f, cap = Cap.BUTT); poly(PAINT, w, x + 11f, 47f, x + 18f, 54f, x + 11f, 61f, cap = Cap.BUTT) }
+    }
+
+    /** Edges of one lane going up. */
+    private fun ArtCanvas.laneUp(w: Float = 2.2f, x0: Float = 36f, x1: Float = 124f) {
+        for (x in listOf(x0, x1)) rect(x - w / 2, 0f, x + w / 2, H, fill(PAINT))
+    }
+
+    /** Words on the road are stretched along the direction of travel. */
+    private fun ArtCanvas.tall(t: String, x: Float, y: Float, size: Float, k: Float) = layer {
+        translate(x, y); scale(k, 1f); text(t, 0f, 0f, size, PAINT)
+    }
+
+    /** A sign painted on the road: stretched along the direction of travel. */
     private fun painted(c: ArtCanvas, code: String) = c.layer {
-        line(10f, 5f); line(86f, 5f)
-        translate(26f, 18f)
-        scale(1.08f, 0.6f)
-        rotate(-90f, 50f, 50f)
+        laneUp(5f)
+        translate(50f, 8f)
+        scale(0.6f, 0.8f)
         RoadSigns.draw(object : ArtCanvas by this {
             override val width = 100f
             override val height = 100f
         }, code)
     }
 
+    /** Parking places marked with 1.34: a line between the places with a cross bar at its end. */
     private fun bays(c: ArtCanvas) = with(c) {
-        rect(16f, 72f, 144f, 74f, fill(PAINT))
-        for (x in listOf(16f, 56f, 104f, 144f)) rect(x - 1f, 16f, x + 1f, 74f, fill(PAINT))
+        for (x in listOf(10f, 56f, 104f, 150f)) { rect(x - 1.4f, 16f, x + 1.4f, 72f, fill(PAINT)); rect(x - 9f, 70f, x + 9f, 74f, fill(PAINT)) }
     }
 
-    private fun lightning(c: ArtCanvas, x: Float, y: Float) = c.path(
-        ArtPath.roundedPolygon(0.3f, x + 1f, y - 7f, x - 5f, y + 1f, x - 0.5f, y + 1f, x - 2f, y + 8f, x + 5f, y - 1f, x + 0.5f, y - 1f),
-        fill(PAINT),
-    )
+    /** Symbol of 1.38: a ring that turns into a cable with a plug. */
+    private fun plug(c: ArtCanvas, x: Float, y: Float) = c.at(x, y, 1f) {
+        arc(-19f, -19f, 19f, 19f, 248f, 337f, stroke(PAINT, 3.6f, cap = Cap.BUTT))
+        rotate(45f)
+        rect(-18.6f, -1.8f, -5f, 1.8f, fill(PAINT))
+        rect(-6f, -5f, 1f, 5f, fill(PAINT)); rect(1f, -6.5f, 4f, 6.5f, fill(PAINT))
+        rect(4f, -4.6f, 11f, -2f, fill(PAINT)); rect(4f, 2f, 11f, 4.6f, fill(PAINT))
+    }
 
     private fun pram(c: ArtCanvas, x: Float, y: Float) = with(c) {
         path(ArtPath.svg("M${x - 14} ${y - 4} A14 12 0 0 0 ${x + 14} ${y - 4} Z"), fill(PAINT))
@@ -292,34 +330,40 @@ object Markings {
         rect(0f, 0f, W, H, fill(sky))
         rect(0f, 78f, W, H, fill(ground))
         when (n) {
-            "2.1.1" -> {
-                stripesBox(this, 22f, 18f, 70f, 78f, BLACK, PAINT, 45f)
-                stripesBox(this, 90f, 18f, 138f, 78f, RED, YELLOW, 45f)
+            "2.1.1", "2.1.2", "2.1.3", "2.1.4", "2.1.5", "2.1.6" -> {
+                val k = n.last() - '0'
+                rect(42f, 8f, 118f, 79f, fill(if (dark) 0xFF7C7A76 else 0xFFB9B3A8), radius = 1.5f)
+                rect(42f, 8f, 118f, 13f, fill(if (dark) 0xFF8D8A84 else 0xFFCBC5BA), radius = 1.5f)
+                panel(this, 60f, 18f, 100f, 78f, if (k > 3) RED else BLACK, if (k > 3) YELLOW else PAINT, (k - 1) % 3)
             }
-            "2.2.1" -> {
-                rect(0f, 8f, W, 30f, fill(if (dark) 0xFF7C7A76 else 0xFFB9B3A8))
-                stripesBox(this, 0f, 30f, 80f, 40f, BLACK, PAINT, 0f, step = 10f)
-                stripesBox(this, 80f, 30f, 160f, 40f, RED, YELLOW, 0f, step = 10f)
-                rect(10f, 40f, 22f, 78f, fill(if (dark) 0xFF6E6B66 else 0xFFA29C92)); rect(138f, 40f, 150f, 78f, fill(if (dark) 0xFF6E6B66 else 0xFFA29C92))
+            "2.2.1", "2.2.2" -> {
+                val concrete = if (dark) 0xFF6E6B66 else 0xFFA29C92
+                rect(0f, 6f, W, 28f, fill(if (dark) 0xFF7C7A76 else 0xFFB9B3A8))
+                if (n == "2.2.1") stripesBox(this, 0f, 28f, W, 42f, BLACK, PAINT) else stripesBox(this, 0f, 28f, W, 42f, RED, YELLOW)
+                rect(10f, 42f, 22f, 78f, fill(concrete)); rect(138f, 42f, 150f, 78f, fill(concrete))
             }
-            "2.3.1" -> {
-                rect(78f, 40f, 82f, 80f, fill(0xFF8A9099))
-                stripesBox(this, 56f, 46f, 104f, 74f, RED, PAINT, 35f, step = 11f)
-                at(80f, 26f, 0.3f) { RoadSigns.draw(object : ArtCanvas by this { override val width = 100f; override val height = 100f }, "4.7") }
-            }
-            "2.4" -> {
-                for ((x, band) in listOf(50f to BLACK, 110f to BLACK)) {
-                    rect(x - 12f, 36f, x + 12f, 80f, fill(PAINT), radius = 3f)
-                    oval(x - 12f, 31f, x + 12f, 41f, fill(0xFFE9ECEF))
-                    for (k in 0..1) rect(x - 12f, 48f + k * 14f, x + 12f, 54f + k * 14f, fill(band))
-                    rect(x - 4f, 42f, x + 4f, 46f, fill(0xFFF08A1C), radius = 1f)
+            "2.3.1", "2.3.2", "2.3.3" -> {
+                val (code, lean) = when (n) { "2.3.1" -> "4.7" to 0; "2.3.2" -> "4.9" to 1; else -> "4.8" to 2 }
+                panel(this, 62f, 42f, 98f, 79f, RED, PAINT, lean)
+                layer {
+                    translate(61f, 3f); scale(0.38f)
+                    RoadSigns.draw(object : ArtCanvas by this { override val width = 100f; override val height = 100f }, code)
                 }
             }
-            "2.5" -> {
-                for (x in listOf(40f, 80f, 120f)) {
-                    rect(x - 4f, 28f, x + 4f, 82f, fill(PAINT), radius = 1.5f)
-                    rect(x - 4f, 36f, x + 4f, 48f, fill(BLACK))
-                    rect(x - 2.4f, 39f, x + 2.4f, 45f, fill(0xFFF08A1C), radius = 0.8f)
+            "2.4" -> for (x in listOf(50f, 110f)) {
+                layer {
+                    clip(ArtPath.roundRect(x - 14f, 18f, x + 14f, 82f, 3f))
+                    for (k in 0..5) rect(x - 14f, 18f + k * 11f, x + 14f, 29f + k * 11f, fill(if (k % 2 == 0) BLACK else PAINT))
+                    rect(x - 14f, 18f, x - 9f, 84f, fill(0xFF000000, 0.14f)); rect(x + 9f, 18f, x + 14f, 84f, fill(0xFF000000, 0.14f))
+                }
+                oval(x - 14f, 14f, x + 14f, 23f, fill(0xFF34373D))
+            }
+            "2.5.1", "2.5.2" -> {
+                val lean = if (n == "2.5.1") 8f else -8f
+                for (x in listOf(36f, 80f, 124f)) {
+                    rect(x - 9f, 18f, x + 9f, 84f, fill(PAINT), radius = 1.5f)
+                    path(ArtPath.roundedPolygon(0f, x - 9f, 36f - lean, x + 9f, 36f + lean, x + 9f, 56f + lean, x - 9f, 56f - lean), fill(BLACK))
+                    rect(x - 2.6f, 40f, x + 2.6f, 52f, fill(0xFFF08A1C), radius = 0.8f)
                 }
             }
             "2.6" -> {
@@ -330,22 +374,31 @@ object Markings {
         }
     }
 
-    private fun stripesBox(c: ArtCanvas, l: Float, t: Float, r: Float, b: Float, a: Long, bColor: Long, deg: Float, step: Float = 12f) = with(c) {
+    /** Upright stripes of 2.2.1 and 2.2.2. */
+    private fun stripesBox(c: ArtCanvas, l: Float, t: Float, r: Float, b: Float, a: Long, bColor: Long, step: Float = 10f) = with(c) {
+        rect(l, t, r, b, fill(bColor))
+        var x = l
+        while (x < r) { rect(x, t, x + step, b, fill(a)); x += step * 2 }
+    }
+
+    /** Panel of 2.1 and 2.3: stripes going down to the right (0), chevrons pointing up (1), stripes going down to the left (2). */
+    private fun panel(c: ArtCanvas, l: Float, t: Float, r: Float, b: Float, stripe: Long, base: Long, kind: Int) = with(c) {
+        rect(l, t, r, b, fill(base))
         layer {
             clip(ArtPath.roundRect(l, t, r, b, 0f))
-            rect(l, t, r, b, fill(bColor))
-            if (deg == 0f) {
-                var x = l; var i = 0
-                while (x < r) { if (i % 2 == 0) rect(x, t, x + step, b, fill(a)); x += step; i++ }
-            } else {
-                val h = b - t
-                val shift = h * kotlin.math.tan(Math.toRadians(deg.toDouble())).toFloat()
-                var x = l - shift - step * 2; var i = 0
-                while (x < r + step) {
-                    if (i % 2 == 0) path(ArtPath.roundedPolygon(0f, x, b, x + step, b, x + step + shift, t, x + shift, t), fill(a))
-                    x += step; i++
+            val step = 9f
+            val mid = (l + r) / 2
+            val drop = if (kind == 1) (r - l) / 2 * 0.8f else (r - l) * 0.8f
+            var y = t - drop - step
+            while (y < b + step) {
+                val p = when (kind) {
+                    0 -> ArtPath.roundedPolygon(0f, l, y, r, y + drop, r, y + drop + step, l, y + step)
+                    1 -> ArtPath.roundedPolygon(0f, l, y + drop, mid, y, r, y + drop, r, y + drop + step, mid, y + step, l, y + drop + step)
+                    else -> ArtPath.roundedPolygon(0f, r, y, l, y + drop, l, y + drop + step, r, y + step)
                 }
+                path(p, fill(stripe)); y += step * 2
             }
         }
+        rect(l, t, r, b, stroke(0xFF2A2D33, 1.6f, roundJoin = false))
     }
 }

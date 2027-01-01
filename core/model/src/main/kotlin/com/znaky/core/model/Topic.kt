@@ -39,9 +39,6 @@ val Topic.shortTitle: String
         return "$vehicle: ${title.substringAfter(": ")}"
     }
 
-/** «35. Основи безпечного водіння» */
-val Topic.numberedTitle: String get() = "$number. $shortTitle"
-
 /**
  * Whether learners of [category] study this topic. Topic ids carry their audience:
  * «mo-…» are the extra motorcycle topics (A, A1), «bt-…» the boat topics (BOAT),
