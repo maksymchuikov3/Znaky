@@ -3,7 +3,7 @@ package com.znaky.core.domain.resume
 import com.znaky.core.domain.exam.ExamRules
 import com.znaky.core.model.PDR_BOOK
 import com.znaky.core.model.Vehicle
-import com.znaky.core.model.numberedTitle
+import com.znaky.core.model.shortTitle
 
 /** The button names what it does (Maks, 2026-12-29); the line under it, [whatOpens], says where. */
 val ResumeTarget.action: String
@@ -28,7 +28,7 @@ fun ResumeTarget.whatOpens(vehicle: Vehicle): String = when (this) {
     is ResumeTarget.Reading -> sectionTitle(place.book, place.section, title)
     is ResumeTarget.SectionTest -> sectionTitle(lesson.book, lesson.section, lesson.title)
     is ResumeTarget.NextLesson -> sectionTitle(lesson.book, lesson.section, lesson.title)
-    is ResumeTarget.OtherTopic -> topic.numberedTitle
+    is ResumeTarget.OtherTopic -> topic.shortTitle
     is ResumeTarget.BoatLesson -> if (courseDone) "Пройдено $total з $total уроків" else "Урок $number. $title"
     ResumeTarget.Extra -> ExamRules.Default.let { "${it.questionCount} питань, ${it.durationSeconds / 60} хвилин" }
 }

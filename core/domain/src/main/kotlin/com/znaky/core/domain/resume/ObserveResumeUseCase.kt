@@ -8,7 +8,7 @@ import com.znaky.core.model.PDR_BOOK
 import com.znaky.core.model.Topic
 import com.znaky.core.model.TopicProgress
 import com.znaky.core.model.Vehicle
-import com.znaky.core.model.numberedTitle
+import com.znaky.core.model.shortTitle
 import com.znaky.core.model.sectionNumber
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -55,7 +55,7 @@ class ObserveResumeUseCase(
         val topics = questions.observeTopics().first()
         val lessons = courses.observeLessons(vehicle).first()
         val lesson = lessons.firstOrNull { it.book == PDR_BOOK && it.section == section }
-        val title = lesson?.let { sectionTitle(it.book, it.section, it.title) } ?: topics.firstOrNull { it.sectionNumber == section }?.numberedTitle.orEmpty()
+        val title = lesson?.let { sectionTitle(it.book, it.section, it.title) } ?: topics.firstOrNull { it.sectionNumber == section }?.shortTitle.orEmpty()
         val next = targetAfter(
             section = section,
             lessons = lessons,

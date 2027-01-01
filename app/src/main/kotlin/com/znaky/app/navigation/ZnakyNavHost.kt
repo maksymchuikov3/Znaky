@@ -311,7 +311,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
             )
             learnScreens(navController, onPractice = { topics, title, count, filter ->
                 navController.navigate(PracticeRoute(mode = PracticeMode.TOPIC, topicId = topics, filter = filter, count = count, title = title))
-            }, onTopic = { navController.navigateToTopic(it) })
+            })
             visualScreens(
                 navController,
                 onOpenRule = { section, point -> navController.navigate(ReaderRoute(section, point = point, peek = true)) },
