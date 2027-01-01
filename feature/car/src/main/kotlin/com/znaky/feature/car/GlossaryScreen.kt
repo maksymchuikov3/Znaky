@@ -559,3 +559,18 @@ private fun Badge(text: String, hue: Color) {
         modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(hue.copy(alpha = if (c.isDark) 0.25f else 0.14f)).padding(horizontal = 6.dp, vertical = 2.dp),
     )
 }
+
+
+/** The glossary shelf that matches the licence chosen in onboarding: boat, motorcycle or car. */
+@HiltViewModel
+internal class GlossaryViewModel @Inject constructor(settings: SettingsRepository) : ViewModel() {
+    val homeShelf: StateFlow<GlossaryShelf> = settings.licenseCategory
+        .map { shelfFor(it.vehicle) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, GlossaryShelf.CAR)
+}
+
+internal fun shelfFor(vehicle: Vehicle): GlossaryShelf = when (vehicle) {
+    Vehicle.BOAT -> GlossaryShelf.BOAT
+    Vehicle.MOTO -> GlossaryShelf.MOTO
+    Vehicle.CAR -> GlossaryShelf.CAR
+}
