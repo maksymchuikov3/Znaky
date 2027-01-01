@@ -99,16 +99,9 @@ svg("shypy", 100, 88, TRI + line("M36.5 55V77H64.5V55M50.5 55V77", sw=6.2), 0, 6
 svg("novice", 100, 88, TRI + line("M39.5 50V77M58.5 50V77M39.5 63.5H58.5", sw=6.4), 0, 6)
 
 
-def ten_down():
-    """1.7 with «10%» as in the bank: its own «1» and «%», and the «0» of 1.6 turned to the other slope."""
-    own = [q for q in path_of("1.7", 3).split("M") if q]
-    zero = [q for q in path_of("1.6", 3).split("M") if q]
-    rest = "".join("M" + own[i] for i in (0, 1, 3, 4, 5, 6, 7))
-    return (sign("1.7", [0, 1, 2]) + f'<path d="{rest}"/>'
-            + f'<path transform="translate(50 59.8) rotate(42) translate(-45.95 -60.75)" d="M{zero[2]}M{zero[3]}"/>')
-
-
-svg("down10", 100, 88, ten_down(), 0, 6)
+# 5.27.2 as the bank shows it: lemon field, solid arrow
+svg("narrow", 65.6, 98, sign("5.27.2", [0, 1, 2, 3, 6, 7]).replace("#F8D731", "#FFF500")
+    + '<path d="M42.43 40.95L45.87 44.19L41.14 48.78L36.58 53.33L30.35 59.43C29.34 60.42 28.46 61.54 27.77 62.76C27.1 63.93 26.47 65.32 26.47 66.38L26.47 68.24L26.54 96.97L32.27 96.97L32.27 68.19C32.27 68.19 32.27 67.2 32.81 65.98C33.21 65.06 33.96 64.04 35.01 63.04C35.77 62.31 36.55 61.4 37.37 60.56C39.16 58.71 40.84 57.03 40.84 57.03L49.67 47.78L49.75 47.86L52.98 51.39L57.17 36.92Z" fill="#000"/>', 17.2, 1)
 svg("lim70", 100, 100, sign("3.29", [0, 1, 2, 3]) + text(50, 67.6, "70", 50, weight=700, length=54))
 svg("truck8", 100, 100, sign("3.3") + text(55, 53, "8", 17, "#fff", 600) + text(64.5, 53, "т", 12.5, "#fff", 600))
 svg("yellow50", 100, 103, rect(.8, .8, 98.4, 101.4, "#fff200", 7, BLACK, 1.6)

@@ -97,17 +97,19 @@ private fun blockPieces(blocks: List<PdrBlock>): List<Piece> = buildList {
 /** A theme of the guide: its number and name on one line, then the blocks as they are written. */
 private fun guidePieces(p: PdrPoint): List<Piece> = listOf(Piece.Txt("${p.n} ${p.heading.orEmpty()}", TextKind.Rule)) + blockPieces(p.blocks)
 
-/** The pieces of one point, in reading order (the rules text word for word, then its pictures). */
+/** The pieces of one point, in reading order (the rules text word for word, each picture after the block it shows). */
 internal fun pointPieces(p: PdrPoint, pictures: List<PointIllustration>, signSection: Int?): List<Piece> = buildList {
     p.heading?.let { add(Piece.Txt(it, TextKind.Heading)) }
     addAll(blockPieces(p.headingIntro))
     // «§ 3.8.1»; figures and signs of the ПСВВШУ appendices keep their printed label («Рис. 5», «А.1»).
     if (!p.note) add(Piece.Txt(if (p.label.firstOrNull()?.isDigit() == true) "§ ${p.label}" else p.label, TextKind.Rule))
-    addAll(blockPieces(p.blocks))
-    pictures.forEach { add(Piece.Pic(it)) }
+    textWithPictures(p.blocks, pictures).forEach { (text, ills) ->
+        addAll(blockPieces(text))
+        ills.forEach { add(Piece.Pic(it)) }
+    }
     when (signSection) {
         33 -> if (!p.note && !p.excluded && p.linkedSigns().isNotEmpty()) add(Piece.Signs(p))
-        34 -> if (!p.note && !p.excluded && com.znaky.core.art.Markings.has(p.n)) add(Piece.Marking(p))
+        34 -> if (p.markingCodes().isNotEmpty()) add(Piece.Marking(p))
     }
 }
 
@@ -196,7 +198,19 @@ internal class PageMetrics(
             val rows = (n + perRow - 1) / perRow
             picTop + rows * s + (rows - 1) * g + capGap + captionOf(signMarkingCaption(33, p.point))
         }
-        is Piece.Marking -> picTop + (width * 96f / 160f).roundToInt() + capGap + captionOf(signMarkingCaption(34, p.point))
+        is Piece.Marking -> {
+            val n = p.point.markingCodes().size
+            val pictures = if (n <= 1) {
+                (width * 96f / 160f).roundToInt()
+            } else {
+                // Two columns, each picture with its number under it (see MarkingGrid).
+                val g = with(density) { MARKING_GAP.roundToPx() }
+                val cell = (((width - g) / 2) * 96f / 160f).roundToInt() + with(density) { 2.dp.roundToPx() } + captionOf("2.1.1")
+                val rows = (n + 1) / 2
+                rows * cell + (rows - 1) * g
+            }
+            picTop + pictures + capGap + captionOf(signMarkingCaption(34, p.point))
+        }
         is Piece.Doc -> picTop + docHeight(p)
         is Piece.Step -> maxOf(badge, measure(p.words, styles.of(TextKind.Body), stepWidth).size.height)
         is Piece.Panel -> panelFrame(p) + measure(AnnotatedString(p.text), styles.panel, width - 2 * panelPad).size.height

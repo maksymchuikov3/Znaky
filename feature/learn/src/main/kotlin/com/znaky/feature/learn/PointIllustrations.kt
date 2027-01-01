@@ -2,15 +2,23 @@ package com.znaky.feature.learn
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.provider.Settings
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -25,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -38,9 +47,27 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** One picture under a point of the Rules: our own drawing, in a light and a dark version. */
+/**
+ * One picture under a point of the Rules: our own drawing, in a light and a dark version. [after] is the block of the
+ * point (from 0) the picture follows, null = the end of the point. A [blink] picture has a second frame
+ * «<file>_L_off.webp» with the flashing signals switched off.
+ */
 @Serializable
-internal data class PointIllustration(val file: String, val caption: String)
+internal data class PointIllustration(val file: String, val caption: String, val after: Int? = null, val blink: Boolean = false)
+
+/** The text of a point cut where its pictures go: each run of blocks with the pictures that follow it. */
+internal fun textWithPictures(blocks: List<PdrBlock>, pictures: List<PointIllustration>): List<Pair<List<PdrBlock>, List<PointIllustration>>> {
+    val last = blocks.lastIndex
+    val cuts = pictures.groupBy { (it.after ?: last).coerceAtMost(last) }.toSortedMap()
+    var from = 0
+    return buildList {
+        cuts.forEach { (at, ills) ->
+            add(blocks.subList(from, at + 1) to ills)
+            from = at + 1
+        }
+        if (from <= last) add(blocks.subList(from, last + 1) to emptyList())
+    }
+}
 
 /**
  * Pictures for the points of the Rules, from assets/pdr/ill. The text of the Rules is never changed: a picture only
@@ -60,16 +87,14 @@ internal object PointIllustrations {
     }
 }
 
-/** The pictures of one point; [dark] picks the evening version. Shows nothing if the point has no picture. */
+/** Pictures with their captions; [dark] picks the evening version. */
 @Composable
-internal fun PointPictures(point: String, dark: Boolean, captionColor: Color, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val list = remember(point) { PointIllustrations.forPoint(context, point) }
+internal fun PointPictures(list: List<PointIllustration>, dark: Boolean, captionColor: Color, modifier: Modifier = Modifier) {
     if (list.isEmpty()) return
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         list.forEach { ill ->
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                AssetPicture("pdr/ill/${ill.file}_${if (dark) "D" else "L"}.webp", ill.caption)
+                IllustrationPicture(ill, dark)
                 Text(ill.caption, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = captionColor)
             }
         }
@@ -97,10 +122,35 @@ internal fun SignMarkingPicture(section: Int, p: PdrPoint, dark: Boolean, captio
             }
         }
         34 -> {
-            if (!Markings.has(p.n)) return
+            val codes = remember(p.n, p.codes) { p.markingCodes() }
+            if (codes.isEmpty()) return
             Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                ArtImage("Розмітка ${p.n}", Modifier.fillMaxWidth().aspectRatio(160f / 96f).clip(RoundedCornerShape(16.dp))) { Markings.draw(this, p.n, dark) }
+                if (codes.size == 1) {
+                    ArtImage("Розмітка ${codes[0]}", Modifier.fillMaxWidth().aspectRatio(160f / 96f).clip(RoundedCornerShape(16.dp))) { Markings.draw(this, codes[0], dark) }
+                } else {
+                    MarkingGrid(codes, dark, captionColor)
+                }
                 Text(caption, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = captionColor)
+            }
+        }
+    }
+}
+
+internal val MARKING_GAP = 10.dp
+
+/** Variants of one marking side by side, two in a row, each with its number. */
+@Composable
+private fun MarkingGrid(codes: List<String>, dark: Boolean, captionColor: Color) {
+    Column(verticalArrangement = Arrangement.spacedBy(MARKING_GAP)) {
+        codes.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(MARKING_GAP)) {
+                row.forEach { code ->
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        ArtImage("Розмітка $code", Modifier.fillMaxWidth().aspectRatio(160f / 96f).clip(RoundedCornerShape(12.dp))) { Markings.draw(this, code, dark) }
+                        Text(code, style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = captionColor)
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
@@ -119,8 +169,41 @@ internal fun signMarkingCaption(section: Int, p: PdrPoint): String = when (secti
 private fun markingKind(p: PdrPoint): String? =
     Regex("""^[\d.,\s–-]+\(([^)]+)\)""").find(p.blocks.firstOrNull()?.text.orEmpty())?.groupValues?.get(1)
 
+/** The picture itself. Flashing signals really flash, about once a second; with animations switched off they stay lit. */
 @Composable
-internal fun AssetPicture(path: String, description: String, modifier: Modifier = Modifier.fillMaxWidth().aspectRatio(PICTURE_RATIO)) {
+internal fun IllustrationPicture(ill: PointIllustration, dark: Boolean, modifier: Modifier = Modifier.fillMaxWidth().aspectRatio(PICTURE_RATIO)) {
+    val path = "pdr/ill/${ill.file}_${if (dark) "D" else "L"}"
+    val context = LocalContext.current
+    val still = remember(context) { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    if (!ill.blink || still) {
+        AssetPicture("$path.webp", ill.caption, modifier)
+        return
+    }
+    val lit = rememberInfiniteTransition(label = "signal").animateFloat(
+        initialValue = 1f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            keyframes {
+                durationMillis = BLINK_MS
+                1f at 0
+                1f at 480
+                0f at 560
+                0f at 920
+                1f at BLINK_MS
+            },
+        ),
+        label = "lit",
+    )
+    Box(modifier) {
+        AssetPicture("${path}_off.webp", null, Modifier.fillMaxSize())
+        AssetPicture("$path.webp", ill.caption, Modifier.fillMaxSize().graphicsLayer { alpha = lit.value })
+    }
+}
+
+private const val BLINK_MS = 1000
+
+@Composable
+internal fun AssetPicture(path: String, description: String?, modifier: Modifier = Modifier.fillMaxWidth().aspectRatio(PICTURE_RATIO)) {
     val context = LocalContext.current
     var bitmap by remember(path) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(path) {

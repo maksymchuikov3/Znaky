@@ -67,16 +67,29 @@ RULES_POINTS = [
     ("Навчальна їзда", ["24.5"], None, None),
     ("Гужовий віз", ["7.2"], None, "гужовий транспорт"),
     ("Сигнали світлофора", ["8.7.3"], None, "світлофор"),
+    ("Додаткова секція світлофора", ["8.7.2"], "Сигнали світлофора", "стрілка світлофора"),
+    ("Табличка із зеленою стрілкою", ["8.7.3#12"], "Сигнали світлофора", "стрілка на табличці"),  # one block of the point
+    ("Реверсивний світлофор", ["8.7.4"], "Сигнали світлофора", "реверсивна смуга"),
+    ("Трамвайний світлофор", ["8.7.5"], "Сигнали світлофора", "біло-місячний сигнал"),
+    ("Світлофор на залізничному переїзді", ["8.7.6"], "Залізничний переїзд", None),
+    ("Пішохідний світлофор", ["8.7.7"], "Сигнали світлофора", "силует пішохода"),
     ("Шлагбаум", ["20.5"], "Залізничний переїзд", None),
     ("Перевезення пасажирів", ["21.1"], "Пасажир", None),
 ]
 
 
+def _blocks(ref):
+    """«8.7.3» → every block of the point, «8.7.3#12» → only its block 12 (from 0)."""
+    n, _, i = ref.partition("#")
+    blocks = _points[n]["blocks"]
+    return [blocks[int(i)]] if i else blocks
+
+
 def _rules():
     rows = []
     for name, pts, see, syn in RULES_POINTS:
-        text = "\n\n".join((n + ". " if len(pts) > 1 else "") + "\n".join(b["text"] for b in _points[n]["blocks"]) for n in pts)
-        rows.append((name, text, see, syn, "ПДР п. " + ", ".join(pts)))
+        text = "\n\n".join((n + ". " if len(pts) > 1 else "") + "\n".join(b["text"] for b in _blocks(n)) for n in pts)
+        rows.append((name, text, see, syn, "ПДР п. " + ", ".join(n.split("#")[0] for n in pts)))
     return rows
 
 CHAPTERS = [
