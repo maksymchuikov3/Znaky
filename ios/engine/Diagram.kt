@@ -55,7 +55,7 @@ internal class Rect(val l:Float,val t:Float,val r:Float,val b:Float){
     constructor(p:Offset,r:Float):this(p.x-r,p.y-r,p.x+r,p.y+r)
 }
 internal class Path(d:String=""){
-    var obj:dynamic=js("new Path2D(d)")
+    var obj:dynamic=js("(function(s){return new Path2D(s)})")(d)
     fun rewind(){obj=js("new Path2D()")}
     fun addRoundRect(r:RoundRect){obj.roundRect(r.l,r.t,r.r-r.l,r.b-r.t,r.radius.x)}
     fun addOval(r:Rect){obj.moveTo(r.r,(r.t+r.b)/2);obj.ellipse((r.l+r.r)/2,(r.t+r.b)/2,(r.r-r.l)/2,(r.b-r.t)/2,0,0,2*PI)}
