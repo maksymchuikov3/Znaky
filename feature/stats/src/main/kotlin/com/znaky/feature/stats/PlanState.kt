@@ -7,6 +7,7 @@ import com.znaky.core.domain.plan.PlanDayKind
 import com.znaky.core.domain.plan.ScheduleOption
 import com.znaky.core.domain.plan.StudyDay
 import com.znaky.core.domain.repository.StudyPlan
+import com.znaky.core.model.isOther
 import com.znaky.core.model.pluralForm
 import com.znaky.core.model.questionsCount
 import java.time.LocalDate
@@ -67,7 +68,8 @@ internal fun planUiState(day: StudyDay, mistakes: Int): PlanUiState {
         else -> PlanAction.LESSON
     }
     val topic = day.topic.takeIf { goal.newLeft > 0 }
-    val section = topic?.number?.toIntOrNull()
+    // Topics outside the 34 sections of the Rules are not called a section.
+    val section = topic?.takeIf { !it.isOther }?.number?.toIntOrNull()
     val nextDay = (day.today + 1..day.today + 14).firstOrNull {
         ExamPlanner.kind(it, day.today, day.exam, day.plan, day.activeDays) != PlanDayKind.REST
     }?.let(LocalDate::ofEpochDay)

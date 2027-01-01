@@ -44,8 +44,6 @@ typealias OpenPractice = (topics: String, title: String, count: Int?, filter: St
 fun NavGraphBuilder.learnScreens(
     navController: NavController,
     onPractice: OpenPractice,
-    /** A topic of the exam outside the 34 sections. */
-    onTopic: (String) -> Unit,
 ) {
     val back: () -> Unit = { navController.popBackStack() }
     composable<SignsRoute> {
@@ -80,7 +78,6 @@ fun NavGraphBuilder.learnScreens(
             onOpenMarkings = { navController.navigate(MarkingsRoute) },
             onOpenOfficer = { navController.navigate(OfficerGuideRoute) },
             onOpenMedicine = { navController.navigate(MedicineRoute) },
-            onOpenTopic = onTopic,
             onOpenGuide = { navController.navigate(GuideRoute) },
         )
     }
