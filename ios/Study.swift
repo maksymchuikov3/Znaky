@@ -19,6 +19,8 @@ struct PracticeState: Codable {
 }
 
 struct StudyData: Codable {
+    var positions:[Int:Int]?
+    var interactions:String?
     var rightCount: Int?
     var answerCount: Int?
     var closedPlan: Bool?

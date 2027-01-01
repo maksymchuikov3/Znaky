@@ -37,7 +37,6 @@ data = {'terms': terms}
 for f in ['overview/overview','anatomy/parts','water/signs','courses/boat','courses/moto','pdr/psvv','pdr/boat']:
     base = 'learn' if f.startswith(('pdr','water')) else 'car'
     data[f] = json.loads((root/f'feature/{base}/src/main/assets/{f}.json').read_text())
-(web/'library.js').write_text('globalThis.materials='+json.dumps(data,ensure_ascii=False)+';')
 catalog = (learn/'MarkingCatalog.kt').read_text()
 catalog = catalog.replace('import androidx.compose.runtime.Immutable','').replace('import androidx.compose.ui.graphics.Color','').replace('@Immutable','')
 catalog = catalog[:catalog.index('internal data class MarkingGroup')]+'internal object MarkingCatalog {\n'+catalog[catalog.index('    val items ='):]
@@ -65,7 +64,6 @@ data['schema']={f.stem:json.loads(f.read_text()) for f in (root/'feature/car/src
 data['left'] = re.findall(r'ExplainStep\("([^"]+)", "([^"]+)"',turn)
 assert len(data['left']) == 3
 (dest/'Scene.kt').write_text(scene)
-(web/'library.js').write_text('globalThis.materials='+json.dumps(data,ensure_ascii=False)+';')
 
 hero=root/'core/designsystem/src/main/kotlin/com/znaky/core/designsystem/hero'
 cockpit=(hero/'CockpitScene.kt').read_text()
@@ -83,4 +81,12 @@ cockpit=cockpit.replace('statusBar.getTop(this)', 'top').replace('PathParser().p
 scenes=(g.parent/'GlossaryScene.kt').read_text()
 data['animations']=dict(re.findall(r'^    "([a-zA-Z_0-9-]+)" to "(.+)",$',scenes,re.M))
 assert len(data['animations'])>=200
+
+signals = (learn/'OfficerScreen.kt').read_text()
+stop = re.search('private const val STOP = (".+")', signals).group(1)
+entries = re.findall(r'OfficerSignal\((.*?)\),\n', signals.split('val signals = listOf(')[1].split('fun inGroup')[0],re.S)
+data["officers"] = [json.loads('['+entry.replace(' STOP,',' '+stop+',')+']') for entry in entries]
+assert all(len(e)==10 for e in data["officers"]) and len(entries)>=15
+data["groups"] = re.findall('OfficerGroup\\("([^"]+)", "([^"]+)", Color\\(.+?\\), "[^"]+", "([^"]+)"',signals)
+assert len(data['groups'])==4
 (web/'library.js').write_text('globalThis.materials='+json.dumps(data,ensure_ascii=False)+';')

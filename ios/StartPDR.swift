@@ -179,7 +179,7 @@ struct RestoreCourse: View {
     }
     var body: some View {
         NavigationStack {
-            StudyPanel(library:library,backupOnly:true).environmentObject(study)
+            StudyPanel(library:library,backupOnly:true).environmentObject(study).environment(\.guideStudy,study)
                 .toolbar { Button("До курсу",action:finish) }
         }
     }
@@ -206,7 +206,7 @@ struct CourseRoot: View {
         _study = StateObject(wrappedValue: Study(course))
     }
     var body: some View {
-        Dashboard(library: library, course: course, change: change).environmentObject(study)
+        Dashboard(library: library, course: course, change: change).environmentObject(study).environment(\.guideStudy,study)
     }
 }
 
@@ -403,29 +403,65 @@ struct Reader: View {
     @EnvironmentObject private var study: Study
     @StateObject private var voice = Voice()
     @Environment(\.colorScheme) private var scheme
+    @AppStorage("reader.size") private var size = 18
+    @AppStorage("reader.mode") private var mode = 0
+    @AppStorage("reader.pages") private var pages = false
+    @State private var visible:Int?
     private var lesson: Lesson { lessons[index] }
-    var body: some View {
-        let items = library.exercises(for: lesson, course: course)
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 22) {
-                Text(lesson.title).font(.title.bold())
-                HStack {
-                    Button("Слухати") { voice.speak(lesson.paragraphs.joined(separator: " ")) }
-                    Spacer()
-                    Button("Зупинити") { voice.speak("") }
-                }
-                ForEach(lesson.paragraphs.indices, id: \.self) { i in
-                    Text(lesson.paragraphs[i]).lineSpacing(5).textSelection(.enabled)
+    private var paper:ColorScheme { mode == 1 ? .light : mode == 2 ? .dark : scheme }
+    private var current:Int { min(max(0,visible ?? study.data.positions?[lesson.id] ?? 0),max(0,lesson.paragraphs.count-1)) }
+    private func move(_ i:Int) {
+        guard lesson.paragraphs.indices.contains(i) else {return}
+        visible=i
+    }
+    @ViewBuilder private func paragraph(_ i:Int) -> some View {
+        VStack(alignment:.leading,spacing:12) {
+                    Text(lesson.paragraphs[i]).font(.custom("Helvetica Neue",size:CGFloat(size),relativeTo:.body)).lineSpacing(5).textSelection(.enabled)
                     if course != .boat {
                         ForEach(library.illustrations[String(lesson.paragraphs[i].prefix { !$0.isWhitespace })] ?? [], id: \.file) { art in
-                            let file = "pdr/ill/" + art.file + (scheme == .dark ? "_D.webp" : "_L.webp")
+                            let file = "pdr/ill/" + art.file + (paper == .dark ? "_D.webp" : "_L.webp")
                             if let image = UIImage(contentsOfFile: library.root.appendingPathComponent(file).path) {
                                 Image(uiImage: image).resizable().scaledToFit().accessibilityLabel(art.caption)
                                 Text(art.caption).font(.caption).foregroundStyle(.secondary)
                             }
                         }
                     }
+                
+        }.frame(maxWidth:.infinity,alignment:.leading)
+    }
+    private var settings:some View {
+        Menu {
+            Picker("Розмір тексту",selection:$size) {
+                ForEach([16,18,20,22,26,30],id:\.self){ n in Text("\(n)").tag(n) }
+            }
+            Picker("Оформлення",selection:$mode) {
+                Text("Системне").tag(0)
+                Text("Світле").tag(1)
+                Text("Темне").tag(2)
+            }
+            Toggle("По абзацах",isOn:$pages)
+            Button("На початок"){move(0)}
+        } label:{Label("Читання",systemImage:"textformat.size")}
+    }
+    var body: some View {
+        let items = library.exercises(for: lesson, course: course)
+        let total = lesson.paragraphs.count
+        ScrollView {
+            VStack(alignment:.leading,spacing:22) {
+                Text(lesson.title).font(.title.bold())
+                HStack {
+                    Button("Слухати") { voice.speak(lesson.paragraphs.dropFirst(current).joined(separator:" ")) }
+                    Spacer()
+                    Button("Зупинити") { voice.speak("") }
                 }
+                if pages && total > 0 {
+                    paragraph(current).id(current)
+                } else {
+                    LazyVStack(alignment:.leading,spacing:22) {
+                        ForEach(lesson.paragraphs.indices,id:\.self){ i in paragraph(i).id(i) }
+                    }.scrollTargetLayout()
+                }
+                if !pages || current+1 >= total {
                 Button(study.data.read.contains(lesson.id) ? "Прочитано ✓" : "Позначити як прочитане") {
                     study.data.read.insert(lesson.id)
                 }
@@ -440,25 +476,54 @@ struct Reader: View {
                     }
                 }
                 if index + 1 < lessons.count {
-                    Button("Наступна тема") { voice.speak(""); study.data.read.insert(lesson.id); index += 1 }.buttonStyle(Primary())
+                    Button("Наступна тема") { voice.speak(""); study.data.read.insert(lesson.id); visible = nil; index += 1 }.buttonStyle(Primary())
                 } else {
                     NavigationLink("Усі теми для практики") {
                         Topics(library: library, questions: library.pool(course))
                     }
                 }
+                }
             }.padding()
-        }.id(lesson.id).onDisappear { voice.speak("") }
-            .navigationTitle("Урок \(lesson.id) з \(lessons.count)")
-            .navigationBarTitleDisplayMode(.inline)
+        }
+        .scrollPosition(id:Binding<Int?>(get:{pages ? nil : visible},set:{if !pages,let i=$0 {move(i)}}))
+        .id(pages ? current : -1)
+        .safeAreaInset(edge:.bottom) {
+            if pages && total>0 {
+                HStack {
+                    Button("Назад"){move(current-1)}.disabled(current==0)
+                    Spacer()
+                    Text("\(current+1) / \(total)").monospacedDigit()
+                    Spacer()
+                    Button("Далі"){move(current+1)}.disabled(current+1>=total)
+                }.padding().background(.bar)
+            }
+        }
+        .onAppear { if let i=study.data.positions?[lesson.id] {move(i)} }
+        .onChange(of:visible) { _, value in
+            if let value,lesson.paragraphs.indices.contains(value),study.data.positions?[lesson.id] != value {
+                var positions=study.data.positions ?? [:]
+                positions[lesson.id]=value
+                study.data.positions=positions
+            }
+        }
+        .id(lesson.id)
+        .onDisappear {voice.speak("")}
+        .background(Color(uiColor:.systemBackground))
+        .environment(\.colorScheme,paper)
+        .navigationTitle("Урок \(lesson.id) з \(lessons.count)")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement:.topBarTrailing){settings} }
+        .toolbar(.hidden,for:.tabBar)
     }
 }
 
 struct Topics: View {
+    @State private var search = ""
     let library: Library
     let questions: [Question]
     var body: some View {
         let grouped = Dictionary(grouping: questions, by: \.topicId)
-        List(library.topics) { topic in
+        List(library.topics.filter { search.isEmpty || ($0.number+" "+$0.title).localizedCaseInsensitiveContains(search) }) { topic in
             if let items = grouped[topic.id] {
                 NavigationLink {
                     TopicPractice(library: library, title: topic.title, items: items)
@@ -469,7 +534,7 @@ struct Topics: View {
                     }
                 }
             }
-        }.navigationTitle("Усі питання")
+        }.navigationTitle("Усі питання").searchable(text:$search,prompt:"Номер або назва теми")
     }
 }
 
@@ -649,7 +714,7 @@ struct TopicPractice: View {
     let items: [Question]
     @EnvironmentObject private var study: Study
     var body: some View {
-        let left = items.filter { !study.data.learned.contains($0.id) }
+        let left = items.filter { !study.data.learned.contains($0.id) && !study.data.mistakes.contains($0.id) }
         let wrong = items.filter { study.data.mistakes.contains($0.id) }
         List {
             Text(title).font(.title2.bold())
@@ -658,7 +723,7 @@ struct TopicPractice: View {
                 NavigationLink("10 випадкових") { Quiz(library: library, questions: Array(items.shuffled().prefix(10))) }
             }
             if !left.isEmpty {
-                NavigationLink("Ще не опрацьовано · " + String(left.count)) { Quiz(library: library, questions: left) }
+                NavigationLink("Нові питання · " + String(left.count)) { Quiz(library: library, questions: left) }
             }
             if !wrong.isEmpty {
                 NavigationLink("Помилки · " + String(wrong.count)) { Quiz(library: library, questions: wrong) }

@@ -106,7 +106,7 @@ fun main() {
             }
             "signs" -> RoadSigns.draw(c,key)
             "markings" -> Markings.draw(c,key,dark)
-            "officer" -> OfficerScheme.draw(c,key,dark=dark)
+            "officer" -> OfficerScheme.draw(c,key.substringBefore(":"),focus=key.substringAfter(":","SNEW"),dark=dark)
             "aid" -> FirstAid.draw(c,key,dark)
             "anatomy" -> {
                 val vehicle=key.substringBefore(":")

@@ -97,12 +97,15 @@ function canvasBox(parent,kind,key,seconds=0,version=0,cues=[]){
     button(bar,'На весь екран',e=>{e.target.textContent=pane.classList.toggle('full')?'Згорнути':'На весь екран'});
 }
 function traffic(s,version=-1){
+    button(root,progress.saved[s.id]?'Прибрати зі збереженого':'Зберегти ситуацію',e=>{
+        progress.saved[s.id]=!progress.saved[s.id];save();e.target.textContent=progress.saved[s.id]?'Прибрати зі збереженого':'Зберегти ситуацію'
+    });
     tag(root,'small',s.topic);tag(root,'h2',s.title);
     if(version<0){
         canvasBox(root,'traffic',s.id);
         tag(root,'p',s.question);
         s.answers.forEach((text,i)=>button(root,text,()=>{
-            s.picked=i;
+            s.picked=i;progress.results[s.id]=i===s.correct;save();
             stack.pop();show(()=>traffic(s,0))
         }));
         return
@@ -115,6 +118,9 @@ function traffic(s,version=-1){
     tag(root,'h3',s.picked===s.correct?'Правильно':'Правильна відповідь');
     tag(root,'p',s.answers[s.correct]);tag(root,'h3','Чому так?');tag(root,'p',s.why);
     tag(root,'h3','Правила з ПДР');tag(root,'p',s.rule);
+    const group=data.traffic.filter(x=>x.topic===s.topic);
+    const idx=group.findIndex(x=>x.id===s.id);
+    if(idx+1<group.length)button(root,'Наступна ситуація',()=>replacePage(()=>traffic(group[idx+1])),'primary');
     button(root,'Ще раз',()=>{stack.pop();show(()=>traffic(s))});
 }
 function glossary(){
@@ -140,7 +146,11 @@ function glossary(){
 function reference(){
     const list=mode==='officer'?[{id:'sides',title:'Руки в сторони'},{id:'forward',title:'Права рука вперед'},{id:'up',title:'Рука вгору'}]:
         data[mode];
-    if(mode==='signs')button(root,'Тренування знаків',()=>show(()=>sprint(list,'signs')),'primary');
+    if(mode==='signs'){
+        button(root,'Знак на швидкість',()=>show(()=>timed(list)),'primary');
+        button(root,'Картки · Знаю / Ще не знаю',()=>show(()=>cards(list)));
+        button(root,'Тренування знаків',()=>show(()=>sprint(list,'signs')))
+    }
     menu(list.map(v=>({...v,name:((mode==='signs'||mode==='markings')?v.id+' · ':'')+v.title})),v=>{
         tag(root,'h2',v.name);canvasBox(root,mode,v.id);tag(root,'p',v.why);
         paragraphs(root,v.steps);if(v.avoid?.length){tag(root,'h3','Чого уникати');paragraphs(root,v.avoid)}
@@ -273,7 +283,8 @@ function start(){
         return
     }
     if(mode==='course')return course();
-    if(mode==='traffic')return menu(data.traffic.map(s=>({...s,name:s.topic+' · '+s.title})),s=>traffic(s));
+    if(mode==='traffic')return situations();
+    if(mode==='officer')return signals();
     if(mode==='car'){
         for(const [k,title] of Object.entries({BRAKES:'Гальма',ABS:'ABS',STOPPING:'Зупинний шлях',REGEN:'Рекуперація',CHARGING:'Заряджання',HIGH_VOLTAGE:'Висока напруга'}))
             button(root,title,()=>show(()=>{tag(root,'h2',title);canvasBox(root,'car',k,6)}));
@@ -281,6 +292,7 @@ function start(){
     }
     reference()
 }
+const progress=window.studyState||{};
 show(start)
 
 function junction(){
@@ -320,4 +332,100 @@ function termImage(t){
     addEventListener('message',ready);
     const previous=cleanup;cleanup=()=>{removeEventListener('message',ready);previous()};
     live.src='../glossary3d/index.html'+(dark?'?dark':'')+'#'+key;
+}
+function save(){
+    window.webkit?.messageHandlers?.learn?.postMessage(JSON.stringify(progress))
+}
+function replacePage(fn){stack.pop();show(fn)}
+function signals(){
+    for(const [key,title,note] of source.groups){
+        button(root,title,()=>show(()=>{
+            tag(root,'h2',title);tag(root,'p',note);
+            for(const [,group,label,pose,scheme,focus,cars,trams,people,ref] of source.officers){
+                if(group!==key)continue;
+                button(root,label,()=>show(()=>{
+                    tag(root,'h2',label);
+                    if(scheme)canvasBox(root,'officer',scheme+':'+focus);
+                    for(const [name,text] of [['Транспорт',cars],['Трамваї',trams],['Пішоходи',people]])if(text){
+                        tag(root,'h3',name);tag(root,'p',text)
+                    }
+                    tag(root,'small','ПДР · '+ref);
+                    button(root,'Озвучити',()=>speak([cars,trams,people].filter(Boolean).join('. ')))
+                }))
+            }
+        }))
+    }
+}
+function timed(list,score=0,streak=0,prev='') {
+    const pool=list.filter(s=>s.id!==prev);
+    const sign=pool[Math.floor(Math.random()*pool.length)];
+    const other=pool.filter(s=>s.title!==sign.title).sort(()=>Math.random()-.5);
+    const candidates=other.filter(s=>s.id.split('.')[0]===sign.id.split('.')[0]).concat(other);
+    const choices=Array.from(new Set(candidates.map(s=>s.title))).slice(0,3).concat(sign.title).sort(()=>Math.random()-.5);
+    const status=tag(root,'h3'),timer=tag(root,'p');
+    function update(){status.textContent='Рахунок '+score+' · Серія '+streak+' · Рекорд '+(progress.best||0)}
+    update();canvasBox(root,'signs',sign.id);
+    const group=tag(root,'div');let ended=false;
+    const end=Date.now()+8000;
+    function finish(picked){
+        if(ended)return;
+        ended=true;clearInterval(interval);
+        const right=picked===sign.title&&Date.now()<end;
+        streak=right?streak+1:0;score+=100*Math.min(streak,5);
+        progress.best=Math.max(progress.best||0,score);save();update();
+        timer.textContent=right?'Правильно':picked==null?'Час вичерпано':'Помилка';
+        group.replaceChildren();tag(group,'h3',sign.id+' · '+sign.title);tag(group,'p',sign.why);
+        button(group,'Наступний знак',()=>replacePage(()=>timed(list,score,streak,sign.id)),'primary')
+    }
+    const tick=()=>{const left=end-Date.now();timer.textContent=Math.max(0,Math.ceil(left/1000))+' с';if(left<=0)finish(null)};
+    const interval=setInterval(tick,150);tick();
+    const old=cleanup;cleanup=()=>{clearInterval(interval);old()};
+    for(const c of choices)button(group,c,()=>finish(c))
+}
+function cards(list,index=0) {
+    const known=progress.known??={};
+    if(index>=list.length) {
+        tag(root,'h2','Знаю · '+Object.values(known).filter(Boolean).length+' із '+list.length);
+        button(root,'Повторити незнайомі',()=>replacePage(()=>cards(list,list.findIndex(s=>!known[s.id])<0?0:list.findIndex(s=>!known[s.id]))));
+        return
+    }
+    const sign=list[index];
+    tag(root,'small','Картка '+(index+1)+' із '+list.length);canvasBox(root,'signs',sign.id);
+    button(root,'Показати назву та пояснення',e=>{
+        e.target.remove();tag(root,'h3',sign.id+' · '+sign.title);tag(root,'p',sign.why);
+        const bar=tag(root,'div',null,'bar');
+        for(const [i,title] of ['Ще не знаю','Знаю'].entries())button(bar,title,()=>{
+            known[sign.id]=i;save();
+            let n=index+1;while(n<list.length&&known[list[n].id])n++;
+            replacePage(()=>cards(list,n))
+        },i?'primary':'')
+    })
+}
+function situations(){
+    const results=progress.results??={},saved=progress.saved??={};
+    const tabs=tag(root,'section',null,'bar'),content=tag(root,'div');
+    const groups=[...new Set(data.traffic.map(s=>s.topic))];
+    function render(filter){
+        content.replaceChildren();
+        for(const topic of groups){
+            const all=data.traffic.filter(s=>s.topic===topic);
+            const done=all.filter(s=>s.id in results).length;
+            if(filter===1&&(done===0||done===all.length))continue;
+            const filtered=all.filter(s=>filter===2?results[s.id]===false:filter===3?saved[s.id]:true);
+            if(!filtered.length)continue;
+            const count=filtered.filter(s=>results[s.id]===false).length;
+            button(content,topic+' · '+done+' із '+all.length+(count?' · Помилок: '+count:''),()=>show(()=>{
+                tag(root,'h2',topic);
+                const next=filtered.find(s=>!(s.id in results))||filtered[0];
+                button(root,done?'Продовжити':'Почати',()=>show(()=>traffic(next)),'primary');
+                menu(filtered.map(s=>({...s,name:(s.id in results?(results[s.id]?'✓ ':'× '):'')+s.title})),s=>traffic(s))
+            }))
+        }
+        if(!content.children.length)tag(content,'p',filter===2?'Немає помилок для повторення':'Поки порожньо')
+    }
+    for(const [i,title] of ['Усі','У процесі','Помилки','Збережене'].entries())button(tabs,title,()=>render(i));
+    button(tabs,'Як це працює',()=>show(()=>{
+        tag(root,'h2','Ситуації в 3D');tag(root,'p','Виберіть відповідь. Перегляньте правильний проїзд і приклад ДТП. Змінюйте ракурс, рухайте повзунок і вмикайте озвучення за бажанням.')
+    }));
+    render(0)
 }

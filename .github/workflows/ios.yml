@@ -66,6 +66,7 @@ jobs:
           grep -q '^drawn$' "$DATA/tmp/graphic.txt"
           xcrun simctl terminate "$DEVICE" com.znaky.startpdr
       - uses: actions/upload-artifact@v6
+        if: always()
         with:
           name: StartPDR-first-launch
           path: |

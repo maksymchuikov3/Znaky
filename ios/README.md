@@ -1,6 +1,6 @@
 # Старт ПДР для iPhone та iPad
 
-Робоча гілка `ios-development`. Основа Android — [e3ef271](https://github.com/maksymchuikov3/Znaky/commit/e3ef271f552c79c296ff04625f4e6e60af5e5f6d). [Відповідність екранів і залишок робіт](PARITY.md).
+Робоча гілка `ios-development`. Основа Android — [7ad4b08](https://github.com/maksymchuikov3/Znaky/commit/7ad4b08a66c09fdb04b4307881549ad88af8499c). [Відповідність екранів і залишок робіт](PARITY.md).
 
 ## Запуск у Xcode
 
