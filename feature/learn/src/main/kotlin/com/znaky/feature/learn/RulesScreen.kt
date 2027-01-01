@@ -201,6 +201,7 @@ internal fun RulesScreen(
     onOpenOfficer: () -> Unit = {},
     onOpenMedicine: () -> Unit = {},
     onOpenTopic: (String) -> Unit = {},
+    onOpenGuide: () -> Unit = {},
     viewModel: RulesViewModel = hiltViewModel(),
 ) {
     val book by viewModel.book(bookKey).collectAsStateWithLifecycle()
@@ -212,7 +213,7 @@ internal fun RulesScreen(
         val read by viewModel.read.collectAsStateWithLifecycle()
         val topics by viewModel.topics.collectAsStateWithLifecycle()
         val tests = topics.mapValues { (_, list) -> list.sumOf { it.questionCount } }
-        return TheoryScreen(pdr, read, tests, onBack, onOpen, onOpenSigns, onOpenMarkings, onOpenOfficer, onOpenMedicine, others, tested, onOpenTopic)
+        return TheoryScreen(pdr, read, tests, onBack, onOpen, onOpenSigns, onOpenMarkings, onOpenOfficer, onOpenMedicine, others, tested, onOpenTopic, onOpenGuide)
     }
     val read by viewModel.read.collectAsStateWithLifecycle()
     val sectionTopics by viewModel.topics.collectAsStateWithLifecycle()

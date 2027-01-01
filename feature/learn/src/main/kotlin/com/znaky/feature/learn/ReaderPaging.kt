@@ -1,14 +1,18 @@
 package com.znaky.feature.learn
 
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.znaky.core.designsystem.component.SCENE_RATIO
 import kotlin.math.roundToInt
 
 /** Kinds of text in the reader, each with its own style ([ReaderStyles]). */
@@ -22,7 +26,28 @@ internal sealed interface Piece {
     data class Marking(val point: PdrPoint) : Piece
     /** A picture of the official document itself (ПСВВШУ appendices), [w]×[h] px. */
     data class Doc(val src: String, val w: Int, val h: Int, val description: String) : Piece
+    /** The guide: an item with the number of the picture; the rest of an item cut between pages has neither number nor [head]. */
+    data class Step(val mark: String, val head: String, val text: String) : Piece {
+        val words: AnnotatedString get() = AnnotatedString.Builder().apply {
+            if (head.isNotEmpty()) { pushStyle(SpanStyle(fontWeight = FontWeight.Bold)); append("$head. "); pop() }
+            append(text)
+        }.toAnnotatedString()
+    }
+    /** The guide: a warning, or a quote of the rules with its point as [label]. */
+    data class Panel(val law: Boolean, val label: String, val text: String) : Piece
+    /** The guide: a live 3D scene, with the same caption as the other pictures. */
+    data class Live(val scene: String, val caption: String, val description: String) : Piece
+    data class Grid(val rows: List<List<String>>) : Piece
 }
+
+/** What the narrator reads in a piece: the running text, without captions and tables. */
+internal val Piece.spoken: String?
+    get() = when (this) {
+        is Piece.Txt -> text
+        is Piece.Step -> if (head.isEmpty()) text else "$head. $text"
+        is Piece.Panel -> if (label.isEmpty()) text else "$label. $text"
+        else -> null
+    }
 
 /**
  * One screen of the reader: what fits on it and the points that start there ([starts]). [point] is the first of them,
@@ -35,11 +60,17 @@ internal class ReaderStyles(private val size: Float, private val family: FontFam
     fun of(kind: TextKind): TextStyle = when (kind) {
         TextKind.Title -> TextStyle(fontFamily = family, fontWeight = FontWeight.Bold, fontSize = (26 * size).sp, lineHeight = (32 * size).sp)
         TextKind.Heading -> TextStyle(fontFamily = family, fontWeight = FontWeight.SemiBold, fontSize = (20 * size).sp)
-        TextKind.Rule -> TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 17.sp, letterSpacing = 0.5.sp)
+        TextKind.Rule -> TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 17.sp, letterSpacing = 0.5.sp, textAlign = TextAlign.Center)
         TextKind.Body, TextKind.Note -> TextStyle(fontFamily = family, fontSize = (18 * size).sp, lineHeight = (30 * size).sp)
         TextKind.Table -> TextStyle(fontFamily = family, fontSize = (15 * size).sp, lineHeight = (22 * size).sp)
     }
     val caption = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    val panel = TextStyle(fontFamily = family, fontSize = (16.5f * size).sp, lineHeight = (25 * size).sp)
+    val badge = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    // Four columns still have to fit: the table grows less than the text.
+    private val cellSize = size.coerceAtMost(1.15f)
+    val cell = TextStyle(fontFamily = family, fontSize = (15 * cellSize).sp, lineHeight = (20 * cellSize).sp)
+    val cellHead = TextStyle(fontSize = (12 * cellSize).sp, lineHeight = (16 * cellSize).sp, fontWeight = FontWeight.SemiBold)
 }
 
 private fun blockPieces(blocks: List<PdrBlock>): List<Piece> = buildList {
@@ -49,10 +80,18 @@ private fun blockPieces(blocks: List<PdrBlock>): List<Piece> = buildList {
             "table" -> b.rows.forEach { r -> add(Piece.Txt(r.joinToString("  ·  "), TextKind.Table)) }
             "note" -> add(Piece.Txt(b.text, TextKind.Note))
             "img" -> b.src?.let { add(Piece.Doc(it, b.w, b.h, b.text)) }
+            "step" -> add(Piece.Step(b.mark.orEmpty(), b.head, b.text))
+            "warn" -> add(Piece.Panel(law = false, label = "", text = b.text))
+            "law" -> add(Piece.Panel(law = true, label = b.mark.orEmpty(), text = b.text))
+            "live" -> b.src?.let { add(Piece.Live(it, b.mark.orEmpty(), b.text)) }
+            "grid" -> add(Piece.Grid(b.rows))
             else -> add(Piece.Txt(b.text, TextKind.Body))
         }
     }
 }
+
+/** A theme of the guide: its number and name on one line, then the blocks as they are written. */
+private fun guidePieces(p: PdrPoint): List<Piece> = listOf(Piece.Txt("${p.n} ${p.heading.orEmpty()}", TextKind.Rule)) + blockPieces(p.blocks)
 
 /** The pieces of one point, in reading order (the rules text word for word, then its pictures). */
 internal fun pointPieces(p: PdrPoint, pictures: List<PointIllustration>, signSection: Int?): List<Piece> = buildList {
@@ -87,8 +126,54 @@ internal class PageMetrics(
     private fun captionOf(text: String) =
         measurer.measure(AnnotatedString(text), styles.caption, constraints = Constraints(maxWidth = width.coerceAtLeast(1))).size.height
 
+    private fun measure(text: AnnotatedString, style: TextStyle, room: Int) =
+        measurer.measure(text, style, constraints = Constraints(maxWidth = room.coerceAtLeast(1)))
+
+    /** The number of a point stands between two lines, each [RULE_GAP] away from it. */
     private fun layout(text: String, kind: TextKind) =
-        measurer.measure(AnnotatedString(text), styles.of(kind), constraints = Constraints(maxWidth = width.coerceAtLeast(1)))
+        measure(AnnotatedString(text), styles.of(kind), if (kind == TextKind.Rule) width - 2 * with(density) { RULE_GAP.roundToPx() } else width)
+
+    private val badge = with(density) { BADGE.roundToPx() }
+    private val stepWidth = width - badge - with(density) { BADGE_GAP.roundToPx() }
+    private val panelPad = with(density) { PANEL_PAD.roundToPx() }
+    private val labelGap = with(density) { LABEL_GAP.roundToPx() }
+    private val cellPad = with(density) { CELL_PAD.roundToPx() }
+    private val cellGap = with(density) { CELL_GAP.roundToPx() }
+
+    /** What a panel needs besides its text: the padding and the line with the point of the rules. */
+    private fun panelFrame(p: Piece.Panel) =
+        2 * panelPad + if (p.label.isEmpty()) 0 else measure(AnnotatedString(p.label), styles.caption, width - 2 * panelPad).size.height + labelGap
+
+    fun livePictureHeight(caption: String): Int =
+        minOf((width / SCENE_RATIO).roundToInt(), pageHeight - picTop - capGap - captionOf(caption)).coerceAtLeast(1)
+
+    private fun cellStyle(row: Int) = if (row == 0) styles.cellHead else styles.cell
+
+    /**
+     * Column widths of a table, as in a browser: a column gets the width of its longest cell; when they do not fit,
+     * of its longest word and a share of what is left.
+     */
+    fun columns(p: Piece.Grid): List<Int> {
+        val n = p.rows.maxOf { it.size }
+        val room = width - cellGap * (n - 1)
+        fun widest(col: Int, texts: (String) -> List<String>) = p.rows.withIndex().maxOf { (r, row) ->
+            texts(row.getOrElse(col) { "" }).maxOf { measurer.measure(AnnotatedString(it), cellStyle(r), softWrap = false).size.width }
+        } + 1
+        val full = List(n) { c -> widest(c) { listOf(it) } }
+        if (full.sum() <= room) return full.map { it + (room - full.sum()) / n }
+        val word = List(n) { c -> widest(c) { it.split(' ') } }
+        val left = room - word.sum()
+        if (left <= 0) return word.map { (it.toLong() * room / word.sum()).toInt().coerceAtLeast(1) }
+        val extra = List(n) { full[it] - word[it] }
+        return word.mapIndexed { i, w -> w + (left.toLong() * extra[i] / extra.sum().coerceAtLeast(1)).toInt() }
+    }
+
+    private fun gridHeight(p: Piece.Grid): Int {
+        val cols = columns(p)
+        return p.rows.withIndex().sumOf { (r, row) ->
+            row.withIndex().maxOf { (c, text) -> measure(AnnotatedString(text), cellStyle(r), cols[c]).size.height } + 2 * cellPad
+        }
+    }
 
     /** Picture height: full width, but never taller than one page (then it is drawn narrower). */
     fun pictureHeight(caption: String): Int =
@@ -109,6 +194,10 @@ internal class PageMetrics(
         }
         is Piece.Marking -> picTop + (width * 96f / 160f).roundToInt() + capGap + captionOf(signMarkingCaption(34, p.point))
         is Piece.Doc -> picTop + docHeight(p)
+        is Piece.Step -> maxOf(badge, measure(p.words, styles.of(TextKind.Body), stepWidth).size.height)
+        is Piece.Panel -> panelFrame(p) + measure(AnnotatedString(p.text), styles.panel, width - 2 * panelPad).size.height
+        is Piece.Live -> picTop + livePictureHeight(p.caption) + capGap + captionOf(p.caption)
+        is Piece.Grid -> gridHeight(p)
     }
 
     /** A document picture at full width, or narrower when that would be taller than a page. */
@@ -117,22 +206,62 @@ internal class PageMetrics(
         return minOf(full + with(density) { 12.dp.roundToPx() }, pageHeight - picTop).coerceAtLeast(1)
     }
 
-    /** Splits a long text between whole lines so that the first part fits in [room] px; null if not even one line fits. */
+    /**
+     * Splits a long text between whole lines so that the first part fits in [room] px; null if not even one line fits.
+     * A line that becomes the last one may be a few px taller than it was inside the text: then one line less.
+     */
     fun split(p: Piece, room: Int): Pair<Piece, Piece>? {
-        if (p !is Piece.Txt || p.kind == TextKind.Title || p.kind == TextKind.Heading || p.kind == TextKind.Rule) return null
-        val l = layout(p.text, p.kind)
+        var limit = room
+        while (true) {
+            val parts = splitOnce(p, limit) ?: return null
+            val over = height(parts.first) - room
+            if (over <= 0) return parts
+            limit -= over
+        }
+    }
+
+    private fun splitOnce(p: Piece, room: Int): Pair<Piece, Piece>? {
+        when (p) {
+            is Piece.Step -> {
+                val parts = cut(p.words.text, measure(p.words, styles.of(TextKind.Body), stepWidth), room) ?: return null
+                // The bold words stay with at least a little of the text after them.
+                val lead = p.words.length - p.text.length
+                if (parts.first.length <= lead) return null
+                return p.copy(text = parts.first.substring(lead)) to Piece.Step("", "", parts.second)
+            }
+            is Piece.Panel -> {
+                val parts = cut(p.text, measure(AnnotatedString(p.text), styles.panel, width - 2 * panelPad), room - panelFrame(p)) ?: return null
+                return p.copy(text = parts.first) to p.copy(label = "", text = parts.second)
+            }
+            is Piece.Txt -> {
+                if (p.kind == TextKind.Title || p.kind == TextKind.Heading || p.kind == TextKind.Rule) return null
+                val parts = cut(p.text, layout(p.text, p.kind), room) ?: return null
+                return p.copy(text = parts.first) to p.copy(text = parts.second)
+            }
+            else -> return null
+        }
+    }
+
+    private fun cut(text: String, l: TextLayoutResult, room: Int): Pair<String, String>? {
         var last = -1
         for (i in 0 until l.lineCount) if (l.getLineBottom(i) <= room) last = i else break
         if (last < 0 || last >= l.lineCount - 1) return null
         val end = l.getLineEnd(last)
-        val head = p.text.substring(0, end).trimEnd()
-        val tail = p.text.substring(end).trimStart()
+        val head = text.substring(0, end).trimEnd()
+        val tail = text.substring(end).trimStart()
         if (head.isEmpty() || tail.isEmpty()) return null
-        return p.copy(text = head) to p.copy(text = tail)
+        return head to tail
     }
 
     companion object {
         val GAP = 14.dp
+        val RULE_GAP = 12.dp
+        val BADGE = 28.dp
+        val BADGE_GAP = 12.dp
+        val PANEL_PAD = 14.dp
+        val LABEL_GAP = 4.dp
+        val CELL_PAD = 8.dp
+        val CELL_GAP = 10.dp
     }
 }
 
@@ -205,7 +334,8 @@ internal fun buildReaderPages(context: android.content.Context, bookKey: String,
             }
             s.points.take(s.points.indexOfFirst { it === p }.coerceAtLeast(0)).takeLastWhile { !it.isRead() }
                 .filter { !it.excluded && it.heading != null }.forEach { addAll(pointPieces(it, emptyList(), null)) }
-            addAll(
+            if (bookKey == PdrText.GUIDE) addAll(guidePieces(p))
+            else addAll(
                 pointPieces(
                     p,
                     // Sections 33–34 reuse sign and marking numbers (4.1, 5.38.1…), so the point pictures of sections 1–32 must not show there.
