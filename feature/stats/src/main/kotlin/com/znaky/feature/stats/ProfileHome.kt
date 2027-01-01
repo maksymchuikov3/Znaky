@@ -435,6 +435,11 @@ private fun SettingsTab(p: ProfileState, theme: ThemeMode, s: ProfileSettings, v
                     onClick = onOpenPlan,
                 )
             }
+            Divider()
+            SwitchRow(
+                DsR.drawable.ph_speaker_high, c.purple, c.purpleTint, "Озвучення пояснень", "Автоматично під час відкриття",
+                s.explanationVoice, vm::setExplanationVoice,
+            )
         }
         Label("Тема")
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

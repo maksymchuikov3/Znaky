@@ -34,6 +34,7 @@ class DataStoreSettingsRepository @Inject constructor(
     private val examAlertKey = booleanPreferencesKey("exam_alert")
     private val eveningKey = booleanPreferencesKey("evening_review")
     private val eveningAtKey = intPreferencesKey("evening_at")
+    private val explanationVoiceKey = booleanPreferencesKey("explanation_voice")
     private val planOfferKey = booleanPreferencesKey("plan_offer")
     private val reminderOfferKey = booleanPreferencesKey("reminder_offer")
 
@@ -151,6 +152,12 @@ class DataStoreSettingsRepository @Inject constructor(
 
     override suspend fun setEveningAt(minuteOfDay: Int) {
         dataStore.edit { it[eveningAtKey] = minuteOfDay }
+    }
+
+    override val explanationVoice: Flow<Boolean> = dataStore.data.map { it[explanationVoiceKey] ?: false }
+
+    override suspend fun setExplanationVoice(on: Boolean) {
+        dataStore.edit { it[explanationVoiceKey] = on }
     }
 
     private fun isMinuteOfDay(value: Int) = value in 0 until 24 * 60

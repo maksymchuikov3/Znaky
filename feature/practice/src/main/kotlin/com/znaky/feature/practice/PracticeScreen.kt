@@ -289,7 +289,7 @@ internal fun QuestionPage(
                     // The mock exam shows nothing until the end.
                     ExplanationContent(
                         question, state.rules, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        onOpenVehicle = onOpenVehicle, onOpenTheory = onOpenTheory,
+                        onOpenVehicle = onOpenVehicle, active = state.revealed, onOpenTheory = onOpenTheory,
                     )
                 }
             }

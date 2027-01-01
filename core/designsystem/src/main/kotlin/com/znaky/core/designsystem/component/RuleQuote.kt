@@ -36,7 +36,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
@@ -263,6 +262,13 @@ fun vehicleKind(question: Question): String? = when (question.topicId) {
     else -> null
 }
 
+/** The words of [NoRuleBlock], for the voice too. */
+internal fun noRuleLines(question: Question): List<String> =
+    listOfNotNull(NO_CLAUSE.takeIf { question.id !in DISPUTED }, OFFICIAL_ANSWER)
+
+private const val NO_CLAUSE = "Окремої норми в ПДР немає"
+private const val OFFICIAL_ANSWER = "Відповідь — за офіційною базою ГСЦ МВС"
+
 /** What an official question without a clause to quote says instead: where its answer comes from. */
 @Composable
 fun NoRuleBlock(question: Question, modifier: Modifier = Modifier, onOpenVehicle: ((kind: String) -> Unit)? = null) {
@@ -271,9 +277,9 @@ fun NoRuleBlock(question: Question, modifier: Modifier = Modifier, onOpenVehicle
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.background)) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             if (question.id !in DISPUTED) {
-                Text("Окремої норми в ПДР немає", style = ZnakyType.subhead.copy(fontWeight = FontWeight.Bold), color = c.textPrimary)
+                Text(NO_CLAUSE, style = ZnakyType.subhead.copy(fontWeight = FontWeight.Bold), color = c.textPrimary)
             }
-            Text("Відповідь — за офіційною базою ГСЦ МВС", style = ZnakyType.subhead, color = c.textSecondary)
+            Text(OFFICIAL_ANSWER, style = ZnakyType.subhead, color = c.textSecondary)
         }
         if (kind != null && onOpenVehicle != null) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.separator))
@@ -297,6 +303,7 @@ fun NoRuleBlock(question: Question, modifier: Modifier = Modifier, onOpenVehicle
  * With a checked explanation of our own the reasons stand in the cards of the answers ([AnswerReason]), and this
  * card keeps the rule to remember with the source folded under it.
  * The same after an answer in practice, in the review of the exam and after a similar question.
+ * It is read aloud when «Озвучення пояснень» is on and the card is [active]: see [ExplanationHeader].
  */
 @Composable
 fun ExplanationContent(
@@ -304,6 +311,7 @@ fun ExplanationContent(
     rules: Map<String, String>,
     modifier: Modifier = Modifier,
     onOpenVehicle: ((kind: String) -> Unit)? = null,
+    active: Boolean = true,
     onOpenTheory: (RuleTarget) -> Unit,
 ) {
     val c = ZnakyTheme.colors
@@ -314,12 +322,11 @@ fun ExplanationContent(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         val own = question.explanation
+        val title = if (own != null) "Правило" else if (quotes.isEmpty()) null else "Чому так?"
+        ExplanationHeader(title, question, quotes, active)
         if (own != null) CheckedRule(own.rule, quotes, question, onOpenVehicle, onOpenTheory)
         else if (quotes.isEmpty()) NoRuleBlock(question, onOpenVehicle = onOpenVehicle)
-        else {
-            Text("Чому так?", style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.semantics { heading() })
-            quotes.forEach { RuleQuoteBlock(it, onOpen = onOpenTheory) }
-        }
+        else quotes.forEach { RuleQuoteBlock(it, onOpen = onOpenTheory) }
     }
 }
 
@@ -343,7 +350,6 @@ private fun CheckedRule(
     onOpenTheory: (RuleTarget) -> Unit,
 ) {
     val c = ZnakyTheme.colors
-    Text("Правило", style = ZnakyType.bodyStrong, color = c.textPrimary, modifier = Modifier.semantics { heading() })
     Text(text, style = ZnakyType.callout, color = c.textPrimary)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         Icon(Icons.Rounded.Check, contentDescription = null, tint = c.success, modifier = Modifier.size(16.dp))

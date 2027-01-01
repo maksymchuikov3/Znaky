@@ -85,6 +85,11 @@ interface SettingsRepository {
     val eveningAt: Flow<Int>
 
     suspend fun setEveningAt(minuteOfDay: Int)
+
+    /** Explanations are read aloud when they open; off until switched on. */
+    val explanationVoice: Flow<Boolean>
+
+    suspend fun setExplanationVoice(on: Boolean)
 }
 
 /** 19:00, until another time is chosen. */
