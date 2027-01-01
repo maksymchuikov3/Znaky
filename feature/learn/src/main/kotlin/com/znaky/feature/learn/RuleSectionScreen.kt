@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -282,8 +283,14 @@ private fun PointCard(p: PdrPoint, signs: List<RoadSignInfo> = emptyList(), moto
                 p.blocks.forEach { Text(it.text, style = ZnakyType.subhead, color = c.textSecondary) }
             }
         } else {
-            Blocks(p.blocks)
-            if (pictures) PointPictures(p.n, c.isDark, c.textSecondary, Modifier.padding(top = 12.dp))
+            val context = LocalContext.current
+            val parts = remember(p, pictures) { textWithPictures(p.blocks, if (pictures) PointIllustrations.forPoint(context, p.n) else emptyList()) }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                parts.forEach { (text, ills) ->
+                    Blocks(text)
+                    PointPictures(ills, c.isDark, c.textSecondary)
+                }
+            }
             if (marking) SignMarkingPicture(34, p, c.isDark, c.textSecondary, Modifier.padding(top = 12.dp))
         }
         if (questions > 0 && !p.excluded) {
