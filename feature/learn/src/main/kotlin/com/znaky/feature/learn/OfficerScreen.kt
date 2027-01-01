@@ -417,7 +417,7 @@ private fun BoxScope.Scheme(s: OfficerSignal, t: Float) {
         )
     }
     Box(
-        Modifier.align(Alignment.BottomStart).padding(6.dp).fillMaxHeight(0.42f).aspectRatio(0.62f).clip(RoundedCornerShape(12.dp)).background(c.surface.copy(alpha = 0.92f)),
+        Modifier.align(Alignment.TopStart).padding(6.dp).fillMaxHeight(0.36f).aspectRatio(0.62f).clip(RoundedCornerShape(12.dp)).background(c.surface.copy(alpha = 0.92f)),
     ) {
         ArtImage("Регулювальник", Modifier.fillMaxSize().padding(3.dp)) { Officer.pose(this, s.pose, t, s.view) }
     }

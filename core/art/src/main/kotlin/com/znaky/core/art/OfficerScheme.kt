@@ -232,7 +232,7 @@ object OfficerScheme {
         for (i in 0..9) rect(2f + i * 10f, 71f, 6f + i * 10f, 89f, fill(0xFF7A5B41))
         rect(0f, 74f, 100f, 75.6f, fill(0xFF8A9099)); rect(0f, 84f, 100f, 85.6f, fill(0xFF8A9099))
         layer { translate(0f, 8f); Officer.pose(Box(this, 44f, 76f), "up", t) }
-        layer { translate(48f, 8f); Officer.pose(Box(this, 50f, 76f), "sides", t, Officer.View.BACK) }
+        layer { translate(42f, 8f); Officer.pose(Box(this, 50f, 76f), "sides", t, Officer.View.BACK) }
     }
 
     /** A car seen from above going up, centred on ([x], [y]). */
