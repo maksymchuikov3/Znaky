@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.znaky.app.navigation.ZnakyApp
+import com.znaky.core.designsystem.component.LocalExplanationVoice
 import com.znaky.core.designsystem.hero.HeroStage
 import com.znaky.core.designsystem.theme.DarkZnakyColors
 import com.znaky.core.designsystem.theme.LightZnakyColors
@@ -57,7 +58,8 @@ class MainActivity : ComponentActivity() {
             }
             // The opening screen plays once per start of the app, not after a rotation.
             var splash by rememberSaveable { mutableStateOf(true) }
-            CompositionLocalProvider(LocalSystemBars provides screens) {
+            val voice by appViewModel.explanationVoice.collectAsStateWithLifecycle()
+            CompositionLocalProvider(LocalSystemBars provides screens, LocalExplanationVoice provides voice) {
                 ZnakyTheme(darkTheme = dark) {
                     Box(Modifier.fillMaxSize()) {
                         // The vehicle of the home picture can drive over the whole app, the tab bar too.

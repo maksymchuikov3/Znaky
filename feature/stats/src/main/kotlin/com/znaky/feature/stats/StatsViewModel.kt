@@ -92,6 +92,8 @@ data class ProfileSettings(
     /** Minute of the day. */
     val eveningAt: Int,
     val category: LicenseCategory,
+    /** Explanations are read aloud when they open. */
+    val explanationVoice: Boolean,
 )
 
 private val dayLabels = listOf("П", "В", "С", "Ч", "П", "С", "Н")
@@ -115,8 +117,10 @@ class StatsViewModel @Inject constructor(
         settings.reminderDays,
         settings.examAlert,
         combine(settings.eveningReview, settings.eveningAt, ::Pair),
-        settings.licenseCategory,
-    ) { (at, lastAt), days, alert, (evening, eveningAt), category -> ProfileSettings(at, lastAt, days, alert, evening, eveningAt, category) }
+        combine(settings.licenseCategory, settings.explanationVoice, ::Pair),
+    ) { (at, lastAt), days, alert, (evening, eveningAt), (category, voice) ->
+        ProfileSettings(at, lastAt, days, alert, evening, eveningAt, category, voice)
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** For «Про базу питань» in the settings. */
@@ -141,6 +145,10 @@ class StatsViewModel @Inject constructor(
 
     fun setExamAlert(on: Boolean) {
         viewModelScope.launch { settings.setExamAlert(on) }
+    }
+
+    fun setExplanationVoice(on: Boolean) {
+        viewModelScope.launch { settings.setExplanationVoice(on) }
     }
 
     fun setEveningReview(on: Boolean) {
