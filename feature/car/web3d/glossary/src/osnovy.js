@@ -149,4 +149,5 @@ S.telefon = {duration: 7, cut: true, still: 3.3, camera: {fov: 36, from: [-13, 1
   k.road({near: false}); const {THREE} = k, blue = k.car(k.T.blue), a = k.area(AMBER), ph = k.solid([[1.15, 2.1, .16, '#2A2F38', 0, 0, 0], [.98, 1.8, .18, '#8FB0F2', 0, .02, 0]], .08), chip = badge(THREE, k.scene, '2 с = 28 м', 0, 1.2, 6.4, 2, '#FFFFFF', '#2B2622', 4.3), kid = k.person('#E8835B', 1.15), U = 1.55, v = 50 / 3.6 / U, X0 = -11, X1 = X0 + 28 / U;
   return t => { const s = Math.min(t, 3.4), d = Math.max(0, t - 3.4), T = Math.min(d, .9), x = X0 - 2.1 + v * (s - 1.4) + v * T - v / 1.8 * T * T; blue.at(x, 1.75); blue.brake(t > 3.4); const on = t > 1.4 && t < 3.4; ph.visible = t > .9 && t < 3.5; ph.position.set(x, 3.6, 1.75); ph.rotation.y = -.55; ph.rotation.x = -.2; a.set(X0, Math.min(X1, x + 2.1), .4, 3.1, t > 1.4 ? 1 : 0); chip.position.x = (X0 + X1) / 2; chip.on(smooth(2.3, 2.7, t)); const u = smooth(1.6, 4, t); kid.at(13.2, 6.4 - 4 * u, 0, -1); kid.walk(u > 0 && u < 1 ? t * 10 : 0); };
 }};
+export {badge};
 export default S;

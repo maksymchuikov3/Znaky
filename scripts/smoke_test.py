@@ -261,7 +261,12 @@ LIVE_TERM = [
     # The guide «Основи керування ТЗ» at the end of the theory: a live scene on a page of the reader.
     "PART", "ANIM:1", "Теорія ПДР", *["SWIPE:1100"] * 6, "Основи керування ТЗ", "SHOT:osnovy-zmist", "Швидкість і дистанція", "WAIT:6", "SHOT:osnovy-hlava-4",
     "LOGGED:glossary scene: first frame, zup_shvydkist", "TURN", "WAIT:3", "SHOT:osnovy-hlava-4-2", "TURN", "WAIT:5", "SHOT:osnovy-hlava-4-3", "BACK",
-    "Посадка за кермом", "TURN", "WAIT:5", "SHOT:osnovy-hlava-1", "BACK", "BACK", "BACK", "ANIM:0",
+    "Посадка за кермом", "TURN", "WAIT:5", "SHOT:osnovy-hlava-1", "BACK", "BACK", "BACK",
+    # «Будова»: the blocks, one block, one part with its live scene, the next part, the questions of a block.
+    "PART", "ANIM:1", "Будова авто", "SHOT:bloky", "Гальма", "WAIT:6", "SHOT:blok-halma", "Дискові гальма", "WAIT:6", "SHOT:vuzol-dysk",
+    "LOGGED:glossary scene: first frame, halm_dysk", "Далі: Барабанні гальма", "WAIT:5", "SHOT:vuzol-baraban", "BACK", "BACK", "Лампи на панелі", "Тест: 22 питання", "WAIT:3", "SHOT:blok-lampy-test",
+    "PART", "Налаштування", "Темна", "BACK", "Будова авто", "SHOT:bloky-dark", "Догляд і перевірка", "WAIT:5", "SHOT:blok-dohliad-dark", "Рівень оливи", "WAIT:5", "SHOT:vuzol-olyva-dark",
+    "BACK", "BACK", "BACK", "Налаштування", "Світла", "BACK", "ANIM:0",
 ]
 DEFAULT_STEPS = [
     # First launch: only the vehicle, then the tour and home, not a test. The date is added on home; the reminder is offered after a lesson.
@@ -313,7 +318,7 @@ DEFAULT_STEPS = [
     "20 випадкових", "BACK",
     # «Словник водія»: the «Вгадати термін» game and the flashcards, then back home.
     "PART", "Словник водія", "Вгадати термін", "BACK", "Картки", "BACK", "BACK",
-    "PART", "Будова авто", "WAIT:2", "SHOT:overview-actions", "На весь екран · 3D", "WAIT:18", "SHOT:vehicle-ready",
+    "PART", "Будова авто", "Деталі", "WAIT:2", "SHOT:overview-actions", "На весь екран · 3D", "WAIT:18", "SHOT:vehicle-ready",
     # The sheet over the model: the whole description, the next part, the list of parts.
     "Повний опис", "SHOT:vehicle-sheet-full", "Наступна", "SHOT:vehicle-sheet-next", "BACK", "Усі деталі", "SHOT:vehicle-list", "Коробка передач", "SHOT:vehicle-picked",
     "Розібрати", "WAIT:15", "SHOT:vehicle-fullscreen", "Зібрати", "BACK",
@@ -326,20 +331,20 @@ DEFAULT_STEPS = [
     "Механічна КПП", "SHOT:gearbox-open", "1-ша", "SHOT:gearbox-first", "CHECK_MUTED", "BACK",
     "Механічна КПП", "CHECK_MUTED", "BACK", "Акумулятор", "BACK", "BACK",
     # «Будова» 3D: x-ray, taken apart, one group in focus; screenshots in light and dark. Each course opens its own vehicle.
-    "PART", "Будова авто", "WAIT:5", "SWIPE:240", "WAIT:15", "SHOT:overview-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-light-2", "LOG:StartPdr3D",
-    "TOP", "Електромобіль", "WAIT:5", "SHOT:studio-ev", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-ev-light-2", "TOP", "ДВЗ", "WAIT:5",
+    "PART", "Будова авто", "Деталі", "WAIT:5", "SWIPE:240", "WAIT:15", "SHOT:overview-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-light-2", "LOG:StartPdr3D",
+    "TOP", "Авто з ДВЗ", "Електромобіль", "WAIT:5", "SHOT:studio-ev", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-ev-light-2", "TOP", "Електромобіль", "Авто з ДВЗ", "WAIT:5",
     "SWIPE:240", "Трансмісія", "WAIT:3", "SHOT:overview-light-3", "SCROLL", "SHOT:overview-light-4", "LOG:StartPdr3D", "BACK",
     "PART", "Налаштування", "Тип транспорту", "Мотоцикл", "Зберегти", "BACK",
-    "Будова мотоцикла", "WAIT:5", "SHOT:studio-moto", "3D · 360°", "SHOT:live-moto", "SWIPE:240", "SHOT:overview-moto-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-light-2",
+    "Будова мотоцикла", "Деталі", "WAIT:5", "SHOT:studio-moto", "3D · 360°", "SHOT:live-moto", "SWIPE:240", "SHOT:overview-moto-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-light-2",
     "Зібрати", "SWIPE:500", "SHOT:catalog-moto-light", "Ходова й гальма", "SWIPE:400", "SHOT:catalog-moto-group-light",
     "TOP", "Схема", "SHOT:schema-moto-light", "BACK",
-    "PART", "NIGHT:yes", "Будова мотоцикла", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-dark-2",
+    "PART", "NIGHT:yes", "Будова мотоцикла", "Деталі", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-moto-dark-2",
     "Зібрати", "SWIPE:500", "SHOT:catalog-moto-dark", "TOP", "Схема", "SHOT:schema-moto-dark", "BACK", "NIGHT:no",
     "PART", "Налаштування", "Тип транспорту", "Човен", "Зберегти", "BACK",
-    "Будова судна", "WAIT:5", "SWIPE:240", "SHOT:overview-boat-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-boat-light-2", "BACK",
-    "NIGHT:yes", "Будова судна", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-boat-dark-2", "BACK",
+    "Будова судна", "Деталі", "WAIT:5", "SWIPE:240", "SHOT:overview-boat-light-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-boat-light-2", "BACK",
+    "NIGHT:yes", "Будова судна", "Деталі", "WAIT:5", "SWIPE:240", "Розібрати на вузли", "WAIT:3", "SHOT:overview-boat-dark-2", "BACK",
     "PART", "Налаштування", "Тип транспорту", "Автомобіль", "Зберегти", "BACK",
-    "Будова авто", "WAIT:5", "SWIPE:240", "WAIT:15", "SHOT:overview-dark-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-dark-2",
+    "Будова авто", "Деталі", "WAIT:5", "SWIPE:240", "WAIT:15", "SHOT:overview-dark-1", "Розібрати на вузли", "WAIT:3", "SHOT:overview-dark-2",
     "Трансмісія", "WAIT:3", "SHOT:overview-dark-3", "SCROLL", "SHOT:overview-dark-4", "BACK", "NIGHT:no",
     # «Словник водія» screenshots for review (light and dark), saved to shots/ and uploaded by CI.
     "PART", "Словник водія", "SHOT:1-slovnyk-light", "Абсорбер", "SHOT:2-absorber-light", "BACK",

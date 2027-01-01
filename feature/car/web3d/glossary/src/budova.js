@@ -40,9 +40,12 @@ const ICON = {
   tyre: g => { g.beginPath(); g.moveTo(-26, -26); g.bezierCurveTo(-36, 0, -32, 12, -20, 22); g.lineTo(20, 22); g.bezierCurveTo(32, 12, 36, 0, 26, -26); g.stroke(); g.beginPath(); g.moveTo(0, -20); g.lineTo(0, 2); g.stroke(); g.beginPath(); g.arc(0, 12, 4, 0, 7); g.fill(); for (const x of [-15, 0, 15]) { g.beginPath(); g.moveTo(x, 22); g.lineTo(x, 30); g.stroke(); } },
   low: g => { g.beginPath(); g.moveTo(4, -22); g.bezierCurveTo(40, -22, 40, 22, 4, 22); g.closePath(); g.stroke(); for (const y of [-16, -3, 10]) { g.beginPath(); g.moveTo(-6, y); g.lineTo(-34, y + 10); g.stroke(); } },
 };
-S.lampy = {bench: true, duration: 9, still: 1.6, camera: {fov: 24, from: [1.2, 2.0, 15.5], to: [0, .1, 0]}, build(k) {
+// `only` keeps one group on: 0 red, 1 yellow, 2 green.
+const lampy = only => ({bench: true, duration: only === undefined ? 9 : 4, still: 1.6, camera: {fov: 24, from: [1.2, 2.0, 15.5], to: [0, .1, 0]}, build(k) {
   const {T} = k, root = k.group(); root.rotation.x = -.12; k.floor(-2.3); k.box(9, 3.9, .7, k.black, 0, 0, 0, root, .3); k.box(8.5, 3.4, .1, k.M('#171B24', {roughness: .35}), 0, 0, .34, root, .04); k.bake(root);
   const C = [T.red, '#F2B84B', '#4CC38A'], lamps = [['oil', 0, -2.9, .78], ['brake', 0, -2.9, -.78], ['bat', 1, -.97, .78], ['engine', 1, 0, .78], ['tyre', 1, 0, -.78], ['low', 2, 2.9, 0]].map(([n, c, x, y]) => { if (n === 'bat') { c = 0; x = -1.25; y = .78; } if (n === 'oil') x = -3.0; if (n === 'brake') { x = -2.12; } if (n === 'engine' || n === 'tyre') x = .9; const paint = color => g => { g.save(); g.translate(g.canvas.width / 2, g.canvas.height / 2); g.scale(g.canvas.width / 110, g.canvas.width / 110); g.lineWidth = 6; g.lineJoin = g.lineCap = 'round'; g.strokeStyle = g.fillStyle = color; if (color !== '#4A5263') { g.shadowColor = color; g.shadowBlur = 26; } ICON[n](g); g.restore(); }; const off = decal(k, 1.6, 1.3, x, y, .42, root, paint('#4A5263')), on = decal(k, 1.6, 1.3, x, y, .43, root, paint(C[c])); off.draw(1); on.draw(1); return [on, c]; });
-  return t => { for (const [m, c] of lamps) { const s = wave(.3 + 2.9 * c, .6 + 2.9 * c, 2.8 + 2.9 * c, 3.1 + 2.9 * c, t); m.material.opacity = s; m.visible = s > .01; } };
-}};
+  return t => { for (const [m, c] of lamps) { const s = only === undefined ? wave(.3 + 2.9 * c, .6 + 2.9 * c, 2.8 + 2.9 * c, 3.1 + 2.9 * c, t) : c === only ? wave(.2, .6, 3.3, 3.8, t) : 0; m.material.opacity = s; m.visible = s > .01; } };
+}});
+S.lampy = lampy(); S.lampy_r = lampy(0); S.lampy_y = lampy(1); S.lampy_g = lampy(2);
+export {decal, pill};
 export default S;

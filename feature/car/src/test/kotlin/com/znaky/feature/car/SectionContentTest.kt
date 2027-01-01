@@ -110,4 +110,36 @@ class SectionContentTest {
         bars.leave(next)
         assertEquals(theme, bars.background(theme))
     }
+
+    @Test
+    fun everyBlockLeadsToTopicsWithALiveSceneAndOfficialClauses() {
+        val blocks = parseBlocks(File(assets, "anatomy/blocks.json").readText())
+        val bundle = File(assets, "glossary3d/scenes.js").readText()
+        val pdr = File("../learn/src/main/assets/pdr/pdr.json").readText()
+        fun picture(id: String) {
+            assertTrue("$id: run web3d/glossary/build.sh", Regex("\\b$id\\b").containsMatchIn(bundle))
+            assertTrue(id, listOf("L", "D").all { File(assets, "glossary/${id}_$it.webp").exists() })
+        }
+        assertEquals(book.vehicles.map { it.id }.toSet(), blocks.vehicles.keys)
+        blocks.vehicles.forEach { (vehicle, ids) -> assertEquals(ids, blocks.of(vehicle).map { it.id }) }
+        blocks.blocks.values.forEach { b ->
+            picture(b.pic)
+            assertTrue(b.id, b.pic in blocks.pics && b.topics.all { it in blocks.topics })
+        }
+        val systems = book.vehicles.flatMap { v -> v.groups.flatMap { it.systems } }.map { it.id }.toSet()
+        blocks.topics.forEach { (id, t) ->
+            picture(t.pic)
+            assertTrue(id, t.lesson == null || t.lesson in systems)
+            val quotes = blocks.quotes(t)
+            assertEquals(id, t.refs.size, quotes.size)
+            assertTrue(id, quotes.all { it.target != null })
+        }
+        // Every piece of a quoted clause stands in the Rules word for word.
+        blocks.rules.forEach { (ref, text) ->
+            text.split(" … ", "\n").map { it.replace(Regex("^(\\S\\)|-) "), "") }.flatMap { if (ref == "31.4.2 а)") it.split(" - ") else listOf(it) }
+                .forEach { assertTrue("$ref: $it", json.encodeToString(kotlinx.serialization.serializer<String>(), it).trim('"') in pdr) }
+        }
+        val next = blocks.next("car", setOf(topicKey("kuzov")))
+        assertEquals("kuzov" to "zony", next?.let { it.first.id to it.second })
+    }
 }

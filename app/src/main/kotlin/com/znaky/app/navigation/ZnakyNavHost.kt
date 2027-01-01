@@ -322,6 +322,9 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                 onTrainTopic = { navController.navigateToTopic(it) },
                 onOpenRules = { navController.navigate(RulesRoute(moto = true)) },
                 onOpenTheory = openTheory,
+                onPractice = { topic, title, count, filter ->
+                    navController.navigate(PracticeRoute(mode = PracticeMode.TOPIC, topicId = topic, filter = filter, count = count, title = title))
+                },
             )
         }
         // The exam clock does not stop, so an unfinished exam opens at once instead of the home screen.
