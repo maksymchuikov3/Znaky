@@ -23,6 +23,10 @@ internal data class PdrBook(
     val romanSections: Boolean = false,
     /** Printed labels of sections that are not plain numbers: appendices «Д1» … «Д5» of the ПСВВШУ. */
     val sectionLabels: Map<String, String> = emptyMap(),
+    /** What a part of the book is called: «Розділ», in our own guide «Глава». */
+    val unit: String = "Розділ",
+    /** Our own guide, not a text of the rules: no point numbers «§», no view «Пункти», no part in the course. */
+    val guide: Boolean = false,
     val sections: List<PdrSection>,
 ) {
     fun sectionNumber(n: Int): String = sectionLabels[n.toString()] ?: if (romanSections) roman(n) else n.toString()
@@ -38,6 +42,8 @@ private fun roman(n: Int): String {
 internal data class PdrSection(
     val n: Int,
     val title: String,
+    /** What is inside, for the contents of the guide. */
+    val summary: String = "",
     val intro: List<PdrBlock> = emptyList(),
     val footnote: List<PdrBlock> = emptyList(),
     val points: List<PdrPoint>,
@@ -69,12 +75,16 @@ internal data class PdrPoint(
 /**
  * t = "p" paragraph, "li" lettered/numbered sub-item, "note" примітка, "table" rows of cells,
  * "img" a picture of the official document ([src] asset path, [w]×[h] px, [text] its words for TalkBack).
+ * Only in the guide: "step" an item with the number [mark] of the picture and a bold [head], "warn" a warning, "law" a
+ * quote of the rules ([mark] is the point), "live" a 3D scene ([src] its id, [mark] the caption, [text] what it shows),
+ * "grid" a table whose first row is the header.
  */
 @Serializable
 internal data class PdrBlock(
     val t: String,
     val text: String = "",
     val mark: String? = null,
+    val head: String = "",
     val rows: List<List<String>> = emptyList(),
     val src: String? = null,
     val w: Int = 0,
@@ -86,11 +96,13 @@ internal data class PdrBlock(
 internal object PdrText {
     /**
      * Book keys: «pdr» — ПДР (assets/pdr/pdr.json), «boat» — rules for small vessels (assets/pdr/boat.json),
-     * «psvv» — Правила судноплавства на внутрішніх водних шляхах України (assets/pdr/psvv.json).
+     * «psvv» — Правила судноплавства на внутрішніх водних шляхах України (assets/pdr/psvv.json),
+     * «osnovy» — our own guide «Основи керування ТЗ» (assets/pdr/osnovy.json, from tools/content/osnovy.py).
      */
     const val PDR = "pdr"
     const val BOAT = "boat"
     const val PSVV = "psvv"
+    const val GUIDE = "osnovy"
 
     private val json = Json { ignoreUnknownKeys = true }
 

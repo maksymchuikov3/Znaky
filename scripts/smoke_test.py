@@ -257,7 +257,11 @@ LIVE_TERM = [
     "PART", "ANIM:1", "Словник водія", "Амортизатор", "SHOT:slovnyk-amortyzator-1", "SHOT:slovnyk-amortyzator-2", "LOGGED:glossary scene: first frame",
     "BACK", "BACK", "Словник водія", "ПДР 1.10", *["SWIPE:500"] * 6, "Обгін", "SHOT:slovnyk-obgin-1", "SHOT:slovnyk-obgin-2", "BACK", "BACK",
     "Налаштування", "Темна", "BACK", "Словник водія", "ПДР 1.10", *["SWIPE:500"] * 6, "Обгін", "SHOT:slovnyk-obgin-dark", "WAIT:15",
-    "SHOT:slovnyk-obgin-dark-later", "LOG:StartPdr3D", "BACK", "BACK", "Налаштування", "Світла", "BACK", "ANIM:0",
+    "SHOT:slovnyk-obgin-dark-later", "LOG:StartPdr3D", "BACK", "BACK", "Налаштування", "Світла", "BACK",
+    # The guide «Основи керування ТЗ» at the end of the theory: a live scene on a page of the reader.
+    "PART", "ANIM:1", "Теорія ПДР", *["SWIPE:1100"] * 6, "Основи керування ТЗ", "SHOT:osnovy-zmist", "Швидкість і дистанція", "WAIT:6", "SHOT:osnovy-hlava-4",
+    "LOGGED:glossary scene: first frame, zup_shvydkist", "TURN", "WAIT:3", "SHOT:osnovy-hlava-4-2", "TURN", "WAIT:5", "SHOT:osnovy-hlava-4-3", "BACK",
+    "Посадка за кермом", "TURN", "WAIT:5", "SHOT:osnovy-hlava-1", "BACK", "BACK", "BACK", "ANIM:0",
 ]
 DEFAULT_STEPS = [
     # First launch: only the vehicle, then the tour and home, not a test. The date is added on home; the reminder is offered after a lesson.
@@ -395,6 +399,11 @@ def run(step):
         w, h = screen_size()
         dy = int(step[6:])
         adb("shell", "input", "swipe", str(w // 5), str(h * 9 // 10), str(w // 5), str(h * 9 // 10 - dy), "600", check=False)
+        time.sleep(2)
+    elif step == "TURN":
+        # The next page of the reader, with a swipe below the pictures.
+        w, h = screen_size()
+        adb("shell", "input", "swipe", str(w * 4 // 5), str(h * 3 // 4), str(w // 5), str(h * 3 // 4), "250", check=False)
         time.sleep(2)
     elif step.startswith("LOG:"):
         # Prints the app's log lines with this tag (diagnostics of WebView screens).

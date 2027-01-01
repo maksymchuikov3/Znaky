@@ -36,7 +36,8 @@ internal fun PdrPoint.spokenLines(): List<String> = buildList {
 internal fun spokenPages(pages: List<ReaderPage>, from: Int): List<Pair<Int, String>> = buildList {
     for (i in from.coerceAtLeast(0)..pages.lastIndex) {
         pages[i].pieces.forEach { p ->
-            if (p is Piece.Txt) add(i to if (p.kind == TextKind.Rule) (if (p.text.startsWith("§ ")) "Пункт ${p.text.removePrefix("§ ")}." else "${p.text}.") else p.text)
+            val text = p.spoken ?: return@forEach
+            add(i to if (p is Piece.Txt && p.kind == TextKind.Rule) (if (text.startsWith("§ ")) "Пункт ${text.removePrefix("§ ")}." else "$text.") else text)
         }
     }
 }

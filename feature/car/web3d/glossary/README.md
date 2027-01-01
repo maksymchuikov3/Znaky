@@ -7,6 +7,7 @@ term's card, so a moving picture costs a few kilobytes instead of a video. All s
 - `src/obgin.js`, `road.js`, `junction.js`, `lights.js`: scenes, each `{duration, still, camera, build(kit)}` → `t => {…}`; `cut: true` hides the jump
 - `src/bench.js`: studio for mechanisms (`bench: true` in a scene): metal with reflections, one accent colour, gears that mesh, springs, flows, cutaways;
   `engine.js`, `crank.js`, `gears.js`, `clutch.js`, `air.js`, `chassis.js`, `drive.js`, `parts.js`, `parts2.js`, `moto.js`, `water.js` (waves, hulls, sails, lights with their official sectors, sound signals): master models, each used by several terms
+- `src/osnovy.js`: scenes of the guide «Основи керування ТЗ» (feature:learn, text in `tools/content/osnovy.py`); they are no glossary terms, so not in `GlossaryScenes`
 - `src/main.js`: `glossary.start({canvas, id, dark})`, 30 fps loop, quality steps for slow phones. The app calls `gl.play(bool)` and gets
   `Android.onReady()` (first frame is drawn) or `Android.onFail(reason)` (the still picture stays).
 

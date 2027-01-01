@@ -68,6 +68,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.znaky.core.designsystem.R as DsR
+import com.znaky.core.designsystem.component.ScenePicture
 import com.znaky.core.designsystem.component.ScrollTopButton
 import com.znaky.core.designsystem.component.TopBar
 import com.znaky.core.designsystem.theme.ZnakyTheme
@@ -92,6 +93,7 @@ internal fun TheoryScreen(
     others: List<Topic> = emptyList(),
     tested: Set<Int> = emptySet(),
     onOpenTopic: (String) -> Unit = {},
+    onOpenGuide: () -> Unit = {},
 ) {
     val c = ZnakyTheme.colors
     val isRead: (PdrSection) -> Boolean = { "${PdrText.PDR}-${it.n}" in read }
@@ -146,6 +148,10 @@ internal fun TheoryScreen(
             item(key = "sectionsHeader") { Header("Розділи ПДР") }
             item(key = "search") { SectionSearch(query, onQuery = { query = it }) }
             pdrSections(pdr, q, isRead, here, tests, onOpen, others, tested, onOpenTopic)
+            if (q.isEmpty() || "основи керування тз посібник".contains(q)) {
+                item(key = "guideHeader") { Header("Посібник, не текст ПДР") }
+                item(key = "guide") { GuideCard(onOpenGuide) }
+            }
             item(key = "source") {
                 Text(
                     "${pdr.source}, ${pdr.edition}.",
@@ -162,6 +168,24 @@ internal fun TheoryScreen(
             exit = fadeOut() + scaleOut(),
         ) {
             ScrollTopButton { scope.launch { list.animateScrollToItem(0) } }
+        }
+    }
+}
+
+/** «Основи керування ТЗ»: our own guide, apart from the sections of the rules. */
+@Composable
+private fun GuideCard(onClick: () -> Unit) {
+    val c = ZnakyTheme.colors
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(RoundedCornerShape(22.dp)).background(c.surface).clickable(role = Role.Button, onClick = onClick),
+    ) {
+        ScenePicture("kermo", c.isDark, "", Modifier.fillMaxWidth().clearAndSetSemantics {}, corner = 0)
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Основи керування ТЗ", style = ZnakyType.headline, color = c.textPrimary)
+                Text("8 глав із живими картинками", style = ZnakyType.subhead, color = c.textSecondary)
+            }
+            Chevron()
         }
     }
 }

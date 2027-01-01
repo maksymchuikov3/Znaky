@@ -29,6 +29,7 @@ import android.graphics.Canvas
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.test.core.app.ApplicationProvider
@@ -52,7 +53,10 @@ import java.io.File
 class ReaderShotsTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
-    private val book = runBlocking { PdrText.load(ApplicationProvider.getApplicationContext()) }
+    private val books = listOf(PdrText.PDR, PdrText.GUIDE).associateWith { runBlocking { PdrText.load(ApplicationProvider.getApplicationContext(), it) } }
+    private var bookKey by mutableStateOf(PdrText.PDR)
+    private val book get() = books.getValue(bookKey)
+    private var textSize by mutableStateOf(1f)
 
     private var pages by mutableStateOf<List<ReaderPage>>(emptyList())
     private var metrics: PageMetrics? = null
@@ -75,14 +79,14 @@ class ReaderShotsTest {
             // Same room as the reader: 56 dp under the top bar, 96 dp above the bottom, 28 dp side margins.
             val w = (constraints.maxWidth - with(density) { 56.dp.roundToPx() }).coerceAtLeast(1)
             val h = (constraints.maxHeight - with(density) { (56 + 96 + 4).dp.roundToPx() }).coerceAtLeast(1)
-            val m = remember(w, h) { PageMetrics(w, h, density, measurer, ReaderStyles(1f, FontFamily.Serif)) }
+            val m = remember(w, h, textSize) { PageMetrics(w, h, density, measurer, ReaderStyles(textSize, FontFamily.Serif)) }
             metrics = m
-            pages = remember(s, m) { buildReaderPages(context, PdrText.PDR, s, points(s), m) }
+            pages = remember(s, m) { buildReaderPages(context, bookKey, s, points(s), m) }
             Column(Modifier.fillMaxSize().padding(horizontal = 28.dp).padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(PageMetrics.GAP)) {
                 if (draw) pages.getOrNull(pageNo)?.pieces?.forEach { ReaderPiece(it, m, colors) }
             }
             Row(Modifier.fillMaxWidth().height(44.dp).background(colors.panel).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("‹   Розділ ${book.sectionNumber(s.n)} · ${s.title}", style = TextStyle(fontSize = 13.sp), color = colors.muted, maxLines = 1)
+                Text("‹   ${book.unit} ${book.sectionNumber(s.n)} · ${s.title}", style = TextStyle(fontSize = 13.sp), color = colors.muted, maxLines = 1)
             }
             Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(colors.bg).padding(horizontal = 28.dp, vertical = 18.dp)) {
                 Text("100%  11:43   стор. ${pageNo + 1} з ${pages.size}", Modifier.weight(1f), style = TextStyle(fontSize = 11.5.sp), color = colors.muted)
@@ -109,6 +113,29 @@ class ReaderShotsTest {
         }
     }
 
+    /** The guide has pieces of its own (numbered items, quotes, tables, scenes): they fit in the largest text too. */
+    @Test
+    fun everyPageOfTheGuideFitsTheScreen() {
+        bookKey = PdrText.GUIDE
+        setReader(draw = false)
+        for (size in listOf(1f, 1.6f)) for (s in book.sections) {
+            textSize = size
+            section = s.n
+            rule.waitForIdle()
+            rule.runOnIdle {
+                val m = metrics!!
+                pages.forEachIndexed { i, p ->
+                    val used = p.pieces.sumOf { m.height(it) } + (p.pieces.size - 1).coerceAtLeast(0) * m.gap
+                    assertTrue("Глава ${s.n}, розмір $size, стор. ${i + 1}: $used > ${m.pageHeight}", used <= m.pageHeight)
+                    p.pieces.filterIsInstance<Piece.Grid>().forEach { g ->
+                        val total = m.columns(g).sum() + with(Density(rule.activity)) { PageMetrics.CELL_GAP.roundToPx() } * (g.rows[0].size - 1)
+                        assertTrue("Глава ${s.n}: таблиця $total > ${m.width}", total <= m.width)
+                    }
+                }
+            }
+        }
+    }
+
     /** Sections open in the reader: nothing of a section may be missing from its pages. */
     @Test
     fun theWholeTextIsOnThePages() {
@@ -116,14 +143,14 @@ class ReaderShotsTest {
         setReader(draw = false)
         rule.waitForIdle()
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        for (key in listOf(PdrText.PDR, PdrText.BOAT, PdrText.PSVV)) {
+        for (key in listOf(PdrText.PDR, PdrText.BOAT, PdrText.PSVV, PdrText.GUIDE)) {
             val rules = runBlocking { PdrText.load(context, key) }
             for (s in rules.sections) rule.runOnIdle {
                 val shown = buildReaderPages(context, key, s, s.readerPoints(), metrics!!)
-                    .flatMap { it.pieces }.filterIsInstance<Piece.Txt>().joinToString("") { it.text }.bare()
+                    .flatMap { it.pieces }.joinToString("") { if (it is Piece.Live) it.caption + it.description else it.spoken.orEmpty() }.bare()
                 val inForce = s.points.filter { !it.excluded }
                 val texts = listOf(s.title) + inForce.mapNotNull { it.heading } +
-                    (s.intro + s.footnote + inForce.flatMap { it.headingIntro + it.blocks }).filter { it.t != "img" && it.t != "table" }.map { it.text }
+                    (s.intro + s.footnote + inForce.flatMap { it.headingIntro + it.blocks }).filter { it.t !in setOf("img", "table", "grid") }.map { it.text }
                 texts.forEach { assertTrue("$key, розділ ${s.n}: немає «${it.take(60)}»", it.bare() in shown) }
             }
         }
@@ -147,10 +174,13 @@ class ReaderShotsTest {
         val out = File("build/reader-shots").apply { mkdirs() }
         setReader()
         // §1.1 without a picture, the long §1.10 over several pages, a picture page, tables 22.5 and 31.4.
-        val wanted = listOf(1 to "1.1", 1 to "1.10", 8 to "8.7.3", 22 to "22.5", 31 to "31.4")
+        val wanted = listOf(1 to "1.1", 1 to "1.10", 8 to "8.7.3", 22 to "22.5", 31 to "31.4").map { PdrText.PDR to it } +
+            listOf(1 to "1.1", 4 to "4.1", 7 to "7.5").map { PdrText.GUIDE to it }
         for ((night, name) in listOf(false to "light", true to "dark")) {
             colors = if (night) Night else Paper
-            for ((sec, label) in wanted) {
+            for ((key, place) in wanted) {
+                val (sec, label) = place
+                bookKey = key
                 section = sec
                 pageNo = 0
                 rule.waitForIdle()
@@ -164,7 +194,7 @@ class ReaderShotsTest {
                     val view = rule.activity.window.decorView
                     val bmp = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
                     rule.runOnUiThread { view.draw(Canvas(bmp)) }
-                    File(out, "$name-$label-${pg + 1}.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    File(out, "$name-$key-$label-${pg + 1}.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 }
             }
         }
