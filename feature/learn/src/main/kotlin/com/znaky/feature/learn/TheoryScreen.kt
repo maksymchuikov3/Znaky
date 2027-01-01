@@ -183,7 +183,7 @@ private fun GuideCard(onClick: () -> Unit) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Основи керування ТЗ", style = ZnakyType.headline, color = c.textPrimary)
-                Text("8 глав із живими картинками", style = ZnakyType.subhead, color = c.textSecondary)
+                Text("9 глав із живими картинками", style = ZnakyType.subhead, color = c.textSecondary)
             }
             Chevron()
         }

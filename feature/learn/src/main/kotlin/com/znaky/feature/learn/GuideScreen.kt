@@ -51,7 +51,7 @@ internal fun GuideScreen(onBack: () -> Unit, onOpen: (Int) -> Unit, viewModel: R
         item(key = "title") {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(book.title, style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.semantics { heading() })
-                Text("${book.subtitle}. Цитати Правил виділено синім", style = ZnakyType.callout, color = c.textSecondary)
+                Text("${book.subtitle}. Цитати Правил виділено синім, поради з практики зеленим", style = ZnakyType.callout, color = c.textSecondary)
             }
         }
         items(book.sections, key = { it.n }) { s -> ChapterRow(s, "${PdrText.GUIDE}-${s.n}" in read) { onOpen(s.n) } }

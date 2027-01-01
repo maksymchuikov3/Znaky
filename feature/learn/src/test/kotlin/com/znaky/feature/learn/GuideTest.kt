@@ -14,8 +14,8 @@ class GuideTest {
     private val blocks = guide.sections.flatMap { s -> s.intro + s.points.flatMap { it.blocks } }
 
     @Test
-    fun eightChaptersWithNumberedThemes() {
-        assertEquals((1..8).toList(), guide.sections.map { it.n })
+    fun nineChaptersWithNumberedThemes() {
+        assertEquals((1..9).toList(), guide.sections.map { it.n })
         guide.sections.forEach { s ->
             assertTrue(s.title, s.summary.isNotBlank())
             assertEquals((1..s.points.size).map { "${s.n}.$it" }, s.points.map { it.n })

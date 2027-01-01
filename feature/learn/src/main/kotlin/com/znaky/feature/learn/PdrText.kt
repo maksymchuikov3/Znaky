@@ -75,7 +75,7 @@ internal data class PdrPoint(
 /**
  * t = "p" paragraph, "li" lettered/numbered sub-item, "note" примітка, "table" rows of cells,
  * "img" a picture of the official document ([src] asset path, [w]×[h] px, [text] its words for TalkBack).
- * Only in the guide: "step" an item with the number [mark] of the picture and a bold [head], "warn" a warning, "law" a
+ * Only in the guide: "step" an item with the number [mark] of the picture and a bold [head], "warn" a warning, "tip" practical advice, "law" a
  * quote of the rules ([mark] is the point), "live" a 3D scene ([src] its id, [mark] the caption, [text] what it shows),
  * "grid" a table whose first row is the header.
  */
