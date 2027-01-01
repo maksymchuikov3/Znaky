@@ -260,12 +260,12 @@ LIVE_TERM = [
     "SHOT:slovnyk-obgin-dark-later", "LOG:StartPdr3D", "BACK", "BACK", "Налаштування", "Світла", "BACK",
     # The guide «Основи керування ТЗ» at the end of the theory: a live scene on a page of the reader.
     "PART", "ANIM:1", "Теорія ПДР", *["SWIPE:1100"] * 6, "Основи керування ТЗ", "SHOT:osnovy-zmist", "Швидкість і дистанція", "WAIT:6", "SHOT:osnovy-hlava-4",
-    "LOGGED:glossary scene: first frame, zup_shvydkist", "TURN", "WAIT:3", "SHOT:osnovy-hlava-4-2", "TURN", "WAIT:5", "SHOT:osnovy-hlava-4-3", "BACK",
+    "TURN", "WAIT:6", "SHOT:osnovy-hlava-4-2", "LOGGED:glossary scene: first frame, zup_shvydkist", "TURN", "WAIT:5", "SHOT:osnovy-hlava-4-3", "BACK",
     "Посадка за кермом", "TURN", "WAIT:5", "SHOT:osnovy-hlava-1", "BACK", "BACK", "BACK",
     # «Будова»: the blocks, one block, one part with its live scene, the next part, the questions of a block.
     "PART", "ANIM:1", "Будова авто", "SHOT:bloky", "Гальма", "WAIT:6", "SHOT:blok-halma", "Дискові гальма", "WAIT:6", "SHOT:vuzol-dysk",
     "LOGGED:glossary scene: first frame, halm_dysk", "Далі: Барабанні гальма", "WAIT:5", "SHOT:vuzol-baraban", "BACK", "BACK", "Лампи на панелі", "Тест: 22 питання", "WAIT:3", "SHOT:blok-lampy-test",
-    "PART", "Налаштування", "Темна", "BACK", "Будова авто", "SHOT:bloky-dark", "Догляд і перевірка", "WAIT:5", "SHOT:blok-dohliad-dark", "Рівень оливи", "WAIT:5", "SHOT:vuzol-olyva-dark",
+    "PART", "RESTART", "Налаштування", "Темна", "BACK", "Будова авто", "SHOT:bloky-dark", "Догляд і перевірка", "WAIT:5", "SHOT:blok-dohliad-dark", "Рівень оливи", "WAIT:5", "SHOT:vuzol-olyva-dark",
     "BACK", "BACK", "BACK", "Налаштування", "Світла", "BACK", "ANIM:0",
 ]
 DEFAULT_STEPS = [
