@@ -17,11 +17,13 @@ import parts2 from './parts2.js';
 import moto from './moto.js';
 import water from './water.js';
 import osnovy from './osnovy.js';
+import sudno from './sudno.js';
+import sytuatsii from './sytuatsii.js';
 import budova from './budova.js';
 import budova2 from './budova2.js';
 import budova3 from './budova3.js';
 
-const SCENES = {obgin, ...road, ...junction, ...lights, ...engine, ...crank, ...gears, ...clutch, ...air, ...chassis, ...drive, ...moto, ...water, ...parts, ...parts2, ...osnovy, ...budova, ...budova2, ...budova3};
+const SCENES = {obgin, ...road, ...junction, ...lights, ...engine, ...crank, ...gears, ...clutch, ...air, ...chassis, ...drive, ...moto, ...water, ...parts, ...parts2, ...osnovy, ...sudno, ...sytuatsii, ...budova, ...budova2, ...budova3};
 
 /** Starts scene `id` on `canvas`; `ready()` comes with the first frame, `fail(reason)` when the still picture has to stay. */
 function start({canvas, id, dark, sharp = 2, keep = false, ready = () => {}, fail = () => {}}) {

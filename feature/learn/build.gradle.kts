@@ -14,6 +14,7 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.compose.ui.test.manifest)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
 }
 
 // The whole stack trace of a failed test in the CI log: its report is not always at hand.

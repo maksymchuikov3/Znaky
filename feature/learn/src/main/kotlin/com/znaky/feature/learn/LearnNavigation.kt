@@ -31,10 +31,18 @@ import kotlinx.serialization.Serializable
 /** «Знаки й сигнали» of the skipper course (annexes 4 and 5) and the game over them. */
 @Serializable data object WaterSignsRoute
 @Serializable data object WaterSignsGameRoute
+/** «Вогні суден»: the figures of annex 1 as a test. */
+@Serializable data object WaterLightsRoute
+/** «Усі питання» of the skipper course: the whole official list, with or without a proven answer. */
+@Serializable data object WaterQuestionsRoute
+/** «Ситуації на воді»: who gives way, each answer with its clause. */
+@Serializable data object WaterSituationsRoute
 /** The traffic officer's signals (п. 8.8–8.11), laid out like the sign catalogue. */
 @Serializable data object OfficerGuideRoute
 /** «Основи керування ТЗ»: the contents of our own guide; its chapters open in the reader. */
 @Serializable data object GuideRoute
+/** «Основи судноводіння»: the same for skippers of small craft. */
+@Serializable data object BoatGuideRoute
 /** «Медицина»: first aid after a crash. */
 @Serializable data object MedicineRoute
 
@@ -68,6 +76,21 @@ fun NavGraphBuilder.learnScreens(
         )
     }
     composable<WaterSignsGameRoute> { WaterSignsGameScreen(onBack = back) }
+    composable<WaterLightsRoute> {
+        WaterLightsScreen(
+            onBack = back,
+            onOpenPoint = { section, figure -> navController.navigate(ReaderRoute(section, "psvv", point = "Рис. ${figure.n}", at = figure.at, peek = true)) },
+        )
+    }
+    composable<WaterSituationsRoute> {
+        WaterSituationsScreen(
+            onBack = back,
+            onOpenPoint = { navController.navigate(ReaderRoute(it.section, it.book, point = it.point, at = it.at, peek = true)) },
+        )
+    }
+    composable<WaterQuestionsRoute> {
+        WaterQuestionsScreen(onBack = back, onPractice = { onPractice(BOAT_TOPICS, "Питання з відповіддю", null, null) })
+    }
     composable<SignSprintRoute> { SignSprintScreen(onBack = back) }
     composable<RulesRoute> { entry ->
         val r = entry.toRoute<RulesRoute>()
@@ -118,7 +141,10 @@ fun NavGraphBuilder.learnScreens(
         OfficerScreen(onBack = back, onTest = { onPractice("tr-08", "Тест · регулювальник", null, "егулювальник") })
     }
     composable<GuideRoute> {
-        GuideScreen(onBack = back, onOpen = { navController.navigate(ReaderRoute(it, PdrText.GUIDE)) })
+        GuideScreen(PdrText.GUIDE, onBack = back, onOpen = { navController.navigate(ReaderRoute(it, PdrText.GUIDE)) })
+    }
+    composable<BoatGuideRoute> {
+        GuideScreen(PdrText.BOAT_GUIDE, onBack = back, onOpen = { navController.navigate(ReaderRoute(it, PdrText.BOAT_GUIDE)) })
     }
     composable<MedicineRoute> {
         MedicineScreen(onBack = back, onTest = { onPractice("fa-37", "Тест · домедична допомога", null, null) })

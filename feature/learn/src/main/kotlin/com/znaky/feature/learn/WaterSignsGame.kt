@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -72,14 +73,7 @@ internal fun WaterSignsGame(rounds: List<WaterRound>, onBack: () -> Unit, onAgai
             if (index < rounds.size) Text("${index + 1} з ${rounds.size}", style = ZnakyType.footnote, color = c.textSecondary, modifier = Modifier.padding(end = 10.dp))
         }
         if (index >= rounds.size) {
-            Column(Modifier.weight(1f).fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Text("$right із ${rounds.size}", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.semantics { heading() })
-                Text("знаків названо правильно", style = ZnakyType.callout, color = c.textSecondary)
-            }
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ZButton("Ще раз", onClick = onAgain, modifier = Modifier.fillMaxWidth())
-                ZButton("До знаків", onClick = onBack, kind = ButtonKind.Tinted, modifier = Modifier.fillMaxWidth())
-            }
+            GameResult(right, rounds.size, "знаків названо правильно", "До знаків", onAgain, onBack)
             return@Column
         }
         val round = rounds[index]
@@ -90,24 +84,10 @@ internal fun WaterSignsGame(rounds: List<WaterRound>, onBack: () -> Unit, onAgai
         ) {
             SignPicture(round.sign, "Знак, який треба назвати", Modifier.fillMaxWidth().height(210.dp))
             round.names.forEach { name ->
-                val correct = picked != null && name == round.sign.name
-                val wrong = picked == name && !correct
-                val shape = RoundedCornerShape(16.dp)
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(shape)
-                        .background(if (correct) c.successTint else if (wrong) c.errorTint else c.surface)
-                        .border(1.5.dp, if (correct) c.success else if (wrong) c.error else c.separator, shape)
-                        .clickable(enabled = picked == null, role = Role.Button) {
-                            picked = name
-                            if (name == round.sign.name) right++
-                        }
-                        .semantics { if (correct) stateDescription = "Правильно" else if (wrong) stateDescription = "Помилка" }
-                        .heightIn(min = 52.dp)
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) { Text(name, style = ZnakyType.callout, color = c.textPrimary) }
+                GameOption(name, right = name == round.sign.name, picked = picked) {
+                    picked = name
+                    if (name == round.sign.name) right++
+                }
             }
             if (picked != null) Text("${round.sign.index} · ${round.sign.about}", style = ZnakyType.subhead, color = c.textSecondary, modifier = Modifier.padding(horizontal = 4.dp))
         }
@@ -115,5 +95,40 @@ internal fun WaterSignsGame(rounds: List<WaterRound>, onBack: () -> Unit, onAgai
             if (index == rounds.lastIndex) "Результат" else "Далі", onClick = { index++; picked = null }, enabled = picked != null,
             modifier = Modifier.fillMaxWidth().padding(16.dp),
         )
+    }
+}
+
+/** An answer of the two water games: once something is [picked], the right one turns green and a wrong choice red. */
+@Composable
+internal fun GameOption(text: String, right: Boolean, picked: String?, onPick: () -> Unit) {
+    val c = ZnakyTheme.colors
+    val correct = picked != null && right
+    val wrong = picked == text && !right
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (correct) c.successTint else if (wrong) c.errorTint else c.surface)
+            .border(1.5.dp, if (correct) c.success else if (wrong) c.error else c.separator, shape)
+            .clickable(enabled = picked == null, role = Role.Button, onClick = onPick)
+            .semantics { if (correct) stateDescription = "Правильно" else if (wrong) stateDescription = "Помилка" }
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) { Text(text, style = ZnakyType.callout, color = c.textPrimary) }
+}
+
+/** «9 із 10» at the end of a water game. */
+@Composable
+internal fun ColumnScope.GameResult(right: Int, total: Int, what: String, backTitle: String, onAgain: () -> Unit, onBack: () -> Unit) {
+    val c = ZnakyTheme.colors
+    Column(Modifier.weight(1f).fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Text("$right із $total", style = ZnakyType.largeTitle, color = c.textPrimary, modifier = Modifier.semantics { heading() })
+        Text(what, style = ZnakyType.callout, color = c.textSecondary)
+    }
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ZButton("Ще раз", onClick = onAgain, modifier = Modifier.fillMaxWidth())
+        ZButton(backTitle, onClick = onBack, kind = ButtonKind.Tinted, modifier = Modifier.fillMaxWidth())
     }
 }

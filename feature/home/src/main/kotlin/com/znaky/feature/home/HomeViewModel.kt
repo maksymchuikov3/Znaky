@@ -136,6 +136,7 @@ sealed interface HomeUiState {
         val theory: LessonProgress = LessonProgress(0, 0),
         /** How many chapters of the guide «Основи керування ТЗ» are read to the end. */
         val guideRead: Int = 0,
+        val boatGuideRead: Int = 0,
         /** The question to ask over home, if there is one. */
         val prompt: HomePrompt? = null,
     ) : HomeUiState {
@@ -317,7 +318,7 @@ class HomeViewModel @Inject constructor(
 
     private val guide = callbackFlow {
         val prefs = context.getSharedPreferences("theory_read", Context.MODE_PRIVATE)
-        fun send() { trySend(guideChapters(prefs.getStringSet("read", emptySet()).orEmpty())) }
+        fun send() { val read = prefs.getStringSet("read", emptySet()).orEmpty(); trySend(guideChapters(read) to boatGuideChapters(read)) }
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> send() }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         send()
@@ -350,7 +351,7 @@ class HomeViewModel @Inject constructor(
                 val (p, c, k) = ex
                 val (resume, closed, lessons) = k.first
                 HomeUiState.Ready(
-                    st.second, st.first, category, p, c, resume, closed, lessons, theory = k.third.first, guideRead = k.third.second,
+                    st.second, st.first, category, p, c, resume, closed, lessons, theory = k.third.first, guideRead = k.third.second.first, boatGuideRead = k.third.second.second,
                     prompt = homePrompt(category.vehicle, k.second, resume),
                 )
             }
@@ -363,6 +364,11 @@ internal fun guideChapters(read: Set<String>): Int = (1..GUIDE_CHAPTERS).count {
 
 /** Chapters in assets/pdr/osnovy.json of feature:learn. */
 internal const val GUIDE_CHAPTERS = 9
+
+/** The same for «Основи судноводіння» (assets/pdr/sudno.json). */
+internal fun boatGuideChapters(read: Set<String>): Int = (1..BOAT_GUIDE_CHAPTERS).count { "sudno-$it" in read }
+
+internal const val BOAT_GUIDE_CHAPTERS = 10
 
 /** What home still has to ask about; [offeredAt] is the [step] at which the plan was offered. */
 internal data class HomeOffers(val checkDate: Boolean = false, val plan: Boolean = false, val reminder: Boolean = false, val offeredAt: String? = null)

@@ -53,7 +53,7 @@ import java.io.File
 class ReaderShotsTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
-    private val books = listOf(PdrText.PDR, PdrText.GUIDE).associateWith { runBlocking { PdrText.load(ApplicationProvider.getApplicationContext(), it) } }
+    private val books = listOf(PdrText.PDR, PdrText.GUIDE, PdrText.BOAT_GUIDE).associateWith { runBlocking { PdrText.load(ApplicationProvider.getApplicationContext(), it) } }
     private var bookKey by mutableStateOf(PdrText.PDR)
     private val book get() = books.getValue(bookKey)
     private var textSize by mutableStateOf(1f)
@@ -116,9 +116,9 @@ class ReaderShotsTest {
     /** The guide has pieces of its own (numbered items, quotes, tables, scenes): they fit in the largest text too. */
     @Test
     fun everyPageOfTheGuideFitsTheScreen() {
-        bookKey = PdrText.GUIDE
         setReader(draw = false)
-        for (size in listOf(1f, 1.6f)) for (s in book.sections) {
+        for (key in listOf(PdrText.GUIDE, PdrText.BOAT_GUIDE)) for (size in listOf(1f, 1.6f)) for (s in books.getValue(key).sections) {
+            bookKey = key
             textSize = size
             section = s.n
             rule.waitForIdle()
@@ -126,7 +126,7 @@ class ReaderShotsTest {
                 val m = metrics!!
                 pages.forEachIndexed { i, p ->
                     val used = p.pieces.sumOf { m.height(it) } + (p.pieces.size - 1).coerceAtLeast(0) * m.gap
-                    assertTrue("Глава ${s.n}, розмір $size, стор. ${i + 1}: $used > ${m.pageHeight}", used <= m.pageHeight)
+                    assertTrue("$key, глава ${s.n}, розмір $size, стор. ${i + 1}: $used > ${m.pageHeight}", used <= m.pageHeight)
                     p.pieces.filterIsInstance<Piece.Grid>().forEach { g ->
                         val total = m.columns(g).sum() + with(Density(rule.activity)) { PageMetrics.CELL_GAP.roundToPx() } * (g.rows[0].size - 1)
                         assertTrue("Глава ${s.n}: таблиця $total > ${m.width}", total <= m.width)
@@ -143,7 +143,7 @@ class ReaderShotsTest {
         setReader(draw = false)
         rule.waitForIdle()
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        for (key in listOf(PdrText.PDR, PdrText.BOAT, PdrText.PSVV, PdrText.GUIDE)) {
+        for (key in listOf(PdrText.PDR, PdrText.BOAT, PdrText.PSVV, PdrText.GUIDE, PdrText.BOAT_GUIDE)) {
             val rules = runBlocking { PdrText.load(context, key) }
             for (s in rules.sections) rule.runOnIdle {
                 val shown = buildReaderPages(context, key, s, s.readerPoints(), metrics!!)
@@ -175,7 +175,8 @@ class ReaderShotsTest {
         setReader()
         // §1.1 without a picture, the long §1.10 over several pages, a picture page, tables 22.5 and 31.4.
         val wanted = listOf(1 to "1.1", 1 to "1.10", 8 to "8.7.3", 22 to "22.5", 31 to "31.4").map { PdrText.PDR to it } +
-            listOf(1 to "1.1", 4 to "4.1", 7 to "7.5").map { PdrText.GUIDE to it }
+            listOf(1 to "1.1", 4 to "4.1", 7 to "7.5").map { PdrText.GUIDE to it } +
+            listOf(1 to "1.1", 2 to "2.1", 9 to "9.2").map { PdrText.BOAT_GUIDE to it }
         for ((night, name) in listOf(false to "light", true to "dark")) {
             colors = if (night) Night else Paper
             for ((key, place) in wanted) {

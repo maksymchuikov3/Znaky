@@ -499,9 +499,10 @@ CHAPTERS = [
 ]
 
 
-def build():
+def build(chapters=None, title="Основи керування ТЗ", subtitle="Посібник, не текст ПДР"):
+    """The book of [chapters]; the guide for boats (sudno.py) is put together here too."""
     sections, number = [], 0
-    for i, (title, summary, intro, parts) in enumerate(CHAPTERS, 1):
+    for i, (name, summary, intro, parts) in enumerate(chapters or CHAPTERS, 1):
         points = []
         for j, (heading, blocks) in enumerate(parts, 1):
             assert len(heading) <= 27, heading
@@ -512,9 +513,9 @@ def build():
                     for theme in "LD":
                         assert (STILLS / f"{b['src']}_{theme}.webp").is_file(), f"немає картинки {b['src']}_{theme}"
             points.append({"n": f"{i}.{j}", "heading": heading, "blocks": blocks})
-        sections.append({"n": i, "title": title, "summary": summary, "intro": intro, "points": points})
+        sections.append({"n": i, "title": name, "summary": summary, "intro": intro, "points": points})
     book = {
-        "title": "Основи керування ТЗ", "subtitle": "Посібник, не текст ПДР", "source": "Власний посібник застосунку",
+        "title": title, "subtitle": subtitle, "source": "Власний посібник застосунку",
         "sourceUrl": "", "edition": "2027", "unit": "Глава", "guide": True, "sections": sections,
     }
     own = json.dumps([b for s in sections for q in s["points"] for b in s["intro"] + q["blocks"] if b["t"] != "law"], ensure_ascii=False)

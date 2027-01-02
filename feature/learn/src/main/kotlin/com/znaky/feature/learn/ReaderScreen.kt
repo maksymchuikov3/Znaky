@@ -163,7 +163,7 @@ internal fun ReaderScreen(
     val saved by viewModel.bookmarks.collectAsStateWithLifecycle()
     val sectionNo = book?.sectionNumber(s.n)
     val unit = book?.unit ?: "Розділ"
-    val guide = bookKey == PdrText.GUIDE
+    val guide = PdrText.isGuide(bookKey)
     fun pageTitle(i: Int) = points[i].let { p -> if (guide) "${p.n} ${p.heading.orEmpty()}" else if (p.note) "Сторінка ${i + 1}" else "п. ${p.label}" }
     val sectionTitle = "$unit $sectionNo · ${s.title}".replace("|", " ")
     // Pages saved before they moved to «Збережене» (kept only in the reader's own settings).
