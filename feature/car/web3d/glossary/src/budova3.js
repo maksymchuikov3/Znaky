@@ -53,7 +53,7 @@ S.bd_vidsik = {bench: true, duration: 9, still: 1.9, camera: section, build(k) {
   const g = cutHull(k); k.floor(-1.9); k.box(1.5, .62, .8, k.M(k.T.red, {roughness: .45}), 1.0, -.12, .15, g, .12); k.rod(.13, .14, k.black, 1.0, .25, .15, g); k.box(1.1, .6, .7, k.cast, -1.7, -.15, .15, g, .1); k.tube([[.3, -.2, .3], [-.4, -.3, .35], [-1.15, -.2, .3]], .05, k.black, g);
   const P = [[-.3, -.5, .3], [-.35, .3, .3], [-.35, 1.0, .3], [-.9, 1.25, .3]]; k.tube(P, .16, k.glass(k.dark ? '#FFFFFF' : '#7F8EA3', .4), g); const fan = k.group(g, -.33, .15, .3); for (let i = 0; i < 4; i++) { const b = k.box(.2, .03, .09, k.accent, .1, 0, 0, k.group(fan), .01); b.parent.rotation.y = i * PI / 2; }
   const V = Array.from({length: 26}, (_, i) => { const m = k.M(k.T.oil, {transparent: true}).clone(), a = k.add(new k.THREE.SphereGeometry(.13, 14, 10), m, 0, 0, 0, g); a.castShadow = false; return [a, m, ((i * 37) % 26) / 26, ((i * 11) % 7) / 7]; }), out = k.flow([...P, [-2.0, 1.55, .3]], 9, k.T.oil, .08, g);
-  return t => { const on = wave(2.4, 3, 7.2, 7.8, t), amount = smooth(0, 1.4, t) - smooth(3, 7, t); V.forEach(([a, m, x, y], i) => { a.position.set(-2.1 + 4.2 * x + .1 * Math.sin(t * 1.3 + i), -.58 + .22 * y + .03 * Math.sin(t * 2 + i), .3); m.opacity = .8 * amount; a.visible = amount > .02; }); fan.rotation.y = 9 * Math.max(0, t - 2.4); out.set(t * 2, on); };
+  return t => { const on = wave(2.4, 3, 7.2, 7.8, t), amount = smooth(0, 1.4, t) - smooth(3, 7, t); V.forEach(([a, m, x, y], i) => { a.position.set(-1.55 + 3.2 * x + .1 * Math.sin(t * 1.3 + i), -.5 + .2 * y + .03 * Math.sin(t * 2 + i), .3); m.opacity = .8 * amount; a.visible = amount > .02; }); fan.rotation.y = 9 * Math.max(0, t - 2.4); out.set(t * 2, on); };
 }};
 
 // Life jacket, ring and paddle.

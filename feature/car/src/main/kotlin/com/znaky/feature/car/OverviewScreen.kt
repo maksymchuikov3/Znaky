@@ -133,7 +133,7 @@ private fun ModelCard(vehicle: String, modifier: Modifier, onClick: () -> Unit) 
         VehiclePreview(vehicle, ContentScale.Crop)
         Text(
             "Відкрити 3D", style = ZnakyType.callout, fontWeight = FontWeight.SemiBold, color = c.onPrimaryTint,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp).background(c.primaryTint, CircleShape).padding(horizontal = 16.dp, vertical = 9.dp),
+            modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).background(c.primaryTint, CircleShape).padding(horizontal = 16.dp, vertical = 9.dp),
         )
     }
 }

@@ -177,8 +177,9 @@ internal fun TopicScreen(
     Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding()) {
         Header(topic.title, if (alone) null else "${at + 1} / ${block.topics.size}", "Тема ${at + 1} із ${block.topics.size}", onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (page.lesson == null) MovingPicture(page.pic, c.isDark, page.about)
+            // Above the scene: the chips stay in place whatever the page shows.
             if (topic.pages.size > 1) PageChips(topic.pages.map { it.label }, open) { open = it }
+            if (page.lesson == null) MovingPicture(page.pic, c.isDark, page.about)
             if (page.lesson != null) lessons?.let { StepPage(it, page.lesson) }
             else {
                 Panel {
