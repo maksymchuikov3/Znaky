@@ -39,6 +39,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object OfficerGuideRoute
 /** «Основи керування ТЗ»: the contents of our own guide; its chapters open in the reader. */
 @Serializable data object GuideRoute
+/** «Основи судноводіння»: the same for skippers of small craft. */
+@Serializable data object BoatGuideRoute
 /** «Медицина»: first aid after a crash. */
 @Serializable data object MedicineRoute
 
@@ -131,7 +133,10 @@ fun NavGraphBuilder.learnScreens(
         OfficerScreen(onBack = back, onTest = { onPractice("tr-08", "Тест · регулювальник", null, "егулювальник") })
     }
     composable<GuideRoute> {
-        GuideScreen(onBack = back, onOpen = { navController.navigate(ReaderRoute(it, PdrText.GUIDE)) })
+        GuideScreen(PdrText.GUIDE, onBack = back, onOpen = { navController.navigate(ReaderRoute(it, PdrText.GUIDE)) })
+    }
+    composable<BoatGuideRoute> {
+        GuideScreen(PdrText.BOAT_GUIDE, onBack = back, onOpen = { navController.navigate(ReaderRoute(it, PdrText.BOAT_GUIDE)) })
     }
     composable<MedicineRoute> {
         MedicineScreen(onBack = back, onTest = { onPractice("fa-37", "Тест · домедична допомога", null, null) })

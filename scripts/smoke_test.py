@@ -309,6 +309,8 @@ DEFAULT_STEPS = [
     "Налаштування", "Тип транспорту", "Човен", "Зберегти", "BACK", "SHOT:home-boat",
     "Почати навчання", "Далі", "SHOT:boat-lesson", "Відкрити пункт", "SHOT:boat-point", "BACK", "BACK", "BACK", "Продовжити навчання", "BACK", "BACK",
     "Довідник", "SHOT:boat-guide", "BACK",
+    "Усі питання", "SHOT:boat-questions", "BACK", "Вогні суден", "SHOT:boat-lights", "BACK",
+    "Основи судноводіння", "SHOT:boat-basics", "Річка", "WAIT:3", "SHOT:boat-basics-2", "BACK", "BACK",
     "Знаки", "SHOT:boat-signs", "А.1", "SHOT:boat-sign", "BACK", "Назвати знак", "BACK", "BACK",
     "TAB:Тест", "SHOT:boat-test", "Почати тест", "SHOT:boat-question", "Закрити", "Завершити", "SHOT:boat-result", "Розібрати 10 питань", "SHOT:boat-review", "BACK", "На головну",
     "TAB:Профіль", "SHOT:profile-boat", "Продовжити курс", "BACK", "TAB:Головна",

@@ -87,6 +87,7 @@ import com.znaky.feature.learn.WaterLightsRoute
 import com.znaky.feature.learn.WaterQuestionsRoute
 import com.znaky.feature.learn.WaterSignsRoute
 import com.znaky.feature.learn.SignSprintRoute
+import com.znaky.feature.learn.BoatGuideRoute
 import com.znaky.feature.learn.GuideRoute
 import com.znaky.feature.learn.OfficerGuideRoute
 import com.znaky.feature.learn.learnScreens
@@ -198,6 +199,7 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                     HomeSection.BOAT_COURSE -> open(CourseRoute("boat"))
                     HomeSection.BOAT_SIGNS -> open(WaterSignsRoute)
                     HomeSection.BOAT_LIGHTS -> open(WaterLightsRoute)
+                    HomeSection.BOAT_BASICS -> open(BoatGuideRoute)
                     HomeSection.BOAT_QUESTIONS -> open(WaterQuestionsRoute)
                     HomeSection.ANATOMY_MOTO -> open(OverviewRoute("moto"))
                     HomeSection.ANATOMY_BOAT -> open(OverviewRoute("boat"))

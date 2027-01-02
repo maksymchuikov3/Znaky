@@ -174,6 +174,8 @@ enum class HomeSection {
     BOAT_SIGNS,
     /** The figures of annex 1 as a test. */
     BOAT_LIGHTS,
+    /** «Основи судноводіння», our own guide. */
+    BOAT_BASICS,
     /** The whole official list of questions for skippers. */
     BOAT_QUESTIONS,
     ANATOMY_MOTO,
@@ -540,6 +542,7 @@ private val TileArt = mapOf(
     "list" to (R.drawable.tile_ill_list to R.drawable.tile_ill_list_dark),
     "lights" to (R.drawable.tile_water_lights to R.drawable.tile_water_lights),
     "signs" to (R.drawable.tile_water_sign to R.drawable.tile_water_sign),
+    "skipper" to (R.drawable.tile_ill_helm to R.drawable.tile_ill_helm_dark),
     "basics" to (R.drawable.tile_ill_wheel to R.drawable.tile_ill_wheel_dark),
     "overview" to (R.drawable.tile_ill_car to R.drawable.tile_ill_car_dark),
 )
@@ -602,7 +605,13 @@ private fun homeTiles(state: HomeUiState.Ready): List<HomeTile> {
         val guide = HomeTile(
             "guide", "Довідник", "2 документи", R.drawable.ph_book_open_text, Color(0xFFC9D5F2), Color(0xFF1E2B4A), HomeSection.LEARN,
         )
-        return listOf(list, lights, signs, guide, saved, glossary, overview)
+        val skipper = HomeTile(
+            "skipper", "Основи судноводіння",
+            if (state.boatGuideRead > 0) "${state.boatGuideRead} з $BOAT_GUIDE_CHAPTERS глав" else "$BOAT_GUIDE_CHAPTERS глав",
+            R.drawable.ph_book_open_text, Color(0xFFC9D5F2), Color(0xFF1E2B4A), HomeSection.BOAT_BASICS,
+            inRow = true,
+        )
+        return listOf(list, lights, signs, guide, saved, glossary, overview, skipper)
     }
     val basics = HomeTile(
         "basics", "Основи керування ТЗ",

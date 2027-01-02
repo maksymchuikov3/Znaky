@@ -35,10 +35,10 @@ import com.znaky.core.designsystem.component.TopBar
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
 
-/** «Основи керування ТЗ»: the chapters of our own guide, each with what is inside and a check once it is read. */
+/** «Основи керування ТЗ» or, for skippers, «Основи судноводіння»: the chapters of our own guide [key], each with what is inside and a check once it is read. */
 @Composable
-internal fun GuideScreen(onBack: () -> Unit, onOpen: (Int) -> Unit, viewModel: RulesViewModel = hiltViewModel()) {
-    val loaded by viewModel.book(PdrText.GUIDE).collectAsStateWithLifecycle()
+internal fun GuideScreen(key: String, onBack: () -> Unit, onOpen: (Int) -> Unit, viewModel: RulesViewModel = hiltViewModel()) {
+    val loaded by viewModel.book(key).collectAsStateWithLifecycle()
     val book = loaded ?: return LoadingBox()
     val read by viewModel.read.collectAsStateWithLifecycle()
     val c = ZnakyTheme.colors
@@ -54,7 +54,7 @@ internal fun GuideScreen(onBack: () -> Unit, onOpen: (Int) -> Unit, viewModel: R
                 Text("${book.subtitle}. Цитати Правил виділено синім, поради з практики зеленим", style = ZnakyType.callout, color = c.textSecondary)
             }
         }
-        items(book.sections, key = { it.n }) { s -> ChapterRow(s, "${PdrText.GUIDE}-${s.n}" in read) { onOpen(s.n) } }
+        items(book.sections, key = { it.n }) { s -> ChapterRow(s, "$key-${s.n}" in read) { onOpen(s.n) } }
     }
 }
 

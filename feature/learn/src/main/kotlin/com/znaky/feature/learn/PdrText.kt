@@ -97,12 +97,17 @@ internal object PdrText {
     /**
      * Book keys: «pdr» — ПДР (assets/pdr/pdr.json), «boat» — rules for small vessels (assets/pdr/boat.json),
      * «psvv» — Правила судноплавства на внутрішніх водних шляхах України (assets/pdr/psvv.json),
-     * «osnovy» — our own guide «Основи керування ТЗ» (assets/pdr/osnovy.json, from tools/content/osnovy.py).
+     * «osnovy» — our own guide «Основи керування ТЗ» (assets/pdr/osnovy.json, from tools/content/osnovy.py),
+     * «sudno» — its counterpart for skippers «Основи судноводіння» (assets/pdr/sudno.json, from tools/content/sudno.py).
      */
     const val PDR = "pdr"
     const val BOAT = "boat"
     const val PSVV = "psvv"
     const val GUIDE = "osnovy"
+    const val BOAT_GUIDE = "sudno"
+
+    /** Our own text, not a book of the rules. */
+    fun isGuide(key: String) = key == GUIDE || key == BOAT_GUIDE
 
     private val json = Json { ignoreUnknownKeys = true }
 

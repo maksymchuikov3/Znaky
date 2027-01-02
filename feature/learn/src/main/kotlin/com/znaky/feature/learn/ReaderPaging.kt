@@ -352,7 +352,7 @@ internal fun buildReaderPages(context: android.content.Context, bookKey: String,
             }
             s.points.take(s.points.indexOfFirst { it === p }.coerceAtLeast(0)).takeLastWhile { !it.isRead() }
                 .filter { !it.excluded && it.heading != null }.forEach { addAll(pointPieces(it, emptyList(), null)) }
-            if (bookKey == PdrText.GUIDE) addAll(guidePieces(p))
+            if (PdrText.isGuide(bookKey)) addAll(guidePieces(p))
             else addAll(
                 pointPieces(
                     p,

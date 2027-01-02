@@ -89,6 +89,7 @@ class HomeVehicleTest {
     private var due by mutableIntStateOf(23)
     private var read by mutableIntStateOf(15)
     private var guideRead by mutableIntStateOf(0)
+    private var boatGuideRead by mutableIntStateOf(0)
     private var datesAsked = 0
     private var vehicleAsked = 0
     private var editing = false
@@ -106,7 +107,7 @@ class HomeVehicleTest {
                                 saved = 3, streak = 2, category = category,
                                 plan = HomePlan(examDate = examDate, daysLeft = examDate?.let { 24 }, readiness = readiness, answeredToday = 12, todayTarget = 40),
                                 counts = HomeCounts(questions = if (category.isWater) 92 else 1762, due = if (practised) due else 0, saved = if (practised) 3 else 0, mistakes = mistakes, practised = practised),
-                                resume = resume, lessons = LessonProgress(2, 8), bannerClosed = planClosed, theory = LessonProgress(read, 34), guideRead = guideRead,
+                                resume = resume, lessons = LessonProgress(2, 8), bannerClosed = planClosed, theory = LessonProgress(read, 34), guideRead = guideRead, boatGuideRead = boatGuideRead,
                             ),
                             tileOrder = order,
                             onOpenSection = { opened += it },
@@ -179,6 +180,25 @@ class HomeVehicleTest {
     fun theDrivingGuideHasAsManyChaptersAsItsBook() {
         val book = org.json.JSONObject(File("../learn/src/main/assets/pdr/osnovy.json").readText())
         assertEquals(GUIDE_CHAPTERS, book.getJSONArray("sections").length())
+        val boat = org.json.JSONObject(File("../learn/src/main/assets/pdr/sudno.json").readText())
+        assertEquals(BOAT_GUIDE_CHAPTERS, boat.getJSONArray("sections").length())
+    }
+
+    /** Its counterpart «Основи судноводіння» is a row of the boat only. */
+    @Test
+    @Config(qualifiers = "w360dp-h1400dp-xhdpi")
+    fun theSkipperGuideIsARowOfTheBoat() {
+        rule.onAllNodesWithText("Основи судноводіння").assertCountEquals(0)
+        category = LicenseCategory.BOAT
+        resume = lesson
+        rule.onNodeWithText("10 глав").assertIsDisplayed()
+        boatGuideRead = boatGuideChapters(setOf("sudno-1", "sudno-10", "sudno-11", "osnovy-2", "boat-3"))
+        rule.onNodeWithText("2 з 10 глав").assertIsDisplayed()
+        save("home-boat-guide-light")
+        rule.onNodeWithText("Основи судноводіння").performClick()
+        assertEquals(listOf(HomeSection.BOAT_BASICS), opened)
+        dark = true
+        save("home-boat-guide-dark")
     }
 
     @Test
