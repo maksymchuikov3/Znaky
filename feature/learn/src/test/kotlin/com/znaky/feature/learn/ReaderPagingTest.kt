@@ -53,4 +53,32 @@ class ReaderPagingTest {
         assertEquals(2, p.size)
         assertEquals(TextKind.Rule, (p[1].pieces.first() as Piece.Txt).kind)
     }
+
+    // The end of a section is 50 px tall here, as a picture.
+    private val end = Piece.End("1", "Розділ", 79, "2" to "Обов’язки")
+    private fun ended(vararg points: List<Piece>) = paginate(points.toList(), 100, 2, ::h, ::split, end).also { p ->
+        assertEquals(end, p.last().pieces.last())
+        assertEquals(1, p.sumOf { page -> page.pieces.count { it is Piece.End } })
+        assertTrue("Кінець розділу сам на сторінці", p.last().pieces.size > 1)
+        assertTrue(p.all { used(it) <= 100 })
+    }
+
+    @Test fun theEndStandsUnderTheLastText() {
+        assertEquals(1, ended(listOf(t(1, TextKind.Rule), t(3))).size)
+    }
+
+    @Test fun theLastPointMovesToTheEndThatDoesNotFit() {
+        val p = ended(listOf(t(1, TextKind.Rule), t(4)), listOf(t(1, TextKind.Rule), t(2)))
+        assertEquals(2, p.size)
+        assertEquals(listOf(0), p[0].starts)
+        assertEquals(listOf(1), p[1].starts)
+    }
+
+    @Test fun aLongLastTextIsCutForTheEnd() {
+        val p = ended(listOf(t(1, TextKind.Rule), t(8)))
+        assertEquals(2, p.size)
+        // The «§» line keeps some of its text, and no line is lost.
+        assertEquals(2, p[0].pieces.size)
+        assertEquals(8, p.flatMap { it.pieces }.filterIsInstance<Piece.Txt>().filter { it.kind == TextKind.Body }.sumOf { it.text.length })
+    }
 }
