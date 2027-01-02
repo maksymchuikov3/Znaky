@@ -289,7 +289,9 @@ DEFAULT_STEPS = [
     # Every gear opens the same settings screen.
     "Налаштування", "Дата іспиту і план", "BACK", "SHOT:home-settings", "BACK",
     # Home: «Теорія ПДР» opens the contents and does not start the course; «Почати навчання» opens the first section.
-    "Теорія ПДР", "BACK", "Почати навчання", "SEE:МЕНЮ", "SHOT:resume-section", "Пункти", "SEE:Як книга", "SHOT:section-points", "Як книга", "SEE:МЕНЮ", "BACK", "BACK", "SEE:Продовжити навчання", "SEE:Розділ 1. Загальні положення", "SHOT:home-resume",
+    "Теорія ПДР", "BACK", "Почати навчання", "SEE:Як книга", "SEE:1.1", "SHOT:section-points", "Як книга", "SEE:МЕНЮ", "SHOT:resume-section", "Пункти", "SEE:Як книга", "BACK",
+    # A section opens in «Пункти» from the contents too, with «Як книга» beside it (Maks, 2027-01-02).
+    "Загальні положення", "SEE:Як книга", "SEE:1.1", "BACK", "BACK", "SEE:Продовжити навчання", "SEE:Розділ 1. Загальні положення", "SHOT:home-resume",
     "Теорія ПДР", "Дорожні знаки",
     # The game is dark in the light theme too: the status bar icons must be light there.
     "Гра", "SHOT:game-status-bar", "BACK", "BACK",

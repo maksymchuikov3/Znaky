@@ -38,7 +38,9 @@ class DataStoreResumeStore @Inject constructor(
     @Serializable
     private data class SavedPlace(
         val book: String, val section: Int, val point: String, val label: String, val index: Int,
-        val asBook: Boolean, val finished: Boolean, val at: Long,
+        val finished: Boolean, val at: Long,
+        /** «asBook» of 0.1.60–0.1.62 is ignored: sections opened as a book there without being asked to. */
+        val bookView: Boolean = false,
     )
 
     @Serializable
@@ -54,7 +56,7 @@ class DataStoreResumeStore @Inject constructor(
         .distinctUntilChanged()
         .map { text ->
             text?.let { runCatching { json.decodeFromString<SavedPlace>(it) }.getOrNull() }
-                ?.let { ReadingPlace(it.book, it.section, it.point, it.label, it.index, it.asBook, it.finished, it.at) }
+                ?.let { ReadingPlace(it.book, it.section, it.point, it.label, it.index, it.bookView, it.finished, it.at) }
                 ?: lastSection(vehicle)
         }
         .flowOn(Dispatchers.IO)
@@ -90,7 +92,7 @@ class DataStoreResumeStore @Inject constructor(
     }
 
     override suspend fun saveReading(vehicle: Vehicle, place: ReadingPlace) {
-        val saved = with(place) { SavedPlace(book, section, point, label, index, asBook, finished, savedAtMillis) }
+        val saved = with(place) { SavedPlace(book, section, point, label, index, finished, savedAtMillis, asBook) }
         dataStore.edit { it[readingKey(vehicle)] = json.encodeToString(saved) }
     }
 

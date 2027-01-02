@@ -73,8 +73,8 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 /**
- * «Пункти»: the general view of a section, every point as a card with its full text, then the section test. The other
- * view is «Як книга» ([ReaderScreen]), which sections open in. No summary of the points at the top (Maks, 2026-12-30).
+ * «Пункти»: the general view of a section, every point as a card with its full text, then the section test. Sections
+ * open in it; the other view is «Як книга» ([ReaderScreen]). No summary of the points at the top (Maks, 2026-12-30).
  */
 @Composable
 internal fun RuleSectionScreen(
