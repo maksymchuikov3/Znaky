@@ -2,6 +2,7 @@ package com.znaky.feature.learn
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -134,6 +135,8 @@ class WaterTestsTest {
 
     @Test
     fun aSituationShowsItsClauseAfterTheAnswer() {
+        // No WebView under Robolectric: the still picture stays.
+        Settings.Global.putFloat(rule.activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
         case = Case.SITUATIONS
         show()
         val first = situations.first()
