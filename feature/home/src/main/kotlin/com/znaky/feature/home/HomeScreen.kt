@@ -176,6 +176,8 @@ enum class HomeSection {
     BOAT_LIGHTS,
     /** «Основи судноводіння», our own guide. */
     BOAT_BASICS,
+    /** «Ситуації на воді». */
+    BOAT_SITUATIONS,
     /** The whole official list of questions for skippers. */
     BOAT_QUESTIONS,
     ANATOMY_MOTO,
@@ -412,6 +414,7 @@ private const val LARGE_TILES = 4
 /** The official list for skippers and the figures of annex 1; a test compares them with feature:learn. */
 internal const val BOAT_LIST = 435
 internal const val BOAT_FIGURES = 73
+internal const val BOAT_SITUATIONS = 18
 
 @Composable
 private fun TilesTitle(text: String, modifier: Modifier = Modifier) {
@@ -540,6 +543,7 @@ private val TileArt = mapOf(
     "situations" to (R.drawable.tile_ill_sit to R.drawable.tile_ill_sit_dark),
     "guide" to (R.drawable.tile_ill_list to R.drawable.tile_ill_list_dark),
     "list" to (R.drawable.tile_ill_list to R.drawable.tile_ill_list_dark),
+    "water" to (R.drawable.tile_water_situations to R.drawable.tile_water_situations),
     "lights" to (R.drawable.tile_water_lights to R.drawable.tile_water_lights),
     "signs" to (R.drawable.tile_water_sign to R.drawable.tile_water_sign),
     "skipper" to (R.drawable.tile_ill_helm to R.drawable.tile_ill_helm_dark),
@@ -604,6 +608,10 @@ private fun homeTiles(state: HomeUiState.Ready): List<HomeTile> {
         )
         val guide = HomeTile(
             "guide", "Довідник", "2 документи", R.drawable.ph_book_open_text, Color(0xFFC9D5F2), Color(0xFF1E2B4A), HomeSection.LEARN,
+            inRow = true,
+        )
+        val water3D = HomeTile(
+            "water", "Ситуації на воді", "$BOAT_SITUATIONS ситуацій у 3D", R.drawable.ph_path, Color(0xFFDCCFF5), Color(0xFF2E1F52), HomeSection.BOAT_SITUATIONS,
         )
         val skipper = HomeTile(
             "skipper", "Основи судноводіння",
@@ -611,7 +619,7 @@ private fun homeTiles(state: HomeUiState.Ready): List<HomeTile> {
             R.drawable.ph_book_open_text, Color(0xFFC9D5F2), Color(0xFF1E2B4A), HomeSection.BOAT_BASICS,
             inRow = true,
         )
-        return listOf(list, lights, signs, guide, saved, glossary, overview, skipper)
+        return listOf(list, water3D, lights, signs, guide, saved, glossary, overview, skipper)
     }
     val basics = HomeTile(
         "basics", "Основи керування ТЗ",

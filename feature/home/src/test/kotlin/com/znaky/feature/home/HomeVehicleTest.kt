@@ -206,6 +206,7 @@ class HomeVehicleTest {
         fun count(file: String, list: String) = org.json.JSONObject(File("../learn/src/main/assets/water/$file").readText()).getJSONArray(list).length()
         assertEquals(BOAT_LIST, count("questions.json", "questions"))
         assertEquals(BOAT_FIGURES, count("lights.json", "figures"))
+        assertEquals(BOAT_SITUATIONS, count("situations.json", "situations"))
     }
 
     /** The course changes from the card; the exam has a tab of its own. */
@@ -217,7 +218,7 @@ class HomeVehicleTest {
     }
 
     @Test
-    @Config(qualifiers = "w360dp-h1200dp-xhdpi")
+    @Config(qualifiers = "w360dp-h1500dp-xhdpi")
     fun theBoatHasLessonsAndNoExam() {
         category = LicenseCategory.BOAT
         resume = lesson
@@ -225,9 +226,9 @@ class HomeVehicleTest {
         rule.onNodeWithText("Урок 3. Розходження та обгін").assertIsDisplayed()
         rule.onNodeWithText("Продовжити навчання").performClick()
         assertEquals(listOf<ResumeTarget>(lesson), resumed)
-        for (text in listOf("Уроки", "Курс · Пройдено 2 із 8 уроків", "Усі питання", "Вогні суден", "Знаки", "Довідник", "Збережене", "Будова судна")) rule.onNodeWithText(text).performClick()
+        for (text in listOf("Уроки", "Курс · Пройдено 2 із 8 уроків", "Усі питання", "Ситуації на воді", "Вогні суден", "Знаки", "Довідник", "Збережене", "Будова судна")) rule.onNodeWithText(text).performClick()
         assertEquals(
-            listOf(HomeSection.BOAT_COURSE, HomeSection.BOAT_COURSE, HomeSection.BOAT_QUESTIONS, HomeSection.BOAT_LIGHTS, HomeSection.BOAT_SIGNS, HomeSection.LEARN, HomeSection.BOOKMARKS, HomeSection.ANATOMY_BOAT),
+            listOf(HomeSection.BOAT_COURSE, HomeSection.BOAT_COURSE, HomeSection.BOAT_QUESTIONS, HomeSection.BOAT_SITUATIONS, HomeSection.BOAT_LIGHTS, HomeSection.BOAT_SIGNS, HomeSection.LEARN, HomeSection.BOOKMARKS, HomeSection.ANATOMY_BOAT),
             opened,
         )
     }

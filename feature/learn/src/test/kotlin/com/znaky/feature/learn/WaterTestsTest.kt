@@ -38,7 +38,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import kotlin.random.Random
 
-/** «Усі питання» and «Вогні суден» of the skipper course. Pictures go to build/reader-shots. */
+/** «Усі питання», «Вогні суден» and «Ситуації на воді» of the skipper course. Pictures go to build/reader-shots. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "w393dp-h851dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -110,11 +110,59 @@ class WaterTestsTest {
         }
     }
 
-    private enum class Case { LIST, LIGHTS }
+    /** Nothing is asked without a clause, and the clause is the text of the book that «Відкрити пункт» opens. */
+    @Test
+    fun theSituationsRestOnTheRulesWordForWord() {
+        val json = Json { ignoreUnknownKeys = true }
+        val books = listOf("psvv", "boat").associateWith { json.decodeFromString(PdrBook.serializer(), File(assets, "pdr/$it.json").readText()) }
+        val car = File("../car/src/main/assets")
+        val bundle = File(car, "glossary3d/scenes.js").readText()
+        assertEquals(situations.size, situations.distinctBy { it.id }.size)
+        situations.forEach { s ->
+            assertEquals(s.id, 3, s.options.distinct().size)
+            assertTrue(s.id, s.right in s.options.indices && s.why.isNotBlank() && s.scene.isNotBlank() && s.rules.isNotEmpty())
+            s.rules.forEach { r ->
+                val point = books.getValue(r.book).sections.first { it.n == r.section }.points[r.at]
+                assertEquals(s.id, r.point, point.n)
+                val lines = point.blocks.map { listOfNotNull(it.mark, it.text).joinToString(" ") }
+                r.text.lines().forEach { part -> assertTrue("${s.id}: $part", lines.any { part.removePrefix("… ").removeSuffix(" …") in it }) }
+            }
+            assertTrue("${s.picture}: run web3d/glossary/build.sh", Regex("\\b${s.picture}\\b").containsMatchIn(bundle))
+            assertTrue(s.picture, listOf("L", "D").all { File(car, "glossary/${s.picture}_$it.webp").exists() })
+        }
+    }
+
+    @Test
+    fun aSituationShowsItsClauseAfterTheAnswer() {
+        case = Case.SITUATIONS
+        show()
+        val first = situations.first()
+        rule.onNodeWithText("Розв’язано 0 з ${situations.size}", substring = true).assertIsDisplayed()
+        save("water-situations-list")
+        rule.onNodeWithText("Почати").performClick()
+        rule.onAllNodesWithText(first.why).assertCountEquals(0)
+        save("water-situations-question")
+        rule.onNodeWithText(first.options[first.right]).performScrollTo().performClick()
+        rule.onNodeWithText(first.why).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Відкрити пункт").performScrollTo().performClick()
+        assertEquals(listOf(first.rules.first().mark), opened)
+        assertEquals(setOf(first.id), solved)
+        save("water-situations-answer")
+        rule.onNodeWithText("Далі").performClick()
+        rule.onNodeWithText(situations[1].question).assertIsDisplayed()
+        // A wrong choice shows the right one and the clause, but does not count as solved.
+        rule.onNodeWithText(situations[1].options[(situations[1].right + 1) % 3]).performScrollTo().performClick()
+        rule.onNodeWithText(situations[1].why).performScrollTo().assertIsDisplayed()
+        assertEquals(setOf(first.id), solved)
+    }
+
+    private enum class Case { LIST, LIGHTS, SITUATIONS }
 
     private var case by mutableStateOf(Case.LIST)
     private var dark by mutableStateOf(false)
     private val opened = mutableListOf<String>()
+    private val situations = parseWaterSituations(File(assets, "water/situations.json").readText())
+    private var solved by mutableStateOf(emptySet<String>())
     private val rounds = lightsRounds(lights.figures, Random(5))
 
     private fun show() = rule.setContent {
@@ -123,6 +171,7 @@ class WaterTestsTest {
                 Box(Modifier.fillMaxSize().background(ZnakyTheme.colors.surface)) {
                     when (case) {
                         Case.LIST -> WaterQuestions(list, {}, { opened += "practice" })
+                        Case.SITUATIONS -> WaterSituationsContent(situations, solved, {}, { opened += it.mark }, { solved = solved + it })
                         Case.LIGHTS -> WaterLightsGame(rounds, {}, { opened += "${it.n}" }, {})
                     }
                 }
@@ -176,7 +225,7 @@ class WaterTestsTest {
     @Test
     fun saveShots() {
         show()
-        for (night in listOf(false, true)) for (what in Case.entries) {
+        for (night in listOf(false, true)) for (what in listOf(Case.LIST, Case.LIGHTS)) {
             dark = night
             case = what
             val theme = if (night) "dark" else "light"
