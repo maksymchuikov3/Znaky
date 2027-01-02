@@ -6,7 +6,6 @@ import androidx.compose.foundation.border
 import com.znaky.feature.car.CourseRoute
 import com.znaky.feature.car.GlossaryRoute
 import com.znaky.feature.car.OverviewRoute
-import com.znaky.feature.learn.MedicineRoute
 import com.znaky.feature.learn.SignsRoute
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
@@ -281,7 +280,6 @@ fun ZnakyApp(appViewModel: AppViewModel = hiltViewModel()) {
                     openResume(target)
                 },
                 onHome = { navController.popBackStack(HomeRoute, inclusive = false) },
-                onOpenMedicine = { open(MedicineRoute) },
             )
             examScreens(
                 navController,

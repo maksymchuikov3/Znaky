@@ -23,7 +23,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -42,6 +41,7 @@ import com.znaky.core.model.Answer
 import com.znaky.core.model.ExamBlock
 import com.znaky.core.model.KeyDetails
 import com.znaky.core.model.Question
+import com.znaky.core.model.Topic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -51,7 +51,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
-/** The end of a test, the start of a topic and the mark on a photo, 320 dp wide. CI prints the pictures from build/vehicle-shots. */
+/** The end of a test, the list of topics and the mark on a photo, 320 dp wide. CI prints the pictures from build/vehicle-shots. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "w320dp-h690dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -154,25 +154,27 @@ class FinishedTest {
         assertEquals(false, first.isFinished)
     }
 
+    /** The topics without a section of the Rules open the test at once; the note under their name has only published facts. */
     @Test
-    fun aTopicStartsWithItsNewQuestions() {
-        val started = mutableListOf<String?>()
-        var topic by mutableStateOf(TopicStartState("Мотоцикл: будова і терміни", "Мотоцикл · категорії A і A1", total = 13, fresh = 9, mistakes = 3))
-        show { TopicStart(topic, {}, { started += it }, null) }
-        rule.onNodeWithText("9 із 13 ще не показано").assertIsDisplayed()
-        rule.onNodeWithText("Почати").performClick()
-        rule.onNodeWithText("Помилки").performClick()
-        rule.onNodeWithText("Почати").performClick()
-        rule.onNodeWithText("Усі питання").performClick()
-        rule.onNodeWithText("Почати").performClick()
-        assertEquals(listOf(TopicFilter.NEW, TopicFilter.MISTAKES, null), started)
-        save("topic-start")
-        // Gone through without mistakes: only the whole topic is left.
-        topic = topic.copy(fresh = 0, mistakes = 0)
-        rule.onNodeWithText("Нові питання").assertIsNotEnabled()
-        rule.onNodeWithText("Помилки").assertIsNotEnabled()
-        rule.onNodeWithText("Почати").performClick()
-        assertNull(started.last())
+    fun theOtherTopicsAreNamedAndOpenAtOnce() {
+        fun topic(id: String, number: String, title: String, block: ExamBlock, count: Int) = TopicItem(Topic(id, number, title, block, count), null)
+        val topics = listOf(
+            topic("tr-34", "34", "Дорожня розмітка", ExamBlock.TRAFFIC_RULES, 35),
+            topic("rs-35", "35", "Основи безпечного водіння", ExamBlock.ROAD_SAFETY, 171),
+            topic("fa-37", "37", "Надання домедичної допомоги", ExamBlock.FIRST_AID, 60),
+        )
+        show { TopicsList(topics, { opened += it }, {}) }
+        rule.onNodeWithText("Інші теми іспиту").assertIsDisplayed()
+        rule.onNodeWithText("Не входять до 34 розділів ПДР. На іспиті: безпека руху — 4 питання, будова — 4, домедична допомога — 2.").assertIsDisplayed()
+        rule.onNodeWithText("Основи безпечного водіння").performClick()
+        assertEquals(listOf("rs-35"), opened)
+        save("topics-other")
+    }
+
+    @Test
+    fun aTopicGoesOnWithWhatWasNotShown() {
+        assertEquals(listOf("q8", "q9"), notShown(questions, List(8) { "q$it" }.toSet()).map { it.id })
+        assertEquals(questions, notShown(questions, questions.map { it.id }.toSet()))
     }
 
     @Test
