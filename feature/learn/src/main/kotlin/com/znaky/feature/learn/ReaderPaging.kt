@@ -41,6 +41,14 @@ internal sealed interface Piece {
     /** The guide: a live 3D scene, with the same caption as the other pictures. */
     data class Live(val scene: String, val caption: String, val description: String) : Piece
     data class Grid(val rows: List<List<String>>) : Piece
+    /**
+     * The end of a section, right under its last text or picture: the section test ([questions]; 0 = none) and the
+     * [next] section (number and title; null after the last one).
+     */
+    data class End(val number: String, val unit: String, val questions: Int, val next: Pair<String, String>?) : Piece {
+        val done: String get() = "${if (unit == "Глава") "Главу" else unit} $number прочитано"
+        val nextLabel: String get() = "Далі · ${unit.lowercase()} ${next?.first.orEmpty()}"
+    }
 }
 
 /** What the narrator reads in a piece: the running text, without captions and tables. */
@@ -69,6 +77,10 @@ internal class ReaderStyles(private val size: Float, private val family: FontFam
     }
     val caption = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     val panel = TextStyle(fontFamily = family, fontSize = (16.5f * size).sp, lineHeight = (25 * size).sp)
+    // The end of a section is a control, not the text of a book: it keeps its size when the text grows.
+    val endTitle = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+    val endNote = TextStyle(fontSize = 13.sp, lineHeight = 18.sp)
+    val endButton = TextStyle(fontSize = 17.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
     val badge = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold)
     // Four columns still have to fit: the table grows less than the text.
     private val cellSize = size.coerceAtMost(1.15f)
@@ -216,6 +228,28 @@ internal class PageMetrics(
         is Piece.Panel -> panelFrame(p) + measure(AnnotatedString(p.text), styles.panel, width - 2 * panelPad).size.height
         is Piece.Live -> picTop + livePictureHeight(p.caption) + capGap + captionOf(p.caption)
         is Piece.Grid -> gridHeight(p)
+        is Piece.End -> endHeight(p)
+    }
+
+    /** The rows of [SectionEnd], [GAP] apart, each as tall as it is drawn there. */
+    private fun endHeight(p: Piece.End): Int = with(density) {
+        fun line(text: String, style: TextStyle, room: Int = width) = measure(AnnotatedString(text), style, room).size.height
+        val rows = buildList {
+            add(line(p.done, styles.caption, width - 2 * RULE_GAP.roundToPx()))
+            if (p.questions > 0) {
+                val sizes = testSizes(p.questions)
+                if (sizes.size > 1) {
+                    val room = width - (END_SIZE * sizes.size + END_SIZES_PAD * 2 + END_GAP).roundToPx()
+                    add(maxOf(END_ROW.roundToPx(), line(END_COUNT, styles.endTitle, room) + line(END_COUNT_NOTE, styles.endNote, room)))
+                }
+                add(maxOf(END_BUTTON.roundToPx(), line(END_TEST, styles.endButton) + 2 * END_GAP.roundToPx()))
+            }
+            p.next?.let { (_, title) ->
+                val room = width - (END_ARROW + END_GAP).roundToPx()
+                add(maxOf(END_ROW.roundToPx(), line(p.nextLabel, styles.endNote, room) + line(title, styles.endTitle, room)))
+            }
+        }
+        rows.sum() + (rows.size - 1) * gap
     }
 
     /** A document picture at full width, or narrower when that would be taller than a page. */
@@ -280,13 +314,21 @@ internal class PageMetrics(
         val LABEL_GAP = 4.dp
         val CELL_PAD = 8.dp
         val CELL_GAP = 10.dp
+        val END_GAP = 12.dp
+        val END_ROW = 48.dp
+        val END_BUTTON = 56.dp
+        val END_ARROW = 22.dp
+        /** One choice of how many questions to take, and the frame around the choices. */
+        val END_SIZE = 48.dp
+        val END_SIZES_PAD = 3.dp
     }
 }
 
 /**
  * Lays the points out on pages that never scroll, one after another like in a printed book: a point starts right
  * under the one before it, and whatever does not fit goes on the next page (a long text is cut between lines, a
- * picture moves whole). Pure: sizes come from [height] / [split].
+ * picture moves whole). [end] stands under the last piece; when there is no room for it, the last of the text moves
+ * to a new page with it, so that it is never alone on a page. Pure: sizes come from [height] / [split].
  */
 internal fun paginate(
     points: List<List<Piece>>,
@@ -294,6 +336,7 @@ internal fun paginate(
     gap: Int,
     height: (Piece) -> Int,
     split: (Piece, Int) -> Pair<Piece, Piece>?,
+    end: Piece? = null,
 ): List<ReaderPage> {
     /** [first]: the point starts with this piece. */
     class Item(val point: Int, val piece: Piece, val first: Boolean)
@@ -321,14 +364,49 @@ internal fun paginate(
         }
         // A title or a «§» line must not be left alone at the bottom of a page.
         val carry = mutableListOf<Item>()
-        while (cur.size > 1 && (cur.last().piece as? Piece.Txt)?.kind.let { it == TextKind.Title || it == TextKind.Heading || it == TextKind.Rule }) carry.add(0, cur.removeAt(cur.lastIndex))
+        while (cur.size > 1 && cur.last().piece.isHead()) carry.add(0, cur.removeAt(cur.lastIndex))
         addPage(cur)
         carry.asReversed().forEach { queue.addFirst(it) }
         cur = mutableListOf(); used = 0
     }
-    if (cur.isNotEmpty()) addPage(cur)
+    if (end == null || cur.isEmpty()) {
+        if (cur.isNotEmpty()) addPage(cur)
+        return pages
+    }
+    val last = Item(cur.last().point, end, false)
+    val endHeight = height(end)
+    /** Room for the text above [end] on a page. */
+    val room = pageHeight - endHeight - gap
+    fun List<Item>.tall() = sumOf { height(it.piece) } + (size - 1).coerceAtLeast(0) * gap
+    if (used <= room) {
+        addPage(cur + last)
+        return pages
+    }
+    // The whole last point goes along if it fits, else as much of it as does, but not away from its «§» line.
+    val from = cur.indexOfLast { it.first }.coerceAtLeast(1)
+    val cut = (from..cur.lastIndex).firstOrNull { !cur[it - 1].piece.isHead() && cur.drop(it).tall() <= room }
+    if (cut != null) {
+        addPage(cur.take(cut))
+        addPage(cur.drop(cut) + last)
+        return pages
+    }
+    // One long text: its last lines go along, as many as fit.
+    val tail = cur.last()
+    val whole = height(tail.piece)
+    val parts = generateSequence((whole - room).coerceAtLeast(1)) { it + gap.coerceAtLeast(1) }.takeWhile { it < whole }
+        .mapNotNull { split(tail.piece, it) }.firstOrNull { height(it.second) <= room }
+    if (parts != null) {
+        addPage(cur.dropLast(1) + Item(tail.point, parts.first, tail.first))
+        addPage(listOf(Item(tail.point, parts.second, false), last))
+    } else {
+        addPage(cur)
+        addPage(listOf(last))
+    }
     return pages
 }
+
+/** A title, a heading or a «§» line: stays with what follows it. */
+private fun Piece.isHead() = this is Piece.Txt && (kind == TextKind.Title || kind == TextKind.Heading || kind == TextKind.Rule)
 
 /**
  * The points that make up the reader's pages; a saved page is a position in this list. A section
@@ -343,7 +421,7 @@ internal fun PdrPoint.isRead() = !excluded && blocks.isNotEmpty()
  * All pages of one section of a book: what the reader shows, page by page. The whole text is here: the section's
  * introduction and closing note, and the numbered headings that have no text of their own (ПСВВШУ, appendix 5).
  */
-internal fun buildReaderPages(context: android.content.Context, bookKey: String, s: PdrSection, points: List<PdrPoint>, metrics: PageMetrics): List<ReaderPage> = paginate(
+internal fun buildReaderPages(context: android.content.Context, bookKey: String, s: PdrSection, points: List<PdrPoint>, metrics: PageMetrics, end: Piece.End? = null): List<ReaderPage> = paginate(
     points.mapIndexed { i, p ->
         buildList {
             if (i == 0) {
@@ -364,7 +442,7 @@ internal fun buildReaderPages(context: android.content.Context, bookKey: String,
             if (i == points.lastIndex) addAll(blockPieces(s.footnote))
         }
     },
-    metrics.pageHeight, metrics.gap, metrics::height, metrics::split,
+    metrics.pageHeight, metrics.gap, metrics::height, metrics::split, end,
 )
 
 internal const val PICTURE_RATIO = 1140f / 660f

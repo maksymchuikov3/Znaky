@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.activity.ComponentActivity
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -66,6 +68,14 @@ class ReaderShotsTest {
 
     private fun points(s: PdrSection) = s.readerPoints()
 
+    /** As in the reader: only the ПДР have section tests. */
+    private fun endOf(s: PdrSection) = Piece.End(
+        number = book.sectionNumber(s.n),
+        unit = book.unit,
+        questions = if (bookKey == PdrText.PDR) 79 else 0,
+        next = book.sections.getOrNull(book.sections.indexOf(s) + 1)?.let { book.sectionNumber(it.n) to it.title },
+    )
+
     /**
      * [draw] false: the pages are only split and measured. A drawn picture comes from an IO thread, which under the test
      * dispatcher recomposes the screen itself, in the middle of the main thread's layout of the next section.
@@ -81,7 +91,7 @@ class ReaderShotsTest {
             val h = (constraints.maxHeight - with(density) { (56 + 96 + 4).dp.roundToPx() }).coerceAtLeast(1)
             val m = remember(w, h, textSize) { PageMetrics(w, h, density, measurer, ReaderStyles(textSize, FontFamily.Serif)) }
             metrics = m
-            pages = remember(s, m) { buildReaderPages(context, bookKey, s, points(s), m) }
+            pages = remember(s, m) { buildReaderPages(context, bookKey, s, points(s), m, endOf(s)) }
             Column(Modifier.fillMaxSize().padding(horizontal = 28.dp).padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(PageMetrics.GAP)) {
                 if (draw) pages.getOrNull(pageNo)?.pieces?.forEach { ReaderPiece(it, m, colors) }
             }
@@ -105,6 +115,7 @@ class ReaderShotsTest {
             rule.runOnIdle {
                 val m = metrics!!
                 assertTrue("Розділ ${s.n}: немає сторінок", pages.isNotEmpty())
+                assertTrue("Розділ ${s.n}: кінець розділу сам на сторінці", pages.last().pieces.let { it.last() is Piece.End && it.size > 1 })
                 pages.forEachIndexed { i, p ->
                     val used = p.pieces.sumOf { m.height(it) } + (p.pieces.size - 1).coerceAtLeast(0) * m.gap
                     assertTrue("Розділ ${s.n}, стор. ${i + 1}: $used > ${m.pageHeight}", used <= m.pageHeight)
@@ -159,14 +170,36 @@ class ReaderShotsTest {
     @Test
     fun theLastPageHasTheTestAndTheNextSection() {
         var opened = false
+        var count: Int? = -1
         rule.setContent {
             com.znaky.core.designsystem.theme.ZnakyTheme {
-                SectionEnd("2", 60, onTest = {}, next = "3" to "Рух транспортних засобів", onNext = { opened = true })
+                SectionEnd(Piece.End("2", "Розділ", 60, "3" to "Рух транспортних засобів"), ReaderStyles(1f, FontFamily.Serif), Paper, onTest = { count = it }, onNext = { opened = true })
             }
         }
-        rule.onNodeWithText("Закріпити тему", substring = true).assertExists()
+        rule.onNodeWithText("Розділ 2 прочитано").assertExists()
+        rule.onNodeWithText("Закріпити тему").performClick()
+        assertEquals(5, count)
+        rule.onNodeWithText("60").performClick()
+        rule.onNodeWithText("Закріпити тему").performClick()
+        assertEquals(null, count)
         rule.onNodeWithText("Рух транспортних засобів").performClick()
         assertTrue(opened)
+    }
+
+    /** The end of a section is drawn exactly as tall as it was measured, or it would run under the bottom bar. */
+    @Test
+    fun theEndIsAsTallAsMeasured() {
+        var measured = 0
+        val end = Piece.End("1", "Розділ", 79, "2" to "Обов’язки і права водіїв механічних транспортних засобів")
+        rule.setContent {
+            BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 28.dp)) {
+                val m = PageMetrics(constraints.maxWidth, constraints.maxHeight, LocalDensity.current, rememberTextMeasurer(), ReaderStyles(1f, FontFamily.Serif))
+                measured = m.height(end)
+                SectionEnd(end, m.styles, Paper, onTest = {}, onNext = {}, modifier = Modifier.testTag("end"))
+            }
+        }
+        val drawn = rule.onNodeWithTag("end").fetchSemanticsNode().size.height
+        assertTrue("$drawn, виміряно $measured", kotlin.math.abs(drawn - measured) <= 4)
     }
 
     @Test
@@ -174,7 +207,7 @@ class ReaderShotsTest {
         val out = File("build/reader-shots").apply { mkdirs() }
         setReader()
         // §1.1 without a picture, the long §1.10 over several pages, a picture page, tables 22.5 and 31.4.
-        val wanted = listOf(1 to "1.1", 1 to "1.10", 8 to "8.7.3", 22 to "22.5", 31 to "31.4").map { PdrText.PDR to it } +
+        val wanted = listOf(1 to "1.1", 1 to "1.10", 5 to "5.5", 8 to "8.7.3", 22 to "22.5", 31 to "31.4").map { PdrText.PDR to it } +
             listOf(1 to "1.1", 4 to "4.1", 7 to "7.5").map { PdrText.GUIDE to it }
         for ((night, name) in listOf(false to "light", true to "dark")) {
             colors = if (night) Night else Paper
@@ -186,7 +219,8 @@ class ReaderShotsTest {
                 rule.waitForIdle()
                 val idx = points(book.sections.first { it.n == sec }).indexOfFirst { it.label == label }
                 val list = pages.indices.filter { idx in pages[it].starts || pages[it].point == idx }
-                list.take(3).forEach { pg ->
+                // The last page of a section too: it carries the section test.
+                (list.take(3) + pages.lastIndex.takeIf { it in list }).filterNotNull().distinct().forEach { pg ->
                     pageNo = pg
                     // Pictures are decoded off the main thread: give them a moment.
                     repeat(4) { Thread.sleep(150); rule.waitForIdle() }

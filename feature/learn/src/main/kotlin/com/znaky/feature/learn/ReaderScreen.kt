@@ -186,7 +186,16 @@ internal fun ReaderScreen(
         val heightPx = (constraints.maxHeight - top - bottom - with(density) { 4.dp.roundToPx() }).coerceAtLeast(1)
         val styles = remember(prefs.size, family) { ReaderStyles(prefs.size, family) }
         val metrics = remember(widthPx, heightPx, styles, density) { PageMetrics(widthPx, heightPx, density, measurer, styles) }
-        val pages = remember(metrics, points) { buildReaderPages(context, bookKey, s, points, metrics) }
+        // Under the last text: the section test and the next section. Not when a rule is only looked up.
+        val sectionTopics = if (bookKey == PdrText.PDR) topics[s.n].orEmpty() else emptyList()
+        val next = book?.sections.orEmpty().let { all -> all.getOrNull(all.indexOfFirst { it.n == s.n } + 1) }
+        val end = if (peek) null else Piece.End(
+            number = sectionNo ?: s.n.toString(),
+            unit = unit,
+            questions = sectionTopics.sumOf { it.questionCount },
+            next = next?.let { (book?.sectionNumber(it.n) ?: it.n.toString()) to it.title },
+        )
+        val pages = remember(metrics, points, end) { buildReaderPages(context, bookKey, s, points, metrics, end) }
         fun firstPageOf(point: Int) = pages.indexOfFirst { point in it.starts }.coerceAtLeast(0)
         val resumed = s.points.getOrNull(startIndex)?.takeIf { it.n == startPoint }
         val pointIndex = when {
@@ -209,11 +218,9 @@ internal fun ReaderScreen(
             val last = pages.indexOfLast { anchor in it.starts || it.point == anchor }.coerceAtLeast(first)
             return (first + anchorStep).coerceAtMost(last)
         }
-        // After the text comes one more page: the section test and the next section. Not when a rule is only looked up.
-        val pageCount = pages.size + if (peek) 0 else 1
         // A new pager for each reading direction, opened on the page being read (Maks: switching the
         // direction must not go back to the start of the section).
-        val pager = key(prefs.horizontal) { rememberPagerState(initialPage = seenPage.coerceIn(0, pageCount - 1)) { pageCount } }
+        val pager = key(prefs.horizontal) { rememberPagerState(initialPage = seenPage.coerceIn(0, pages.lastIndex)) { pages.size } }
         // New text size or typeface: stay on the same point and about the same place in it.
         PageTurns(pager, pages, samePlace = { anchorPage() }) {
             seenPage = pager.currentPage
@@ -253,21 +260,12 @@ internal fun ReaderScreen(
                     .padding(horizontal = 28.dp).padding(top = 56.dp),
                 verticalArrangement = Arrangement.spacedBy(PageMetrics.GAP),
             ) {
-                val shown = pages.getOrNull(i)
-                if (shown != null) {
-                    // Only the page being read runs its 3D scene; the pages beside it wait with the still picture.
-                    shown.pieces.forEach { piece -> ReaderPiece(piece, metrics, colors, live = pager.settledPage == i) }
-                } else {
-                    val sectionTopics = if (bookKey == PdrText.PDR) topics[s.n].orEmpty() else emptyList()
-                    val next = book?.sections.orEmpty().let { all -> all.getOrNull(all.indexOfFirst { it.n == s.n } + 1) }
-                    SectionEnd(
-                        number = sectionNo ?: s.n.toString(),
-                        questions = sectionTopics.sumOf { it.questionCount },
+                // Only the page being read runs its 3D scene; the pages beside it wait with the still picture.
+                pages.getOrNull(i)?.pieces?.forEach { piece ->
+                    ReaderPiece(
+                        piece, metrics, colors, live = pager.settledPage == i,
                         onTest = { count -> onTest(SectionTest(sectionTopics.joinToString(",") { it.id }, "Тест · розділ ${s.n}", count)) },
-                        next = next?.let { (book?.sectionNumber(it.n) ?: it.n.toString()) to it.title },
                         onNext = { next?.let { onOpenSection(it.n) } },
-                        modifier = Modifier.padding(bottom = 96.dp),
-                        unit = unit,
                     )
                 }
             }
@@ -342,7 +340,14 @@ internal fun ReaderScreen(
  * longer match its measurement.
  */
 @Composable
-internal fun ReaderPiece(piece: Piece, metrics: PageMetrics, colors: ReaderColors, live: Boolean = true) {
+internal fun ReaderPiece(
+    piece: Piece,
+    metrics: PageMetrics,
+    colors: ReaderColors,
+    live: Boolean = true,
+    onTest: (count: Int?) -> Unit = {},
+    onNext: () -> Unit = {},
+) {
     val dark = colors == Night
     when (piece) {
         is Piece.Txt -> when (piece.kind) {
@@ -361,6 +366,7 @@ internal fun ReaderPiece(piece: Piece, metrics: PageMetrics, colors: ReaderColor
             IllustrationPicture(piece.ill, dark, Modifier.align(Alignment.CenterHorizontally).height(h).aspectRatio(PICTURE_RATIO))
             BasicText(piece.ill.caption, style = metrics.styles.caption.copy(color = colors.muted))
         }
+        is Piece.End -> SectionEnd(piece, metrics.styles, colors, onTest, onNext)
         is Piece.Signs -> SignMarkingPicture(33, piece.point, dark, colors.muted, Modifier.padding(top = 6.dp))
         is Piece.Marking -> SignMarkingPicture(34, piece.point, dark, colors.muted, Modifier.padding(top = 6.dp))
         is Piece.Doc -> Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.TopCenter) {
