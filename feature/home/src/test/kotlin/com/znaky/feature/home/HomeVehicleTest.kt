@@ -88,6 +88,7 @@ class HomeVehicleTest {
     private var tipClosed by mutableStateOf(true)
     private var due by mutableIntStateOf(23)
     private var read by mutableIntStateOf(15)
+    private var guideRead by mutableIntStateOf(0)
     private var datesAsked = 0
     private var vehicleAsked = 0
     private var editing = false
@@ -105,7 +106,7 @@ class HomeVehicleTest {
                                 saved = 3, streak = 2, category = category,
                                 plan = HomePlan(examDate = examDate, daysLeft = examDate?.let { 24 }, readiness = readiness, answeredToday = 12, todayTarget = 40),
                                 counts = HomeCounts(questions = if (category.isWater) 92 else 1762, due = if (practised) due else 0, saved = if (practised) 3 else 0, mistakes = mistakes, practised = practised),
-                                resume = resume, lessons = LessonProgress(2, 8), bannerClosed = planClosed, theory = LessonProgress(read, 34),
+                                resume = resume, lessons = LessonProgress(2, 8), bannerClosed = planClosed, theory = LessonProgress(read, 34), guideRead = guideRead,
                             ),
                             tileOrder = order,
                             onOpenSection = { opened += it },
@@ -154,6 +155,30 @@ class HomeVehicleTest {
         listOf("Авто", "Мото", "Човен").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
         category = LicenseCategory.A
         rule.onNodeWithContentDescription("Змінити курс: Мотоцикл · категорії A і A1").assertIsDisplayed()
+    }
+
+    /** «Основи керування ТЗ» is a row under «Будова авто» like the others, for the car only. */
+    @Test
+    @Config(qualifiers = "w360dp-h1400dp-xhdpi")
+    fun theDrivingGuideIsARowOfTheCar() {
+        rule.onNodeWithText("9 глав").assertIsDisplayed()
+        guideRead = guideChapters(setOf("osnovy-1", "osnovy-2", "osnovy-12", "pdr-3", "moto:pdr-4"))
+        rule.onNodeWithText("2 з 9 глав").assertIsDisplayed()
+        save("home-guide-light")
+        rule.onNodeWithText("Основи керування ТЗ").performClick()
+        assertEquals(listOf(HomeSection.DRIVING_BASICS), opened)
+        dark = true
+        save("home-guide-dark")
+        for (other in listOf(LicenseCategory.A, LicenseCategory.BOAT)) {
+            category = other
+            rule.onAllNodesWithText("Основи керування ТЗ").assertCountEquals(0)
+        }
+    }
+
+    @Test
+    fun theDrivingGuideHasAsManyChaptersAsItsBook() {
+        val book = org.json.JSONObject(File("../learn/src/main/assets/pdr/osnovy.json").readText())
+        assertEquals(GUIDE_CHAPTERS, book.getJSONArray("sections").length())
     }
 
     /** The course changes from the card; the exam has a tab of its own. */
@@ -366,7 +391,7 @@ class HomeVehicleTest {
         rule.onNodeWithText("Усі питання").performTouchInput { longClick() }
         rule.onNodeWithText("Словник водія").performClick()
         rule.onNodeWithContentDescription("Словник водія: перемістити раніше").assertHeightIsAtLeast(48.dp).performClick()
-        assertEquals(listOf("all", "situations", "glossary", "random", "saved", "overview"), order)
+        assertEquals(listOf("all", "situations", "glossary", "random", "saved", "overview", "basics"), order)
         save("home-edit")
         dark = true
         save("home-edit-dark")
@@ -388,7 +413,7 @@ class HomeVehicleTest {
         rule.onNodeWithText("Словник водія").performClick()
         rule.onNodeWithContentDescription("Словник водія: перемістити раніше").performClick()
         rule.onNodeWithText("Готово").assertIsDisplayed()
-        val moved = listOf("all", "situations", "glossary", "random", "saved", "overview")
+        val moved = listOf("all", "situations", "glossary", "random", "saved", "overview", "basics")
         for (outside in listOf("НАВЧАННЯ", "Продовжити навчання", "Повторення", "ДОДАТКОВО")) {
             rule.onNodeWithText(outside).performTouchInput { click() }
             rule.onAllNodesWithText("Готово").assertCountEquals(0)
@@ -430,7 +455,7 @@ class HomeVehicleTest {
         rule.onAllNodesWithText("Скасувати").assertCountEquals(0)
         rule.onNodeWithText("Словник водія").performClick()
         rule.onNodeWithContentDescription("Словник водія: перемістити раніше").performClick()
-        assertEquals(listOf("situations", "all", "glossary", "random", "saved", "overview"), order)
+        assertEquals(listOf("situations", "all", "glossary", "random", "saved", "overview", "basics"), order)
         rule.onNodeWithText("Скасувати").performClick()
         assertEquals(mine, order)
         rule.onAllNodesWithText("Готово").assertCountEquals(0)
@@ -458,7 +483,7 @@ class HomeVehicleTest {
     fun theOtherSectionsAreRowsOfOneCard() {
         rule.onNodeWithText("ДОДАТКОВО").assertIsDisplayed()
         fun bounds(title: String) = rule.onNodeWithText(title).fetchSemanticsNode().boundsInRoot
-        val rows = listOf("Збережене", "Будова авто").map(::bounds)
+        val rows = listOf("Збережене", "Будова авто", "Основи керування ТЗ").map(::bounds)
         rows.zipWithNext { a, b ->
             assertEquals(a.left, b.left, 1f)
             assertEquals(a.width, b.width, 1f)

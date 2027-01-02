@@ -261,6 +261,8 @@ LIVE_TERM = [
     "BACK", "BACK", "Словник водія", "ПДР 1.10", *["SWIPE:500"] * 6, "Обгін", "SHOT:slovnyk-obgin-1", "SHOT:slovnyk-obgin-2", "BACK", "BACK",
     "Налаштування", "Темна", "BACK", "Словник водія", "ПДР 1.10", *["SWIPE:500"] * 6, "Обгін", "SHOT:slovnyk-obgin-dark", "WAIT:15",
     "SHOT:slovnyk-obgin-dark-later", "LOG:StartPdr3D", "BACK", "BACK", "Налаштування", "Світла", "BACK",
+    # The guide from home: a row under «Будова авто».
+    "PART", "SWIPE:1100", "SWIPE:1100", "SHOT:holovna-osnovy", "Основи керування ТЗ", "WAIT:2", "Посадка за кермом", "WAIT:3", "SHOT:osnovy-z-holovnoi", "BACK", "BACK",
     # The guide «Основи керування ТЗ» at the end of the theory: a live scene on a page of the reader.
     "PART", "ANIM:1", "Теорія ПДР", *["SWIPE:1100"] * 6, "Основи керування ТЗ", "SHOT:osnovy-zmist", "Швидкість і дистанція", "WAIT:6", "SHOT:osnovy-hlava-4",
     "TURN", "WAIT:6", "SHOT:osnovy-hlava-4-2", "LOGGED:glossary scene: first frame, zup_shvydkist", "TURN", "WAIT:5", "SHOT:osnovy-hlava-4-3", "BACK",
@@ -288,7 +290,9 @@ DEFAULT_STEPS = [
     # Every gear opens the same settings screen.
     "Налаштування", "Дата іспиту і план", "BACK", "SHOT:home-settings", "BACK",
     # Home: «Теорія ПДР» opens the contents and does not start the course; «Почати навчання» opens the first section.
-    "Теорія ПДР", "BACK", "Почати навчання", "SEE:МЕНЮ", "SHOT:resume-section", "Пункти", "SEE:Як книга", "SHOT:section-points", "Як книга", "SEE:МЕНЮ", "BACK", "BACK", "SEE:Продовжити навчання", "SEE:Розділ 1. Загальні положення", "SHOT:home-resume",
+    "Теорія ПДР", "BACK", "Почати навчання", "SEE:Як книга", "SEE:1.1", "SHOT:section-points", "Як книга", "SEE:МЕНЮ", "SHOT:resume-section", "Пункти", "SEE:Як книга", "BACK",
+    # A section opens in «Пункти» from the contents too, with «Як книга» beside it (Maks, 2027-01-02).
+    "Загальні положення", "SEE:Як книга", "SEE:1.1", "BACK", "BACK", "SEE:Продовжити навчання", "SEE:Розділ 1. Загальні положення", "SHOT:home-resume",
     "Теорія ПДР", "Дорожні знаки",
     # The game is dark in the light theme too: the status bar icons must be light there.
     "Гра", "SHOT:game-status-bar", "BACK", "BACK",
