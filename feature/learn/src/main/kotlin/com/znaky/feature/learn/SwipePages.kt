@@ -7,7 +7,12 @@ import androidx.compose.foundation.pager.PagerSnapDistance
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -64,5 +69,26 @@ internal fun SwipePages(
         HorizontalPager(state = pager, modifier = tapModifier, beyondViewportPageCount = 1, flingBehavior = fling) { i -> content(i) }
     } else {
         VerticalPager(state = pager, modifier = tapModifier, beyondViewportPageCount = 1, flingBehavior = fling) { i -> content(i) }
+    }
+}
+
+/**
+ * Calls [onPage] for every page turned to. When the text is laid out anew and [pages] really differ, the pager
+ * goes to [samePlace] instead, so the reader stays where it was.
+ *
+ * Pages are compared by content, not by instance. The layout often runs again with the same result (the system bars
+ * settle, the app returns to the screen), and a state does not take an equal value: compared by instance, such pages
+ * looked new for ever and every turned page jumped back.
+ */
+@Composable
+internal fun <T> PageTurns(pager: PagerState, pages: List<T>, samePlace: () -> Int, onPage: () -> Unit) {
+    var laidOut by remember { mutableStateOf(pages) }
+    LaunchedEffect(pager.currentPage, pages) {
+        if (laidOut != pages) {
+            laidOut = pages
+            pager.scrollToPage(samePlace())
+        } else {
+            onPage()
+        }
     }
 }

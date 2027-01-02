@@ -211,7 +211,6 @@ internal fun ReaderScreen(
         var anchor by remember { mutableIntStateOf(startAt) }
         var anchorStep by remember { mutableIntStateOf(0) }
         var seenPage by remember { mutableIntStateOf(firstPageOf(startAt)) }
-        var laidOut by remember { mutableStateOf(pages) }
         // Until the first page is turned the section is only opened.
         var turned by remember { mutableStateOf(false) }
         fun anchorPage(): Int {
@@ -222,13 +221,8 @@ internal fun ReaderScreen(
         // A new pager for each reading direction, opened on the page being read (Maks: switching the
         // direction must not go back to the start of the section).
         val pager = key(prefs.horizontal) { rememberPagerState(initialPage = seenPage.coerceIn(0, pages.lastIndex)) { pages.size } }
-        LaunchedEffect(pager.currentPage, pages) {
-            if (laidOut !== pages) {
-                // New text size or typeface: stay on the same point and about the same place in it.
-                laidOut = pages
-                pager.scrollToPage(anchorPage())
-                return@LaunchedEffect
-            }
+        // New text size or typeface: stay on the same point and about the same place in it.
+        PageTurns(pager, pages, samePlace = { anchorPage() }) {
             seenPage = pager.currentPage
             anchor = pages.getOrNull(pager.currentPage)?.point ?: anchor
             anchorStep = pager.currentPage - firstPageOf(anchor)
