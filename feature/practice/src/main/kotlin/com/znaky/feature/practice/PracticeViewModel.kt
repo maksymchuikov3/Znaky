@@ -260,7 +260,7 @@ class PracticeViewModel @Inject constructor(
                         when (route.filter) {
                             null -> all
                             // Every question has a card since its first answer, so each comes once until all were shown.
-                            TopicFilter.NEW -> progress.observeReviewCards().first().map { it.questionId }.toSet().let { shown -> all.filterNot { it.id in shown } }
+                            TopicFilter.NEW -> notShown(all, progress.observeReviewCards().first().mapTo(HashSet()) { it.questionId })
                             TopicFilter.MISTAKES -> progress.observeMistakes().first().keys.let { wrong -> all.filter { it.id in wrong } }
                             else -> all.filter { matchesFilter(it, route.filter) }
                         }
@@ -393,3 +393,6 @@ internal fun blockFilter(filter: String, block: ExamBlock): Boolean = when (filt
  * questions keep the exam order: their options refer to each other by number.
  */
 internal fun Question.withShuffledAnswers(): Question = if (official) this else copy(answers = answers.shuffled())
+
+/** What is left of a topic; the whole topic again once every question was [shown]. */
+internal fun notShown(all: List<Question>, shown: Set<String>): List<Question> = all.filterNot { it.id in shown }.ifEmpty { all }

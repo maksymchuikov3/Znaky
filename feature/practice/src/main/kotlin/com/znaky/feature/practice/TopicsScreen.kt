@@ -3,6 +3,7 @@ package com.znaky.feature.practice
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -33,15 +36,23 @@ import com.znaky.core.designsystem.component.ProgressRing
 import com.znaky.core.designsystem.component.SearchField
 import com.znaky.core.designsystem.theme.ZnakyTheme
 import com.znaky.core.designsystem.theme.ZnakyType
+import com.znaky.core.domain.exam.ExamRules
 import com.znaky.core.model.BOAT_TOPIC_PREFIX
+import com.znaky.core.model.ExamBlock
 import com.znaky.core.model.Topic
 import com.znaky.core.model.isOther
 import com.znaky.core.model.pluralForm
 import com.znaky.core.model.questionsCount
 import com.znaky.core.model.shortTitle
 
+/** The split of the exam ticket as the service centre (ГСЦ МВС) publishes it. It does not say where law and Europrotocol belong, so neither does this line. */
+private val OTHER_TOPICS_NOTE = ExamRules.Default.blockDistribution.let {
+    "Не входять до 34 розділів ПДР. На іспиті: безпека руху — ${questionsCount(it.getValue(ExamBlock.ROAD_SAFETY))}, " +
+        "будова — ${it.getValue(ExamBlock.VEHICLE)}, домедична допомога — ${it.getValue(ExamBlock.FIRST_AID)}."
+}
+
 /** The sections of the Rules first, then the exam topics that no section covers: they carry no section number. */
-private enum class TopicGroup(val title: String) { ROAD("Розділи ПДР"), BOAT("Правила плавання"), OTHER("Поза текстом ПДР") }
+private enum class TopicGroup(val title: String) { ROAD("Розділи ПДР"), BOAT("Правила плавання"), OTHER("Інші теми іспиту") }
 
 private val Topic.group get() = when {
     isOther -> TopicGroup.OTHER
@@ -52,7 +63,11 @@ private val Topic.group get() = when {
 @Composable
 internal fun TopicsScreen(onTopicClick: (String) -> Unit, onBack: () -> Unit, viewModel: TopicsViewModel = hiltViewModel()) {
     val items by viewModel.topics.collectAsStateWithLifecycle()
-    val list = items ?: return LoadingBox()
+    TopicsList(items ?: return LoadingBox(), onTopicClick, onBack)
+}
+
+@Composable
+internal fun TopicsList(list: List<TopicItem>, onTopicClick: (String) -> Unit, onBack: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val c = ZnakyTheme.colors
     // Grouping is recomputed only when the data or the query changes, not on every frame.
@@ -72,7 +87,11 @@ internal fun TopicsScreen(onTopicClick: (String) -> Unit, onBack: () -> Unit, vi
         item(key = "search") { SearchField(query, { query = it }, "Тема або номер розділу") }
         groups.forEach { (group, topics) ->
             item(key = group.name) {
-                GroupedList(Modifier.padding(horizontal = 16.dp), header = if (group == TopicGroup.OTHER) "${group.title} · ${questionsCount(topics.sumOf { it.topic.questionCount })}" else group.title) {
+                if (group == TopicGroup.OTHER) Column(Modifier.padding(start = 22.dp, end = 22.dp, top = 8.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(group.title, style = ZnakyType.headline, color = c.textPrimary, modifier = Modifier.semantics { heading() })
+                    Text(OTHER_TOPICS_NOTE, style = ZnakyType.footnote, color = c.textSecondary)
+                }
+                GroupedList(Modifier.padding(horizontal = 16.dp), header = group.title.takeIf { group != TopicGroup.OTHER }) {
                     topics.forEachIndexed { i, item ->
                         val p = item.progress
                         ListRow(

@@ -4,20 +4,14 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptions
 import androidx.navigation.compose.composable
-import androidx.navigation.toRoute
 import com.znaky.core.designsystem.component.RuleTarget
 import com.znaky.core.domain.resume.ResumeTarget
 import com.znaky.core.domain.resume.StoredPractice
-import com.znaky.core.model.FIRST_AID_TOPIC
 import com.znaky.core.model.isOtherTopic
 import kotlinx.serialization.Serializable
 
 @Serializable
 data object TopicsRoute
-
-/** The start of a topic outside the 34 sections: new questions, all of them or the mistakes. */
-@Serializable
-data class TopicStartRoute(val topicId: String)
 
 /** «Повторення»: the session for today and what comes back over the week. */
 @Serializable
@@ -41,10 +35,10 @@ object PracticeMode {
 
 /** The [PracticeRoute.filter] of a topic session that depends on the answers given before. */
 object TopicFilter {
-    /** Not shown yet. */
+    /** Not shown yet; the whole topic again once every question was shown. */
     const val NEW = "new:"
 
-    /** The latest answer is wrong. */
+    /** The latest answer is wrong. Only in sessions saved by 0.1.62 and older. */
     const val MISTAKES = "wrong:"
 }
 
@@ -69,10 +63,9 @@ fun NavController.navigateToTopics(navOptions: NavOptions? = null) = navigate(To
 
 fun NavController.navigateToReview() = navigate(PracticeRoute(mode = PracticeMode.REVIEW))
 
-/** A topic outside the sections of the Rules first asks which of its questions to take. */
+/** Opens the test at once. A topic outside the sections of the Rules is long, so it goes on with the questions not shown yet. */
 fun NavController.navigateToTopic(topicId: String) =
-    if (isOtherTopic(topicId)) navigate(TopicStartRoute(topicId)) { launchSingleTop = true }
-    else navigate(PracticeRoute(mode = PracticeMode.TOPIC, topicId = topicId))
+    navigate(PracticeRoute(mode = PracticeMode.TOPIC, topicId = topicId, filter = if (isOtherTopic(topicId)) TopicFilter.NEW else null))
 
 /** With [once] a second quick tap on the same button does not open a second session. */
 fun NavController.navigateToPractice(mode: String, once: Boolean = false) = navigate(PracticeRoute(mode = mode)) { launchSingleTop = once }
@@ -96,8 +89,6 @@ fun NavGraphBuilder.practiceScreens(
     /** From the result of a section or topic test: the next step of the course, and home. */
     onNext: (ResumeTarget) -> Unit = {},
     onHome: () -> Unit = {},
-    /** «Медицина», the theory of topic 37. */
-    onOpenMedicine: () -> Unit = {},
 ) {
     composable<TopicsRoute> {
         TopicsScreen(onTopicClick = { navController.navigateToTopic(it) }, onBack = onBack)
@@ -110,14 +101,6 @@ fun NavGraphBuilder.practiceScreens(
             onSimilar = { onOpenSimilar(it.questionId, it.ref) },
             onNext = onNext,
             onHome = onHome,
-        )
-    }
-    composable<TopicStartRoute> { entry ->
-        val topicId = entry.toRoute<TopicStartRoute>().topicId
-        TopicStartScreen(
-            onBack = onBack,
-            onStart = { filter -> navController.navigate(PracticeRoute(topicId = topicId, filter = filter)) { launchSingleTop = true } },
-            onTheory = onOpenMedicine.takeIf { topicId == FIRST_AID_TOPIC },
         )
     }
     composable<RepetitionRoute> {

@@ -25,9 +25,6 @@ fun isOtherTopic(id: String): Boolean = when {
     else -> true
 }
 
-/** «Надання домедичної допомоги»: the only topic outside the sections with theory of its own in the app. */
-const val FIRST_AID_TOPIC = "fa-37"
-
 /** «Автомобіль: будова і терміни» instead of «Категорії B1, B: будова і терміни»; other titles stay as they are. */
 val Topic.shortTitle: String
     get() {
