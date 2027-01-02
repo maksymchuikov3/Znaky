@@ -103,7 +103,7 @@ internal data class WaterSignGroup(val id: String, val title: String, val signs:
 @Serializable
 private data class WaterSignBook(val groups: List<WaterSignGroup>)
 
-private val waterJson = Json { ignoreUnknownKeys = true }
+internal val waterJson = Json { ignoreUnknownKeys = true }
 
 internal fun parseWaterSigns(text: String): List<WaterSignGroup> = waterJson.decodeFromString(WaterSignBook.serializer(), text).groups
 
@@ -276,7 +276,7 @@ internal fun SignPicture(sign: WaterSign, description: String, modifier: Modifie
 
 /** Keeps its place while the picture is being read. */
 @Composable
-private fun WaterPicture(src: String, description: String, modifier: Modifier) {
+internal fun WaterPicture(src: String, description: String, modifier: Modifier) {
     val context = LocalContext.current
     val bitmap by produceState<ImageBitmap?>(null, src) {
         value = withContext(Dispatchers.IO) { runCatching { context.assets.open(src).use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }

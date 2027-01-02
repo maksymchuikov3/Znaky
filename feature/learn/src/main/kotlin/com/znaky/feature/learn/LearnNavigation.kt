@@ -31,6 +31,10 @@ import kotlinx.serialization.Serializable
 /** «Знаки й сигнали» of the skipper course (annexes 4 and 5) and the game over them. */
 @Serializable data object WaterSignsRoute
 @Serializable data object WaterSignsGameRoute
+/** «Вогні суден»: the figures of annex 1 as a test. */
+@Serializable data object WaterLightsRoute
+/** «Усі питання» of the skipper course: the whole official list, with or without a proven answer. */
+@Serializable data object WaterQuestionsRoute
 /** The traffic officer's signals (п. 8.8–8.11), laid out like the sign catalogue. */
 @Serializable data object OfficerGuideRoute
 /** «Основи керування ТЗ»: the contents of our own guide; its chapters open in the reader. */
@@ -68,6 +72,15 @@ fun NavGraphBuilder.learnScreens(
         )
     }
     composable<WaterSignsGameRoute> { WaterSignsGameScreen(onBack = back) }
+    composable<WaterLightsRoute> {
+        WaterLightsScreen(
+            onBack = back,
+            onOpenPoint = { section, figure -> navController.navigate(ReaderRoute(section, "psvv", point = "Рис. ${figure.n}", at = figure.at, peek = true)) },
+        )
+    }
+    composable<WaterQuestionsRoute> {
+        WaterQuestionsScreen(onBack = back, onPractice = { onPractice(BOAT_TOPICS, "Питання з відповіддю", null, null) })
+    }
     composable<SignSprintRoute> { SignSprintScreen(onBack = back) }
     composable<RulesRoute> { entry ->
         val r = entry.toRoute<RulesRoute>()

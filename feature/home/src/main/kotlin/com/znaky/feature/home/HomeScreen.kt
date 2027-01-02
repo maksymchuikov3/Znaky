@@ -172,6 +172,10 @@ enum class HomeSection {
     BOAT_COURSE,
     /** «Знаки й сигнали» of the skipper course. */
     BOAT_SIGNS,
+    /** The figures of annex 1 as a test. */
+    BOAT_LIGHTS,
+    /** The whole official list of questions for skippers. */
+    BOAT_QUESTIONS,
     ANATOMY_MOTO,
     ANATOMY_BOAT,
     /** «Ситуації в 3D»: hard topics as 3D scenes with a voiced breakdown. */
@@ -355,11 +359,11 @@ internal fun HomeScreen(
                         // Tapping the tip itself starts the tile jiggle and hides the tip for good.
                         ReorderTip(onTap = { editing = true; onCloseReorderTip() }, onClose = onCloseReorderTip)
                     }
-                    item(key = "sectionsTitle") { TilesTitle(if (defaults.size > vehicle.largeTiles) "НАВЧАННЯ" else "РОЗДІЛИ", Modifier.padding(top = 4.dp)) }
+                    item(key = "sectionsTitle") { TilesTitle(if (defaults.size > LARGE_TILES) "НАВЧАННЯ" else "РОЗДІЛИ", Modifier.padding(top = 4.dp)) }
                     item(key = "tiles") {
                         TileGrid(
                             tiles = order.mapNotNull { byId[it] },
-                            largeTiles = vehicle.largeTiles,
+                            largeTiles = LARGE_TILES,
                             editing = editing,
                             touch = tileTouch,
                             onStartEditing = { editing = true },
@@ -401,7 +405,11 @@ internal fun HomeScreen(
 }
 
 /** How many tiles are large; the rest of a longer list are rows of the card «Додатково». */
-private val Vehicle.largeTiles: Int get() = if (roadRules) 4 else 2
+private const val LARGE_TILES = 4
+
+/** The official list for skippers and the figures of annex 1; a test compares them with feature:learn. */
+internal const val BOAT_LIST = 435
+internal const val BOAT_FIGURES = 73
 
 @Composable
 private fun TilesTitle(text: String, modifier: Modifier = Modifier) {
@@ -529,6 +537,8 @@ private val TileArt = mapOf(
     "repeat" to (R.drawable.tile_ill_rep to R.drawable.tile_ill_rep_dark),
     "situations" to (R.drawable.tile_ill_sit to R.drawable.tile_ill_sit_dark),
     "guide" to (R.drawable.tile_ill_list to R.drawable.tile_ill_list_dark),
+    "list" to (R.drawable.tile_ill_list to R.drawable.tile_ill_list_dark),
+    "lights" to (R.drawable.tile_water_lights to R.drawable.tile_water_lights),
     "signs" to (R.drawable.tile_water_sign to R.drawable.tile_water_sign),
     "basics" to (R.drawable.tile_ill_wheel to R.drawable.tile_ill_wheel_dark),
     "overview" to (R.drawable.tile_ill_car to R.drawable.tile_ill_car_dark),
@@ -579,14 +589,20 @@ private fun homeTiles(state: HomeUiState.Ready): List<HomeTile> {
         R.drawable.ph_books, Color(0xFFE9D9C8), Color(0xFF3D2B19), HomeSection.GLOSSARY,
     )
     if (water) {
-        // Lessons are on the card above, the questions in the «Тест» tab.
+        // Lessons are on the card above, the test of proven questions in the «Тест» tab.
+        val list = HomeTile(
+            "list", "Усі питання", "$BOAT_LIST питань", R.drawable.ph_list_checks, Color(0xFFC9D5F2), Color(0xFF1E2B4A), HomeSection.BOAT_QUESTIONS,
+        )
+        val lights = HomeTile(
+            "lights", "Вогні суден", "$BOAT_FIGURES рисунки", R.drawable.ph_boat, Color(0xFFDCCFF5), Color(0xFF2E1F52), HomeSection.BOAT_LIGHTS,
+        )
         val signs = HomeTile(
             "signs", "Знаки", "Додатки 4 і 5", R.drawable.ph_anchor, Color(0xFFBFE3E6), Color(0xFF0F393D), HomeSection.BOAT_SIGNS,
         )
         val guide = HomeTile(
             "guide", "Довідник", "2 документи", R.drawable.ph_book_open_text, Color(0xFFC9D5F2), Color(0xFF1E2B4A), HomeSection.LEARN,
         )
-        return listOf(signs, guide, saved, glossary, overview)
+        return listOf(list, lights, signs, guide, saved, glossary, overview)
     }
     val basics = HomeTile(
         "basics", "Основи керування ТЗ",

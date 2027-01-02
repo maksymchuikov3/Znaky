@@ -181,6 +181,13 @@ class HomeVehicleTest {
         assertEquals(GUIDE_CHAPTERS, book.getJSONArray("sections").length())
     }
 
+    @Test
+    fun theBoatTilesCountWhatTheyOpen() {
+        fun count(file: String, list: String) = org.json.JSONObject(File("../learn/src/main/assets/water/$file").readText()).getJSONArray(list).length()
+        assertEquals(BOAT_LIST, count("questions.json", "questions"))
+        assertEquals(BOAT_FIGURES, count("lights.json", "figures"))
+    }
+
     /** The course changes from the card; the exam has a tab of its own. */
     @Test
     fun theCourseLineOpensTheChoice() {
@@ -194,13 +201,13 @@ class HomeVehicleTest {
     fun theBoatHasLessonsAndNoExam() {
         category = LicenseCategory.BOAT
         resume = lesson
-        listOf("Пробний іспит", "74", "Дата іспиту", "Повторення", "Усі питання").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
+        listOf("Пробний іспит", "74", "Дата іспиту", "Повторення").forEach { rule.onAllNodesWithText(it).assertCountEquals(0) }
         rule.onNodeWithText("Урок 3. Розходження та обгін").assertIsDisplayed()
         rule.onNodeWithText("Продовжити навчання").performClick()
         assertEquals(listOf<ResumeTarget>(lesson), resumed)
-        for (text in listOf("Уроки", "Курс · Пройдено 2 із 8 уроків", "Знаки", "Довідник", "Збережене", "Будова судна")) rule.onNodeWithText(text).performClick()
+        for (text in listOf("Уроки", "Курс · Пройдено 2 із 8 уроків", "Усі питання", "Вогні суден", "Знаки", "Довідник", "Збережене", "Будова судна")) rule.onNodeWithText(text).performClick()
         assertEquals(
-            listOf(HomeSection.BOAT_COURSE, HomeSection.BOAT_COURSE, HomeSection.BOAT_SIGNS, HomeSection.LEARN, HomeSection.BOOKMARKS, HomeSection.ANATOMY_BOAT),
+            listOf(HomeSection.BOAT_COURSE, HomeSection.BOAT_COURSE, HomeSection.BOAT_QUESTIONS, HomeSection.BOAT_LIGHTS, HomeSection.BOAT_SIGNS, HomeSection.LEARN, HomeSection.BOOKMARKS, HomeSection.ANATOMY_BOAT),
             opened,
         )
     }
