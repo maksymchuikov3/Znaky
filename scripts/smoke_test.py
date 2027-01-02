@@ -261,6 +261,8 @@ LIVE_TERM = [
     "BACK", "BACK", "Словник водія", "ПДР 1.10", *["SWIPE:500"] * 6, "Обгін", "SHOT:slovnyk-obgin-1", "SHOT:slovnyk-obgin-2", "BACK", "BACK",
     "Налаштування", "Темна", "BACK", "Словник водія", "ПДР 1.10", *["SWIPE:500"] * 6, "Обгін", "SHOT:slovnyk-obgin-dark", "WAIT:15",
     "SHOT:slovnyk-obgin-dark-later", "LOG:StartPdr3D", "BACK", "BACK", "Налаштування", "Світла", "BACK",
+    # The guide from home: a row under «Будова авто».
+    "PART", "SWIPE:1100", "SWIPE:1100", "SHOT:holovna-osnovy", "Основи керування ТЗ", "WAIT:2", "Посадка за кермом", "WAIT:3", "SHOT:osnovy-z-holovnoi", "BACK", "BACK",
     # The guide «Основи керування ТЗ» at the end of the theory: a live scene on a page of the reader.
     "PART", "ANIM:1", "Теорія ПДР", *["SWIPE:1100"] * 6, "Основи керування ТЗ", "SHOT:osnovy-zmist", "Швидкість і дистанція", "WAIT:6", "SHOT:osnovy-hlava-4",
     "TURN", "WAIT:6", "SHOT:osnovy-hlava-4-2", "LOGGED:glossary scene: first frame, zup_shvydkist", "TURN", "WAIT:5", "SHOT:osnovy-hlava-4-3", "BACK",

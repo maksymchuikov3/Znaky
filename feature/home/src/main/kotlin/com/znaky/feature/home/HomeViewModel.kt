@@ -1,6 +1,7 @@
 package com.znaky.feature.home
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -31,10 +32,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -130,6 +134,8 @@ sealed interface HomeUiState {
         val lessons: LessonProgress = LessonProgress(0, 0),
         /** Sections of the ПДР read to the end. */
         val theory: LessonProgress = LessonProgress(0, 0),
+        /** How many chapters of the guide «Основи керування ТЗ» are read to the end. */
+        val guideRead: Int = 0,
         /** The question to ask over home, if there is one. */
         val prompt: HomePrompt? = null,
     ) : HomeUiState {
@@ -309,6 +315,15 @@ class HomeViewModel @Inject constructor(
         LessonProgress(sections.count { it.read }, sections.size)
     }
 
+    private val guide = callbackFlow {
+        val prefs = context.getSharedPreferences("theory_read", Context.MODE_PRIVATE)
+        fun send() { trySend(guideChapters(prefs.getStringSet("read", emptySet()).orEmpty())) }
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> send() }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        send()
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.conflate()
+
     /** The step of the course the plan was offered at: the reminder waits for another one. */
     private val offeredAt = MutableStateFlow(prefs.getString(KEY_OFFERED_AT, null))
 
@@ -324,7 +339,7 @@ class HomeViewModel @Inject constructor(
         )
     }
 
-    private val extras = combine(plan, counts, combine(course, asks, theory) { k, a, t -> Triple(k, a, t) }) { p, c, k -> Triple(p, c, k) }
+    private val extras = combine(plan, counts, combine(course, asks, combine(theory, guide) { t, g -> t to g }) { k, a, t -> Triple(k, a, t) }) { p, c, k -> Triple(p, c, k) }
 
     val uiState: StateFlow<HomeUiState> = combine(contentState, settings.licenseCategory, combine(streak, extras) { a, b -> a to b }) { loaded, category, rest ->
         when (loaded) {
@@ -335,13 +350,19 @@ class HomeViewModel @Inject constructor(
                 val (p, c, k) = ex
                 val (resume, closed, lessons) = k.first
                 HomeUiState.Ready(
-                    st.second, st.first, category, p, c, resume, closed, lessons, theory = k.third,
+                    st.second, st.first, category, p, c, resume, closed, lessons, theory = k.third.first, guideRead = k.third.second,
                     prompt = homePrompt(category.vehicle, k.second, resume),
                 )
             }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState.Loading)
 }
+
+/** How many chapters of «Основи керування ТЗ» are among the [read] sections of every book («osnovy-4»). */
+internal fun guideChapters(read: Set<String>): Int = (1..GUIDE_CHAPTERS).count { "osnovy-$it" in read }
+
+/** Chapters in assets/pdr/osnovy.json of feature:learn. */
+internal const val GUIDE_CHAPTERS = 9
 
 /** What home still has to ask about; [offeredAt] is the [step] at which the plan was offered. */
 internal data class HomeOffers(val checkDate: Boolean = false, val plan: Boolean = false, val reminder: Boolean = false, val offeredAt: String? = null)

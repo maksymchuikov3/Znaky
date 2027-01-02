@@ -165,6 +165,8 @@ enum class HomeSection {
     ANATOMY,
     GLOSSARY,
     OFFICER,
+    /** «Основи керування ТЗ»: our own guide for the car. */
+    DRIVING_BASICS,
     /** Theory courses outside the car programme and their 3D models. */
     MOTO_COURSE,
     BOAT_COURSE,
@@ -528,6 +530,7 @@ private val TileArt = mapOf(
     "situations" to (R.drawable.tile_ill_sit to R.drawable.tile_ill_sit_dark),
     "guide" to (R.drawable.tile_ill_list to R.drawable.tile_ill_list_dark),
     "signs" to (R.drawable.tile_water_sign to R.drawable.tile_water_sign),
+    "basics" to (R.drawable.tile_ill_wheel to R.drawable.tile_ill_wheel_dark),
     "overview" to (R.drawable.tile_ill_car to R.drawable.tile_ill_car_dark),
 )
 
@@ -585,8 +588,14 @@ private fun homeTiles(state: HomeUiState.Ready): List<HomeTile> {
         )
         return listOf(signs, guide, saved, glossary, overview)
     }
+    val basics = HomeTile(
+        "basics", "Основи керування ТЗ",
+        if (state.guideRead > 0) "${state.guideRead} з $GUIDE_CHAPTERS глав" else "$GUIDE_CHAPTERS глав",
+        R.drawable.ph_book_open_text, Color(0xFFC9D5F2), Color(0xFF1E2B4A), HomeSection.DRIVING_BASICS,
+        inRow = true,
+    )
     // The order never changes on its own (Maks, 2026-12-29).
-    return listOfNotNull(all, situations.takeIf { kind.situations3D }, random, glossary, saved, overview)
+    return listOfNotNull(all, situations.takeIf { kind.situations3D }, random, glossary, saved, overview, basics.takeIf { kind == Vehicle.CAR })
 }
 
 /** «Повторення» has a constant place under the large tiles; null for a course without questions. */
