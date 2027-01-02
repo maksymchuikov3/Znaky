@@ -4,12 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -31,7 +29,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.znaky.core.designsystem.R as DsR
 import com.znaky.core.designsystem.component.LocalPillStyle
@@ -70,11 +67,11 @@ internal fun SearchField(query: String, onQuery: (String) -> Unit, back: Color, 
     ) {
         Icon(painterResource(DsR.drawable.ph_magnifying_glass), null, tint = look.muted, modifier = Modifier.size(19.dp))
         Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) Text("Знайти деталь", style = ZnakyType.callout, color = look.muted)
+            if (query.isEmpty()) Text("Знайти тему", style = ZnakyType.callout, color = look.muted)
             BasicTextField(
                 value = query, onValueChange = onQuery, singleLine = true,
                 textStyle = ZnakyType.callout.copy(color = look.ink), cursorBrush = SolidColor(look.accent),
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Знайти деталь" },
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Знайти тему" },
             )
         }
         if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }) {
@@ -95,23 +92,6 @@ internal fun LeadCard(icon: Int, onClick: () -> Unit, modifier: Modifier = Modif
             Icon(painterResource(icon), null, tint = look.onAccent, modifier = Modifier.size(20.dp))
         }
         text()
-        Icon(painterResource(DsR.drawable.ph_caret_right), null, tint = look.muted, modifier = Modifier.size(16.dp))
-    }
-}
-
-/** A row of a list in the sheet: name, an optional second line, a tick when learned. */
-@Composable
-internal fun SheetRow(title: String, note: String?, done: Boolean, onClick: () -> Unit) {
-    val look = sectionLook
-    Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 50.dp).padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = ZnakyType.callout, fontWeight = FontWeight.Medium, color = look.ink)
-            if (note != null) Text(note, style = ZnakyType.footnote, fontWeight = FontWeight.Normal, color = look.muted)
-        }
-        if (done) Icon(painterResource(DsR.drawable.ph_check), "Вивчено", tint = look.onTint, modifier = Modifier.size(17.dp))
         Icon(painterResource(DsR.drawable.ph_caret_right), null, tint = look.muted, modifier = Modifier.size(16.dp))
     }
 }

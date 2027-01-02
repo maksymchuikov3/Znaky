@@ -30,9 +30,7 @@ class LessonClockTest {
     }
 
     @Test
-    fun `every step of every vehicle is read to the end`() {
-        val keys = book.vehicles.map { v -> v.id to v.groups.flatMap { it.systems }.mapNotNull { it.lesson } }
-        assertTrue(keys.all { it.second.isNotEmpty() })
+    fun `every step of every lesson is read to the end`() {
         for (lesson in book.lessons.values) for (rate in listOf(7f, 13f, 20f)) for (speed in 1..2) playAloud(lesson, rate, speed)
     }
 

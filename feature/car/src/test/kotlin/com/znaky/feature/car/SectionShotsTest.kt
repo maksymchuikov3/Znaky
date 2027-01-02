@@ -10,6 +10,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -40,7 +43,6 @@ class SectionShotsTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private var dark by mutableStateOf(false)
-    private var opened: SectionLesson? = null
     private val app = ApplicationProvider.getApplicationContext<Application>()
 
     private fun walk(content: @Composable () -> Unit, steps: () -> Unit) {
@@ -66,47 +68,6 @@ class SectionShotsTest {
         rule.runOnUiThread { view.draw(Canvas(bmp)) }
         val out = File("build/sheet-shots").apply { mkdirs() }
         File(out, "budova-$name-${if (dark) "dark" else "light"}.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }
-
-    @Test
-    fun anatomy() {
-        val lessons = lessonsByKind(OverviewContent.load(app))
-        walk({
-            AnatomyScreen(
-                "ice", shelf = LessonShelf(lessons, setOf("car-0-0", "car-1-0"), "car-0-1"), onBack = {},
-                onOpenLesson = { opened = it }, onOpenCourse = {}, onOpenGlossary = {},
-            )
-        }) {
-            shot("list")
-            tap("Уроки")
-            rule.onNodeWithText("Продовжити").assertIsDisplayed()
-            shot("lessons")
-            rule.onNodeWithText("Продовжити").performClick()
-            assertEquals("car-0-1", opened?.id)
-            tap("Деталі")
-            tap("Двигун внутрішнього згоряння")
-            shot("part")
-            tap("Повний опис")
-            shot("full")
-        }
-    }
-
-    /** The official clause under a part, with the link to the theory. */
-    @Test
-    fun quote() {
-        var target: RuleTarget? = null
-        val shelf = LessonShelf(lessonsByKind(OverviewContent.load(app)))
-        walk({ AnatomyScreen("moto", shelf = shelf, onBack = {}, onOpenLesson = {}, onOpenCourse = {}, onOpenGlossary = {}, onOpenTheory = { target = it }) }) {
-            settle()
-            rule.onNodeWithContentDescription("Знайти деталь").performTextInput("підніжка")
-            tap("Підніжка-стоянка")
-            tap("Повний опис")
-            settle()
-            rule.onNodeWithText("Відкрити в теорії").performScrollTo()
-            shot("quote")
-            rule.onNodeWithText("Відкрити в теорії").performClick()
-            assertEquals(15, target?.section)
-        }
     }
 
     /** The lessons of the skipper course: the list, a card and the way to the clause. */
@@ -142,26 +103,35 @@ class SectionShotsTest {
         assertEquals(2, finished)
     }
 
-    @Test
-    fun partLesson() {
-        walk({ rememberAnatomyData()?.let { PartLesson("ice", it, "engine", {}) {} } }) { shot("mini") }
-    }
-
-    @Test
-    fun topic() {
-        val model = OverviewViewModel(app)
-        walk({ CarTopicScreen("regen", 0, {}, {}, model) }) { shot("topic") }
-    }
-
+    /** The only contents screen: the model, the topic to go on with, the blocks, the search. Old progress counts. */
     @Test
     fun overview() {
+        app.getSharedPreferences("overview_done", 0).edit().putStringSet("done", setOf("car-0-0", "topic:brakes")).putString("last", topicKey("mkpp")).commit()
         val model = OverviewViewModel(app)
-        walk({ OverviewScreen("car", {}, {}, {}, {}, viewModel = model) }) {
-            shot("blocks")
-            tap("Деталі")
-            shot("catalogue")
-            tap("Схема")
-            shot("catalogue-schema")
+        var vehicle by mutableStateOf("car")
+        val opened = mutableListOf<String>()
+        walk({ key(vehicle) { OverviewScreen(vehicle, {}, { opened += "3D $it" }, { opened += it }, { b, t -> opened += "$b/$t" }, model) } }) {
+            opened.clear()
+            vehicle = "car"
+            settle()
+            rule.onNodeWithText("Продовжити · 3 із 53").assertIsDisplayed()
+            shot("odyn-ekran")
+            tap("Відкрити 3D")
+            tap("Механічна коробка")
+            tap("Двигун")
+            rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("22 питання іспиту"))
+            tap("22 питання іспиту")
+            assertEquals(listOf("3D ice", "transmisiia/mkpp", "dvyhun", "lampy/lampy_vsi"), opened)
+            rule.onNodeWithContentDescription("Пошук").performClick()
+            settle()
+            rule.onNodeWithContentDescription("Знайти тему").performTextInput("шин")
+            shot("poshuk")
+            tap("Тиск у шинах")
+            assertEquals("khodova/tysk", opened.last())
+            vehicle = "moto"
+            shot("odyn-ekran-moto")
+            vehicle = "boat"
+            shot("odyn-ekran-boat")
         }
     }
 
@@ -169,6 +139,7 @@ class SectionShotsTest {
     @Test
     fun blocks() {
         val book = BlockContent.load(app)
+        val lessons = OverviewContent.load(app).lessons
         val block = book.blocks.getValue("halma")
         var topic by mutableStateOf<String?>(null)
         var done by mutableStateOf(emptySet<String>())
@@ -176,15 +147,13 @@ class SectionShotsTest {
         walk({
             val open = topic
             if (open == null) BlockScreen(book, block, done, onBack = {}, onTopic = { topic = it }, onTest = {})
-            else TopicScreen(book, block, open, onBack = { topic = null }, onNext = { done = done + topicKey(open); topic = it }, onPrevious = { topic = it }, onLesson = {}, onOpenTheory = { target = it })
+            else TopicScreen(book, block, open, lessons, onBack = { topic = null }, onNext = { done = done + topicKey(open); topic = it }, onPrevious = { topic = it }, onTest = {}, onOpenTheory = { target = it })
         }) {
             done = emptySet()
             shot("block")
             tap("Дискові гальма")
-            shot("block-topic")
-            rule.onNodeWithText("Відкрити в теорії").performScrollTo()
-            shot("block-topic-end")
-            rule.onNodeWithText("Відкрити в теорії").performClick()
+            settle()
+            rule.onNodeWithText("Відкрити в теорії").performScrollTo().performClick()
             assertEquals(31, target?.section)
             block.topics.drop(1).forEach { tap("Далі: ${book.topics.getValue(it).title}") }
             tap("Завершити блок")
@@ -194,9 +163,40 @@ class SectionShotsTest {
         }
     }
 
+    /** A topic with several scenes: the chips, the animation by steps, the question. */
     @Test
-    fun overviewLesson() {
-        val model = OverviewViewModel(app)
-        walk({ OverviewLessonScreen("car-0-0", {}, {}, model) }) { shot("lesson") }
+    fun topic() {
+        val book = BlockContent.load(app)
+        val lessons = OverviewContent.load(app).lessons
+        val quiz = book.topics.getValue("dvyhun").quiz!!
+        walk({ TopicScreen(book, book.blocks.getValue("dvyhun"), "dvyhun", lessons, {}, {}, {}, {}, {}) }) {
+            shot("tema")
+            tap("Чотири такти")
+            settle()
+            rule.onNodeWithText("Стиск: клапани закриті, поршень стискає суміш.").assertExists()
+            tap("По кроках")
+            shot("tema-po-krokakh")
+            tap("Чотири циліндри")
+            settle()
+            rule.onNodeWithText(quiz.options[1]).performScrollTo().performClick()
+            settle()
+            rule.onNodeWithContentDescription("Неправильно").assertExists()
+            rule.onNodeWithContentDescription("Правильно").performScrollTo()
+            shot("tema-perevirka")
+        }
+    }
+
+    /** The block with one topic: no numbers, and the questions of the exam on the page itself. */
+    @Test
+    fun lamps() {
+        val book = BlockContent.load(app)
+        val block = book.blocks.getValue("lampy")
+        var test = 0
+        walk({ TopicScreen(book, block, "lampy_vsi", null, {}, {}, {}, { test = it.count }, {}) }) {
+            shot("lampy")
+            rule.onNodeWithText("Готово").assertIsDisplayed()
+            rule.onNodeWithText("Тест: 22 питання").performScrollTo().performClick()
+            assertEquals(22, test)
+        }
     }
 }

@@ -17,45 +17,56 @@ import java.io.File
 class SectionContentTest {
     private val json = Json { ignoreUnknownKeys = true }
     private val assets = File("src/main/assets")
-    private val book = json.decodeFromString(OverviewBook.serializer(), File(assets, "overview/overview.json").readText())
-    private val lessons = lessonsByKind(book)
+    private val lessons = json.decodeFromString(OverviewBook.serializer(), File(assets, "overview/overview.json").readText()).lessons
+    private val blocks = parseBlocks(File(assets, "anatomy/blocks.json").readText())
+    private val viewer = parseAnatomy(File(assets, "anatomy/parts.json").readText())
 
     @Test
-    fun everyVehicleHasItsReadyLessons() {
-        assertEquals(setOf("ice", "ev", "moto", "boat"), lessons.keys)
-        assertTrue(lessons.values.all { it.isNotEmpty() })
-        assertEquals(listOf("brakes"), lessons.getValue("ice").mapNotNull { it.topic })
-        assertEquals(listOf("brakes", "regen"), lessons.getValue("ev").mapNotNull { it.topic })
-        // Lessons that used to be reached only from «Як влаштована машина».
-        assertTrue(carTopics.keys.all { id -> lessons.values.any { all -> all.any { it.topic == id } } })
-        lessons.values.forEach { all -> assertEquals(all.size, all.distinctBy { it.id }.size); assertEquals(all.size, all.distinctBy { it.title }.size) }
+    fun everyPartOfTheModelLeadsToItsPage() {
+        assertEquals(blocks.vehicles.keys, viewer.kinds.keys.map(::vehicleOf).toSet())
+        viewer.kinds.forEach { (kind, k) ->
+            assertEquals(kind, anatomyKind(vehicleOf(kind)))
+            k.parts.forEach { part ->
+                assertTrue(part, viewer.parts.getValue(part).about.isNotBlank())
+                assertTrue("$kind $part", blocks.topicOf(kind, part) != null)
+            }
+        }
+    }
+
+    /** Nothing learned in the earlier versions of the section is lost: systems, step-by-step topics, parts and merged topics. */
+    @Test
+    fun oldProgressCountsInTheNewTopics() {
+        val also = blocks.topics.values.flatMap { it.also }.toSet()
+        val systems = (
+            "car-0-0 car-1-0 car-2-0 car-3-0 car-4-0 car-5-0 car-6-0 car-7-0 car-0-1 car-1-1 car-2-1 car-3-1 car-4-1 " +
+            "car-0-2 car-1-2 car-2-2 car-3-2 car-0-3 car-1-3 car-2-3 car-3-3 car-0-4 car-1-4 car-2-4 car-3-4 car-4-4 " +
+            "car-0-5 car-1-5 car-2-5 car-3-5 ev-0-0 ev-1-0 ev-2-0 ev-3-0 ev-0-1 ev-1-1 ev-2-1 ev-3-1 moto-0-0 moto-1-0 " +
+            "moto-2-0 moto-0-1 moto-1-1 moto-2-1 moto-0-2 moto-1-2 moto-2-2 moto-0-3 moto-1-3 boat-0-0 boat-1-0 boat-2-0 " +
+            "boat-0-1 boat-1-1 boat-2-1 boat-3-1 boat-4-1"
+            ).split(" ")
+        assertEquals(emptyList<String>(), (systems + "topic:brakes" + "topic:regen").filter { it !in also })
+        assertEquals(setOf(topicKey("dyskovi"), topicKey("abs")), blocks.inherited(setOf("topic:brakes"), emptySet()))
+        assertEquals(setOf(topicKey("mkpp")), blocks.inherited(emptySet(), setOf("ice.gearbox", "ice.unknown")))
+        assertEquals(setOf(topicKey("dvyhun")), blocks.inherited(setOf("topic:kolinval"), emptySet()))
+        assertTrue(blocks.inherited(emptySet(), emptySet()).isEmpty())
     }
 
     @Test
     fun continueFollowsTheProgress() {
-        val all = lessons.getValue("ice")
-        assertEquals(all[0], LessonShelf(lessons).next("ice"))
-        assertEquals(all[2], LessonShelf(lessons, done = setOf(all[0].id), last = all[2].id).next("ice"))
-        assertEquals("a finished lesson is not offered again", all[1], LessonShelf(lessons, done = setOf(all[0].id), last = all[0].id).next("ice"))
-        assertEquals("the last lesson of another vehicle", lessons.getValue("moto")[0], LessonShelf(lessons, last = all[2].id).next("moto"))
-        assertNull(LessonShelf(lessons, done = all.map { it.id }.toSet()).next("ice"))
+        val first = blocks.topicsOf("car")
+        assertEquals(first[0], blocks.next("car", emptySet())?.second)
+        assertEquals("halma" to "esp", blocks.next("car", emptySet(), topicKey("esp"))?.let { it.first.id to it.second })
+        assertEquals("a finished topic is not offered again", first[0], blocks.next("car", setOf(topicKey("esp")), topicKey("esp"))?.second)
+        assertEquals("a topic of another vehicle", blocks.topicsOf("moto")[0], blocks.next("moto", emptySet(), topicKey("esp"))?.second)
+        assertNull(blocks.next("car", first.map(::topicKey).toSet()))
     }
 
     @Test
-    fun quotesAreTheRulesWordForWord() {
-        val texts = json.parseToJsonElement(File("../learn/src/main/assets/pdr/pdr.json").readText()).jsonObject.getValue("sections").jsonArray
-            .flatMap { it.jsonObject.getValue("points").jsonArray }
-            .flatMap { it.jsonObject.getValue("blocks").jsonArray }
-            .mapNotNull { it.jsonObject["text"]?.jsonPrimitive?.content }.toSet()
-        val data = parseAnatomy(File(assets, "anatomy/parts.json").readText(), File(assets, "anatomy/rules.json").readText())
-        val mark = Regex("^[а-яіїєґ]\\) ")
-        data.rules.rules.forEach { (ref, text) ->
-            text.split(" … ", "\n").forEach { assertTrue("$ref: $it", it in texts || it.replace(mark, "") in texts) }
-        }
-        data.rules.refs.forEach { (part, refs) ->
-            assertTrue(part, part in data.parts && refs.all { it in data.rules.rules })
-            assertTrue(part, data.quotes(part).isNotEmpty())
-        }
+    fun searchStartsWithTheNames() {
+        assertEquals("esp", blocks.search("car", " esp ").first().second)
+        assertEquals("khodova", blocks.search("car", "амортизатор").first().second)
+        assertTrue(blocks.search("car", "гальм").size > 7)
+        assertTrue(blocks.search("car", "  ").isEmpty() && blocks.search("car", "ґґґ").isEmpty())
     }
 
     /** The cards of the skipper lessons are clauses of the two books, and every link leads to its point. */
@@ -82,18 +93,6 @@ class SectionContentTest {
     }
 
     @Test
-    fun everyPointOfTheSchematicHasItsPartAndPicture() {
-        val data = json.decodeFromString(AnatomyData.serializer(), File(assets, "anatomy/parts.json").readText())
-        for (kind in data.kinds.keys) for (look in listOf("out", "xr", "sch")) {
-            for (theme in listOf("light", "dark")) assertTrue(File(assets, "anatomy/schema/${kind}_${look}_$theme.webp").exists())
-            for (b in parseBadges(File(assets, "anatomy/schema/${kind}_$look.json").readText())) {
-                assertTrue("$kind $look ${b.id}", b.id in data.kinds.getValue(kind).parts)
-                if (b.box.size == 4) assertTrue("$kind $look ${b.id}", File(assets, "anatomy/schema/parts/${kind}_${look}_${b.id}.webp").exists())
-            }
-        }
-    }
-
-    @Test
     fun barIconsFollowTheScreenOnTop() {
         assertTrue(DarkLook.stage.needsLightIcons())
         assertFalse(LightLook.stage.needsLightIcons())
@@ -113,33 +112,37 @@ class SectionContentTest {
 
     @Test
     fun everyBlockLeadsToTopicsWithALiveSceneAndOfficialClauses() {
-        val blocks = parseBlocks(File(assets, "anatomy/blocks.json").readText())
         val bundle = File(assets, "glossary3d/scenes.js").readText()
         val pdr = File("../learn/src/main/assets/pdr/pdr.json").readText()
         fun picture(id: String) {
             assertTrue("$id: run web3d/glossary/build.sh", Regex("\\b$id\\b").containsMatchIn(bundle))
             assertTrue(id, listOf("L", "D").all { File(assets, "glossary/${id}_$it.webp").exists() })
         }
-        assertEquals(book.vehicles.map { it.id }.toSet(), blocks.vehicles.keys)
         blocks.vehicles.forEach { (vehicle, ids) -> assertEquals(ids, blocks.of(vehicle).map { it.id }) }
         blocks.blocks.values.forEach { b ->
             picture(b.pic)
-            assertTrue(b.id, b.pic in blocks.pics && b.topics.all { it in blocks.topics })
+            assertTrue(b.id, b.topics.isNotEmpty() && b.topics.all { it in blocks.topics })
         }
-        val systems = book.vehicles.flatMap { v -> v.groups.flatMap { it.systems } }.map { it.id }.toSet()
         blocks.topics.forEach { (id, t) ->
-            picture(t.pic)
-            assertTrue(id, t.lesson == null || t.lesson in systems)
-            val quotes = blocks.quotes(t)
-            assertEquals(id, t.refs.size, quotes.size)
-            assertTrue(id, quotes.all { it.target != null })
+            assertTrue(id, t.pages.first().lesson == null)
+            assertTrue(id, t.pages.size == 1 || t.pages.all { it.label.isNotBlank() } && t.pages.distinctBy { it.label }.size == t.pages.size)
+            t.quiz?.let { q -> assertTrue(id, q.options.size == 3 && q.options.distinct().size == 3 && q.shuffled.toSet() == q.options.toSet()) }
+            t.pages.forEach { p ->
+                if (p.lesson != null) assertTrue(id, p.lesson in lessons)
+                else {
+                    picture(p.pic)
+                    assertTrue(id, p.about.isNotBlank() && p.how.isNotEmpty() && p.signs.isNotEmpty())
+                }
+                val quotes = blocks.quotes(p)
+                assertEquals(id, p.refs.size, quotes.size)
+                assertTrue(id, quotes.all { it.target != null })
+            }
         }
+        assertEquals("no animation is lost", lessons.keys - "i4", blocks.topics.values.flatMap { it.pages }.mapNotNull { it.lesson }.toSet())
         // Every piece of a quoted clause stands in the Rules word for word.
         blocks.rules.forEach { (ref, text) ->
             text.split(" … ", "\n").map { it.replace(Regex("^(\\S\\)|-) "), "") }.flatMap { if (ref == "31.4.2 а)") it.split(" - ") else listOf(it) }
                 .forEach { assertTrue("$ref: $it", json.encodeToString(kotlinx.serialization.serializer<String>(), it).trim('"') in pdr) }
         }
-        val next = blocks.next("car", setOf(topicKey("kuzov")))
-        assertEquals("kuzov" to "zony", next?.let { it.first.id to it.second })
     }
 }
