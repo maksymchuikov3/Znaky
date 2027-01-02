@@ -10,6 +10,10 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -170,5 +174,42 @@ class SwipePagesTest {
         setPages(horizontal = true)
         swipe(up = true)
         assertEquals(0, pager.currentPage)
+    }
+
+    private var laidOutPages by mutableStateOf(listOf("a", "b", "c", "d"), referentialEqualityPolicy())
+    private var place = 1
+
+    /** Like the reader: opened on page 1, [place] follows the pages turned. */
+    private fun setReader(horizontal: Boolean) = rule.setContent {
+        pager = rememberPagerState(initialPage = 1) { laidOutPages.size }
+        PageTurns(pager, laidOutPages, samePlace = { place }) { place = pager.currentPage }
+        SwipePages(pager, onMiddleTap = {}, modifier = Modifier.fillMaxSize(), horizontal = horizontal) { i -> Text("п. $i") }
+    }
+
+    private fun relayout(pages: List<String>) {
+        rule.runOnIdle { laidOutPages = pages }
+        rule.waitForIdle()
+    }
+
+    /** The text laid out again with the same result: pages used to jump back half-way through every swipe. */
+    @Test fun pagesTurnAfterTheSameLayoutAgain() {
+        setReader(horizontal = false)
+        relayout(laidOutPages.toList())
+        swipe(up = false)
+        assertEquals(0, pager.currentPage)
+        swipe(up = true)
+        swipe(up = true)
+        assertEquals(2, pager.currentPage)
+        assertEquals(2, place)
+    }
+
+    @Test fun aNewLayoutKeepsThePlaceAndPagesStillTurn() {
+        setReader(horizontal = true)
+        place = 2
+        relayout(listOf("a1", "a2", "b", "c", "d"))
+        assertEquals(2, pager.currentPage)
+        rule.onNodeWithTag("reader-pager").performTouchInput { swipeLeft() }
+        rule.waitForIdle()
+        assertEquals(3, pager.currentPage)
     }
 }
